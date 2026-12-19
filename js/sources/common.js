@@ -12,9 +12,11 @@ export async function fetchFrom(source, url, { as = 'json', method = 'GET' } = {
     throw new Error(`${source} : ${reason}`);
   }
   if (method === 'HEAD') return response;
-  if (response.status === 429) throw new Error(`${source} : quota de requêtes dépassé`);
-  if (response.status === 400 || response.status === 403) throw new Error(`${source} : clé refusée ou API non activée (HTTP ${response.status})`);
-  if (!response.ok) throw new Error(`${source} : réponse HTTP ${response.status}`);
+  const fail = (message) => Object.assign(new Error(`${source} : ${message}`), { status: response.status });
+  if (response.status === 429) throw fail('quota de requêtes dépassé');
+  if (response.status === 503) throw fail('service saturé, réessayez dans un instant');
+  if (response.status === 400 || response.status === 403) throw fail(`clé refusée ou API non activée (HTTP ${response.status})`);
+  if (!response.ok) throw fail(`réponse HTTP ${response.status}`);
   return as === 'text' ? response.text() : response.json();
 }
 

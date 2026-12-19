@@ -45,7 +45,7 @@ const template = `
   <input id="backup-file" type="file" accept=".json,application/json" aria-label="Fichier de sauvegarde" hidden>
 
   <h2>Outils</h2>
-  <p><a href="#/sources">Essai des sources</a> <span class="note">— ce que renvoient la BnF et Open Library pour un ISBN ou un titre.</span></p>
+  <p><a href="#/sources">Essai des sources</a> <span class="note">— ce que renvoient les sources pour un ISBN, un code de disque ou un titre.</span></p>
 
   <h2>Jeu fictif</h2>
   <p class="note">Titres inventés, pour essayer l'application. Leur retrait ne touche pas au reste de la collection.</p>

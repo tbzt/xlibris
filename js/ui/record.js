@@ -34,6 +34,7 @@ function details({ type, meta, univers, possession, lecture, jdr, ids, manuel })
     Tome: meta.tome,
     Gamme: meta.gamme,
     Collection: meta.collection,
+    Édition: meta.edition,
     Univers: univers?.valeur && `${univers.valeur}${univers.deduit ? ' (déduit)' : ''}`,
     Langue: meta.langue,
     'Prix d\'origine': meta.prixInitial && `${meta.prixInitial.montant.toLocaleString('fr')} ${meta.prixInitial.devise}`,
@@ -113,7 +114,7 @@ export function renderRecord(root, item, options) {
   const { meta, supports, pdf } = item;
   const rerender = (next) => renderRecord(root, next, options);
   const title = [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ');
-  const facts = [meta.editeur, meta.annee, meta.pages && `${meta.pages} p.`].filter(Boolean).join(' · ');
+  const facts = [meta.auteurs?.join(', '), meta.editeur, meta.annee, meta.pages && `${meta.pages} p.`].filter(Boolean).join(' · ');
   const grog = item.type === 'jdr'
     && el('a', { href: `https://www.legrog.org/recherche?q=${encodeURIComponent(meta.gamme || meta.titre)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Voir sur le GRoG');
 

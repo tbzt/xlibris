@@ -4,11 +4,13 @@
 import * as bnf from './bnf.js';
 import * as openlibrary from './openlibrary.js';
 import * as googlebooks from './googlebooks.js';
+import * as musicbrainz from './musicbrainz.js';
 import { KEY_SERVICES, getKey } from '../keys.js';
 
-const ALL_SOURCES = [bnf, openlibrary, googlebooks];
+const ALL_SOURCES = [bnf, openlibrary, googlebooks, musicbrainz];
+const MUSIC = ['cd', 'vinyle'];
 
-export const SOURCE_LABELS = { bnf: 'BnF', openlibrary: 'Open Library', googlebooks: 'Google Books' };
+export const SOURCE_LABELS = { bnf: 'BnF', openlibrary: 'Open Library', googlebooks: 'Google Books', musicbrainz: 'MusicBrainz' };
 
 /** Clés saisies sur cet appareil, à passer aux adaptateurs (interface BRIEF.md § 4). */
 export const currentKeys = () => Object.fromEntries(KEY_SERVICES.map(({ id }) => [id, getKey(id)]));
@@ -16,4 +18,10 @@ export const currentKeys = () => Object.fromEntries(KEY_SERVICES.map(({ id }) =>
 /** Sources utilisables : celles qui exigent une clé ne sont gardées que si elle est saisie. */
 export function activeSources(keys = currentKeys()) {
   return ALL_SOURCES.filter((source) => !source.requiresKey || keys[source.requiresKey]);
+}
+
+/** Sources à interroger pour un code : ISBN → livres, EAN / UPC hors ISBN → disques. */
+export function sourcesForCode(kind, keys = currentKeys()) {
+  const music = kind !== 'isbn';
+  return activeSources(keys).filter(({ handles }) => handles.some((type) => MUSIC.includes(type)) === music);
 }

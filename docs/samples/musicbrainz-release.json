@@ -1,0 +1,137 @@
+{
+  "status": "Official",
+  "quality": "normal",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "packaging-id": "ec27701a-4a22-37f4-bfac-6616e0f9750a",
+  "artist-credit": [
+    {
+      "artist": {
+        "name": "Daft Punk",
+        "disambiguation": "French electronic duo",
+        "sort-name": "Daft Punk",
+        "id": "056e4f3e-d505-4dad-8ec1-d04f521cbb56",
+        "country": "FR",
+        "type": "Group",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b"
+      },
+      "name": "Daft Punk",
+      "joinphrase": ""
+    }
+  ],
+  "cover-art-archive": {
+    "back": true,
+    "artwork": true,
+    "count": 25,
+    "front": true,
+    "darkened": false
+  },
+  "country": "DE",
+  "packaging": "Jewel Case",
+  "label-info": [
+    {
+      "label": {
+        "type-id": "b6285b2a-3514-3d43-80df-fcf528824ded",
+        "disambiguation": "owned by Sony Music Entertainment, worldwide except JP; formerly owned by CBS between 1938\u20131990 within US/CA/MX",
+        "id": "011d1192-6f65-45bd-85c4-0400dd45693e",
+        "label-code": 162,
+        "type": "Imprint",
+        "name": "Columbia",
+        "sort-name": "Columbia"
+      },
+      "catalog-number": "88883716862"
+    }
+  ],
+  "asin": "B00C061I3K",
+  "release-group": {
+    "secondary-types": [],
+    "secondary-type-ids": [],
+    "disambiguation": "",
+    "primary-type": "Album",
+    "id": "aa997ea0-2936-40bd-884d-3af8a0e064dc",
+    "first-release-date": "2013-05-17",
+    "title": "Random Access Memories",
+    "artist-credit": [
+      {
+        "artist": {
+          "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+          "type": "Group",
+          "id": "056e4f3e-d505-4dad-8ec1-d04f521cbb56",
+          "country": "FR",
+          "sort-name": "Daft Punk",
+          "disambiguation": "French electronic duo",
+          "name": "Daft Punk"
+        },
+        "name": "Daft Punk",
+        "joinphrase": ""
+      }
+    ],
+    "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc"
+  },
+  "disambiguation": "",
+  "barcode": "0888837168625",
+  "text-representation": {
+    "script": "Latn",
+    "language": "eng"
+  },
+  "title": "Random Access Memories",
+  "date": "2013-05-17",
+  "id": "f6758afb-ecff-410e-8979-b131cfa3c6d3",
+  "release-events": [
+    {
+      "date": "2013-05-17",
+      "area": {
+        "iso-3166-1-codes": [
+          "DE"
+        ],
+        "type-id": null,
+        "type": null,
+        "sort-name": "Germany",
+        "id": "85752fda-13c4-31a3-bee5-0e5cb1f51dad",
+        "name": "Germany",
+        "disambiguation": ""
+      }
+    },
+    {
+      "date": "2013-05-20",
+      "area": {
+        "name": "France",
+        "disambiguation": "",
+        "sort-name": "France",
+        "id": "08310658-51eb-3801-80de-5a0739207115",
+        "type": null,
+        "iso-3166-1-codes": [
+          "FR"
+        ],
+        "type-id": null
+      }
+    },
+    {
+      "date": "2013-05-20",
+      "area": {
+        "type": null,
+        "iso-3166-1-codes": [
+          "NL"
+        ],
+        "type-id": null,
+        "name": "Netherlands",
+        "disambiguation": "",
+        "sort-name": "Netherlands",
+        "id": "ef1b7cc0-cd26-36f4-8ea0-04d9623786c7"
+      }
+    },
+    {
+      "date": "2013-05-20",
+      "area": {
+        "disambiguation": "",
+        "name": "United Kingdom",
+        "id": "8a754a16-0027-3a29-b6d7-2b40ea0481ed",
+        "sort-name": "United Kingdom",
+        "type": null,
+        "type-id": null,
+        "iso-3166-1-codes": [
+          "GB"
+        ]
+      }
+    }
+  ]
+}

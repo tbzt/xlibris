@@ -31,6 +31,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
   - Réorganisé le 2026-12-19 : les comics et JdR sont surtout français, couverts par la BnF ; RPGGeek et Comic Vine passent en S12, facultative.
   - Fait le 2026-12-19 : modification et suppression, prêts, photo de couverture (`users/{uid}/photos/{id}`) et adresse d'image, lien GRoG, photos incluses dans la sauvegarde ; adaptateur Google Books (clé de l'utilisateur) et bouton « Chercher une couverture par l'ISBN » ; contrôle de cohérence des titres entre sources.
 - [ ] **S7 — Musique.** Discogs (code-barres) + MusicBrainz / Cover Art Archive, cote Discogs. Couvertures : Cover Art Archive puis Discogs, sinon photo ou adresse (comme S6).
+  - En cours (2026-12-19) : adaptateur MusicBrainz + Cover Art Archive (sans clé), scan des CD et vinyles (EAN et UPC), pressages au choix, support CD / vinyle déduit du format. Reste : Discogs (jeton personnel à créer) et cote indicative.
 - [ ] **S8 — PDF.** Import via pdf.js (métadonnées → ISBN → nom de fichier), champ lien cloud.
 - [ ] **S9 — Claude.** Déduction de l'univers ; estimation avec comparables sourcés (JSON imposé) ; affichage du coût. **Décision** sur le point ouvert 3.
 - [ ] **S10 — Lecture.** Statuts, états JdR, signets sur les dos, filtre pile à lire, dates et statistiques annuelles, wishlist.

@@ -5,7 +5,7 @@ import { currentLoan } from '../item-edit.js';
 import { buildItem, consistentPicks, groupBySource, mergeCandidates } from '../merge.js';
 import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
-import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
+import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
 import { addItem, getItems, getSettings, saveSettings } from '../store.js';
 import { el } from './dom.js';
@@ -65,7 +65,7 @@ export function renderScan(root) {
   function showMode() {
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.value === mode()));
     const adding = mode() === 'ajouter';
-    queryLabel.textContent = adding ? 'ISBN, ou titre et auteur' : 'ISBN ou code EAN';
+    queryLabel.textContent = adding ? 'ISBN ou code de disque, ou titre et auteur' : 'ISBN ou code EAN';
     query.placeholder = adding ? '978… ou « germinal zola »' : '978…';
     lookupToken += 1;
     result.replaceChildren();
@@ -94,11 +94,22 @@ export function renderScan(root) {
     query.value = '';
   }
 
-  function typeSelect() {
+  const BOOK_TYPES = ['livre', 'bd', 'comics', 'jdr'];
+  const MUSIC_TYPES = ['cd', 'vinyle'];
+
+  /** Type de la fiche : livres, mémorisé dans les réglages ; disques, d'après le pressage. */
+  const typeOf = (state) => (state.kind === 'disque' ? state.musicType : getSettings().ajoutType);
+
+  function typeSelect(state, onChange) {
+    const music = state.kind === 'disque';
     const select = el('select', { id: 'scan-type' },
-      ...['livre', 'bd', 'comics', 'jdr'].map((value) => el('option', { value, selected: getSettings().ajoutType === value }, TYPE_LABELS[value])));
-    select.addEventListener('change', () => saveSettings({ ...getSettings(), ajoutType: select.value }));
-    return el('div', { className: 'field scan-type' }, el('label', { htmlFor: 'scan-type' }, 'Type'), select);
+      ...(music ? MUSIC_TYPES : BOOK_TYPES).map((value) => el('option', { value, selected: typeOf(state) === value }, TYPE_LABELS[value])));
+    select.addEventListener('change', () => {
+      if (music) state.musicType = select.value;
+      else saveSettings({ ...getSettings(), ajoutType: select.value });
+      onChange?.();
+    });
+    return el('div', { className: 'field scan-type' }, el('label', { htmlFor: 'scan-type' }, music ? 'Support' : 'Type'), select);
   }
 
   function addButtons(makeItem) {
@@ -115,6 +126,7 @@ export function renderScan(root) {
   }
 
   function editionLabel({ fields: { meta } }) {
+    if (meta.edition) return [meta.edition, meta.editeur].filter(Boolean).join(' · ');
     return [meta.annee, meta.editeur, meta.collection, meta.pages && `${meta.pages} p.`, meta.prixInitial && `${meta.prixInitial.montant.toLocaleString('fr')} ${meta.prixInitial.devise}`]
       .filter(Boolean).join(' · ') || meta.titre;
   }
@@ -123,7 +135,11 @@ export function renderScan(root) {
   function renderProposal(state) {
     const done = state.pending.size === 0;
     const allPicks = Object.fromEntries(Object.entries(state.groups).map(([source, list]) => [source, list[state.choice[source] ?? 0]]));
-    const { picks, rejected } = consistentPicks(allPicks, getSettings().ajoutType);
+    if (state.kind === 'disque' && !state.musicChosen) {
+      // Support proposé d'après le pressage retenu, tant que l'utilisateur ne l'a pas changé.
+      state.musicType = Object.values(allPicks).find(({ fields }) => fields.type)?.fields.type ?? state.musicType;
+    }
+    const { picks, rejected } = consistentPicks(allPicks, typeOf(state));
     const progress = el('ul', { className: 'scan-sources note' }, ...state.sources.map(({ name }) => {
       const list = state.groups[name];
       let text = 'en cours…';
@@ -135,16 +151,15 @@ export function renderScan(root) {
     }));
 
     if (!Object.keys(picks).length) {
-      if (!done) return result.replaceChildren(el('p', {}, `Recherche de l'ISBN ${state.isbn}…`), progress);
+      if (!done) return result.replaceChildren(el('p', {}, `Recherche ${state.label}…`), progress);
       return renderManual(state, progress);
     }
 
-    const type = getSettings().ajoutType;
-    const merged = mergeCandidates(picks, type, today());
+    const merged = mergeCandidates(picks, typeOf(state), today());
     const { meta } = merged;
     const ambiguous = Object.entries(state.groups).filter(([, list]) => list.length > 1);
     const editions = ambiguous.map(([source, list]) => el('fieldset', { className: 'scan-editions' },
-      el('legend', {}, `${list.length} éditions portent cet ISBN (${SOURCE_LABELS[source]}) : la première est retenue.`),
+      el('legend', {}, `${list.length} ${state.kind === 'disque' ? 'pressages portent ce code' : 'éditions portent cet ISBN'} (${SOURCE_LABELS[source]}) : le premier est retenu.`),
       ...list.map((candidate, index) => {
         const id = `edition-${source}-${index}`;
         const radio = el('input', { type: 'radio', name: `edition-${source}`, id, checked: (state.choice[source] ?? 0) === index });
@@ -161,32 +176,38 @@ export function renderScan(root) {
           meta.serie && el('p', { className: 'note' }, `Série : ${meta.serie}`),
           el('p', { className: 'note' }, `Sources : ${merged.sources.map(({ nom }) => SOURCE_LABELS[nom] ?? nom).join(', ')}`))),
       ...editions,
-      typeSelect(),
-      addButtons((possession) => buildItem(mergeCandidates(picks, getSettings().ajoutType, today()), { type: getSettings().ajoutType, possession })),
+      typeSelect(state, () => { state.musicChosen = true; }),
+      addButtons((possession) => buildItem(mergeCandidates(picks, typeOf(state), today()), { type: typeOf(state), possession })),
       progress));
   }
 
   function renderManual(state, progress) {
     const title = el('input', { id: 'manual-title', required: true, autocomplete: 'off' });
     result.replaceChildren(el('article', { className: 'proposal' },
-      el('p', {}, `Aucune source ne connaît l'ISBN ${state.isbn}. Vous pouvez saisir le titre.`),
+      el('p', {}, `Aucune source ne connaît ${state.label}. Vous pouvez saisir le titre.`),
       el('div', { className: 'field' }, el('label', { htmlFor: 'manual-title' }, 'Titre'), title),
-      typeSelect(),
+      typeSelect(state),
       addButtons((possession) => buildItem(
-        { meta: { titre: title.value.trim() }, ids: { isbn: state.isbn }, sources: [] },
-        { type: getSettings().ajoutType, possession })),
+        { meta: { titre: title.value.trim() }, ids: { [state.kind === 'disque' ? 'ean' : 'isbn']: state.code }, sources: [] },
+        { type: typeOf(state), possession })),
       progress));
   }
 
   /** Interroge toutes les sources en parallèle ; la fiche s'affiche dès la première réponse. */
-  function lookup(isbn13, preferred = null) {
+  function lookup(code, preferred = null) {
+    const parsed = parseCode(code);
+    const kind = parsed.kind === 'isbn' ? 'isbn' : 'disque';
+    const value = kind === 'isbn' ? parsed.isbn13 : (parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code);
     const token = ++lookupToken;
     const keys = currentKeys();
-    const sources = activeSources(keys);
-    const state = { isbn: isbn13, sources, groups: {}, choice: {}, errors: {}, pending: new Set(sources.map(({ name }) => name)) };
+    const sources = sourcesForCode(parsed.kind, keys);
+    const state = {
+      kind, code: value, label: kind === 'isbn' ? `l'ISBN ${value}` : `le code ${value}`, musicType: 'cd',
+      sources, groups: {}, choice: {}, errors: {}, pending: new Set(sources.map(({ name }) => name)),
+    };
     renderProposal(state);
     for (const source of sources) {
-      source.lookupByCode(isbn13, keys)
+      source.lookupByCode(value, keys)
         .then((candidates) => {
           if (candidates.length) state.groups[source.name] = candidates;
           if (preferred?.source === source.name) {
@@ -215,13 +236,8 @@ export function renderScan(root) {
       result.replaceChildren(verdictCard(verdictFor(parsed.code)));
       return;
     }
-    if (parsed.kind !== 'isbn') {
-      status.textContent = `Le code ${parsed.code} n'est pas un ISBN : les disques (CD, vinyles) seront reconnus dans une prochaine version.`;
-      result.replaceChildren();
-      return;
-    }
-    status.textContent = `ISBN ${parsed.isbn13} lu.`;
-    lookup(parsed.isbn13);
+    status.textContent = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13} lu.` : `Code de disque ${parsed.code} lu.`;
+    lookup(parsed.code);
   }
 
   async function searchText(text) {
@@ -240,10 +256,15 @@ export function renderScan(root) {
     result.replaceChildren(el('ol', { className: 'search-results' }, ...candidates.map((candidate) => {
       const { meta, ids } = candidate.fields;
       const choose = () => {
-        if (ids?.isbn && findByCode(getItems(), ids.isbn).length) return addFromCode(ids.isbn);
-        if (ids?.isbn) return lookup(ids.isbn, candidate);
+        const code = ids?.isbn ?? ids?.ean;
+        if (code && findByCode(getItems(), code).length) return addFromCode(code);
+        if (code) return lookup(code, candidate);
         lookupToken += 1;
-        const state = { isbn: null, sources: [], groups: { [candidate.source]: [candidate] }, choice: {}, errors: {}, pending: new Set() };
+        const music = candidate.source === 'musicbrainz';
+        const state = {
+          kind: music ? 'disque' : 'isbn', code: null, label: '', musicType: candidate.fields.type ?? 'cd',
+          sources: [], groups: { [candidate.source]: [candidate] }, choice: {}, errors: {}, pending: new Set(),
+        };
         return renderProposal(state);
       };
       return el('li', {},

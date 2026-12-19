@@ -69,3 +69,36 @@ test('Google Books : une autre édition (sans l\'ISBN) et une réponse vide ne d
 test('Google Books : sans clé, aucun appel', async () => {
   assert.deepEqual(await googleLookup('9782012101333', {}), []);
 });
+
+// ——— MusicBrainz (échantillons du 2026-12-19, Random Access Memories) ———
+import { barcodeForms, formatType, releaseToFields, sortReleases } from '../js/sources/musicbrainz.js';
+
+test('MusicBrainz : formes EAN / UPC d\'un code de disque', () => {
+  assert.deepEqual(barcodeForms('0888837168625'), ['0888837168625', '888837168625']);
+  assert.deepEqual(barcodeForms('888837168625'), ['0888837168625', '888837168625']);
+  assert.deepEqual(barcodeForms('4006381333931'), ['4006381333931']);
+  assert.equal(barcodeForms('9782012101333'), null);
+  assert.equal(barcodeForms('123'), null);
+});
+
+test('MusicBrainz : cinq pressages CD pour un code, la France en tête', async () => {
+  const { releases } = await googleSample('musicbrainz-barcode-cd.json');
+  const sorted = sortReleases(releases);
+  assert.deepEqual(sorted.map(({ country }) => country), ['FR', 'BR', 'AU', 'US', 'CA']);
+  assert.deepEqual(compact(releaseToFields(sorted[0])), {
+    type: 'cd',
+    meta: {
+      titre: 'Random Access Memories', auteurs: ['Daft Punk'], editeur: 'Columbia', annee: 2013,
+      edition: 'FR · 2013-05-20 · CD · réf. 88883716862',
+    },
+    ids: { ean: '0888837168625', mbid: 'f6758afb-ecff-410e-8979-b131cfa3c6d3' },
+  });
+  assert.equal(releaseToFields(sorted.find(({ country }) => country === 'US')).ids.ean, '0888837168625', 'UPC ramené à l\'EAN');
+});
+
+test('MusicBrainz : vinyle reconnu à son format', async () => {
+  const { releases } = await googleSample('musicbrainz-barcode-vinyle.json');
+  assert.deepEqual(releases.map(({ media }) => formatType(media)), ['vinyle', 'vinyle']);
+  assert.equal(formatType([{ format: 'Digital Media' }]), null);
+  assert.equal(formatType([{ format: 'Enhanced CD' }]), 'cd');
+});

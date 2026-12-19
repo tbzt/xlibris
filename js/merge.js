@@ -9,6 +9,8 @@ export const SOURCE_PRIORITY = {
   bd: ['bnf', 'openlibrary', 'googlebooks'],
   jdr: ['bnf', 'openlibrary', 'googlebooks'],
   comics: ['openlibrary', 'bnf', 'googlebooks'],
+  cd: ['discogs', 'musicbrainz'],
+  vinyle: ['discogs', 'musicbrainz'],
 };
 
 const META_FIELDS = [
@@ -72,7 +74,9 @@ export function mergeCandidates(picks, type, date) {
 
 /** Item prêt pour store.addItem (sans id) ; lève une erreur si le modèle n'est pas respecté. */
 export function buildItem({ meta, ids, sources }, { type, possession }) {
-  const item = { type, possession, supports: ['papier'], ids, meta, sources, lecture: { statut: null } };
+  const music = type === 'cd' || type === 'vinyle';
+  const item = { type, possession, supports: music ? [type] : ['papier'], ids, meta, sources };
+  if (!music) item.lecture = { statut: null }; // statuts de lecture masqués pour la musique (BRIEF.md § 3)
   const errors = validateItem({ ...item, id: 'nouveau' });
   if (errors.length) throw new Error(`Fiche incomplète : ${errors.join(', ')}.`);
   return item;

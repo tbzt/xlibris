@@ -133,6 +133,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         textField(prefix, 'tome', 'Tome', meta.tome),
         textField(prefix, 'gamme', 'Gamme', meta.gamme),
         textField(prefix, 'collection', 'Collection', meta.collection),
+        textField(prefix, 'edition', 'Édition, pressage', meta.edition),
         textField(prefix, 'editeur', 'Éditeur', meta.editeur),
         textField(prefix, 'annee', 'Année', meta.annee, { inputMode: 'numeric' }),
         textField(prefix, 'pages', 'Pages', meta.pages, { inputMode: 'numeric' }),

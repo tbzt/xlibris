@@ -1,19 +1,20 @@
 // Essai des sources : interroge chaque adaptateur et affiche les candidats bruts, sans rien enregistrer.
 
 import { parseCode } from '../isbn.js';
-import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
+import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
 import { el } from './dom.js';
 
 const FIELD_LABELS = {
   titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteur(s)', editeur: 'Éditeur', collection: 'Collection',
   serie: 'Série', tome: 'Tome', annee: 'Année', pages: 'Pages', langue: 'Langue', prixInitial: 'Prix d\'origine',
-  isbn: 'ISBN', bnfArk: 'Notice BnF', olid: 'Open Library', googleId: 'Google Books',
+  edition: 'Édition', ean: 'EAN', mbid: 'MusicBrainz', isbn: 'ISBN', bnfArk: 'Notice BnF', olid: 'Open Library', googleId: 'Google Books',
 };
 
 function display(key, value) {
   if (key === 'prixInitial') return `${value.montant.toLocaleString('fr')} ${value.devise}`;
   if (key === 'bnfArk') return el('a', { href: `https://catalogue.bnf.fr/${value}`, target: '_blank', rel: 'noopener noreferrer' }, value);
   if (key === 'googleId') return el('a', { href: `https://books.google.com/books?id=${encodeURIComponent(value)}`, target: '_blank', rel: 'noopener noreferrer' }, value);
+  if (key === 'mbid') return el('a', { href: `https://musicbrainz.org/release/${encodeURIComponent(value)}`, target: '_blank', rel: 'noopener noreferrer' }, value);
   if (key === 'olid') return el('a', { href: `https://openlibrary.org/books/${value}`, target: '_blank', rel: 'noopener noreferrer' }, value);
   return Array.isArray(value) ? value.join(', ') : String(value);
 }
@@ -60,21 +61,22 @@ export function renderSourcesTest(root) {
     const text = input.value.trim();
     if (!text) return;
     const code = parseCode(text);
-    const isCode = code?.kind === 'isbn';
+    const isCode = Boolean(code);
     if (/^[\d\s-]{9,}X?$/i.test(text) && !code) {
-      status.textContent = 'Ce numéro n\'est pas un ISBN valide (clé de contrôle).';
+      status.textContent = 'Ce numéro n\'est ni un ISBN ni un code-barres valide (clé de contrôle).';
       return;
     }
-    status.textContent = isCode ? `Recherche de l'ISBN ${code.isbn13}…` : `Recherche de « ${text} »…`;
+    status.textContent = isCode ? `Recherche du code ${code.isbn13 ?? code.code}…` : `Recherche de « ${text} »…`;
     results.replaceChildren();
     const keys = currentKeys();
-    const outcomes = await Promise.all(activeSources(keys).map((source) => runSource(source, text, isCode, keys)));
+    const sources = isCode ? sourcesForCode(code.kind, keys) : activeSources(keys);
+    const outcomes = await Promise.all(sources.map((source) => runSource(source, text, isCode, keys)));
     status.textContent = 'Terminé. Rien n\'a été ajouté à la bibliothèque.';
     results.replaceChildren(...outcomes.map(sourceSection));
   });
 
   root.replaceChildren(
     el('h1', {}, 'Essai des sources'),
-    el('p', { className: 'note' }, 'Outil de mise au point : affiche ce que chaque source renvoie, sans fusion ni enregistrement.'),
+    el('p', { className: 'note' }, 'Outil de mise au point : affiche ce que chaque source renvoie (livres par ISBN, disques par EAN), sans fusion ni enregistrement.'),
     form, status, results);
 }

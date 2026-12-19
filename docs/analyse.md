@@ -126,6 +126,17 @@ Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google
 - Règles Firestore : la règle générique `users/{uid}/{document=**}` couvre déjà `users/{uid}/photos`.
 - Non vérifié : photo prise avec un vrai appareil (essai avec une image générée).
 
+## S7 — musique (2026-12-19, en cours)
+
+- MusicBrainz (sans clé, CORS ouvert) + Cover Art Archive (CORS ouvert, pixels lisibles : la teinte du dos est calculée). Échantillons dans `docs/samples/musicbrainz-*.json`.
+- Un même code est enregistré en UPC (12 chiffres) ou en EAN (13, zéro initial) selon les contributeurs : la recherche porte sur les deux formes, la fiche garde l'EAN-13 (`ids.ean`). `findByCode` traite déjà UPC et EAN comme un même code (mode Vérifier).
+- Plusieurs pressages par code (5 pour le CD de Random Access Memories) : pressages officiels d'abord, puis France, Europe, monde ; les autres au choix en un geste (décision S4). Chaque pressage est décrit dans `meta.edition` (pays, date, format, référence).
+- Le support (CD ou vinyle) vient du format déclaré par MusicBrainz (fait de la source, pas une déduction) ; modifiable avant l'ajout. Les fiches de musique n'ont pas de statut de lecture (BRIEF.md § 3).
+- Limite d'usage : environ une requête par seconde, 503 si saturé. Les requêtes passent par une file (espacement 1,1 s) avec deux nouvelles tentatives (1,5 s puis 3 s). Le navigateur ne permet pas de fixer l'en-tête `User-Agent` que MusicBrainz demande aux applications ; les appels portent l'en-tête `Origin` du site. À surveiller.
+- Mesure : 6,5 à 8,5 s entre le code saisi et la fiche (file d'attente, nouvelles tentatives, vérification des pochettes), contre 0,3 à 2 s pour les livres.
+- La recherche texte du Scanner interroge aussi MusicBrainz : livres et disques sont mêlés dans les résultats.
+- Non fait : Discogs (jeton à créer) et cote indicative ; aucune estimation n'est affichée sans comparable sourcé (CLAUDE.md).
+
 ## À prévoir
 
 - **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).
