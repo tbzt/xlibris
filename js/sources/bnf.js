@@ -1,0 +1,112 @@
+// Catalogue général de la BnF, interface SRU, notices UNIMARC.
+// Échantillons : docs/samples/bnf-*.xml. Appel direct depuis le navigateur (CORS ouvert).
+
+import { parseCode } from '../isbn.js';
+import { normalize } from '../search.js';
+import { candidate, fetchFrom, languageFrom, yearFrom } from './common.js';
+
+export const name = 'bnf';
+export const handles = ['livre', 'bd', 'comics', 'jdr'];
+
+const ENDPOINT = 'https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=unimarcXchange';
+const MARC = 'info:lc/xmlns/marcxchange-v2';
+const SEARCH_LIMIT = 10;
+const SEARCH_POOL = 30; // la BnF ne classe pas par pertinence : on trie localement un lot plus large
+// Rôles UNIMARC retenus comme auteurs : auteur (070), illustrateur (440), scénariste (690), rôle absent.
+// Les traducteurs (730), préfaciers, directeurs de publication (zone 702) sont écartés.
+const AUTHOR_ROLES = ['070', '440', '690', null];
+
+/** Retire les caractères de non-tri (« \x88Une \x89aventure ») et les espaces superflus. */
+const clean = (text) => text?.replace(/[\u0088\u0089\u0098\u009C]/g, '').replace(/\s+/g, ' ').trim() || null;
+
+/** Zones d'une étiquette : chacune est la liste de ses sous-zones { code, text }. */
+const fieldsOf = (record, tag) => [...record.getElementsByTagNameNS(MARC, 'datafield')]
+  .filter((field) => field.getAttribute('tag') === tag)
+  .map((field) => [...field.getElementsByTagNameNS(MARC, 'subfield')]
+    .map((sub) => ({ code: sub.getAttribute('code'), text: clean(sub.textContent) })));
+const valueOf = (subfields, code) => subfields.find((sub) => sub.code === code)?.text ?? null;
+const first = (record, tag, code) => fieldsOf(record, tag).map((subs) => valueOf(subs, code)).find(Boolean) ?? null;
+
+const authors = (record) => ['700', '701'].flatMap((tag) => fieldsOf(record, tag))
+  .filter((subs) => AUTHOR_ROLES.includes(valueOf(subs, '4')))
+  .map((subs) => [valueOf(subs, 'b'), valueOf(subs, 'a')].filter(Boolean).join(' '))
+  .filter(Boolean);
+
+/** « 25 EUR », « 19,50 F » → { montant, devise }. */
+function price(text) {
+  const match = text?.match(/(\d+(?:[.,]\d+)?)\s*(EUR\b|€|FRF\b|F\b)/i);
+  if (!match) return null;
+  return { montant: Number(match[1].replace(',', '.')), devise: /^F/i.test(match[2]) ? 'FRF' : 'EUR', source: name };
+}
+
+/** « 1 vol. (332 p.) », « 1 volume/48 pages » → nombre de pages. */
+const pages = (text) => Number(text?.match(/(\d+)\s*(?:p\.|pages)/)?.[1]) || null;
+
+/** Une notice UNIMARC → champs meta / ids. Les notices « [Recueil…] » (ensembles) sont ignorées. */
+export function recordToFields(record) {
+  const title = first(record, '200', 'a');
+  if (!title || title.startsWith('[')) return null;
+  const isbn = parseCode(first(record, '010', 'a') ?? '');
+  // Série : lien 461 numéroté ; une mention 225 seule est une collection d'éditeur (« Le Livre de poche ; 145 »).
+  const series = fieldsOf(record, '461').find((subs) => valueOf(subs, 'v')) ?? [];
+  const coded = first(record, '100', 'a');
+
+  return {
+    meta: {
+      titre: title,
+      sousTitre: first(record, '200', 'e'),
+      auteurs: authors(record),
+      editeur: first(record, '214', 'c') ?? first(record, '210', 'c'),
+      collection: first(record, '225', 'a'),
+      serie: valueOf(series, 't'),
+      tome: valueOf(series, 'v')?.replace(/^tome\s*/i, ''),
+      annee: yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
+      pages: pages(first(record, '215', 'a')),
+      langue: languageFrom(first(record, '101', 'a')),
+      prixInitial: price(first(record, '010', 'd')),
+    },
+    ids: {
+      isbn: isbn?.isbn13 ?? null,
+      bnfArk: record.getAttribute('id'),
+    },
+  };
+}
+
+/** Texte XML d'une réponse SRU → liste de champs. */
+export function parseResponse(xml) {
+  const document = new DOMParser().parseFromString(xml, 'application/xml');
+  if (document.querySelector('parsererror')) throw new Error('bnf : réponse XML illisible');
+  return [...document.getElementsByTagNameNS(MARC, 'record')].map(recordToFields).filter(Boolean);
+}
+
+const query = (cql, limit) => `${ENDPOINT}&maximumRecords=${limit}&query=${encodeURIComponent(cql)}`;
+const quoted = (text) => `"${text.replace(/["\\]/g, ' ')}"`;
+
+/** La BnF indexe l'ISBN tel qu'imprimé : un livre d'avant 2007 n'est connu que par son ISBN-10. */
+export async function lookupByCode(code) {
+  const parsed = parseCode(code);
+  if (parsed?.kind !== 'isbn') return [];
+  const forms = [parsed.isbn13, parsed.isbn10].filter(Boolean).map((form) => `bib.isbn adj "${form}"`);
+  const records = parseResponse(await fetchFrom(name, query(forms.join(' or '), SEARCH_LIMIT), { as: 'text' }));
+  return records.map((fields) => candidate(name, 0.9, { ...fields, ids: { ...fields.ids, isbn: parsed.isbn13 } }));
+}
+
+/** Part des mots de la requête présents dans le titre et les auteurs ; un titre exact compte double. */
+export function relevance(fields, text) {
+  const words = normalize(text).split(/\s+/).filter(Boolean);
+  const { titre, sousTitre, auteurs = [] } = fields.meta;
+  const haystack = normalize([titre, sousTitre, ...auteurs].filter(Boolean).join(' '));
+  const found = words.filter((word) => haystack.includes(word)).length / words.length;
+  return normalize(titre) === normalize(text) ? Math.min(1, found + 0.5) : found;
+}
+
+export async function search(text) {
+  const words = quoted(text.trim());
+  const cql = `(bib.title all ${words} or bib.author all ${words}) and bib.doctype any "a"`;
+  const records = parseResponse(await fetchFrom(name, query(cql, SEARCH_POOL), { as: 'text' }));
+  return records
+    .map((fields) => ({ fields, score: relevance(fields, text) }))
+    .sort((a, b) => b.score - a.score || (b.fields.meta.annee ?? 0) - (a.fields.meta.annee ?? 0))
+    .slice(0, SEARCH_LIMIT)
+    .map(({ fields, score }) => candidate(name, Math.round(score * 60) / 100, fields));
+}

@@ -1,6 +1,7 @@
 // Recherche plein texte et filtres de la collection.
 
-const normalize = (text) => text
+/** Minuscules, sans accents ni apostrophes : base de toute comparaison de textes. */
+export const normalize = (text) => text
   .normalize('NFD')
   .replace(/\p{M}/gu, '')
   .replace(/[’']/g, ' ')

@@ -91,3 +91,13 @@ button.primary { color: var(--bg); background: var(--accent); border-color: var(
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* Essai des sources */
+.candidates { list-style: none; margin: 0; padding: 0; }
+.candidate { display: flex; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid var(--rule); }
+.candidate img { flex: none; width: 64px; height: auto; align-self: flex-start; }
+.candidate dl { margin: 0; flex: 1; min-width: 0; }
+.candidate dl div { display: flex; gap: .5rem; font-size: .875rem; }
+.candidate dt { flex: 0 0 8rem; color: var(--muted); }
+.candidate dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.source-result h2 .note { font-family: var(--sans); font-size: .875rem; }

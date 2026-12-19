@@ -81,6 +81,23 @@ Réussis : trois rangements à l'étagère et au mur, piles dépliées et repli�
 
 Non vérifié : fluidité des animations (panneau d'aperçu en arrière-plan), Firefox, lecteur d'écran.
 
+## S4 — sources livres (2026-12-19)
+
+Adaptateurs : `js/sources/bnf.js`, `js/sources/openlibrary.js` ; outil `js/isbn.js` ; écran « Essai des sources » (`#/sources`) ; tests navigateur `tests/navigateur.html`.
+
+- CORS vérifié depuis `https://tbzt.github.io` : BnF, Open Library et ses couvertures répondent directement. Google Books lisible mais quota anonyme épuisé (429) : pas d'adaptateur sans réponse réussie.
+- BnF : ISBN indexé tel qu'imprimé, d'où une requête sur l'ISBN-13 et l'ISBN-10. Série = zone 461 numérotée ; 225 seule = collection d'éditeur. Recherche texte non classée : tri local par pertinence. 0,4 à 5,5 s par requête.
+- Open Library : accents décomposés (normalisés en NFC) ; `search.json` décrit l'œuvre, pas l'édition.
+- Mesure sur 15 ISBN : BnF 13/13 livres français, 0/2 anglophones, aucune couverture ; Open Library 7/15, anglophones compris, couverture à chaque fois ; ambiguïté 1/15 (Germinal, même ISBN pour trois éditions).
+
+- Fiabilité : Open Library a dépassé une fois le délai de 12 s (essai Germinal dans l'écran d'essai), alors qu'elle répondait en 0,3 s juste avant. Le flux d'ajout (S5) ne doit pas attendre la source la plus lente pour afficher un premier résultat.
+
+Décisions validées le 2026-12-19 :
+1. Ambiguïté (point ouvert 1) : l'application retient la première notice et propose les autres éditions d'un geste (à réaliser en S5).
+2. Relais (point ouvert 2) : aucun pour BnF et Open Library ; à rouvrir en S6 pour RPGGeek et Comic Vine.
+
+Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google Cloud).
+
 ## À prévoir
 
 - **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).

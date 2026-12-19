@@ -1,0 +1,45 @@
+// Codes-barres et ISBN : nettoyage, contrôle, conversion entre ISBN-10 et ISBN-13.
+
+/** Garde les chiffres (et un X final d'ISBN-10). */
+export const cleanCode = (input) => String(input).toUpperCase().replace(/[^0-9X]/g, '').replace(/X(?=.)/g, '');
+
+function isbn10CheckDigit(nine) {
+  const sum = [...nine].reduce((total, digit, index) => total + (10 - index) * Number(digit), 0);
+  const check = (11 - (sum % 11)) % 11;
+  return check === 10 ? 'X' : String(check);
+}
+
+function ean13CheckDigit(twelve) {
+  const sum = [...twelve].reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1), 0);
+  return String((10 - (sum % 10)) % 10);
+}
+
+export const isValidIsbn10 = (code) => /^\d{9}[\dX]$/.test(code) && isbn10CheckDigit(code.slice(0, 9)) === code[9];
+export const isValidEan13 = (code) => /^\d{13}$/.test(code) && ean13CheckDigit(code.slice(0, 12)) === code[12];
+
+export const isbn10To13 = (isbn10) => {
+  const twelve = `978${isbn10.slice(0, 9)}`;
+  return twelve + ean13CheckDigit(twelve);
+};
+
+/** Seuls les ISBN-13 en 978 ont un équivalent ISBN-10. */
+export const isbn13To10 = (isbn13) => (isbn13.startsWith('978')
+  ? isbn13.slice(3, 12) + isbn10CheckDigit(isbn13.slice(3, 12))
+  : null);
+
+/**
+ * Identifie un code saisi ou scanné.
+ * Retourne { kind: 'isbn' | 'ean' | 'upc', code, isbn13?, isbn10? } ou null si le code est invalide.
+ */
+export function parseCode(input) {
+  const code = cleanCode(input);
+  if (code.length === 10 && isValidIsbn10(code)) {
+    return { kind: 'isbn', code, isbn13: isbn10To13(code), isbn10: code };
+  }
+  if (code.length === 13 && isValidEan13(code)) {
+    if (/^97[89]/.test(code)) return { kind: 'isbn', code, isbn13: code, isbn10: isbn13To10(code) };
+    return { kind: 'ean', code };
+  }
+  if (code.length === 12 && isValidEan13(`0${code}`)) return { kind: 'upc', code };
+  return null;
+}

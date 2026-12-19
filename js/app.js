@@ -4,6 +4,7 @@ import { getStatus, getSync, getUser, subscribe } from './store.js';
 import { renderSettings } from './ui/settings.js';
 import { renderCollection } from './ui/collection.js';
 import { renderSignIn } from './ui/sign-in.js';
+import { renderSourcesTest } from './ui/sources-test.js';
 import { applyTheme, mountThemePicker } from './ui/theme-picker.js';
 
 const loading = (root) => {
@@ -14,6 +15,7 @@ const loading = (root) => {
 const routes = {
   '#/': { title: 'Collection', render: (root) => ({ loading, 'signed-out': renderSignIn, ready: renderCollection })[getStatus()](root) },
   '#/reglages': { title: 'Réglages', render: renderSettings },
+  '#/sources': { title: 'Essai des sources', render: renderSourcesTest },
 };
 
 const view = document.getElementById('view');

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Tests navigateur — Bibliothèque</title>
+  <style>body { font: 14px/1.5 system-ui; margin: 2rem; } .ko { color: #a00; } pre { white-space: pre-wrap; }</style>
+</head>
+<body>
+  <h1>Tests navigateur</h1>
+  <p>Analyse des échantillons BnF (XML, qui exige <code>DOMParser</code>). Servir le dépôt, puis ouvrir cette page.</p>
+  <ol id="results"></ol>
+  <script type="module">
+    import { compact } from '../js/sources/common.js';
+    import { parseResponse } from '../js/sources/bnf.js';
+
+    const results = document.getElementById('results');
+    const sample = (file) => fetch(`../docs/samples/${file}`).then((response) => response.text());
+    const assertEqual = (actual, expected) => {
+      const [a, e] = [JSON.stringify(actual), JSON.stringify(expected)];
+      if (a !== e) throw new Error(`obtenu ${a}\nattendu ${e}`);
+    };
+    async function check(label, run) {
+      const item = document.createElement('li');
+      try {
+        await run();
+        item.textContent = `OK — ${label}`;
+      } catch (error) {
+        item.className = 'ko';
+        item.innerHTML = `ÉCHEC — ${label}<pre></pre>`;
+        item.querySelector('pre').textContent = error.message;
+      }
+      results.append(item);
+    }
+
+    await check('BnF ISBN : trois éditions de Germinal, collection et prix', async () => {
+      const records = parseResponse(await sample('bnf-isbn.xml')).map(compact);
+      assertEqual(records.length, 3);
+      assertEqual(records.map((r) => r.meta.annee), [1979, 2000, 1983]);
+      assertEqual(records[0].meta.titre, 'Germinal');
+      assertEqual(records[0].meta.auteurs, ['Émile Zola']);
+      assertEqual(records[0].meta.collection, 'Le Livre de poche');
+      assertEqual(records[0].meta.serie, undefined); // 225 « ; 145 » sans lien 461 : collection, pas série
+      assertEqual(records[0].meta.pages, 503);
+      assertEqual(records[1].meta.prixInitial, { montant: 29, devise: 'FRF', source: 'bnf' });
+      assertEqual(records[2].meta.prixInitial.montant, 19.5);
+      assertEqual(records[0].ids.isbn, '9782253004226');
+      assertEqual(records[0].ids.bnfArk, 'ark:/12148/cb34676750b');
+    });
+
+    await check('BnF titre : recueils écartés, série et tome par la zone 461', async () => {
+      const records = parseResponse(await sample('bnf-titre.xml')).map(compact);
+      if (records.some((r) => r.meta.titre.startsWith('['))) throw new Error('recueil non écarté');
+      const cercle = records.find((r) => r.meta.titre === 'Le cercle');
+      assertEqual([cercle.meta.serie, cercle.meta.tome], ['Egregore', '1']);
+      assertEqual(cercle.meta.prixInitial, { montant: 21.5, devise: 'EUR', source: 'bnf' });
+      assertEqual(cercle.ids.isbn, '9782332994257');
+      assertEqual(cercle.meta.langue, 'fr');
+    });
+
+    await check('BnF : caractères de non-tri retirés', async () => {
+      const xml = (await sample('bnf-isbn.xml')).replace('<mxc:subfield code="a">Germinal', '<mxc:subfield code="a">\u0088Le \u0089Germinal');
+      assertEqual(parseResponse(xml)[0].meta.titre, 'Le Germinal');
+    });
+
+    document.title = results.querySelector('.ko') ? 'ÉCHEC' : 'OK';
+  </script>
+</body>
+</html>

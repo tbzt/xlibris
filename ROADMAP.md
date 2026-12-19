@@ -21,11 +21,13 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
   - Fait le 2026-12-16, avant S1 (bloquée par la création du projet Firebase). Polices hébergées dans le dépôt (`fonts/`) depuis le 2026-12-19.
 - [x] **S3 — Autres vues.** Mur de couvertures (séries empilées), liste triable, rangements Type / Univers / Teinte, transitions.
   - Fait le 2026-12-19. Choix et essais : `docs/analyse.md`.
-- [ ] **S4 — Prototypage sources livres.** BnF, Open Library, Google Books ; tests CORS réels ; échantillons dans `docs/samples/`. **Décision** sur les points ouverts 1 et 2.
+- [x] **S4 — Prototypage sources livres.** BnF, Open Library, Google Books ; tests CORS réels ; échantillons dans `docs/samples/`. **Décision** sur les points ouverts 1 et 2.
+  - Fait le 2026-12-19 : adaptateurs BnF et Open Library, échantillons, CORS vérifié depuis GitHub Pages, écran « Essai des sources » (`#/sources`), mesure sur 15 ISBN. Google Books en attente d'une clé.
+  - Décisions (2026-12-19) : 1. ambiguïté → choix automatique de la première notice, autres éditions proposées d'un geste ; 2. aucun relais pour les livres, question reportée à S6 (RPGGeek, Comic Vine).
 - [ ] **S5 — Scan.** `BarcodeDetector` + polyfill conditionnel, modes Ajouter / Vérifier, flux d'ajout, gestion de l'ambiguïté selon la décision S4.
 - [ ] **S6 — JdR et comics.** Adaptateurs RPGGeek et Comic Vine, `merge.js` avec provenance.
 - [ ] **S7 — Musique.** Discogs (code-barres) + MusicBrainz / Cover Art Archive, cote Discogs.
 - [ ] **S8 — PDF.** Import via pdf.js (métadonnées → ISBN → nom de fichier), champ lien cloud.
 - [ ] **S9 — Claude.** Déduction de l'univers ; estimation avec comparables sourcés (JSON imposé) ; affichage du coût. **Décision** sur le point ouvert 3.
-- [x] **S10 — Lecture.** Statuts, états JdR, signets sur les dos, filtre pile à lire, dates et statistiques annuelles, wishlist.
-- [x] **S11 — Audit.** UX, performances (bibliothèque de 1 000+ items), accessibilité dans les 3 thèmes, README, version 1.0.
+- [ ] **S10 — Lecture.** Statuts, états JdR, signets sur les dos, filtre pile à lire, dates et statistiques annuelles, wishlist.
+- [ ] **S11 — Audit.** UX, performances (bibliothèque de 1 000+ items), accessibilité dans les 3 thèmes, README, version 1.0.
