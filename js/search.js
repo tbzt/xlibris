@@ -1,5 +1,7 @@
 // Recherche plein texte et filtres de la collection.
 
+import { cleanCode, parseCode } from './isbn.js';
+
 /** Minuscules, sans accents ni apostrophes : base de toute comparaison de textes. */
 export const normalize = (text) => text
   .normalize('NFD')
@@ -31,4 +33,19 @@ export function filterItems(items, { query = '', ...filters }) {
     const text = searchableText(item);
     return words.every((word) => text.includes(word));
   });
+}
+
+/** Forme canonique d'un code : ISBN-13, ou EAN-13 (un UPC-A reçoit le zéro initial). */
+function canonicalCode(value) {
+  const parsed = parseCode(value);
+  if (!parsed) return cleanCode(value);
+  if (parsed.kind === 'isbn') return parsed.isbn13;
+  return parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code;
+}
+
+/** Items portant ce code (ISBN-10 ou 13, EAN, UPC), quelle que soit sa forme. */
+export function findByCode(items, input) {
+  const target = canonicalCode(input);
+  if (!target) return [];
+  return items.filter(({ ids }) => [ids?.isbn, ids?.ean].some((value) => value && canonicalCode(value) === target));
 }

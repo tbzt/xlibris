@@ -25,6 +25,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
   - Fait le 2026-12-19 : adaptateurs BnF et Open Library, échantillons, CORS vérifié depuis GitHub Pages, écran « Essai des sources » (`#/sources`), mesure sur 15 ISBN. Google Books en attente d'une clé.
   - Décisions (2026-12-19) : 1. ambiguïté → choix automatique de la première notice, autres éditions proposées d'un geste ; 2. aucun relais pour les livres, question reportée à S6 (RPGGeek, Comic Vine).
 - [ ] **S5 — Scan.** `BarcodeDetector` + polyfill conditionnel, modes Ajouter / Vérifier, flux d'ajout, gestion de l'ambiguïté selon la décision S4.
+  - En cours (2026-12-19) : écran Scanner (`#/scanner`), modes Ajouter / Vérifier, fusion `js/merge.js` avec provenance, choix d'édition en un geste, polyfill `barcode-detector` 3.2.6 (zxing-wasm 3.1.9) chargé seulement sans détecteur natif, lecture d'une photo, saisie manuelle. Reste : essai de la caméra sur téléphone (bloquée dans le navigateur de test).
 - [ ] **S6 — JdR et comics.** Adaptateurs RPGGeek et Comic Vine, `merge.js` avec provenance.
 - [ ] **S7 — Musique.** Discogs (code-barres) + MusicBrainz / Cover Art Archive, cote Discogs.
 - [ ] **S8 — PDF.** Import via pdf.js (métadonnées → ISBN → nom de fichier), champ lien cloud.

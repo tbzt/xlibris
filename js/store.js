@@ -32,6 +32,8 @@ const SETTING_VALUES = {
   theme: ['velin', 'acajou', 'nuit'],
   vue: ['etagere', 'mur', 'liste'],
   rangement: ['type', 'univers', 'teinte'],
+  scan: ['ajouter', 'verifier'],
+  ajoutType: ['livre', 'bd', 'comics', 'jdr'],
 };
 
 const ERROR_MESSAGES = {

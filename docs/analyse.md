@@ -98,6 +98,18 @@ Décisions validées le 2026-12-19 :
 
 Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google Cloud).
 
+## S5 — scan (2026-12-19, en cours)
+
+- Polyfill : paquet `barcode-detector` 3.2.6 (MIT, ponyfill), qui s'appuie sur `zxing-wasm` 3.1.9 ; le fichier `.wasm` (≈ 960 Ko) vient de jsDelivr, version épinglée par le paquet. Chargé uniquement si `BarcodeDetector` est absent ou ne lit pas l'EAN-13. Chromium Linux n'a pas de détecteur natif : polyfill vérifié, EAN-13 généré lu en 267 ms (téléchargement compris).
+- Entrées : caméra arrière (lecture toutes les 150 ms, un même code n'est signalé qu'une fois tant qu'il reste visible), photo (`<input type="file">`, utile sur ordinateur sans webcam), saisie d'un ISBN ou d'un titre.
+- Vérifier : verdict immédiat « Déjà possédé / En wishlist / Absent » à partir de la copie locale (fonctionne hors ligne) ; ISBN-10, ISBN-13, tirets et UPC reconnus comme un même code (`findByCode`). Aucune écriture.
+- Ajouter : sources interrogées en parallèle, fiche affichée dès la première réponse ; un code déjà présent n'est pas ajouté ; plusieurs notices → première retenue, autres éditions en boutons radio (décision S4) ; aucune notice → saisie du seul titre. Type mémorisé dans les réglages (`ajoutType`).
+- Fusion (`js/merge.js`) : chaque champ vient de la première source qui le fournit, dans l'ordre `SOURCE_PRIORITY` du type ; `sources[]` liste les champs réellement retenus de chaque source.
+- Le type (livre, BD, JdR…) n'est pas déduit : les sources ne le disent pas de façon fiable ; il reste au choix de l'utilisateur, prérempli avec le dernier utilisé.
+- Les disques (EAN hors 978/979) sont signalés comme non pris en charge jusqu'à S7.
+- Open Library ne répondait plus du tout le 2026-12-19 vers 17 h (curl : 20 s sans réponse) ; l'ajout fonctionne avec la BnF seule.
+- Non vérifié : caméra réelle (bloquée dans le navigateur de test) ; `BarcodeDetector` natif de Chrome Android.
+
 ## À prévoir
 
 - **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).

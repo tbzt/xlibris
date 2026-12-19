@@ -1,0 +1,313 @@
+// Scanner : mode Ajouter (sources → fiche) et mode Vérifier (anti-doublon, sans écriture).
+
+import { parseCode } from '../isbn.js';
+import { buildItem, groupBySource, mergeCandidates } from '../merge.js';
+import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
+import { findByCode } from '../search.js';
+import { SOURCES, SOURCE_LABELS } from '../sources/index.js';
+import { hasCamera, detectCode, startCamera } from '../scanner.js';
+import { addItem, getItems, getSettings, saveSettings } from '../store.js';
+import { el } from './dom.js';
+import { plural } from './view-helpers.js';
+
+const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier' };
+const HISTORY_SIZE = 5;
+
+const today = () => new Date().toISOString().slice(0, 10);
+const summaryOf = ({ meta }) => [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
+const factsOf = (meta) => [meta.auteurs?.join(', '), meta.editeur, meta.collection, meta.annee, meta.pages && `${meta.pages} p.`]
+  .filter(Boolean).join(' · ');
+
+/** Verdict du mode Vérifier : possédé l'emporte sur wishlist. */
+function verdictFor(code) {
+  const parsed = parseCode(code);
+  if (!parsed) return { kind: 'invalide', text: `Code non reconnu : ${code}`, matches: [] };
+  const matches = findByCode(getItems(), parsed.code);
+  const label = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13}` : `Code ${parsed.code}`;
+  if (matches.some(({ possession }) => possession === 'possede')) return { kind: 'possede', text: 'Déjà possédé', label, matches };
+  if (matches.length) return { kind: 'wishlist', text: 'En wishlist', label, matches };
+  return { kind: 'absent', text: 'Absent de la bibliothèque', label, matches };
+}
+
+function verdictCard({ kind, text, label, matches }) {
+  return el('div', { className: `verdict verdict-${kind}` },
+    el('p', { className: 'verdict-text' }, text),
+    label && el('p', { className: 'note' }, label),
+    matches.length ? el('ul', {}, ...matches.map((item) => el('li', {}, `${summaryOf(item)} — ${POSSESSION_LABELS[item.possession]}`))) : null);
+}
+
+export function renderScan(root) {
+  let stopCamera = null;
+  let lookupToken = 0;
+  const history = [];
+
+  const video = el('video', { className: 'scan-video', hidden: true, 'aria-label': 'Image de la caméra' });
+  const cameraButton = el('button', { type: 'button', className: 'primary' }, 'Activer la caméra');
+  const photoInput = el('input', { type: 'file', id: 'scan-photo', accept: 'image/*', className: 'visually-hidden' });
+  const query = el('input', { id: 'scan-query', type: 'search', autocomplete: 'off', inputMode: 'text' });
+  const queryLabel = el('label', { htmlFor: 'scan-query' });
+  const form = el('form', { className: 'field' }, queryLabel,
+    el('div', { className: 'field-row' }, query, el('button', {}, 'Chercher')));
+  const status = el('p', { className: 'note', role: 'status' });
+  const result = el('div', { className: 'scan-result', 'aria-live': 'polite' });
+  const modeButtons = Object.entries(MODE_LABELS).map(([value, label]) => el('button', {
+    type: 'button', onclick: () => { saveSettings({ ...getSettings(), scan: value }); showMode(); },
+  }, label));
+  modeButtons.forEach((button, index) => { button.dataset.value = Object.keys(MODE_LABELS)[index]; });
+
+  const mode = () => getSettings().scan;
+
+  function showMode() {
+    for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.value === mode()));
+    const adding = mode() === 'ajouter';
+    queryLabel.textContent = adding ? 'ISBN, ou titre et auteur' : 'ISBN ou code EAN';
+    query.placeholder = adding ? '978… ou « germinal zola »' : '978…';
+    lookupToken += 1;
+    result.replaceChildren();
+    status.textContent = adding
+      ? 'Scannez un code-barres ou cherchez un titre : la fiche est proposée avant tout enregistrement.'
+      : 'Scannez un code-barres : la réponse vient de la copie locale, sans rien enregistrer.';
+  }
+
+  // ——— Mode Vérifier ———
+  function verify(code) {
+    const verdict = verdictFor(code);
+    history.unshift(verdict);
+    history.length = Math.min(history.length, HISTORY_SIZE);
+    navigator.vibrate?.(verdict.kind === 'absent' ? 40 : [40, 60, 40]);
+    status.textContent = `${verdict.text}${verdict.label ? ` — ${verdict.label}` : ''}`;
+    const previous = history.length > 1 && el('details', { className: 'scan-history' }, el('summary', {}, 'Vérifications précédentes'),
+      el('ul', {}, ...history.slice(1).map((entry) => el('li', {}, `${entry.label ?? entry.text} : ${entry.text}`))));
+    result.replaceChildren(...[verdictCard(verdict), previous].filter(Boolean));
+  }
+
+  // ——— Mode Ajouter ———
+  function addDone(item, possession) {
+    addItem(item);
+    status.textContent = `${possession === 'wishlist' ? 'Ajouté à la wishlist' : 'Ajouté à la bibliothèque'} : ${summaryOf(item)}. Scannez le suivant.`;
+    result.replaceChildren();
+    query.value = '';
+  }
+
+  function typeSelect() {
+    const select = el('select', { id: 'scan-type' },
+      ...['livre', 'bd', 'comics', 'jdr'].map((value) => el('option', { value, selected: getSettings().ajoutType === value }, TYPE_LABELS[value])));
+    select.addEventListener('change', () => saveSettings({ ...getSettings(), ajoutType: select.value }));
+    return el('div', { className: 'field scan-type' }, el('label', { htmlFor: 'scan-type' }, 'Type'), select);
+  }
+
+  function addButtons(makeItem) {
+    const add = (possession) => () => {
+      try {
+        addDone(makeItem(possession), possession);
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    };
+    return el('div', { className: 'scan-actions' },
+      el('button', { type: 'button', className: 'primary', onclick: add('possede') }, 'Ajouter à la bibliothèque'),
+      el('button', { type: 'button', onclick: add('wishlist') }, 'Ajouter à la wishlist'));
+  }
+
+  function editionLabel({ fields: { meta } }) {
+    return [meta.annee, meta.editeur, meta.collection, meta.pages && `${meta.pages} p.`, meta.prixInitial && `${meta.prixInitial.montant.toLocaleString('fr')} ${meta.prixInitial.devise}`]
+      .filter(Boolean).join(' · ') || meta.titre;
+  }
+
+  /** Proposition de fiche, redessinée à chaque réponse de source. */
+  function renderProposal(state) {
+    const done = state.pending.size === 0;
+    const picks = Object.fromEntries(Object.entries(state.groups).map(([source, list]) => [source, list[state.choice[source] ?? 0]]));
+    const progress = el('ul', { className: 'scan-sources note' }, ...SOURCES.map(({ name }) => {
+      const list = state.groups[name];
+      let text = 'en cours…';
+      if (state.errors[name]) text = state.errors[name];
+      else if (list) text = list.length === 1 ? '1 notice' : `${list.length} notices`;
+      else if (!state.pending.has(name)) text = 'aucune notice';
+      return el('li', {}, `${SOURCE_LABELS[name]} : ${text}`);
+    }));
+
+    if (!Object.keys(picks).length) {
+      if (!done) return result.replaceChildren(el('p', {}, `Recherche de l'ISBN ${state.isbn}…`), progress);
+      return renderManual(state, progress);
+    }
+
+    const type = getSettings().ajoutType;
+    const merged = mergeCandidates(picks, type, today());
+    const { meta } = merged;
+    const ambiguous = Object.entries(state.groups).filter(([, list]) => list.length > 1);
+    const editions = ambiguous.map(([source, list]) => el('fieldset', { className: 'scan-editions' },
+      el('legend', {}, `${list.length} éditions portent cet ISBN (${SOURCE_LABELS[source]}) : la première est retenue.`),
+      ...list.map((candidate, index) => {
+        const id = `edition-${source}-${index}`;
+        const radio = el('input', { type: 'radio', name: `edition-${source}`, id, checked: (state.choice[source] ?? 0) === index });
+        radio.addEventListener('change', () => { state.choice[source] = index; renderProposal(state); document.getElementById(id)?.focus(); });
+        return el('div', { className: 'radio' }, radio, el('label', { htmlFor: id }, editionLabel(candidate)));
+      })));
+
+    result.replaceChildren(el('article', { className: 'proposal' },
+      el('div', { className: 'proposal-summary' },
+        meta.couvertureUrl ? el('img', { className: 'cover', src: meta.couvertureUrl, alt: '' }) : null,
+        el('div', {},
+          el('h2', {}, [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ')),
+          el('p', {}, factsOf(meta)),
+          meta.serie && el('p', { className: 'note' }, `Série : ${meta.serie}`),
+          el('p', { className: 'note' }, `Sources : ${merged.sources.map(({ nom }) => SOURCE_LABELS[nom] ?? nom).join(', ')}`))),
+      ...editions,
+      typeSelect(),
+      addButtons((possession) => buildItem(mergeCandidates(picks, getSettings().ajoutType, today()), { type: getSettings().ajoutType, possession })),
+      progress));
+  }
+
+  function renderManual(state, progress) {
+    const title = el('input', { id: 'manual-title', required: true, autocomplete: 'off' });
+    result.replaceChildren(el('article', { className: 'proposal' },
+      el('p', {}, `Aucune source ne connaît l'ISBN ${state.isbn}. Vous pouvez saisir le titre.`),
+      el('div', { className: 'field' }, el('label', { htmlFor: 'manual-title' }, 'Titre'), title),
+      typeSelect(),
+      addButtons((possession) => buildItem(
+        { meta: { titre: title.value.trim() }, ids: { isbn: state.isbn }, sources: [] },
+        { type: getSettings().ajoutType, possession })),
+      progress));
+  }
+
+  /** Interroge toutes les sources en parallèle ; la fiche s'affiche dès la première réponse. */
+  function lookup(isbn13, preferred = null) {
+    const token = ++lookupToken;
+    const state = { isbn: isbn13, groups: {}, choice: {}, errors: {}, pending: new Set(SOURCES.map(({ name }) => name)) };
+    renderProposal(state);
+    for (const source of SOURCES) {
+      source.lookupByCode(isbn13)
+        .then((candidates) => {
+          if (candidates.length) state.groups[source.name] = candidates;
+          if (preferred?.source === source.name) {
+            const index = candidates.findIndex(({ fields }) => JSON.stringify(fields.ids) === JSON.stringify(preferred.fields.ids));
+            if (index > 0) state.choice[source.name] = index;
+          }
+        })
+        .catch((error) => { state.errors[source.name] = error.message.replace(/^\w+ : /, ''); })
+        .finally(() => {
+          state.pending.delete(source.name);
+          if (token === lookupToken) renderProposal(state);
+        });
+    }
+  }
+
+  function addFromCode(code) {
+    const parsed = parseCode(code);
+    if (!parsed) {
+      status.textContent = `Code non reconnu : ${code}. Vérifiez la saisie (clé de contrôle).`;
+      return;
+    }
+    const existing = findByCode(getItems(), parsed.code);
+    if (existing.length) {
+      lookupToken += 1;
+      status.textContent = 'Ce code est déjà dans la bibliothèque : rien n\'a été ajouté.';
+      result.replaceChildren(verdictCard(verdictFor(parsed.code)));
+      return;
+    }
+    if (parsed.kind !== 'isbn') {
+      status.textContent = `Le code ${parsed.code} n'est pas un ISBN : les disques (CD, vinyles) seront reconnus dans une prochaine version.`;
+      result.replaceChildren();
+      return;
+    }
+    status.textContent = `ISBN ${parsed.isbn13} lu.`;
+    lookup(parsed.isbn13);
+  }
+
+  async function searchText(text) {
+    const token = ++lookupToken;
+    status.textContent = `Recherche de « ${text} »…`;
+    result.replaceChildren();
+    const outcomes = await Promise.allSettled(SOURCES.map((source) => source.search(text)));
+    if (token !== lookupToken) return;
+    const failures = outcomes.filter(({ status: s }) => s === 'rejected').map(({ reason }) => reason.message);
+    const candidates = outcomes.flatMap((outcome) => outcome.value ?? [])
+      .sort((a, b) => b.confidence - a.confidence).slice(0, 12);
+    status.textContent = candidates.length
+      ? `${plural(candidates.length, 'résultat')}${failures.length ? ` (${failures.join(' ; ')})` : ''}.`
+      : `Aucun résultat${failures.length ? ` (${failures.join(' ; ')})` : ''}.`;
+    result.replaceChildren(el('ol', { className: 'search-results' }, ...candidates.map((candidate) => {
+      const { meta, ids } = candidate.fields;
+      const choose = () => {
+        if (ids?.isbn && findByCode(getItems(), ids.isbn).length) return addFromCode(ids.isbn);
+        if (ids?.isbn) return lookup(ids.isbn, candidate);
+        lookupToken += 1;
+        const state = { isbn: null, groups: { [candidate.source]: [candidate] }, choice: {}, errors: {}, pending: new Set() };
+        return renderProposal(state);
+      };
+      return el('li', {},
+        el('div', {}, el('strong', {}, meta.titre), el('span', { className: 'note' }, ` — ${factsOf(meta)} (${SOURCE_LABELS[candidate.source]})`)),
+        el('button', { type: 'button', onclick: choose, 'aria-label': `Choisir ${meta.titre}${meta.annee ? `, ${meta.annee}` : ''}` }, 'Choisir'));
+    })));
+  }
+
+  function onCode(code) {
+    query.value = code;
+    if (mode() === 'verifier') verify(code);
+    else addFromCode(code);
+  }
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = query.value.trim();
+    if (!text) return;
+    const looksLikeCode = /^[\d\s-]+X?$/i.test(text);
+    if (looksLikeCode || mode() === 'verifier') onCode(text);
+    else searchText(text);
+  });
+
+  cameraButton.addEventListener('click', async () => {
+    if (stopCamera) {
+      stopCamera();
+      stopCamera = null;
+      video.hidden = true;
+      cameraButton.textContent = 'Activer la caméra';
+      return;
+    }
+    cameraButton.disabled = true;
+    status.textContent = 'Ouverture de la caméra…';
+    try {
+      video.hidden = false;
+      stopCamera = await startCamera(video, onCode);
+      cameraButton.textContent = 'Arrêter la caméra';
+      status.textContent = 'Visez le code-barres, à une dizaine de centimètres.';
+    } catch (error) {
+      video.hidden = true;
+      status.textContent = error.name === 'NotAllowedError'
+        ? 'Accès à la caméra refusé : autorisez-le dans le navigateur, ou utilisez une photo ou la saisie.'
+        : `Caméra indisponible (${error.message}). Utilisez une photo ou la saisie.`;
+    } finally {
+      cameraButton.disabled = false;
+    }
+  });
+
+  photoInput.addEventListener('change', async () => {
+    const [file] = photoInput.files;
+    photoInput.value = '';
+    if (!file) return;
+    status.textContent = 'Lecture de la photo…';
+    try {
+      const code = await detectCode(await createImageBitmap(file));
+      if (code) onCode(code);
+      else status.textContent = 'Aucun code-barres lisible sur cette photo : rapprochez-vous et évitez les reflets.';
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+
+  root.replaceChildren(
+    el('h1', {}, 'Scanner'),
+    el('div', { className: 'choices scan-modes', role: 'group', 'aria-label': 'Mode' }, ...modeButtons),
+    el('div', { className: 'scan-inputs' },
+      hasCamera() ? cameraButton : null,
+      el('label', { htmlFor: 'scan-photo', className: 'button' }, 'Lire une photo'),
+      photoInput),
+    video, form, status, result);
+  showMode();
+
+  return () => {
+    lookupToken += 1;
+    stopCamera?.();
+  };
+}
