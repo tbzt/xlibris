@@ -3,12 +3,13 @@
 const TIMEOUT_MS = 12000;
 
 /** Requête GET avec délai maximal ; lève une erreur lisible. */
-export async function fetchFrom(source, url, { as = 'json', method = 'GET' } = {}) {
+export async function fetchFrom(source, url, { as = 'json', method = 'GET', headers } = {}) {
   let response;
   try {
-    response = await fetch(url, { method, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    response = await fetch(url, { method, headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
-    const reason = error.name === 'TimeoutError' ? 'délai dépassé' : 'réseau indisponible ou appel refusé (CORS)';
+    const reason = error.name === 'TimeoutError' ? 'délai dépassé'
+      : `réseau indisponible ou appel refusé${headers?.Authorization ? ' (jeton invalide ?)' : ' (CORS)'}`;
     throw new Error(`${source} : ${reason}`);
   }
   if (method === 'HEAD') return response;

@@ -7,7 +7,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 - [x] Projet Firebase : Authentication (Google) + Firestore, règles limitant `users/{uid}` à son propriétaire
 - [x] Clé Google Books (API Books activée dans le projet Google Cloud de Firebase), saisie le 2026-12-19
 - [ ] Jeton RPGGeek (enregistrement de l'application), seulement pour S12
-- [ ] Jeton personnel Discogs
+- [x] Jeton personnel Discogs (saisi le 2026-12-19, sur l'ordinateur)
 - [ ] Clé Comic Vine, seulement pour S12
 - [ ] Clé API Anthropic
 - [x] Dépôt GitHub + Pages activé : `tbzt/xlibris`, https://tbzt.github.io/xlibris/
@@ -30,8 +30,8 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 - [x] **S6 — Fiches, prêts, couvertures.** Modification et suppression d'une fiche (champs corrigés marqués « manuel » dans `sources[]`) ; prêts (à qui, depuis quand, rendu, historique ; filtre « Prêtés » ; mention dans Vérifier) ; couvertures : 1. Google Books (clé de l'utilisateur), sinon 2. photo prise au téléphone (vignette dans Firestore, collection à part) ou 3. adresse d'image collée ; lien de recherche vers le GRoG (pas d'API, robots refusés).
   - Réorganisé le 2026-12-19 : les comics et JdR sont surtout français, couverts par la BnF ; RPGGeek et Comic Vine passent en S12, facultative.
   - Fait le 2026-12-19 : modification et suppression, prêts, photo de couverture (`users/{uid}/photos/{id}`) et adresse d'image, lien GRoG, photos incluses dans la sauvegarde ; adaptateur Google Books (clé de l'utilisateur) et bouton « Chercher une couverture par l'ISBN » ; contrôle de cohérence des titres entre sources.
-- [ ] **S7 — Musique.** Discogs (code-barres) + MusicBrainz / Cover Art Archive, cote Discogs. Couvertures : Cover Art Archive puis Discogs, sinon photo ou adresse (comme S6).
-  - En cours (2026-12-19) : adaptateur MusicBrainz + Cover Art Archive (sans clé), scan des CD et vinyles (EAN et UPC), pressages au choix, support CD / vinyle déduit du format. Reste : Discogs (jeton personnel à créer) et cote indicative.
+- [x] **S7 — Musique.** Discogs (code-barres) + MusicBrainz / Cover Art Archive, cote Discogs. Couvertures : Cover Art Archive puis Discogs, sinon photo ou adresse (comme S6).
+  - Terminée (2026-12-19) : MusicBrainz + Cover Art Archive (sans clé), Discogs (jeton personnel), scan des CD et vinyles (EAN et UPC), pressages au choix, support déduit du format, cote indicative Discogs à la demande (prix plancher demandé + lien + date). Les suggestions de prix par état exigent un compte vendeur Discogs : non utilisées.
 - [ ] **S8 — PDF.** Import via pdf.js (métadonnées → ISBN → nom de fichier), champ lien cloud.
 - [ ] **S9 — Claude.** Déduction de l'univers ; estimation avec comparables sourcés (JSON imposé) ; affichage du coût. **Décision** sur le point ouvert 3.
 - [ ] **S10 — Lecture.** Statuts, états JdR, signets sur les dos, filtre pile à lire, dates et statistiques annuelles, wishlist.

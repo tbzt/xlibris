@@ -2,7 +2,9 @@
 // Un même code est enregistré tantôt en UPC (12 chiffres), tantôt en EAN (13, zéro initial) : on cherche les deux.
 // Limite d'usage : environ une requête par seconde ; le service répond 503 quand il est saturé.
 
-import { parseCode } from '../isbn.js';
+import { barcodeForms } from '../isbn.js';
+
+export { barcodeForms };
 import { candidate, fetchFrom, yearFrom } from './common.js';
 
 export const name = 'musicbrainz';
@@ -35,14 +37,6 @@ function throttled(url) {
   });
   queue = call.catch(() => {});
   return call;
-}
-
-/** Les deux formes d'un code de disque : [EAN-13, UPC-A] (l'UPC n'existe que si l'EAN commence par 0). */
-export function barcodeForms(input) {
-  const parsed = parseCode(input);
-  if (!parsed || parsed.kind === 'isbn') return null;
-  const ean = parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code;
-  return ean.startsWith('0') ? [ean, ean.slice(1)] : [ean];
 }
 
 /** 'cd', 'vinyle' ou null d'après les supports du pressage. */

@@ -43,3 +43,11 @@ export function parseCode(input) {
   if (code.length === 12 && isValidEan13(`0${code}`)) return { kind: 'upc', code };
   return null;
 }
+
+/** Les formes d'un code de disque : [EAN-13, UPC-A] (l'UPC n'existe que si l'EAN commence par 0) ; null pour un ISBN. */
+export function barcodeForms(input) {
+  const parsed = parseCode(input);
+  if (!parsed || parsed.kind === 'isbn') return null;
+  const ean = parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code;
+  return ean.startsWith('0') ? [ean, ean.slice(1)] : [ean];
+}

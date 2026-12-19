@@ -1,0 +1,5 @@
+{
+  "release_23575493": {"num_for_sale":26,"lowest_price":{"value":27.49,"currency":"EUR"},"blocked_from_sale":false},
+  "release_36628624": {"num_for_sale":null,"lowest_price":null,"blocked_from_sale":true},
+  "price_suggestions_23575493": {"message":"You must fill out your seller settings first."}
+}

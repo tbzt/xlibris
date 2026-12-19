@@ -126,7 +126,7 @@ Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google
 - Règles Firestore : la règle générique `users/{uid}/{document=**}` couvre déjà `users/{uid}/photos`.
 - Non vérifié : photo prise avec un vrai appareil (essai avec une image générée).
 
-## S7 — musique (2026-12-19, en cours)
+## S7 — musique (2026-12-19)
 
 - MusicBrainz (sans clé, CORS ouvert) + Cover Art Archive (CORS ouvert, pixels lisibles : la teinte du dos est calculée). Échantillons dans `docs/samples/musicbrainz-*.json`.
 - Un même code est enregistré en UPC (12 chiffres) ou en EAN (13, zéro initial) selon les contributeurs : la recherche porte sur les deux formes, la fiche garde l'EAN-13 (`ids.ean`). `findByCode` traite déjà UPC et EAN comme un même code (mode Vérifier).
@@ -135,7 +135,10 @@ Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google
 - Limite d'usage : environ une requête par seconde, 503 si saturé. Les requêtes passent par une file (espacement 1,1 s) avec deux nouvelles tentatives (1,5 s puis 3 s). Le navigateur ne permet pas de fixer l'en-tête `User-Agent` que MusicBrainz demande aux applications ; les appels portent l'en-tête `Origin` du site. À surveiller.
 - Mesure : 6,5 à 8,5 s entre le code saisi et la fiche (file d'attente, nouvelles tentatives, vérification des pochettes), contre 0,3 à 2 s pour les livres.
 - La recherche texte du Scanner interroge aussi MusicBrainz : livres et disques sont mêlés dans les résultats.
-- Non fait : Discogs (jeton à créer) et cote indicative ; aucune estimation n'est affichée sans comparable sourcé (CLAUDE.md).
+- Discogs (jeton personnel, en-tête `Authorization: Discogs token=…`) : toute requête exige le jeton, CORS ouvert ; un jeton invalide renvoie un 401 **sans** en-tête CORS (« Failed to fetch ») : le message d'erreur le suggère. Recherche `database/search?barcode=` : réponse en ~0,5 s, inclut cassettes et pressages non officiels (écartés) ; codes-barres à comparer chiffres seuls (« 8 88837 16861 8 »). Le premier essai a été fait avec la Consumer Key puis le Consumer Secret d'une application : ni l'un ni l'autre ne conviennent.
+- Ordre : Discogs prime pour les métadonnées, mais la couverture vient de Cover Art Archive (pixels lisibles, donc teinte du dos) ; les pochettes Discogs s'affichent sans en-tête CORS.
+- Cote : `marketplace/stats/{id}?curr_abbr=EUR` → prix le plus bas **demandé** et nombre en vente ; relevée à la demande depuis la fiche, enregistrée dans `estimation` avec un comparable (lien vers les annonces, date, prix). Rien n'est affiché si rien n'est en vente ; l'interface précise qu'un prix demandé n'est pas un prix de vente. Confiance « moyenne » à partir de 10 annonces, sinon « faible » (règle arbitraire, à revoir). `marketplace/price_suggestions` (prix par état) répond 404 tant que le compte n'a pas de réglages vendeur : non utilisé.
+- Limites constatées : certains pressages Discogs restent indiscernables dans la liste (mêmes pays, année, format, référence) ; le jeton n'est saisi que sur l'ordinateur (à saisir aussi sur le téléphone).
 
 ## Retours d'usage (2026-12-19, cinq livres scannés au téléphone)
 

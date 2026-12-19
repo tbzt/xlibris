@@ -102,3 +102,49 @@ test('MusicBrainz : vinyle reconnu à son format', async () => {
   assert.equal(formatType([{ format: 'Digital Media' }]), null);
   assert.equal(formatType([{ format: 'Enhanced CD' }]), 'cd');
 });
+
+// ——— Discogs (échantillons du 2026-12-19, jeton retiré) ———
+import { matchingResults, resultToFields, sortResults, splitTitle, statsToEstimation } from '../js/sources/discogs.js';
+import { barcodeForms as forms } from '../js/isbn.js';
+
+test('Discogs : pressages officiels en CD ou vinyle, code exact, Europe avant les autres', async () => {
+  const cd = matchingResults(await googleSample('discogs-search-cd.json'), forms('0888837168625'));
+  assert.deepEqual(cd.map(({ country }) => country), ['South Korea', 'Colombia'], 'cassette non officielle écartée');
+  const vinyl = sortResults(matchingResults(await googleSample('discogs-search-vinyle.json'), forms('888837168618')));
+  assert.deepEqual(vinyl.map(({ country }) => country), ['UK, Europe & US', 'US']);
+  assert.deepEqual(compact(resultToFields(vinyl[0], forms('888837168618'))), {
+    type: 'vinyle',
+    meta: {
+      titre: 'Random Access Memories', auteurs: ['Daft Punk'], editeur: 'Columbia', annee: 2013,
+      edition: 'UK, Europe & US · 2013 · Vinyl LP Album Stereo · 180 Gram · réf. 88883716861',
+    },
+    ids: { ean: '0888837168618', discogsReleaseId: '4570366' },
+  });
+});
+
+test('Discogs : titre « Artiste - Titre », homonymes et compilations', () => {
+  assert.deepEqual(splitTitle('Daft Punk - Random Access Memories'), { titre: 'Random Access Memories', auteurs: ['Daft Punk'] });
+  assert.deepEqual(splitTitle('Air (2) - Moon Safari'), { titre: 'Moon Safari', auteurs: ['Air'] });
+  assert.deepEqual(splitTitle('Various - Now 1'), { titre: 'Now 1', auteurs: [] });
+});
+
+test('Discogs : cote = prix le plus bas demandé, avec lien et date ; rien si rien en vente', async () => {
+  const stats = await googleSample('discogs-marketplace-stats.json');
+  assert.deepEqual(statsToEstimation(stats.release_23575493, '23575493', '2026-12-19'), {
+    min: 27.49, devise: 'EUR', date: '2026-12-19', methode: 'discogs', confiance: 'moyenne', enVente: 26,
+    comparables: [{ url: 'https://www.discogs.com/sell/release/23575493', prix: 27.49, date: '2026-12-19', source: 'discogs', etat: null }],
+  });
+  assert.equal(statsToEstimation(stats.release_36628624, '36628624', 'd'), null);
+});
+
+test('Fusion musique : Discogs prime, mais la pochette vient de Cover Art Archive', async () => {
+  const { mergeCandidates } = await import('../js/merge.js');
+  const picks = {
+    discogs: { source: 'discogs', fields: { meta: { titre: 'RAM', couvertureUrl: 'https://i.discogs.com/x.jpg', annee: 2013 }, ids: { discogsReleaseId: '1' } } },
+    musicbrainz: { source: 'musicbrainz', fields: { meta: { titre: 'RAM (MB)', couvertureUrl: 'https://coverartarchive.org/release/y/front-250' }, ids: { mbid: 'y' } } },
+  };
+  const merged = mergeCandidates(picks, 'vinyle', 'd');
+  assert.equal(merged.meta.titre, 'RAM');
+  assert.equal(merged.meta.couvertureUrl, 'https://coverartarchive.org/release/y/front-250');
+  assert.deepEqual(merged.sources.find(({ nom }) => nom === 'musicbrainz').champs, ['couvertureUrl', 'mbid']);
+});

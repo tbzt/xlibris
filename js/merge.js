@@ -13,6 +13,12 @@ export const SOURCE_PRIORITY = {
   vinyle: ['discogs', 'musicbrainz'],
 };
 
+/**
+ * Exceptions par champ. Couverture : les images de Cover Art Archive et d'Open Library autorisent la lecture
+ * de leurs pixels (teinte du dos), pas celles de Discogs ni de Google Books.
+ */
+const FIELD_PRIORITY = { couvertureUrl: ['musicbrainz', 'openlibrary'] };
+
 const META_FIELDS = [
   'titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition',
   'annee', 'pages', 'langue', 'couvertureUrl', 'prixInitial',
@@ -54,7 +60,8 @@ export function mergeCandidates(picks, type, date) {
   const given = new Map(order.map((source) => [source, []]));
 
   for (const field of META_FIELDS) {
-    const source = order.find((name) => picks[name].fields.meta?.[field] !== undefined);
+    const fieldOrder = [...new Set([...(FIELD_PRIORITY[field] ?? []), ...order])].filter((name) => picks[name]);
+    const source = fieldOrder.find((name) => picks[name].fields.meta?.[field] !== undefined);
     if (!source) continue;
     meta[field] = picks[source].fields.meta[field];
     given.get(source).push(field);

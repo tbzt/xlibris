@@ -2,7 +2,8 @@
 
 import { currentLoan, giveBack, lend } from '../item-edit.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
-import { SOURCE_LABELS } from '../sources/index.js';
+import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
+import { lookupByCode as discogsLookup, marketStats } from '../sources/discogs.js';
 import { saveItem } from '../store.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
@@ -108,6 +109,67 @@ function loanBlock(item, rerender) {
   return block;
 }
 
+const money = (amount, currency) => amount.toLocaleString('fr', { style: 'currency', currency });
+
+/**
+ * Cote indicative des disques (Discogs) : relevée à la demande, affichée seulement avec son comparable
+ * sourcé (lien, date, prix). Un prix demandé n'est pas un prix de vente.
+ */
+function estimationBlock(item, rerender) {
+  if (item.type !== 'cd' && item.type !== 'vinyle') return null;
+  const keys = currentKeys();
+  const status = el('p', { className: 'note', role: 'status' });
+  const block = el('div', { className: 'record-estimation' });
+  const estimation = item.estimation?.methode === 'discogs' ? item.estimation : null;
+  const comparable = estimation?.comparables?.find(({ url, prix, date }) => url && prix != null && date);
+
+  if (comparable) {
+    block.append(el('p', {},
+      el('strong', {}, `Cote indicative : à partir de ${money(estimation.min, estimation.devise)}`),
+      ` (${estimation.enVente} en vente sur `,
+      el('a', { href: comparable.url, target: '_blank', rel: 'noopener noreferrer' }, 'Discogs'),
+      `, relevé le ${formatDay(comparable.date)}).`),
+    el('p', { className: 'note' }, 'Prix le plus bas demandé par les vendeurs, pas un prix de vente constaté.'));
+  }
+  if (!keys.discogs) {
+    block.append(el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans Réglages pour relever la cote.'));
+    return block;
+  }
+  const button = el('button', { type: 'button' }, comparable ? 'Actualiser la cote' : 'Relever la cote Discogs');
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    status.textContent = 'Interrogation de Discogs…';
+    try {
+      const day = today();
+      let next = item;
+      let releaseId = item.ids?.discogsReleaseId;
+      if (!releaseId) {
+        const code = item.ids?.ean;
+        const [found] = code ? await discogsLookup(code, keys) : [];
+        if (!found) throw new Error(code ? 'Discogs ne connaît pas ce code-barres.' : 'Pas de code-barres (EAN) sur cette fiche : ajoutez-le dans « Modifier ».');
+        releaseId = found.fields.ids.discogsReleaseId;
+        const sources = (item.sources ?? []).filter(({ nom }) => nom !== 'discogs');
+        next = { ...next, ids: { ...next.ids, discogsReleaseId: releaseId }, sources: [...sources, { nom: 'discogs', date: day, champs: ['discogsReleaseId'] }] };
+      }
+      const value = await marketStats(releaseId, keys, day);
+      if (!value) {
+        status.textContent = 'Aucun exemplaire de ce pressage n\'est en vente sur Discogs : pas de cote.';
+        if (next !== item) saveItem(next);
+        button.disabled = false;
+        return;
+      }
+      next = { ...next, estimation: value };
+      saveItem(next);
+      rerender(next);
+    } catch (error) {
+      status.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+  block.append(el('div', { className: 'actions' }, button), status);
+  return block;
+}
+
 /** Remplit le panneau root avec la fiche de l'item. */
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
@@ -129,6 +191,7 @@ export function renderRecord(root, item, options) {
         pdf?.lien && el('p', {}, el('a', { href: pdf.lien, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir le PDF'))),
       el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, '×')),
     loanBlock(item, rerender) ?? '',
+    estimationBlock(item, rerender) ?? '',
     el('div', { className: 'record-actions' },
       el('button', {
         type: 'button',
