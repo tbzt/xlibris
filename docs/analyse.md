@@ -98,7 +98,7 @@ Décisions validées le 2026-12-19 :
 
 Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google Cloud).
 
-## S5 — scan (2026-12-19, en cours)
+## S5 — scan (2026-12-19)
 
 - Polyfill : paquet `barcode-detector` 3.2.6 (MIT, ponyfill), qui s'appuie sur `zxing-wasm` 3.1.9 ; le fichier `.wasm` (≈ 960 Ko) vient de jsDelivr, version épinglée par le paquet. Chargé uniquement si `BarcodeDetector` est absent ou ne lit pas l'EAN-13. Chromium Linux n'a pas de détecteur natif : polyfill vérifié, EAN-13 généré lu en 267 ms (téléchargement compris).
 - Entrées : caméra arrière (lecture toutes les 150 ms, un même code n'est signalé qu'une fois tant qu'il reste visible), photo (`<input type="file">`, utile sur ordinateur sans webcam), saisie d'un ISBN ou d'un titre.
@@ -108,7 +108,7 @@ Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google
 - Le type (livre, BD, JdR…) n'est pas déduit : les sources ne le disent pas de façon fiable ; il reste au choix de l'utilisateur, prérempli avec le dernier utilisé.
 - Les disques (EAN hors 978/979) sont signalés comme non pris en charge jusqu'à S7.
 - Open Library ne répondait plus du tout le 2026-12-19 vers 17 h (curl : 20 s sans réponse) ; l'ajout fonctionne avec la BnF seule.
-- Non vérifié : caméra réelle (bloquée dans le navigateur de test) ; `BarcodeDetector` natif de Chrome Android.
+- Caméra validée par l'utilisateur sur son téléphone (site publié). Non vérifié : lequel des deux lecteurs (natif ou polyfill) le téléphone a utilisé.
 
 ## À prévoir
 
