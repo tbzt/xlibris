@@ -21,10 +21,11 @@ const matchers = {
   possession: (item, value) => item.possession === value,
   support: (item, value) => item.supports.includes(value),
   statut: (item, value) => item.lecture?.statut === value,
+  jdr: (item, value) => item.jdr?.etats?.includes(value) ?? false,
   pret: (item, value) => (item.prets?.some(({ rendu }) => !rendu) ?? false) === (value === 'oui'),
 };
 
-/** criteria : { query, type, possession, support, statut, pret ('oui' | 'non') } ; une valeur vide n'a pas d'effet. */
+/** criteria : { query, type, possession, support, statut, jdr, pret ('oui' | 'non') } ; une valeur vide n'a pas d'effet. */
 export function filterItems(items, { query = '', ...filters }) {
   const words = normalize(query).split(/\s+/).filter(Boolean);
   const active = Object.entries(filters).filter(([, value]) => value);

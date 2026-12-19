@@ -45,6 +45,7 @@ function supportsField(prefix, item) {
 export function renderEditForm(root, item, { onDone, onDeleted }) {
   const prefix = `edit${(formCount += 1)}`;
   const { meta, ids, manuel } = item;
+  const music = item.type === 'cd' || item.type === 'vinyle'; // pas de lecture pour la musique
   // Couverture : 'keep' (inchangée), une data URL (nouvelle photo) ou 'remove'.
   let photoChange = 'keep';
 
@@ -141,7 +142,11 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       el('div', { className: 'edit-grid' },
         selectField(prefix, 'type', 'Type', TYPE_LABELS, item.type),
         selectField(prefix, 'possession', 'Possession', POSSESSION_LABELS, item.possession),
-        selectField(prefix, 'statut', 'Lecture', READING_LABELS, item.lecture?.statut, { empty: 'Non renseigné' })),
+        ...(music ? [] : [
+          selectField(prefix, 'statut', 'Lecture', READING_LABELS, item.lecture?.statut, { empty: 'Non renseigné' }),
+          textField(prefix, 'debut', 'Commencé le', item.lecture?.debut, { type: 'date', max: today() }),
+          textField(prefix, 'fin', 'Terminé le', item.lecture?.fin, { type: 'date', max: today() }),
+        ])),
       universeField,
       supportsField(prefix, item)),
     el('fieldset', {}, el('legend', {}, 'Ouvrage'),

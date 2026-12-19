@@ -59,6 +59,10 @@ export function validateItem(item) {
   if (item.lecture?.statut != null && !Object.hasOwn(READING_LABELS, item.lecture.statut)) {
     errors.push('statut de lecture inconnu');
   }
+  for (const field of ['debut', 'fin']) {
+    if (item.lecture?.[field] != null && !isDay(item.lecture[field])) errors.push(`lecture.${field} : date AAAA-MM-JJ attendue`);
+  }
+  if (item.lecture?.debut && item.lecture?.fin && item.lecture.fin < item.lecture.debut) errors.push('lecture terminée avant d\'avoir commencé');
   if (item.jdr?.etats != null && !isListOf(item.jdr.etats, RPG_STATE_LABELS)) errors.push('états JdR invalides');
   if (item.dos?.couleur != null && !/^#[0-9a-f]{6}$/i.test(item.dos.couleur)) errors.push('couleur de dos invalide');
   if (item.sources != null && !Array.isArray(item.sources)) errors.push('sources invalides');

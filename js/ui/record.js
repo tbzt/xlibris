@@ -5,6 +5,7 @@ import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS, TY
 import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
 import { lookupByCode as discogsLookup, marketStats } from '../sources/discogs.js';
 import { addComparable, removeComparable, searchLinks } from '../estimation.js';
+import { isMusic, markBought, setReadingStatus, toggleRpgState } from '../reading.js';
 import { saveItem } from '../store.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
@@ -29,6 +30,8 @@ function details({ type, meta, univers, possession, lecture, jdr, ids, manuel })
     Type: TYPE_LABELS[type],
     Possession: POSSESSION_LABELS[possession],
     Lecture: READING_LABELS[lecture?.statut],
+    'Commencé le': lecture?.debut && formatDay(lecture.debut),
+    'Terminé le': lecture?.fin && formatDay(lecture.fin),
     'États JdR': joinLabels(jdr?.etats, RPG_STATE_LABELS),
     'Auteur(s)': music ? null : meta.auteurs?.join(', '),
     'Artiste(s)': music ? meta.auteurs?.join(', ') : null,
@@ -108,6 +111,66 @@ function loanBlock(item, rerender) {
   };
   block.append(el('button', { type: 'button', onclick: openForm }, 'Prêter'));
   return block;
+}
+
+/**
+ * Lecture en un geste : un bouton par statut (appuyer de nouveau sur le statut actif l'efface),
+ * dates tenues à jour ; états JdR cumulables. Rien pour la musique.
+ */
+function readingBlock(item, rerender) {
+  if (isMusic(item)) return null;
+  const save = (next) => {
+    saveItem(next);
+    rerender(next);
+  };
+  const current = item.lecture?.statut ?? null;
+  const { debut, fin } = item.lecture ?? {};
+  const dates = [debut && `commencé le ${formatDay(debut)}`, fin && `${current === 'abandonne' ? 'abandonné' : 'terminé'} le ${formatDay(fin)}`]
+    .filter(Boolean).join(', ');
+  const block = el('div', { className: 'record-reading' },
+    el('div', { className: 'choices', role: 'group', 'aria-label': 'Lecture' },
+      ...Object.entries(READING_LABELS).map(([value, label]) => el('button', {
+        type: 'button',
+        'aria-pressed': String(current === value),
+        onclick: () => save(setReadingStatus(item, current === value ? null : value, today())),
+      }, label))),
+    dates ? el('p', { className: 'note' }, dates.charAt(0).toUpperCase() + dates.slice(1), '.') : '');
+  if (item.type === 'jdr') {
+    const etats = item.jdr?.etats ?? [];
+    block.append(el('div', { className: 'choices', role: 'group', 'aria-label': 'États JdR' },
+      ...Object.entries(RPG_STATE_LABELS).map(([value, label]) => el('button', {
+        type: 'button',
+        'aria-pressed': String(etats.includes(value)),
+        onclick: () => save(toggleRpgState(item, value)),
+      }, label))));
+  }
+  return block;
+}
+
+/** Wishlist : « Je l'ai acheté » passe le volume dans la bibliothèque, avec la date et le prix payé facultatif. */
+function wishlistBlock(item, rerender) {
+  if (item.possession !== 'wishlist') return null;
+  const id = `bought-${item.id}`;
+  const price = el('input', { id, inputMode: 'decimal', autocomplete: 'off', placeholder: 'facultatif' });
+  const error = el('p', { className: 'note', role: 'status' });
+  const form = el('form', { className: 'record-bought' },
+    el('p', {}, el('strong', {}, 'En wishlist.')),
+    el('div', { className: 'field-row' },
+      el('label', { htmlFor: id }, 'Prix payé (€)'), price,
+      el('button', { className: 'primary' }, 'Je l\'ai acheté')),
+    error);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = price.value.trim().replace(',', '.').replace(/\s*€$/, '');
+    try {
+      const next = markBought(item, today(), text ? Number(text) : null);
+      saveItem(next);
+      rerender(next);
+    } catch (problem) {
+      error.textContent = problem.message;
+    }
+  });
+  return form;
 }
 
 const money = (amount, currency) => amount.toLocaleString('fr', { style: 'currency', currency });
@@ -261,6 +324,8 @@ export function renderRecord(root, item, options) {
         el('p', {}, supports.map((support) => SUPPORT_LABELS[support]).join(' + ')),
         pdf?.lien && el('p', {}, el('a', { href: pdf.lien, target: '_blank', rel: 'noopener noreferrer' }, `Ouvrir le PDF${pdf.service ? ` (${pdf.service})` : ''}`))),
       el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, '×')),
+    wishlistBlock(item, rerender) ?? '',
+    readingBlock(item, rerender) ?? '',
     loanBlock(item, rerender) ?? '',
     estimationBlock(item, rerender) ?? '',
     manualEstimationBlock(item, rerender) ?? '',

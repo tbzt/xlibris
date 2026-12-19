@@ -3,7 +3,7 @@
 
 import { ARRANGEMENT_LABELS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
 import { leatherFromCover } from '../cover-color.js';
-import { POSSESSION_LABELS, READING_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
+import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
 import { filterItems } from '../search.js';
 import { createColorLookup } from '../spine.js';
 import { getItems, getSettings, putItems, saveSettings, subscribe } from '../store.js';
@@ -19,7 +19,16 @@ const FILTERS = [
   { name: 'possession', label: 'Possession', options: POSSESSION_LABELS, initial: 'possede' },
   { name: 'support', label: 'Support', options: SUPPORT_LABELS, initial: '' },
   { name: 'statut', label: 'Lecture', options: READING_LABELS, initial: '' },
+  { name: 'jdr', label: 'États JdR', options: RPG_STATE_LABELS, initial: '' },
   { name: 'pret', label: 'Prêt', options: { oui: 'Prêtés', non: 'Non prêtés' }, initial: '' },
+];
+
+// Raccourcis : une combinaison de filtres en un geste ; appuyer de nouveau revient aux filtres par défaut.
+const SHORTCUTS = [
+  { label: 'Pile à lire', values: { possession: 'possede', statut: 'pile' } },
+  { label: 'En cours', values: { possession: '', statut: 'en_cours' } },
+  { label: 'Wishlist', values: { possession: 'wishlist' } },
+  { label: 'Prêtés', values: { possession: '', pret: 'oui' } },
 ];
 
 // Au-delà, les volumes ne sont plus animés un à un (coût de la capture) : simple fondu.
@@ -83,6 +92,8 @@ export function renderCollection(root) {
     el('div', { className: 'view-bar' },
       choiceGroup('Rangement', 'rangement', ARRANGEMENT_LABELS),
       choiceGroup('Vue', 'vue', VIEW_LABELS)),
+    el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
+      ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label))),
     el('details', {}, el('summary', {}, 'Filtres'),
       el('div', { className: 'filters' }, ...FILTERS.map(filterField),
         el('button', { type: 'reset' }, 'Réinitialiser'))));
@@ -139,6 +150,11 @@ export function renderCollection(root) {
       return;
     }
     const criteria = Object.fromEntries(new FormData(form));
+    for (const button of form.querySelectorAll('[data-shortcut]')) {
+      const { label, values } = SHORTCUTS[Number(button.dataset.shortcut)];
+      button.setAttribute('aria-pressed', String(shortcutActive(values)));
+      button.textContent = `${label} (${filterItems(all, values).length.toLocaleString('fr')})`;
+    }
     const found = filterItems(all, criteria);
     colorOf = createColorLookup(all);
     form.elements.count.value = plural(found.length, 'volume');
@@ -177,6 +193,18 @@ export function renderCollection(root) {
     else if (selectedId) select(selectedId); // fiche redessinée seulement si le volume a changé
   }
 
+  /** Raccourci actif : ses valeurs sont posées et les autres filtres sont à leur valeur par défaut. */
+  function shortcutActive(values) {
+    return FILTERS.every(({ name, initial }) => form.elements[name].value === (values[name] ?? initial));
+  }
+  form.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-shortcut]');
+    if (!button) return;
+    const { values } = SHORTCUTS[Number(button.dataset.shortcut)];
+    const active = shortcutActive(values);
+    for (const { name, initial } of FILTERS) form.elements[name].value = active ? initial : (values[name] ?? initial);
+    update();
+  });
   form.addEventListener('input', update);
   form.addEventListener('reset', () => setTimeout(update)); // après la remise à zéro des champs
   form.addEventListener('submit', (event) => event.preventDefault());

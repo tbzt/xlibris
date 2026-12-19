@@ -306,3 +306,10 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .comparables li, .search-links li { padding: .125rem 0; }
 .search-links { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; list-style: none; padding-left: 0; }
 .estimate-form input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; }
+.record-reading { margin: .75rem 0 0; display: grid; gap: .375rem; }
+.record-reading .note { margin: 0; }
+.record-bought { margin: .75rem 0 0; }
+.record-bought .field-row { align-items: center; flex-wrap: wrap; }
+.record-bought input { width: 7rem; }
+.record-reading .choices { flex-wrap: wrap; gap: .25rem 1rem; }
+.shortcuts { flex-wrap: wrap; gap: .25rem 1rem; margin: .25rem 0; }

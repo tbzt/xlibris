@@ -56,7 +56,12 @@ export function applyEdit(item, values, date) {
     meta: withoutEmpty(meta),
     ids: withoutEmpty(ids),
     manuel: withoutEmpty(manuel),
-    lecture: { ...item.lecture, statut: 'statut' in values ? (values.statut || null) : (item.lecture?.statut ?? null) },
+    lecture: {
+      ...item.lecture,
+      statut: 'statut' in values ? (values.statut || null) : (item.lecture?.statut ?? null),
+      ...('debut' in values && { debut: values.debut || null }),
+      ...('fin' in values && { fin: values.fin || null }),
+    },
   };
   if ('pdf' in values) {
     const lien = values.pdf.trim();

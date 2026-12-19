@@ -6,6 +6,7 @@ import { renderCollection } from './ui/collection.js';
 import { renderSignIn } from './ui/sign-in.js';
 import { renderSourcesTest } from './ui/sources-test.js';
 import { renderScan } from './ui/scan.js';
+import { renderStats } from './ui/stats.js';
 import { applyTheme, mountThemePicker } from './ui/theme-picker.js';
 
 const loading = (root) => {
@@ -16,6 +17,7 @@ const loading = (root) => {
 const routes = {
   '#/': { title: 'Collection', render: (root) => ({ loading, 'signed-out': renderSignIn, ready: renderCollection })[getStatus()](root) },
   '#/scanner': { title: 'Scanner', render: (root) => ({ loading, 'signed-out': renderSignIn, ready: renderScan })[getStatus()](root) },
+  '#/bilan': { title: 'Bilan', render: (root) => ({ loading, 'signed-out': renderSignIn, ready: renderStats })[getStatus()](root) },
   '#/reglages': { title: 'Réglages', render: renderSettings },
   '#/sources': { title: 'Essai des sources', render: renderSourcesTest },
 };

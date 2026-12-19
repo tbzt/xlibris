@@ -164,6 +164,16 @@ Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google
 - Estimation (livres, BD, comics, JdR) : `methode: 'manuel'`, `comparables [{ url, prix, date, source, etat, vendu }]`, fourchette min–max recalculée à chaque ajout ou retrait ; une annonce de même adresse remplace l'ancienne ; le schéma refuse une estimation sans annonce sourcée. Confiance « faible » sous 5 annonces, « moyenne » au-delà (règle arbitraire). L'interface distingue ventes constatées et prix demandés.
 - Liens de recherche vérifiés le 2026-12-19 dans le navigateur : Leboncoin (`/recherche?text=`) et Vinted (`/catalog?search_text=`) affichent des résultats ; AbeBooks par ISBN répond 200 ; eBay « objets vendus » (`LH_Sold=1&LH_Complete=1`) redirige vers la connexion eBay ; Rakuten France a fermé sa marketplace le 2026-09-30 (écarté) ; Momox refuse les robots (non vérifié dans le navigateur, non retenu). Aucune lecture automatique de ces sites.
 
+## S10 — lecture (2026-12-19)
+
+- Statut en un geste (`js/reading.js`, `setReadingStatus`) : « En cours » pose le début (nouveau début si le livre était lu ou abandonné : relecture) ; « Lu » et « Abandonné » posent la fin ; « À lire » et l'effacement (appuyer de nouveau sur le statut actif) vident les dates. Une seule paire de dates par volume : une relecture remplace la précédente dans le bilan (limite connue, conforme au schéma du brief).
+- Le schéma refuse une date mal formée et une fin antérieure au début. Musique : ni statut ni dates (masqués).
+- États JdR cumulables, dans l'ordre des libellés ; filtre « États JdR ».
+- Raccourcis de la collection : combinaison de filtres en un geste, compteurs sur toute la collection (pas sur la recherche en cours) ; appuyer de nouveau rend les filtres par défaut.
+- Wishlist : « Je l'ai acheté » → possédé, date d'achat du jour, prix payé facultatif.
+- Bilan (`#/bilan`) : par année (années trouvées dans les dates de lecture, d'achat et d'ajout) : terminés (par type, par mois, liste), pages lues (livres sans nombre de pages signalés), commencés, abandonnés, volumes ajoutés, achats datés et dépense (prix payés saisis) ; état actuel de la pile, des lectures en cours et de la wishlist. Graphique par mois en tableau HTML (accessible), barres en CSS.
+- Signets et filets sur les dos : faits en S2 (`data-status`), vérifiés sur un volume passé à « Lu ».
+
 ## À prévoir
 
 - **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).
