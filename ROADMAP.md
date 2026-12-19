@@ -19,7 +19,8 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
   - Fait le 2026-12-19 : projet `xlibris-d609f`, SDK Firebase 13.5.1. Essais réels sur ton compte : voir `docs/analyse.md`.
 - [x] **S2 — Étagère.** Thèmes (3), vue étagère, dos générés (§ 6), fiche détail, recherche et filtres. Reprise fidèle de la maquette.
   - Fait le 2026-12-16, avant S1 (bloquée par la création du projet Firebase). Polices hébergées dans le dépôt (`fonts/`) depuis le 2026-12-19.
-- [ ] **S3 — Autres vues.** Mur de couvertures (séries empilées), liste triable, rangements Type / Univers / Teinte, transitions.
+- [x] **S3 — Autres vues.** Mur de couvertures (séries empilées), liste triable, rangements Type / Univers / Teinte, transitions.
+  - Fait le 2026-12-19. Choix et essais : `docs/analyse.md`.
 - [ ] **S4 — Prototypage sources livres.** BnF, Open Library, Google Books ; tests CORS réels ; échantillons dans `docs/samples/`. **Décision** sur les points ouverts 1 et 2.
 - [ ] **S5 — Scan.** `BarcodeDetector` + polyfill conditionnel, modes Ajouter / Vérifier, flux d'ajout, gestion de l'ambiguïté selon la décision S4.
 - [ ] **S6 — JdR et comics.** Adaptateurs RPGGeek et Comic Vine, `merge.js` avec provenance.

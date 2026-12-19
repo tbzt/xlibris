@@ -1,5 +1,7 @@
 // Dos générés (BRIEF.md § 6) : dimensions, titre, couleur et ordre de rangement.
 
+import { READING_LABELS } from './schema.js';
+
 const LEATHER_COUNT = 7; // --leather-0 à --leather-6 dans css/themes.css
 const MIN_WIDTH = 18;
 const MAX_WIDTH = 64;
@@ -55,4 +57,15 @@ export function compareItems({ meta: a }, { meta: b }) {
     || collator.compare(a.tome ?? '', b.tome ?? '')
     || (a.annee ?? 0) - (b.annee ?? 0)
     || collator.compare(a.titre, b.titre);
+}
+
+/** Nom accessible d'un volume : titre, tome, statut de lecture, wishlist. */
+export function describeItem({ meta, lecture, possession }) {
+  return [
+    meta.titre,
+    meta.sousTitre,
+    meta.tome && `tome ${meta.tome}`,
+    READING_LABELS[lecture?.statut]?.toLowerCase(),
+    possession === 'wishlist' && 'en wishlist',
+  ].filter(Boolean).join(', ');
 }

@@ -1,0 +1,202 @@
+// Collection : recherche, filtres, choix de la vue et du rangement, fiche.
+// Le rendu est confié à l'une des trois vues (étagère, mur, liste).
+
+import { ARRANGEMENT_LABELS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
+import { leatherFromCover } from '../cover-color.js';
+import { POSSESSION_LABELS, READING_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
+import { filterItems } from '../search.js';
+import { createColorLookup } from '../spine.js';
+import { getItems, getSettings, putItems, saveSettings, subscribe } from '../store.js';
+import { el } from './dom.js';
+import { renderList } from './list-view.js';
+import { renderRecord } from './record.js';
+import { renderShelves } from './shelf-view.js';
+import { plural, withTransition } from './view-helpers.js';
+import { renderWall } from './wall-view.js';
+
+const FILTERS = [
+  { name: 'type', label: 'Type', options: TYPE_LABELS, initial: '' },
+  { name: 'possession', label: 'Possession', options: POSSESSION_LABELS, initial: 'possede' },
+  { name: 'support', label: 'Support', options: SUPPORT_LABELS, initial: '' },
+  { name: 'statut', label: 'Lecture', options: READING_LABELS, initial: '' },
+];
+
+// Au-delà, les volumes ne sont plus animés un à un (coût de la capture) : simple fondu.
+const MAX_ANIMATED = 300;
+
+const attemptedCovers = new Set(); // évite de redemander une couverture illisible
+
+/** Calcule et enregistre les teintes manquantes ; la vue se redessine à la synchronisation. */
+async function computeMissingColors() {
+  const pending = getItems().filter(({ meta, dos }) => (
+    meta.couvertureUrl && !dos?.couleur && !attemptedCovers.has(meta.couvertureUrl)));
+  const colors = new Map();
+  for (const { id, meta } of pending) {
+    attemptedCovers.add(meta.couvertureUrl);
+    const color = await leatherFromCover(meta.couvertureUrl);
+    if (color) colors.set(id, color);
+  }
+  if (!colors.size) return;
+  // Relecture : la collection a pu changer pendant le chargement des images.
+  putItems(getItems()
+    .filter(({ id }) => colors.has(id))
+    .map((item) => ({ ...item, dos: { ...item.dos, couleur: colors.get(item.id) } })));
+}
+
+/** Couleur CSS → #rrggbb, en lisant les variables de cuir du thème. */
+const hexCache = new Map();
+function toHex(color) {
+  const name = color.match(/^var\((--[\w-]+)\)$/)?.[1];
+  if (!name) return color;
+  if (!hexCache.has(name)) {
+    hexCache.set(name, getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+  }
+  return hexCache.get(name);
+}
+
+const filterField = ({ name, label, options, initial }) => el('label', {}, label,
+  el('select', { name },
+    el('option', { value: '' }, 'Tous'),
+    ...Object.entries(options).map(([value, text]) => (
+      el('option', { value, defaultSelected: value === initial }, text)))));
+
+const choiceGroup = (label, setting, labels) => el('div', { className: 'choices', role: 'group', 'aria-label': label },
+  ...Object.entries(labels).map(([value, text]) => el('button', {
+    type: 'button',
+    'data-setting': setting,
+    'data-value': value,
+    onclick: () => saveSettings({ ...getSettings(), [setting]: value }),
+  }, text)));
+
+function emptyCollection() {
+  return el('p', {}, 'Aucun volume pour le moment. Importez une sauvegarde ou chargez le jeu fictif depuis les ',
+    el('a', { href: '#/reglages' }, 'réglages'), '.');
+}
+
+/** Retourne la fonction qui détache la vue du store. */
+export function renderCollection(root) {
+  const form = el('form', { className: 'search', role: 'search' },
+    el('div', { className: 'search-line' },
+      el('input', { type: 'search', name: 'query', placeholder: 'Titre, auteur, gamme', 'aria-label': 'Rechercher' }),
+      el('output', { name: 'count' })),
+    el('div', { className: 'view-bar' },
+      choiceGroup('Rangement', 'rangement', ARRANGEMENT_LABELS),
+      choiceGroup('Vue', 'vue', VIEW_LABELS)),
+    el('details', {}, el('summary', {}, 'Filtres'),
+      el('div', { className: 'filters' }, ...FILTERS.map(filterField),
+        el('button', { type: 'reset' }, 'Réinitialiser'))));
+  const content = el('div');
+  const record = el('section', { id: 'record', className: 'record', hidden: true, 'aria-label': 'Fiche', 'aria-live': 'polite' });
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), form, content, record);
+
+  let selectedId = null;
+  let recordItem = null; // volume affiché dans la fiche, pour ne la redessiner que s'il change
+  let colorOf = () => '';
+  let shown = { items: null, vue: null, rangement: null };
+  const expanded = new Set(); // piles du mur dépliées
+  const sort = { column: 'titre', descending: false };
+
+  const markerFor = (id) => content.querySelector(`[data-id="${CSS.escape(id)}"]`);
+
+  function select(id) {
+    if (selectedId) markerFor(selectedId)?.setAttribute('aria-expanded', 'false');
+    const item = id && getItems().find((candidate) => candidate.id === id);
+    selectedId = item ? id : null;
+    if (!item) {
+      recordItem = null;
+      record.hidden = true;
+      record.replaceChildren();
+      return;
+    }
+    markerFor(id)?.setAttribute('aria-expanded', 'true');
+    if (item === recordItem) return;
+    recordItem = item;
+    renderRecord(record, item, { color: colorOf(item), onClose: close });
+  }
+
+  function close() {
+    const previous = selectedId && markerFor(selectedId);
+    select(null);
+    previous?.focus();
+  }
+
+  function update() {
+    const all = getItems();
+    const { vue, rangement } = getSettings();
+    shown = { items: all, vue, rangement };
+
+    for (const button of form.querySelectorAll('[data-setting]')) {
+      button.setAttribute('aria-pressed', String(getSettings()[button.dataset.setting] === button.dataset.value));
+    }
+    form.querySelector('[aria-label="Rangement"]').hidden = vue === 'liste'; // la liste se trie par colonne
+
+    form.hidden = !all.length;
+    if (!all.length) {
+      select(null);
+      content.replaceChildren(emptyCollection());
+      return;
+    }
+    const criteria = Object.fromEntries(new FormData(form));
+    const found = filterItems(all, criteria);
+    colorOf = createColorLookup(all);
+    form.elements.count.value = plural(found.length, 'volume');
+
+    const ctx = {
+      colorOf,
+      selectedId,
+      animate: found.length <= MAX_ANIMATED,
+      expanded,
+      sort,
+      onPick: (id) => (id === selectedId ? close() : select(id)),
+      onToggle: (family) => withTransition(() => {
+        if (expanded.has(family)) expanded.delete(family);
+        else expanded.add(family);
+        update();
+        content.querySelector(`[data-family="${CSS.escape(family)}"]`)?.focus();
+      }),
+      onSort: (column) => {
+        sort.descending = sort.column === column ? !sort.descending : false;
+        sort.column = column;
+        update();
+        content.querySelector(`[aria-sort="${sort.descending ? 'descending' : 'ascending'}"] button`)?.focus();
+      },
+    };
+
+    if (!found.length) {
+      content.replaceChildren(el('p', {}, 'Aucun volume ne correspond à cette recherche et à ces filtres.'));
+    } else if (vue === 'liste') {
+      renderList(content, found, ctx);
+    } else {
+      const groups = arrangeItems(found, rangement, (item) => toHex(colorOf(item)));
+      (vue === 'mur' ? renderWall : renderShelves)(content, groups, ctx);
+    }
+
+    if (selectedId && !found.some(({ id }) => id === selectedId)) select(null);
+    else if (selectedId) select(selectedId); // fiche redessinée seulement si le volume a changé
+  }
+
+  form.addEventListener('input', update);
+  form.addEventListener('reset', () => setTimeout(update)); // après la remise à zéro des champs
+  form.addEventListener('submit', (event) => event.preventDefault());
+  root.onkeydown = (event) => {
+    if (event.key === 'Escape' && selectedId) close();
+  };
+
+  update();
+  computeMissingColors();
+  return subscribe(() => {
+    const { vue, rangement } = getSettings();
+    const items = getItems();
+    if (vue !== shown.vue || rangement !== shown.rangement) {
+      // Le bouton pressé disparaît parfois (rangement masqué en liste) : le focus reste dans la barre.
+      const focused = document.activeElement?.dataset?.setting;
+      withTransition(() => {
+        update();
+        if (focused) form.querySelector(`[data-setting="${focused}"][aria-pressed="true"]`)?.focus();
+      });
+    } else if (items !== shown.items) {
+      update();
+      computeMissingColors();
+    }
+  });
+}

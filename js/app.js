@@ -2,7 +2,7 @@
 
 import { getStatus, getSync, getUser, subscribe } from './store.js';
 import { renderSettings } from './ui/settings.js';
-import { renderShelf } from './ui/shelf.js';
+import { renderCollection } from './ui/collection.js';
 import { renderSignIn } from './ui/sign-in.js';
 import { applyTheme, mountThemePicker } from './ui/theme-picker.js';
 
@@ -12,7 +12,7 @@ const loading = (root) => {
 
 /** La collection exige un compte ; les réglages restent accessibles (clés API). */
 const routes = {
-  '#/': { title: 'Collection', render: (root) => ({ loading, 'signed-out': renderSignIn, ready: renderShelf })[getStatus()](root) },
+  '#/': { title: 'Collection', render: (root) => ({ loading, 'signed-out': renderSignIn, ready: renderCollection })[getStatus()](root) },
   '#/reglages': { title: 'Réglages', render: renderSettings },
 };
 

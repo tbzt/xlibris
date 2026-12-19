@@ -66,10 +66,26 @@ Console : avertissements « Cross-Origin-Opener-Policy would block the window.cl
 
 Non vérifié : vrai mode avion, deux appareils en même temps, Firefox, connexion sur le site publié et sur Chrome Android.
 
+## Choix faits en S3
+
+- Le rangement (Type, Univers, Teinte) s'applique à l'étagère et au mur ; la liste se trie par colonne et masque ce choix. Vue et rangement sont des réglages synchronisés.
+- Teinte : tri par tranches de 20° de teinte, du clair au foncé, gris en dernier. Les volumes d'une série partagent leur couleur et restent donc groupés.
+- Mur : une pile par série ou gamme avec son compteur ; toucher la pile la déplie sur place (bouton « Replier »). Sans couverture, plaque de cuir titrée.
+- Liste : colonnes Univers et Année masquées sous 40rem ; valeurs vides toujours en fin de tri.
+- Transitions : API View Transitions (Chrome, Firefox récent), 0,4 s, désactivées si l'utilisateur réduit les animations. Au-delà de 300 volumes affichés, simple fondu.
+- La fiche n'est redessinée que si le volume affiché change (ses détails restent ouverts pendant une recherche).
+
+## Essais S3 (2026-12-19, compte réel, localhost)
+
+Réussis : trois rangements à l'étagère et au mur, piles dépliées et repliées avec focus conservé, tri de la liste dans les deux sens, réglages enregistrés dans Firestore, thème nuit, mobile sans débordement horizontal. Rendu de 1 200 volumes : 45 à 140 ms selon la vue. Jeu fictif retiré, réglages remis à vélin, étagère, type.
+
+Non vérifié : fluidité des animations (panneau d'aperçu en arrière-plan), Firefox, lecteur d'écran.
+
 ## À prévoir
 
 - **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).
 - **Verrouiller les règles sur ton compte.** Les règles actuelles laissent tout compte Google créer ses propres données dans le projet (consommation du quota gratuit). Remplacer la condition par `request.auth.uid == uid && uid == 'nmSexk9XjVaFTSERdA13oHBVw333'`.
+- **Versions mélangées après publication.** GitHub Pages sert les fichiers avec `Cache-Control: max-age=600`. Pendant dix minutes après un envoi, un navigateur peut combiner anciens et nouveaux modules et échouer au chargement (constaté en local). Le service worker prévu pour le hors-ligne réglera aussi ce point.
 - **Appareil partagé.** La déconnexion ne vide pas la copie locale de Firestore.
 
 ## Lancer et tester
