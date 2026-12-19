@@ -19,6 +19,7 @@ const FILTERS = [
   { name: 'possession', label: 'Possession', options: POSSESSION_LABELS, initial: 'possede' },
   { name: 'support', label: 'Support', options: SUPPORT_LABELS, initial: '' },
   { name: 'statut', label: 'Lecture', options: READING_LABELS, initial: '' },
+  { name: 'pret', label: 'Prêt', options: { oui: 'Prêtés', non: 'Non prêtés' }, initial: '' },
 ];
 
 // Au-delà, les volumes ne sont plus animés un à un (coût de la capture) : simple fondu.
@@ -104,12 +105,13 @@ export function renderCollection(root) {
     selectedId = item ? id : null;
     if (!item) {
       recordItem = null;
+      delete record.dataset.mode;
       record.hidden = true;
       record.replaceChildren();
       return;
     }
     markerFor(id)?.setAttribute('aria-expanded', 'true');
-    if (item === recordItem) return;
+    if (item === recordItem || record.dataset.mode === 'edit') return; // pas de redessin pendant une saisie
     recordItem = item;
     renderRecord(record, item, { color: colorOf(item), onClose: close });
   }

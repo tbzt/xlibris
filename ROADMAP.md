@@ -5,9 +5,10 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 ## Préalables (hors Claude Code)
 
 - [x] Projet Firebase : Authentication (Google) + Firestore, règles limitant `users/{uid}` à son propriétaire
-- [ ] Jeton RPGGeek (enregistrement de l'application)
+- [ ] Clé Google Books (API Books activée dans le projet Google Cloud de Firebase), pour S6
+- [ ] Jeton RPGGeek (enregistrement de l'application), seulement pour S12
 - [ ] Jeton personnel Discogs
-- [ ] Clé Comic Vine
+- [ ] Clé Comic Vine, seulement pour S12
 - [ ] Clé API Anthropic
 - [x] Dépôt GitHub + Pages activé : `tbzt/xlibris`, https://tbzt.github.io/xlibris/
 
@@ -26,9 +27,12 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
   - Décisions (2026-12-19) : 1. ambiguïté → choix automatique de la première notice, autres éditions proposées d'un geste ; 2. aucun relais pour les livres, question reportée à S6 (RPGGeek, Comic Vine).
 - [x] **S5 — Scan.** `BarcodeDetector` + polyfill conditionnel, modes Ajouter / Vérifier, flux d'ajout, gestion de l'ambiguïté selon la décision S4.
   - Fait le 2026-12-19 : écran Scanner (`#/scanner`), modes Ajouter / Vérifier, fusion `js/merge.js` avec provenance, choix d'édition en un geste, polyfill `barcode-detector` 3.2.6 (zxing-wasm 3.1.9) chargé seulement sans détecteur natif, lecture d'une photo, saisie manuelle. Caméra validée sur le téléphone de l'utilisateur.
-- [ ] **S6 — JdR et comics.** Adaptateurs RPGGeek et Comic Vine, `merge.js` avec provenance.
-- [ ] **S7 — Musique.** Discogs (code-barres) + MusicBrainz / Cover Art Archive, cote Discogs.
+- [ ] **S6 — Fiches, prêts, couvertures.** Modification et suppression d'une fiche (champs corrigés marqués « manuel » dans `sources[]`) ; prêts (à qui, depuis quand, rendu, historique ; filtre « Prêtés » ; mention dans Vérifier) ; couvertures : 1. Google Books (clé de l'utilisateur), sinon 2. photo prise au téléphone (vignette dans Firestore, collection à part) ou 3. adresse d'image collée ; lien de recherche vers le GRoG (pas d'API, robots refusés).
+  - Réorganisé le 2026-12-19 : les comics et JdR sont surtout français, couverts par la BnF ; RPGGeek et Comic Vine passent en S12, facultative.
+  - En cours (2026-12-19) : modification et suppression, prêts, photo de couverture (`users/{uid}/photos/{id}`) et adresse d'image, lien GRoG, photos incluses dans la sauvegarde. Reste : Google Books, dès que la clé est saisie dans Réglages.
+- [ ] **S7 — Musique.** Discogs (code-barres) + MusicBrainz / Cover Art Archive, cote Discogs. Couvertures : Cover Art Archive puis Discogs, sinon photo ou adresse (comme S6).
 - [ ] **S8 — PDF.** Import via pdf.js (métadonnées → ISBN → nom de fichier), champ lien cloud.
 - [ ] **S9 — Claude.** Déduction de l'univers ; estimation avec comparables sourcés (JSON imposé) ; affichage du coût. **Décision** sur le point ouvert 3.
 - [ ] **S10 — Lecture.** Statuts, états JdR, signets sur les dos, filtre pile à lire, dates et statistiques annuelles, wishlist.
 - [ ] **S11 — Audit.** UX, performances (bibliothèque de 1 000+ items), accessibilité dans les 3 thèmes, README, version 1.0.
+- [ ] **S12 — JdR et comics anglophones (facultative).** Adaptateurs RPGGeek et Comic Vine, relais si CORS refusé. À ne lancer qu'en cas de besoin réel.

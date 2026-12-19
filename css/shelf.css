@@ -264,3 +264,31 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 /* Transitions entre rangements et vues (API View Transitions, ignorée ailleurs) */
 ::view-transition-group(*) { animation-duration: .4s; animation-timing-function: cubic-bezier(.3, .8, .3, 1); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
+
+/* Fiche : prêt, actions, listes */
+.record-loan { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .75rem 0 0; }
+.record .loan-current { color: var(--ink); font-size: .875rem; padding-left: .5rem; border-left: 3px solid var(--gild); }
+.loan-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 1rem; }
+.loan-form .field { margin: .5rem 0; }
+.record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .75rem 0; }
+.record details { margin-top: .5rem; }
+.record-list { margin: .25rem 0 0; padding-left: 1.25rem; font-size: .875rem; }
+.record[data-mode="edit"] { max-height: 85vh; }
+
+/* Formulaire de modification */
+.edit-form h2 { margin-bottom: .5rem; }
+.edit-form fieldset { margin: 0 0 1rem; padding: .5rem 1rem; border: 1px solid var(--rule); border-radius: 2px; }
+.edit-form legend { padding: 0 .25rem; font-size: .875rem; color: var(--muted); }
+.edit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 1rem; }
+.edit-form .field { margin: .5rem 0; }
+.edit-form select, .edit-form textarea {
+  width: 100%; min-height: 2.75rem; padding: .5rem; font: inherit; color: inherit;
+  background: var(--bg); border: 1px solid var(--muted); border-radius: 2px;
+}
+.edit-form .record p, .edit-form p { color: var(--muted); }
+.checks { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; border: 0 !important; padding: 0 !important; }
+.check { display: inline-flex; align-items: center; gap: .375rem; min-height: 2.75rem; }
+.edit-cover { display: flex; gap: 1rem; align-items: flex-start; }
+.cover-preview { width: 72px; height: 100px; }
+.danger-zone { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+button.danger { border-color: var(--ribbon); border-width: 2px; }

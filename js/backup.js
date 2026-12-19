@@ -5,9 +5,12 @@ import { validateItem } from './schema.js';
 const FORMAT = 'bibliotheque';
 const VERSION = 1;
 
-export function createBackup(items, settings) {
+const PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+/** photos : { idItem: dataUrl } (vignettes de couverture), facultatif. */
+export function createBackup(items, settings, photos = {}) {
   return JSON.stringify(
-    { format: FORMAT, version: VERSION, date: new Date().toISOString(), settings, items },
+    { format: FORMAT, version: VERSION, date: new Date().toISOString(), settings, items, photos },
     null,
     2,
   );
@@ -36,9 +39,17 @@ export function parseBackup(text) {
     seen.add(item?.id);
     if (errors.length) problems.push(`Item ${index + 1} : ${errors.join(', ')}`);
   });
+  const photos = data.photos ?? {};
+  if (typeof photos !== 'object' || Array.isArray(photos)) problems.push('Photos illisibles');
+  else {
+    for (const [id, photo] of Object.entries(photos)) {
+      if (!seen.has(id)) problems.push(`Photo sans item : ${id}`);
+      else if (typeof photo !== 'string' || !PHOTO.test(photo)) problems.push(`Photo invalide : ${id}`);
+    }
+  }
   if (problems.length) {
     const more = problems.length > 5 ? `\n… et ${problems.length - 5} autre(s)` : '';
     throw new Error(`Import annulé, rien n'a été modifié.\n${problems.slice(0, 5).join('\n')}${more}`);
   }
-  return { items: data.items, settings: data.settings ?? null };
+  return { items: data.items, settings: data.settings ?? null, photos };
 }

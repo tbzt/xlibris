@@ -2,6 +2,7 @@
 
 import { stackFamilies } from '../arrangement.js';
 import { describeItem } from '../spine.js';
+import { coverImage } from './cover.js';
 import { el } from './dom.js';
 import { plural, transitionName } from './view-helpers.js';
 
@@ -12,9 +13,8 @@ const coverTitle = ({ meta }) => [meta.titre, meta.sousTitre].filter(Boolean).jo
 
 /** Couverture, ou plaque de cuir titrée quand aucune image n'est connue. */
 function face(item, ctx, title = item.meta.titre, detail = item.meta.tome || item.meta.sousTitre) {
-  if (item.meta.couvertureUrl) {
-    return el('img', { src: item.meta.couvertureUrl, alt: '', loading: 'lazy', decoding: 'async' });
-  }
+  const image = coverImage(item, { loading: 'lazy' });
+  if (image) return image;
   const plate = el('span', { className: 'plate' },
     el('span', {}, title),
     detail && el('small', {}, detail));

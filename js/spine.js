@@ -60,12 +60,13 @@ export function compareItems({ meta: a }, { meta: b }) {
 }
 
 /** Nom accessible d'un volume : titre, tome, statut de lecture, wishlist. */
-export function describeItem({ meta, lecture, possession }) {
+export function describeItem({ meta, lecture, possession, prets }) {
   return [
     meta.titre,
     meta.sousTitre,
     meta.tome && `tome ${meta.tome}`,
     READING_LABELS[lecture?.statut]?.toLowerCase(),
     possession === 'wishlist' && 'en wishlist',
+    prets?.some(({ rendu }) => !rendu) && 'prêté',
   ].filter(Boolean).join(', ');
 }

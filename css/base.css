@@ -84,6 +84,15 @@ button {
 button:hover { background: var(--card); }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+/* Libellé de champ fichier présenté comme un bouton (le champ reste accessible au clavier) */
+label.button {
+  display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem;
+  border: 1px solid var(--muted); border-radius: 2px; cursor: pointer;
+}
+label.button:hover { background: var(--card); }
+input.visually-hidden:focus-visible + label.button,
+label.button:has(+ input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
 
 [role="status"] { min-height: 1.5rem; white-space: pre-line; overflow-wrap: anywhere; }

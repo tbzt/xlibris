@@ -1,6 +1,7 @@
 // Scanner : mode Ajouter (sources → fiche) et mode Vérifier (anti-doublon, sans écriture).
 
 import { parseCode } from '../isbn.js';
+import { currentLoan } from '../item-edit.js';
 import { buildItem, groupBySource, mergeCandidates } from '../merge.js';
 import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
@@ -8,11 +9,15 @@ import { SOURCES, SOURCE_LABELS } from '../sources/index.js';
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
 import { addItem, getItems, getSettings, saveSettings } from '../store.js';
 import { el } from './dom.js';
-import { plural } from './view-helpers.js';
+import { formatDay, plural } from './view-helpers.js';
 
 const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier' };
 const HISTORY_SIZE = 5;
 
+const loanText = (item) => {
+  const loan = currentLoan(item);
+  return loan ? `, prêté à ${loan.a} depuis le ${formatDay(loan.depuis)}` : '';
+};
 const today = () => new Date().toISOString().slice(0, 10);
 const summaryOf = ({ meta }) => [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
 const factsOf = (meta) => [meta.auteurs?.join(', '), meta.editeur, meta.collection, meta.annee, meta.pages && `${meta.pages} p.`]
@@ -33,7 +38,7 @@ function verdictCard({ kind, text, label, matches }) {
   return el('div', { className: `verdict verdict-${kind}` },
     el('p', { className: 'verdict-text' }, text),
     label && el('p', { className: 'note' }, label),
-    matches.length ? el('ul', {}, ...matches.map((item) => el('li', {}, `${summaryOf(item)} — ${POSSESSION_LABELS[item.possession]}`))) : null);
+    matches.length ? el('ul', {}, ...matches.map((item) => el('li', {}, `${summaryOf(item)} — ${POSSESSION_LABELS[item.possession]}${loanText(item)}`))) : null);
 }
 
 export function renderScan(root) {

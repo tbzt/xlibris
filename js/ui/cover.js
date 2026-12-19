@@ -1,0 +1,18 @@
+// Image de couverture d'un item : photo personnelle (Firestore), sinon adresse d'image, sinon rien.
+
+import { getPhoto } from '../store.js';
+import { el } from './dom.js';
+
+/** Retourne un <img>, ou null si l'item n'a pas de couverture. La photo se charge après coup. */
+export function coverImage(item, props = {}) {
+  if (item.manuel?.photoCouverture) {
+    const image = el('img', { alt: '', decoding: 'async', ...props });
+    getPhoto(item.id).then((src) => {
+      if (src) image.src = src;
+      else if (item.meta.couvertureUrl) image.src = item.meta.couvertureUrl;
+    });
+    return image;
+  }
+  if (item.meta.couvertureUrl) return el('img', { src: item.meta.couvertureUrl, alt: '', decoding: 'async', ...props });
+  return null;
+}

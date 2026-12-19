@@ -24,3 +24,6 @@ export function withTransition(change) {
   }
   document.startViewTransition(change);
 }
+
+/** '2026-12-19' → « 19 décembre 2026 ». */
+export const formatDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' });

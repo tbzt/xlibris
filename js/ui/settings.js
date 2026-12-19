@@ -3,7 +3,7 @@
 import { createBackup, parseBackup } from '../backup.js';
 import { KEY_SERVICES, getKey, setKey } from '../keys.js';
 import {
-  getItems, getSettings, getStatus, getUser, putItems, replaceItems, saveSettings, signIn, signOut,
+  getAllPhotos, getItems, getSettings, getStatus, getUser, putItems, putPhotos, replaceItems, saveSettings, signIn, signOut,
 } from '../store.js';
 
 const DEMO_PREFIX = 'demo-';
@@ -65,7 +65,7 @@ function download(text, filename) {
 }
 
 async function importBackup(text, mode) {
-  const { items, settings } = parseBackup(text);
+  const { items, settings, photos } = parseBackup(text);
   if (mode === 'replace') {
     const current = getItems().length;
     if (current && !confirm(`Remplacer les ${current} item(s) actuels par les ${items.length} du fichier ?`)) {
@@ -76,7 +76,9 @@ async function importBackup(text, mode) {
   } else {
     putItems(items);
   }
-  return `${items.length} item(s) importé(s).`;
+  putPhotos(photos);
+  const photoCount = Object.keys(photos).length;
+  return `${items.length} item(s) importé(s)${photoCount ? `, ${photoCount} photo(s)` : ''}.`;
 }
 
 async function loadDemo() {
@@ -163,11 +165,13 @@ export function renderSettings(root) {
     });
   }
 
-  find('#export').addEventListener('click', () => report('#data-status', () => {
+  find('#export').addEventListener('click', () => report('#data-status', async () => {
     const items = getItems();
+    const photos = await getAllPhotos();
     const day = new Date().toISOString().slice(0, 10);
-    download(createBackup(items, getSettings()), `bibliotheque-sauvegarde-${day}.json`);
-    return `${items.length} item(s) exporté(s).`;
+    download(createBackup(items, getSettings(), photos), `bibliotheque-sauvegarde-${day}.json`);
+    const photoCount = Object.keys(photos).length;
+    return `${items.length} item(s) exporté(s)${photoCount ? `, ${photoCount} photo(s)` : ''}.`;
   }));
 
   for (const button of root.querySelectorAll('[data-import]')) {

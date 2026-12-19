@@ -1,0 +1,182 @@
+// Formulaire de modification d'une fiche : champs, couverture (photo ou adresse), suppression.
+
+import { leatherFromCover } from '../cover-color.js';
+import { applyEdit } from '../item-edit.js';
+import { photoToDataUrl } from '../photo.js';
+import { POSSESSION_LABELS, READING_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
+import { deleteItem, deletePhoto, getPhoto, saveItem, savePhoto } from '../store.js';
+import { el } from './dom.js';
+
+let formCount = 0; // identifiants uniques si plusieurs formulaires coexistent
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+function textField(prefix, name, label, value, props = {}) {
+  const id = `${prefix}-${name}`;
+  const tag = props.multiline ? 'textarea' : 'input';
+  const { multiline, hint, ...rest } = props;
+  return el('div', { className: 'field' },
+    el('label', { htmlFor: id }, label),
+    el(tag, { id, name, value: value ?? '', autocomplete: 'off', ...rest }),
+    hint && el('p', { className: 'note' }, hint));
+}
+
+function selectField(prefix, name, label, labels, value, { empty } = {}) {
+  const id = `${prefix}-${name}`;
+  return el('div', { className: 'field' },
+    el('label', { htmlFor: id }, label),
+    el('select', { id, name },
+      empty && el('option', { value: '' }, empty),
+      ...Object.entries(labels).map(([key, text]) => el('option', { value: key, selected: key === value }, text))));
+}
+
+function supportsField(prefix, item) {
+  return el('fieldset', { className: 'field checks' }, el('legend', {}, 'Supports'),
+    ...Object.entries(SUPPORT_LABELS).map(([value, text]) => {
+      const id = `${prefix}-support-${value}`;
+      return el('span', { className: 'check' },
+        el('input', { type: 'checkbox', id, name: 'supports', value, checked: item.supports.includes(value) }),
+        el('label', { htmlFor: id }, text));
+    }));
+}
+
+/** Remplace le contenu de root par le formulaire ; onDone(item) revient à la fiche, onDeleted() la ferme. */
+export function renderEditForm(root, item, { onDone, onDeleted }) {
+  const prefix = `edit${(formCount += 1)}`;
+  const { meta, ids, manuel } = item;
+  // Couverture : 'keep' (inchangée), une data URL (nouvelle photo) ou 'remove'.
+  let photoChange = 'keep';
+
+  const preview = el('img', { className: 'cover cover-preview', alt: 'Couverture actuelle', hidden: true });
+  const showPreview = (src) => {
+    preview.hidden = !src;
+    if (src) preview.src = src;
+  };
+  if (manuel?.photoCouverture) getPhoto(item.id).then((src) => photoChange === 'keep' && showPreview(src));
+  else showPreview(meta.couvertureUrl);
+
+  const photoInput = el('input', { type: 'file', id: `${prefix}-photo`, accept: 'image/*', className: 'visually-hidden' });
+  const removePhoto = el('button', { type: 'button', hidden: !manuel?.photoCouverture }, 'Retirer la photo');
+  const coverStatus = el('p', { className: 'note', role: 'status' });
+  const searchQuery = [meta.titre, meta.auteurs?.[0], meta.editeur, 'couverture'].filter(Boolean).join(' ');
+
+  photoInput.addEventListener('change', async () => {
+    const [file] = photoInput.files;
+    photoInput.value = '';
+    if (!file) return;
+    coverStatus.textContent = 'Préparation de la photo…';
+    try {
+      photoChange = await photoToDataUrl(file);
+      showPreview(photoChange);
+      removePhoto.hidden = false;
+      coverStatus.textContent = `Photo prête (${Math.round(photoChange.length / 1024)} Ko), enregistrée avec la fiche.`;
+    } catch (error) {
+      coverStatus.textContent = error.message;
+    }
+  });
+  removePhoto.addEventListener('click', () => {
+    photoChange = 'remove';
+    removePhoto.hidden = true;
+    showPreview(form.elements.couvertureUrl.value.trim());
+    coverStatus.textContent = 'La photo sera retirée à l\'enregistrement.';
+  });
+
+  const status = el('p', { className: 'note', role: 'status' });
+  const deleteButton = el('button', { type: 'button', className: 'danger' }, 'Supprimer ce volume');
+
+  const form = el('form', { className: 'edit-form', 'aria-label': `Modifier ${meta.titre}` },
+    el('h2', {}, 'Modifier la fiche'),
+    el('fieldset', {}, el('legend', {}, 'Classement'),
+      el('div', { className: 'edit-grid' },
+        selectField(prefix, 'type', 'Type', TYPE_LABELS, item.type),
+        selectField(prefix, 'possession', 'Possession', POSSESSION_LABELS, item.possession),
+        selectField(prefix, 'statut', 'Lecture', READING_LABELS, item.lecture?.statut, { empty: 'Non renseigné' })),
+      supportsField(prefix, item)),
+    el('fieldset', {}, el('legend', {}, 'Ouvrage'),
+      el('div', { className: 'edit-grid' },
+        textField(prefix, 'titre', 'Titre', meta.titre, { required: true }),
+        textField(prefix, 'sousTitre', 'Sous-titre', meta.sousTitre),
+        textField(prefix, 'auteurs', 'Auteur(s)', meta.auteurs?.join(', '), { hint: 'Séparés par des virgules.' }),
+        textField(prefix, 'serie', 'Série', meta.serie),
+        textField(prefix, 'tome', 'Tome', meta.tome),
+        textField(prefix, 'gamme', 'Gamme', meta.gamme),
+        textField(prefix, 'collection', 'Collection', meta.collection),
+        textField(prefix, 'editeur', 'Éditeur', meta.editeur),
+        textField(prefix, 'annee', 'Année', meta.annee, { inputMode: 'numeric' }),
+        textField(prefix, 'pages', 'Pages', meta.pages, { inputMode: 'numeric' }),
+        textField(prefix, 'langue', 'Langue', meta.langue, { hint: 'Code à deux lettres : fr, en…' }),
+        textField(prefix, 'isbn', 'ISBN', ids?.isbn, { inputMode: 'numeric' }),
+        textField(prefix, 'ean', 'EAN', ids?.ean, { inputMode: 'numeric' }))),
+    el('fieldset', {}, el('legend', {}, 'Couverture'),
+      el('div', { className: 'edit-cover' },
+        preview,
+        el('div', {},
+          el('div', { className: 'actions' },
+            el('label', { htmlFor: `${prefix}-photo`, className: 'button' }, 'Photo de la couverture'),
+            photoInput,
+            removePhoto),
+          coverStatus)),
+      textField(prefix, 'couvertureUrl', 'Ou adresse d\'une image', meta.couvertureUrl, {
+        type: 'url', inputMode: 'url', placeholder: 'https://…', hint: 'Une photo, si elle existe, est affichée en priorité.',
+      }),
+      el('p', {}, el('a', {
+        href: `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(searchQuery)}`, target: '_blank', rel: 'noopener noreferrer',
+      }, 'Chercher une image de couverture'), el('span', { className: 'note' }, ' (nouvel onglet ; copiez l\'adresse de l\'image)'))),
+    el('fieldset', {}, el('legend', {}, 'Mon exemplaire'),
+      el('div', { className: 'edit-grid' },
+        textField(prefix, 'etat', 'État', manuel?.etat, { placeholder: 'Très bon, bon, usé…' }),
+        textField(prefix, 'prixPaye', 'Prix payé (€)', manuel?.prixPaye, { inputMode: 'decimal' }),
+        textField(prefix, 'dateAchat', 'Date d\'achat', manuel?.dateAchat, { type: 'date', max: today() }),
+        textField(prefix, 'pdf', 'Lien du PDF (cloud)', item.pdf?.lien, { type: 'url', inputMode: 'url', placeholder: 'https://…' })),
+      textField(prefix, 'notes', 'Notes', manuel?.notes, { multiline: true, rows: 3 })),
+    el('div', { className: 'actions' },
+      el('button', { className: 'primary' }, 'Enregistrer'),
+      el('button', { type: 'button', onclick: () => onDone(item) }, 'Annuler')),
+    status,
+    el('div', { className: 'danger-zone' }, deleteButton));
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const values = Object.fromEntries([...data.entries()].filter(([name]) => name !== 'supports'));
+    values.supports = data.getAll('supports');
+    if (!values.supports.length) {
+      status.textContent = 'Cochez au moins un support.';
+      return;
+    }
+    try {
+      const date = today();
+      let next = applyEdit(item, values, date);
+      if (photoChange === 'remove') {
+        next = { ...next, manuel: { ...next.manuel }, dos: { ...next.dos } };
+        delete next.manuel.photoCouverture;
+        delete next.dos.couleur;
+        deletePhoto(item.id);
+      } else if (photoChange !== 'keep') {
+        const color = await leatherFromCover(photoChange);
+        next = { ...next, manuel: { ...next.manuel, photoCouverture: date }, dos: { ...next.dos, ...(color && { couleur: color }) } };
+        savePhoto(item.id, photoChange);
+      }
+      for (const section of ['manuel', 'dos']) if (next[section] && !Object.keys(next[section]).length) delete next[section];
+      saveItem(next);
+      onDone(next);
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+
+  deleteButton.addEventListener('click', () => {
+    if (deleteButton.dataset.confirm) {
+      deleteItem(item.id);
+      onDeleted();
+      return;
+    }
+    deleteButton.dataset.confirm = 'true';
+    deleteButton.textContent = `Confirmer : supprimer définitivement « ${meta.titre} »`;
+    status.textContent = 'La suppression ne peut pas être annulée (une sauvegarde exportée permet de restaurer).';
+  });
+
+  root.replaceChildren(form);
+  root.scrollTop = 0;
+  form.elements.titre.focus();
+}

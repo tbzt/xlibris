@@ -16,6 +16,8 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
+  getDocs,
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
@@ -190,8 +192,56 @@ export function updateItem(id, changes) {
   track(setDoc(itemRef(id), { ...toRecord(changes), dates: { maj: now() } }, { merge: true }));
 }
 
+/** Remplace l'item entier (un champ vidé disparaît) et date la modification. */
+export function saveItem(item) {
+  track(setDoc(itemRef(item.id), { ...toRecord(item), dates: { ...item.dates, maj: now() } }));
+}
+
 export function deleteItem(id) {
   track(deleteDoc(itemRef(id)));
+  track(deleteDoc(photoRef(id)));
+}
+
+// Photos de couverture : une vignette JPEG (data URL) par item, dans users/{uid}/photos/{id}.
+// À part des items, pour que la collection reste légère ; lues à la demande, puis gardées en mémoire.
+const photoRef = (id) => doc(db, ...userPath('photos', id));
+const photoCache = new Map();
+
+/** Data URL de la photo de l'item, ou null. Fonctionne hors ligne si la photo a déjà été lue. */
+export function getPhoto(id) {
+  if (!photoCache.has(id)) {
+    photoCache.set(id, getDoc(photoRef(id))
+      .then((snapshot) => snapshot.data()?.data ?? null)
+      .catch(() => {
+        photoCache.delete(id);
+        return null;
+      }));
+  }
+  return photoCache.get(id);
+}
+
+export function savePhoto(id, dataUrl) {
+  photoCache.set(id, Promise.resolve(dataUrl));
+  track(setDoc(photoRef(id), { data: dataUrl, date: now() }));
+}
+
+export function deletePhoto(id) {
+  photoCache.delete(id);
+  track(deleteDoc(photoRef(id)));
+}
+
+/** Toutes les photos { id: dataUrl }, pour la sauvegarde. */
+export async function getAllPhotos() {
+  const snapshot = await getDocs(collection(db, ...userPath('photos')));
+  return Object.fromEntries(snapshot.docs.map((document) => [document.id, document.data().data]));
+}
+
+/** Enregistre des photos { id: dataUrl } (import d'une sauvegarde). */
+export function putPhotos(photos) {
+  commitInBatches(Object.entries(photos).map(([id, data]) => (batch) => {
+    photoCache.set(id, Promise.resolve(data));
+    batch.set(photoRef(id), { data, date: now() });
+  }));
 }
 
 /** Enregistre les items tels quels (import, sauvegarde) ; un id déjà présent est remplacé. */
@@ -204,6 +254,7 @@ export function replaceItems(items) {
   const kept = new Set(items.map(({ id }) => id));
   commitInBatches([
     ...state.items.filter(({ id }) => !kept.has(id)).map(({ id }) => (batch) => batch.delete(itemRef(id))),
+    ...state.items.filter(({ id, manuel }) => !kept.has(id) && manuel?.photoCouverture).map(({ id }) => (batch) => batch.delete(photoRef(id))),
     ...items.map((item) => (batch) => batch.set(itemRef(item.id), toRecord(item))),
   ]);
 }

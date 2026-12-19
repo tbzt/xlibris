@@ -110,6 +110,18 @@ Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google
 - Open Library ne répondait plus du tout le 2026-12-19 vers 17 h (curl : 20 s sans réponse) ; l'ajout fonctionne avec la BnF seule.
 - Caméra validée par l'utilisateur sur son téléphone (site publié). Non vérifié : lequel des deux lecteurs (natif ou polyfill) le téléphone a utilisé.
 
+## S6 — fiches, prêts, couvertures (2026-12-19, en cours)
+
+- Modèle : `prets: [{ a, depuis, rendu }]` (prêt en cours = sans `rendu`), `manuel.photoCouverture` (date de la photo). Validés par `validateItem`.
+- Modification : formulaire dans la fiche (`js/ui/record-edit.js`, logique pure dans `js/item-edit.js`). L'item est réécrit en entier (`saveItem`) pour qu'un champ vidé disparaisse. Les champs de `meta` et `ids` réellement changés s'ajoutent à l'entrée `sources[]` « manuel » : une future mise à jour depuis les sources devra les respecter. Pendant la saisie, la fiche n'est pas redessinée par la synchronisation.
+- Suppression : en deux temps (le bouton devient « Confirmer… »), supprime aussi la photo.
+- Prêts : « Prêter » (à qui, depuis quand) n'apparaît que pour un volume possédé ; « Marquer comme rendu » ; prêts passés dans la fiche ; filtre « Prêt » ; mention dans le mode Vérifier et dans le nom accessible des dos.
+- Photo de couverture : réduite à 480 px de côté, JPEG ≈ 20 à 60 Ko pour une vraie photo (plafond 200 Ko), dans `users/{uid}/photos/{id}` — Firestore, pas Storage. Lue à la demande et gardée en mémoire ; la copie hors ligne de Firestore la garde après une première lecture. La teinte du dos est calculée depuis la photo. Priorité d'affichage : photo, puis adresse d'image, puis plaque de cuir.
+- Adresse d'image : champ libre, avec un lien « Chercher une image de couverture » (recherche d'images dans un nouvel onglet ; rien n'est appelé automatiquement). Une image hébergée ailleurs peut refuser la lecture de ses pixels (CORS) : la couverture s'affiche, mais la teinte du dos reste celle par défaut.
+- GRoG : aucune API ; son `robots.txt` refuse explicitement les robots (Claude compris). Seul un lien « Voir sur le GRoG » (`/recherche?q=`) est proposé sur les fiches de JdR.
+- Sauvegarde : l'export inclut les photos (`photos: { id: dataUrl }`, format inchangé, champ facultatif) ; l'import les vérifie (data URL d'image, item existant).
+- Non fait : Google Books (pas de clé, donc pas d'échantillon réel). Les règles Firestore couvrent déjà `users/{uid}/photos` (règle générique `users/{uid}/{document=**}`).
+
 ## À prévoir
 
 - **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).
