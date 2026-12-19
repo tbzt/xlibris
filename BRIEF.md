@@ -87,6 +87,8 @@ Licence RPGGeek : usage non commercial uniquement.
 
 ## 5. Estimation et déductions par Claude
 
+> **Décision du 2026-12-19 : pas d'API Claude.** Univers saisi à la main (suggestions, application à la série) ; estimation des livres, BD, comics et JdR par annonces relevées à la main, chacune sourcée (adresse, prix, date). Musique : Discogs, inchangé. Le reste de cette section est conservé pour mémoire.
+
 - **Musique** : Discogs (prix plancher, nombre en vente ; suggestions par état avec jeton).
 - **Autres types** : API Claude avec l'outil de recherche web. Sortie JSON imposée : liste de comparables `{url, prix, date, source, etat}` + fourchette. Comparables sans URL rejetés. Prix demandés ≠ prix de vente : l'interface l'indique.
 - **Univers** : une requête courte sans recherche web, à l'import, à partir de titre/série/éditeur/gamme. Marqué déduit.
@@ -125,7 +127,7 @@ Référence : maquette téléphone sur le canevas « Bibliothèque — cabinet d
 
 1. Ambiguïté (plusieurs pressages / notices) : décision automatique avec indice de confiance, ou choix en un geste.
 2. CORS : la BnF et RPGGeek acceptent-elles les appels depuis le navigateur ? Sinon, relais Cloudflare Worker (seule exception admise à « aucun backend »).
-3. Coût unitaire d'une estimation Claude et politique de réactualisation.
+3. Coût unitaire d'une estimation Claude et politique de réactualisation. — Sans objet depuis le 2026-12-19 (pas d'API Claude).
 
 ## 8. Hors périmètre
 

@@ -9,7 +9,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 - [ ] Jeton RPGGeek (enregistrement de l'application), seulement pour S12
 - [x] Jeton personnel Discogs (saisi le 2026-12-19, sur l'ordinateur)
 - [ ] Clé Comic Vine, seulement pour S12
-- [ ] Clé API Anthropic
+- ~~Clé API Anthropic~~ — abandonnée le 2026-12-19 : pas d'API Claude dans l'application (décision de l'utilisateur)
 - [x] Dépôt GitHub + Pages activé : `tbzt/xlibris`, https://tbzt.github.io/xlibris/
 
 ## Sessions
@@ -34,7 +34,8 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
   - Terminée (2026-12-19) : MusicBrainz + Cover Art Archive (sans clé), Discogs (jeton personnel), scan des CD et vinyles (EAN et UPC), pressages au choix, support déduit du format, cote indicative Discogs à la demande (prix plancher demandé + lien + date). Les suggestions de prix par état exigent un compte vendeur Discogs : non utilisées.
 - [x] **S8 — PDF.** Import via pdf.js (métadonnées → ISBN → nom de fichier), champ lien cloud.
   - Fait le 2026-12-19 : bouton « Importer un PDF » du Scanner, lecture locale par pdf.js 6.5.438 (jsDelivr, chargé à la demande), ISBN cherchés dans les métadonnées puis les 6 premières et 3 dernières pages, titre des métadonnées puis nom du fichier ; lien de partage et service déduit (Drive, Dropbox, OneDrive, Nextcloud…), case « exemplaire papier », rattachement à une fiche existante.
-- [ ] **S9 — Claude.** Déduction de l'univers ; estimation avec comparables sourcés (JSON imposé) ; affichage du coût. **Décision** sur le point ouvert 3.
+- [x] **S9 — Univers et estimation, sans service payant.** (Prévue avec l'API Claude ; redéfinie le 2026-12-19 : l'utilisateur refuse un service facturé pour une application personnelle.)
+  - Fait le 2026-12-19 : univers saisi dans « Modifier », univers déjà utilisés proposés, « Appliquer aussi aux autres volumes de la série » (série ou gamme) ; estimation manuelle des livres, BD, comics et JdR : liens de recherche (Leboncoin, Vinted, AbeBooks, eBay vendus), annonces notées avec adresse, prix, date, état, vente ou prix demandé ; fourchette affichée seulement avec au moins une annonce sourcée. Clé Anthropic retirée des Réglages. Point ouvert 3 sans objet.
 - [ ] **S10 — Lecture.** Statuts, états JdR, signets sur les dos, filtre pile à lire, dates et statistiques annuelles, wishlist.
 - [ ] **S11 — Audit.** UX, performances (bibliothèque de 1 000+ items), accessibilité dans les 3 thèmes, README, version 1.0.
 - [ ] **S12 — JdR et comics anglophones (facultative).** Adaptateurs RPGGeek et Comic Vine, relais si CORS refusé. À ne lancer qu'en cas de besoin réel.

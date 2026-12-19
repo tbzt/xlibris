@@ -4,6 +4,7 @@ import { currentLoan, giveBack, lend } from '../item-edit.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
 import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
 import { lookupByCode as discogsLookup, marketStats } from '../sources/discogs.js';
+import { addComparable, removeComparable, searchLinks } from '../estimation.js';
 import { saveItem } from '../store.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
@@ -170,6 +171,76 @@ function estimationBlock(item, rerender) {
   return block;
 }
 
+const plainMoney = (amount) => amount.toLocaleString('fr', { maximumFractionDigits: 2 });
+
+/**
+ * Valeur des livres, BD, comics et JdR : annonces relevées à la main (adresse, prix, date), aucune lecture
+ * automatique des sites. Sans annonce sourcée, rien n'est affiché (CLAUDE.md).
+ */
+function manualEstimationBlock(item, rerender) {
+  if (item.type === 'cd' || item.type === 'vinyle') return null;
+  const estimation = item.estimation?.methode === 'discogs' ? null : item.estimation;
+  const comparables = estimation?.comparables ?? [];
+  const status = el('p', { className: 'note', role: 'status' });
+  const save = (next) => {
+    saveItem(next);
+    rerender(next);
+  };
+
+  const summary = [];
+  if (comparables.length) {
+    const sold = comparables.filter(({ vendu }) => vendu).length;
+    const asked = comparables.length - sold;
+    const range = estimation.min === estimation.max
+      ? `${money(estimation.min, estimation.devise)}`
+      : `${money(estimation.min, estimation.devise)} à ${money(estimation.max, estimation.devise)}`;
+    const kinds = [sold && `${sold} vente${sold > 1 ? 's' : ''} constatée${sold > 1 ? 's' : ''}`,
+      asked && `${asked} prix demandé${asked > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+    summary.push(el('p', {}, el('strong', {}, `Estimation : ${range}`), ` (${kinds}).`));
+    if (!sold) summary.push(el('p', { className: 'note' }, 'Prix demandés par des vendeurs, pas des ventes constatées.'));
+    summary.push(el('ul', { className: 'comparables' }, ...comparables.map((entry) => el('li', {},
+      el('a', { href: entry.url, target: '_blank', rel: 'noopener noreferrer' }, entry.source ?? 'annonce'),
+      ` — ${money(entry.prix, 'EUR')}${entry.vendu ? ' (vendu)' : ''}${entry.etat ? `, ${entry.etat}` : ''}, relevé le ${formatDay(entry.date)} `,
+      el('button', {
+        type: 'button',
+        className: 'link',
+        'aria-label': `Retirer l'annonce ${entry.source ?? ''} à ${plainMoney(entry.prix)} €`,
+        onclick: () => save(removeComparable(item, entry.url, today())),
+      }, 'Retirer')))));
+  }
+
+  const id = `estimate-${item.id}`;
+  const url = el('input', { id: `${id}-url`, type: 'url', inputMode: 'url', placeholder: 'https://…', autocomplete: 'off', required: true });
+  const price = el('input', { id: `${id}-price`, inputMode: 'decimal', placeholder: 'ex. 18', autocomplete: 'off', required: true });
+  const condition = el('input', { id: `${id}-state`, placeholder: 'Très bon, bon, usé…', autocomplete: 'off' });
+  const sold = el('input', { type: 'checkbox', id: `${id}-sold` });
+  const form = el('form', { className: 'estimate-form' },
+    el('div', { className: 'field' }, el('label', { htmlFor: url.id }, 'Adresse de l\'annonce'), url),
+    el('div', { className: 'edit-grid' },
+      el('div', { className: 'field' }, el('label', { htmlFor: price.id }, 'Prix (€)'), price),
+      el('div', { className: 'field' }, el('label', { htmlFor: condition.id }, 'État (facultatif)'), condition)),
+    el('div', { className: 'check' }, sold, el('label', { htmlFor: sold.id }, 'Objet vendu (prix de vente constaté)')),
+    el('div', { className: 'actions' }, el('button', { className: 'primary' }, 'Noter cette annonce')));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    try {
+      save(addComparable(item, { url: url.value, prix: price.value, etat: condition.value, vendu: sold.checked }, today()));
+    } catch (problem) {
+      status.textContent = problem.message;
+    }
+  });
+
+  return el('div', { className: 'record-estimation' },
+    ...summary,
+    el('details', {},
+      el('summary', {}, comparables.length ? 'Relever une autre annonce' : 'Estimer la valeur'),
+      el('p', { className: 'note' }, 'Cherchez des annonces comparables (nouvel onglet), puis notez celles qui correspondent à votre exemplaire :'),
+      el('ul', { className: 'search-links' }, ...searchLinks(item).map(({ label, url: href, note }) => el('li', {},
+        el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, label), note ? el('span', { className: 'note' }, ` (${note})`) : ''))),
+      form,
+      status));
+}
+
 /** Remplit le panneau root avec la fiche de l'item. */
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
@@ -192,6 +263,7 @@ export function renderRecord(root, item, options) {
       el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, '×')),
     loanBlock(item, rerender) ?? '',
     estimationBlock(item, rerender) ?? '',
+    manualEstimationBlock(item, rerender) ?? '',
     el('div', { className: 'record-actions' },
       el('button', {
         type: 'button',

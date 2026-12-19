@@ -157,6 +157,13 @@ Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google
 - Fiche créée : `supports: ['pdf']` (ou `['papier', 'pdf']`), `pdf: { lien, service }`. Si l'ISBN est déjà en fiche : bouton « Rattacher le PDF », sans doublon. Le service est déduit de l'adresse et recalculé quand le lien change dans « Modifier ».
 - Essais : PDF fabriqués pour l'occasion (ISBN en page 2 avec titre « Microsoft Word » ; sans ISBN ni titre), pas de vrai PDF du commerce. PDF scannés (images seules) : aucun texte, donc seulement le nom du fichier ; PDF protégés par mot de passe : message explicite (non essayé).
 
+## S9 — univers et estimation, sans service payant (2026-12-19)
+
+- Décision : pas d'API Claude (facturée à part de l'abonnement claude.ai, crédits prépayés sur la Console ; jugée hors de question pour une application personnelle). Aucun code n'avait été écrit pour Claude.
+- Univers : `{ valeur, deduit: false }`, saisi dans « Modifier » ; suggestions par `<datalist>` des univers déjà utilisés (sans doublon de casse ni d'accents) ; « Appliquer aussi aux autres volumes » : même série, sinon même gamme, comparées sans accents, casse ni apostrophes. Un ancien univers `deduit: true` (jeu de démonstration) reste affiché « (déduit) » jusqu'à correction.
+- Estimation (livres, BD, comics, JdR) : `methode: 'manuel'`, `comparables [{ url, prix, date, source, etat, vendu }]`, fourchette min–max recalculée à chaque ajout ou retrait ; une annonce de même adresse remplace l'ancienne ; le schéma refuse une estimation sans annonce sourcée. Confiance « faible » sous 5 annonces, « moyenne » au-delà (règle arbitraire). L'interface distingue ventes constatées et prix demandés.
+- Liens de recherche vérifiés le 2026-12-19 dans le navigateur : Leboncoin (`/recherche?text=`) et Vinted (`/catalog?search_text=`) affichent des résultats ; AbeBooks par ISBN répond 200 ; eBay « objets vendus » (`LH_Sold=1&LH_Complete=1`) redirige vers la connexion eBay ; Rakuten France a fermé sa marketplace le 2026-09-30 (écarté) ; Momox refuse les robots (non vérifié dans le navigateur, non retenu). Aucune lecture automatique de ces sites.
+
 ## À prévoir
 
 - **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).

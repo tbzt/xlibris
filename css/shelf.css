@@ -300,3 +300,9 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .record-estimation { margin: .75rem 0 0; font-size: .875rem; }
 .record-estimation p { color: var(--ink); }
 .record-estimation .note { color: var(--muted); }
+.record-estimation details { margin-top: .5rem; }
+.record-estimation summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; color: var(--accent); }
+.comparables, .search-links { padding-left: 1.25rem; margin: .25rem 0 .5rem; }
+.comparables li, .search-links li { padding: .125rem 0; }
+.search-links { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; list-style: none; padding-left: 0; }
+.estimate-form input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; }

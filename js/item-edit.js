@@ -2,6 +2,7 @@
 
 import { cloudService } from './pdf.js';
 import { validateItem } from './schema.js';
+import { normalize } from './search.js';
 
 export const MANUAL_SOURCE = 'manuel';
 
@@ -61,6 +62,11 @@ export function applyEdit(item, values, date) {
     const lien = values.pdf.trim();
     next.pdf = withoutEmpty({ ...item.pdf, lien, service: lien ? (lien === item.pdf?.lien ? item.pdf.service : cloudService(lien)) : undefined });
   }
+  if ('univers' in values) {
+    const valeur = values.univers.replace(/\s+/g, ' ').trim();
+    if (!valeur) delete next.univers;
+    else if (valeur !== item.univers?.valeur) next.univers = { valeur, deduit: false };
+  }
   for (const section of ['ids', 'manuel', 'pdf']) if (next[section] && !Object.keys(next[section]).length) delete next[section];
   // Une nouvelle adresse de couverture invalide l'ancienne teinte, recalculée ensuite.
   if (!sameValue(item.meta.couvertureUrl, next.meta.couvertureUrl) && next.dos?.couleur) {
@@ -100,4 +106,40 @@ export function lend(item, to, date) {
 
 export function giveBack(item, date) {
   return { ...item, prets: (item.prets ?? []).map((pret) => (pret.rendu ? pret : { ...pret, rendu: date })) };
+}
+
+// ——— Univers ———
+
+/** Clé de série : série, sinon gamme (JdR), comparée sans accents ni casse ; null si aucune. */
+export function seriesKey({ meta }) {
+  const name = (meta.serie || meta.gamme || '').trim();
+  return name ? normalize(name).replace(/\s+/g, ' ') : null;
+}
+
+/** Autres volumes de la même série ou gamme. */
+export function seriesSiblings(items, item) {
+  const key = seriesKey(item);
+  if (!key) return [];
+  return items.filter((other) => other.id !== item.id && seriesKey(other) === key);
+}
+
+/** Univers déjà utilisés, sans doublon (casse et accents), triés. */
+export function knownUniverses(items) {
+  const names = new Map();
+  for (const { univers } of items) {
+    const valeur = univers?.valeur?.trim();
+    if (valeur && !names.has(normalize(valeur))) names.set(normalize(valeur), valeur);
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
+/** Même univers (saisi à la main) ; l'item est rendu tel quel s'il l'a déjà. */
+export function withUniverse(item, valeur) {
+  if (!valeur) {
+    if (!item.univers) return item;
+    const { univers, ...rest } = item;
+    return rest;
+  }
+  if (item.univers?.valeur === valeur && !item.univers.deduit) return item;
+  return { ...item, univers: { valeur, deduit: false } };
 }

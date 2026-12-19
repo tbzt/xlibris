@@ -110,3 +110,9 @@ label.button:has(+ input:focus-visible) { outline: 2px solid var(--accent); outl
 .candidate dt { flex: 0 0 8rem; color: var(--muted); }
 .candidate dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .source-result h2 .note { font-family: var(--sans); font-size: .875rem; }
+
+/* Bouton d'apparence lien (action discrète dans un texte) */
+button.link {
+  background: none; border: 0; padding: .375rem 0; min-height: 2.75rem; text-align: left;
+  color: var(--accent); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; font: inherit;
+}

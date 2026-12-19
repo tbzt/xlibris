@@ -1,10 +1,10 @@
 // Formulaire de modification d'une fiche : champs, couverture (photo ou adresse), suppression.
 
 import { leatherFromCover } from '../cover-color.js';
-import { applyEdit } from '../item-edit.js';
+import { applyEdit, knownUniverses, seriesKey, seriesSiblings, withUniverse } from '../item-edit.js';
 import { photoToDataUrl } from '../photo.js';
 import { POSSESSION_LABELS, READING_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
-import { deleteItem, deletePhoto, getPhoto, saveItem, savePhoto } from '../store.js';
+import { deleteItem, deletePhoto, getItems, getPhoto, saveItem, savePhoto } from '../store.js';
 import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { el } from './dom.js';
 
@@ -113,6 +113,25 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     }, el('img', { src, alt: '' }), el('span', {}, SOURCE_LABELS[source]), el('small', {}, title ?? ''))));
   });
 
+  // Univers : saisie libre, avec les univers déjà utilisés en suggestion ; application à la série d'un geste.
+  const universes = knownUniverses(getItems());
+  const universeList = el('datalist', { id: `${prefix}-universes` }, ...universes.map((value) => el('option', { value })));
+  const siblings = seriesSiblings(getItems(), item);
+  const seriesName = (meta.serie || meta.gamme || '').trim();
+  const applyToSeries = el('input', { type: 'checkbox', id: `${prefix}-univers-serie`, name: 'universSerie' });
+  const universeInput = el('input', { id: `${prefix}-univers`, name: 'univers', value: item.univers?.valeur ?? '', autocomplete: 'off',
+    placeholder: 'Disque-monde, Star Wars, Marvel…' });
+  universeInput.setAttribute('list', universeList.id); // propriété en lecture seule : attribut
+  const universeField = el('div', { className: 'field' },
+    el('label', { htmlFor: `${prefix}-univers` }, 'Univers'),
+    universeInput,
+    universeList,
+    el('p', { className: 'note' }, universes.length ? 'Les univers déjà utilisés sont proposés.' : 'Monde ou licence de l\'œuvre ; sert au rangement par univers.'),
+    siblings.length ? el('div', { className: 'check' }, applyToSeries,
+      el('label', { htmlFor: applyToSeries.id }, siblings.length === 1
+        ? `Appliquer aussi à l'autre volume de « ${seriesName} »`
+        : `Appliquer aussi aux ${siblings.length} autres volumes de « ${seriesName} »`)) : '');
+
   const status = el('p', { className: 'note', role: 'status' });
   const deleteButton = el('button', { type: 'button', className: 'danger' }, 'Supprimer ce volume');
 
@@ -123,6 +142,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         selectField(prefix, 'type', 'Type', TYPE_LABELS, item.type),
         selectField(prefix, 'possession', 'Possession', POSSESSION_LABELS, item.possession),
         selectField(prefix, 'statut', 'Lecture', READING_LABELS, item.lecture?.statut, { empty: 'Non renseigné' })),
+      universeField,
       supportsField(prefix, item)),
     el('fieldset', {}, el('legend', {}, 'Ouvrage'),
       el('div', { className: 'edit-grid' },
@@ -176,7 +196,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(form);
-    const values = Object.fromEntries([...data.entries()].filter(([name]) => name !== 'supports'));
+    const values = Object.fromEntries([...data.entries()].filter(([name]) => name !== 'supports' && name !== 'universSerie'));
     values.supports = data.getAll('supports');
     if (!values.supports.length) {
       status.textContent = 'Cochez au moins un support.';
@@ -197,6 +217,13 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       }
       for (const section of ['manuel', 'dos']) if (next[section] && !Object.keys(next[section]).length) delete next[section];
       saveItem(next);
+      // Même série (d'après la fiche enregistrée) : même univers.
+      if (applyToSeries.checked && seriesKey(next)) {
+        for (const sibling of seriesSiblings(getItems(), next)) {
+          const updated = withUniverse(sibling, next.univers?.valeur);
+          if (updated !== sibling) saveItem(updated);
+        }
+      }
       onDone(next);
     } catch (error) {
       status.textContent = error.message;

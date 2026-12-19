@@ -42,7 +42,3 @@
 .scan-pdf input[type="url"] { width: 100%; box-sizing: border-box; }
 .pdf-clues { list-style: none; padding: 0; margin: .25rem 0 .75rem; }
 .pdf-clues li { padding: .125rem 0; }
-button.link {
-  background: none; border: 0; padding: .375rem 0; min-height: 2.75rem; text-align: left;
-  color: var(--accent); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; font: inherit;
-}

@@ -14,7 +14,7 @@ Lire `BRIEF.md` avant toute session, puis la session courante dans `ROADMAP.md`.
   - pdf.js (Mozilla) ;
   - un polyfill de lecture de code-barres (zxing-wasm ou équivalent), chargé **uniquement** si `BarcodeDetector` est absent.
   Toute autre dépendance doit être proposée et justifiée avant ajout.
-- **Clés et jetons** (Anthropic, Discogs, RPGGeek, Comic Vine) : saisis dans l'écran Réglages, stockés dans `localStorage` de l'appareil, **jamais** écrits dans Firestore, dans le dépôt ou dans les journaux. Chaque utilisateur fournit ses propres clés.
+- **Clés et jetons** (Google Books, Discogs, RPGGeek, Comic Vine ; pas d'API Claude depuis le 2026-12-19) : saisis dans l'écran Réglages, stockés dans `localStorage` de l'appareil, **jamais** écrits dans Firestore, dans le dépôt ou dans les journaux. Chaque utilisateur fournit ses propres clés.
 - **PDF** : jamais stockés par l'application. La fiche conserve un lien vers le service cloud de l'utilisateur.
 - Compatible Chrome/Chromium desktop (Ubuntu) et Chrome Android. Firefox : tout sauf le scan natif (polyfill).
 
