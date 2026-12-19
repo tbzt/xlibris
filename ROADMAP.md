@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Préalables (hors Claude Code)
 
-- [ ] Projet Firebase : Authentication (Google) + Firestore, règles limitant `users/{uid}` à son propriétaire
+- [x] Projet Firebase : Authentication (Google) + Firestore, règles limitant `users/{uid}` à son propriétaire
 - [ ] Jeton RPGGeek (enregistrement de l'application)
 - [ ] Jeton personnel Discogs
 - [ ] Clé Comic Vine
@@ -15,7 +15,8 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 - [x] **S0 — Socle.** Arborescence (`index.html`, `css/`, `js/`, `js/sources/`, `js/ui/`, `docs/samples/`), déploiement Pages, écran Réglages (saisie des clés → `localStorage`), export/import JSON de sauvegarde, jeu de données fictif.
   - Fait le 2026-12-16 ; déployé sur Pages le 2026-12-19. Constats et points à trancher : `docs/analyse.md`.
-- [ ] **S1 — Données.** `js/store.js` : Auth Google, Firestore avec persistance hors ligne, CRUD des items selon `BRIEF.md` § 3, réglages UI.
+- [x] **S1 — Données.** `js/store.js` : Auth Google, Firestore avec persistance hors ligne, CRUD des items selon `BRIEF.md` § 3, réglages UI.
+  - Fait le 2026-12-19 : projet `xlibris-d609f`, SDK Firebase 13.5.1. Essais réels sur ton compte : voir `docs/analyse.md`.
 - [x] **S2 — Étagère.** Thèmes (3), vue étagère, dos générés (§ 6), fiche détail, recherche et filtres. Reprise fidèle de la maquette.
   - Fait le 2026-12-16, avant S1 (bloquée par la création du projet Firebase). Polices hébergées dans le dépôt (`fonts/`) depuis le 2026-12-19.
 - [ ] **S3 — Autres vues.** Mur de couvertures (séries empilées), liste triable, rangements Type / Univers / Teinte, transitions.
@@ -25,5 +26,5 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 - [ ] **S7 — Musique.** Discogs (code-barres) + MusicBrainz / Cover Art Archive, cote Discogs.
 - [ ] **S8 — PDF.** Import via pdf.js (métadonnées → ISBN → nom de fichier), champ lien cloud.
 - [ ] **S9 — Claude.** Déduction de l'univers ; estimation avec comparables sourcés (JSON imposé) ; affichage du coût. **Décision** sur le point ouvert 3.
-- [ ] **S10 — Lecture.** Statuts, états JdR, signets sur les dos, filtre pile à lire, dates et statistiques annuelles, wishlist.
-- [ ] **S11 — Audit.** UX, performances (bibliothèque de 1 000+ items), accessibilité dans les 3 thèmes, README, version 1.0.
+- [x] **S10 — Lecture.** Statuts, états JdR, signets sur les dos, filtre pile à lire, dates et statistiques annuelles, wishlist.
+- [x] **S11 — Audit.** UX, performances (bibliothèque de 1 000+ items), accessibilité dans les 3 thèmes, README, version 1.0.

@@ -29,6 +29,8 @@ test('items invalides refusés', () => {
   const invalid = [
     null,
     item({ id: 'a/b' }),
+    item({ id: '..' }),
+    item({ id: '__x__' }),
     item({ type: 'toString' }),
     item({ meta: { titre: ' ' } }),
     item({ meta: { titre: 'T', auteurs: 'Seul' } }),

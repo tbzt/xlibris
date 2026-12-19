@@ -25,13 +25,16 @@ function isWebUrl(value) {
   }
 }
 
+/** Contraintes de Firestore sur un identifiant de document. */
+const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 700
+  && !id.includes('/') && id !== '.' && id !== '..' && !/^__.*__$/.test(id);
+
 /** Retourne la liste des erreurs ; vide si l'item est valide. */
 export function validateItem(item) {
   if (!isObject(item)) return ['item illisible'];
   const errors = [];
 
-  // Un « / » est interdit dans un identifiant de document Firestore.
-  if (typeof item.id !== 'string' || !item.id || item.id.includes('/')) errors.push('id absent ou invalide');
+  if (!isDocumentId(item.id)) errors.push('id absent ou invalide');
   if (!Object.hasOwn(TYPE_LABELS, item.type)) errors.push('type inconnu');
   if (!Object.hasOwn(POSSESSION_LABELS, item.possession)) errors.push('possession inconnue');
   if (!isListOf(item.supports, SUPPORT_LABELS)) errors.push('supports invalides');

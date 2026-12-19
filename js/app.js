@@ -1,15 +1,24 @@
 // Démarrage et navigation par fragment d'URL (compatible GitHub Pages).
 
+import { getStatus, getSync, getUser, subscribe } from './store.js';
 import { renderSettings } from './ui/settings.js';
 import { renderShelf } from './ui/shelf.js';
+import { renderSignIn } from './ui/sign-in.js';
 import { applyTheme, mountThemePicker } from './ui/theme-picker.js';
 
+const loading = (root) => {
+  root.innerHTML = '<p class="note">Ouverture de la bibliothèque…</p>';
+};
+
+/** La collection exige un compte ; les réglages restent accessibles (clés API). */
 const routes = {
-  '#/': { title: 'Collection', render: renderShelf },
+  '#/': { title: 'Collection', render: (root) => ({ loading, 'signed-out': renderSignIn, ready: renderShelf })[getStatus()](root) },
   '#/reglages': { title: 'Réglages', render: renderSettings },
 };
 
 const view = document.getElementById('view');
+const syncStatus = document.getElementById('sync');
+let cleanup = null;
 
 function navigate({ moveFocus = true } = {}) {
   const hash = Object.hasOwn(routes, location.hash) ? location.hash : '#/';
@@ -19,15 +28,42 @@ function navigate({ moveFocus = true } = {}) {
     if (link.getAttribute('href') === hash) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  cleanup?.();
   view.onkeydown = null; // raccourcis posés par la vue précédente
-  route.render(view);
+  cleanup = route.render(view) ?? null;
   if (moveFocus) {
     view.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
 }
 
+function showSync() {
+  const { pendingWrites, fromCache, error } = getSync();
+  let text = '';
+  if (error) text = error;
+  else if (getStatus() === 'ready' && !navigator.onLine) text = 'Hors ligne : copie locale';
+  else if (pendingWrites) text = 'Envoi des modifications…';
+  else if (getStatus() === 'ready' && fromCache) text = 'Synchronisation…';
+  syncStatus.textContent = text;
+}
+
+// Une nouvelle vue n'est construite qu'au changement de compte ou d'état ;
+// les vues suivent elles-mêmes les changements d'items.
+let shown = '';
+subscribe(() => {
+  applyTheme();
+  showSync();
+  const current = `${getStatus()}:${getUser()?.uid ?? ''}`;
+  if (current !== shown) {
+    shown = current;
+    navigate({ moveFocus: false });
+  }
+});
+
 window.addEventListener('hashchange', () => navigate());
+window.addEventListener('online', showSync);
+window.addEventListener('offline', showSync);
 mountThemePicker(document.getElementById('themes'));
 applyTheme();
+shown = `${getStatus()}:`;
 navigate({ moveFocus: false });

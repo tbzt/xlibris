@@ -1,9 +1,10 @@
-// Écran Réglages : clés API, sauvegarde, jeu fictif.
+// Écran Réglages : compte, clés API, sauvegarde, jeu fictif.
 
 import { createBackup, parseBackup } from '../backup.js';
 import { KEY_SERVICES, getKey, setKey } from '../keys.js';
-import { getItems, getSettings, putItems, replaceItems, saveSettings } from '../store.js';
-import { applyTheme } from './theme-picker.js';
+import {
+  getItems, getSettings, getStatus, getUser, putItems, replaceItems, saveSettings, signIn, signOut,
+} from '../store.js';
 
 const DEMO_PREFIX = 'demo-';
 
@@ -19,6 +20,10 @@ const keyField = ({ id, label, usage }) => `
 const template = `
   <h1>Réglages</h1>
 
+  <h2>Compte</h2>
+  <div id="account"></div>
+  <p id="account-status" role="status"></p>
+
   <h2>Clés API</h2>
   <p class="note">Enregistrées dans ce navigateur uniquement, donc à saisir sur chaque appareil.
     Elles ne figurent pas dans les sauvegardes. Videz un champ pour supprimer la clé.</p>
@@ -29,6 +34,7 @@ const template = `
   <p id="keys-status" role="status"></p>
 
   <h2>Sauvegarde</h2>
+  <p class="note" data-needs-account>Connectez-vous pour exporter ou importer.</p>
   <p class="note">« Fusionner » ajoute les items du fichier et met à jour ceux qui existent déjà.
     « Remplacer » efface d'abord la collection actuelle et reprend les réglages du fichier.</p>
   <div class="actions">
@@ -62,11 +68,10 @@ async function importBackup(text, mode) {
     if (current && !confirm(`Remplacer les ${current} item(s) actuels par les ${items.length} du fichier ?`)) {
       return 'Import annulé.';
     }
-    await replaceItems(items);
-    if (settings) await saveSettings(settings);
-    applyTheme();
+    replaceItems(items);
+    if (settings) saveSettings(settings);
   } else {
-    await putItems(items);
+    putItems(items);
   }
   return `${items.length} item(s) importé(s).`;
 }
@@ -75,15 +80,42 @@ async function loadDemo() {
   const response = await fetch('data/demo.json');
   if (!response.ok) throw new Error(`Jeu fictif introuvable (HTTP ${response.status}).`);
   const { items } = parseBackup(await response.text());
-  await putItems(items);
+  putItems(items);
   return `${items.length} items fictifs chargés.`;
 }
 
-async function removeDemo() {
+function removeDemo() {
   const items = getItems();
   const kept = items.filter((item) => !item.id.startsWith(DEMO_PREFIX));
-  await replaceItems(kept);
+  replaceItems(kept);
   return `${items.length - kept.length} item(s) fictif(s) retiré(s).`;
+}
+
+function renderAccount(root, report) {
+  const user = getUser();
+  if (getStatus() === 'signed-out') {
+    root.innerHTML = '<p class="note">Non connecté.</p><div class="actions"><button type="button" class="primary">Se connecter avec Google</button></div>';
+    root.querySelector('button').onclick = () => report('#account-status', async () => {
+      await signIn();
+      return '';
+    });
+    return;
+  }
+  if (!user) {
+    root.innerHTML = '<p class="note">Vérification du compte…</p>';
+    return;
+  }
+  root.innerHTML = `
+    <p>Connecté : <span data-name></span></p>
+    <p class="note">Identifiant du compte : <code data-uid></code></p>
+    <div class="actions"><button type="button">Se déconnecter</button></div>`;
+  root.querySelector('[data-name]').textContent = [user.displayName, user.email && `(${user.email})`].filter(Boolean).join(' ');
+  root.querySelector('[data-uid]').textContent = user.uid;
+  // L'écran se redessine à la déconnexion : pas de message à afficher ici.
+  root.querySelector('button').onclick = () => report('#account-status', async () => {
+    await signOut();
+    return '';
+  });
 }
 
 export function renderSettings(root) {
@@ -101,6 +133,11 @@ export function renderSettings(root) {
       status.textContent = error.message;
     }
   }
+
+  renderAccount(find('#account'), report);
+  const ready = getStatus() === 'ready';
+  find('[data-needs-account]').hidden = ready;
+  for (const button of root.querySelectorAll('#export, [data-import], #demo-load, #demo-remove')) button.disabled = !ready;
 
   for (const { id } of KEY_SERVICES) find(`#key-${id}`).value = getKey(id);
 

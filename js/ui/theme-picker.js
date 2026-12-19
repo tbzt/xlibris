@@ -19,9 +19,6 @@ export function mountThemePicker(root) {
     title: label,
     'aria-label': `Thème ${label.toLowerCase()}`,
     'data-pick-theme': theme,
-    onclick: async () => {
-      await saveSettings({ ...getSettings(), theme });
-      applyTheme();
-    },
+    onclick: () => saveSettings({ ...getSettings(), theme }), // le store appelle applyTheme via app.js
   })));
 }

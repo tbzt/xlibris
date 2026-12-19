@@ -4,7 +4,7 @@ import { leatherFromCover } from '../cover-color.js';
 import { POSSESSION_LABELS, READING_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
 import { filterItems } from '../search.js';
 import { compareItems, createColorLookup, spineSize, spineTitle } from '../spine.js';
-import { getItems, putItems } from '../store.js';
+import { getItems, putItems, subscribe } from '../store.js';
 import { el } from './dom.js';
 import { renderRecord } from './record.js';
 
@@ -27,7 +27,7 @@ const attemptedCovers = new Set(); // évite de redemander une couverture illisi
 
 const plural = (count, word) => `${count.toLocaleString('fr')} ${word}${count > 1 ? 's' : ''}`;
 
-/** Calcule et enregistre les teintes manquantes. Retourne true si au moins une a été ajoutée. */
+/** Calcule et enregistre les teintes manquantes ; l'étagère se redessine à la synchronisation. */
 async function computeMissingColors() {
   const pending = getItems().filter(({ meta, dos }) => (
     meta.couvertureUrl && !dos?.couleur && !attemptedCovers.has(meta.couvertureUrl)));
@@ -37,12 +37,11 @@ async function computeMissingColors() {
     const color = await leatherFromCover(meta.couvertureUrl);
     if (color) colors.set(id, color);
   }
-  if (!colors.size) return false;
+  if (!colors.size) return;
   // Relecture : la collection a pu changer pendant le chargement des images.
-  await putItems(getItems()
+  putItems(getItems()
     .filter(({ id }) => colors.has(id))
     .map((item) => ({ ...item, dos: { ...item.dos, couleur: colors.get(item.id) } })));
-  return true;
 }
 
 function spine(item, color, onPick) {
@@ -86,12 +85,8 @@ function emptyCollection() {
     el('a', { href: '#/reglages' }, 'réglages'), '.');
 }
 
+/** Retourne la fonction qui détache la vue du store. */
 export function renderShelf(root) {
-  if (!getItems().length) {
-    root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), emptyCollection());
-    return;
-  }
-
   const form = el('form', { className: 'search', role: 'search' },
     el('div', { className: 'search-line' },
       el('input', { type: 'search', name: 'query', placeholder: 'Titre, auteur, gamme', 'aria-label': 'Rechercher' }),
@@ -127,8 +122,17 @@ export function renderShelf(root) {
     previous?.focus();
   }
 
+  let shownItems = null;
+
   function update() {
     const all = getItems();
+    shownItems = all;
+    form.hidden = !all.length;
+    if (!all.length) {
+      select(null);
+      shelves.replaceChildren(emptyCollection());
+      return;
+    }
     const { query, type, possession, support, statut } = Object.fromEntries(new FormData(form));
     const found = filterItems(all, { query, type, possession, support, statut });
     colorOf = createColorLookup(all);
@@ -155,7 +159,10 @@ export function renderShelf(root) {
   };
 
   update();
-  computeMissingColors().then((changed) => {
-    if (changed && form.isConnected) update();
+  computeMissingColors();
+  return subscribe(() => {
+    if (getItems() === shownItems) return;
+    update();
+    computeMissingColors();
   });
 }

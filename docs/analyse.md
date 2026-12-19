@@ -48,6 +48,30 @@ Le point ouvert 2 du brief se réduit donc à RPGGeek et Comic Vine.
 - Les volumes en wishlist sont masqués par défaut (filtre Possession) ; affichés, ils portent un contour en pointillé.
 - Rangements Univers et Teinte laissés à S3, appui long à S10, prix à S7 et S9.
 
+## Choix faits en S1
+
+- SDK Firebase 13.5.1 depuis `www.gstatic.com`, version épinglée dans `js/store.js`.
+- Connexion par fenêtre (`signInWithPopup`) et non par redirection : la redirection échoue quand le site (`tbzt.github.io`) et le domaine d'authentification (`firebaseapp.com`) diffèrent, à cause du cloisonnement du stockage par les navigateurs.
+- Les écritures ne sont pas attendues : hors ligne, Firestore ne les confirme qu'au retour du réseau. L'interface se met à jour sur la copie locale ; une erreur serveur s'affiche dans l'en-tête.
+- L'identifiant d'un item est celui du document Firestore ; il n'est pas répété dans le document, mais figure dans les sauvegardes.
+- `updateItem` fusionne : les objets sont complétés, les tableaux remplacés, `dates.maj` est mis à jour.
+- Les réglages UI sont copiés dans `localStorage` pour afficher le bon thème avant la connexion.
+- La configuration Firebase est publique par nature ; `firestore.rules` garde une copie des règles publiées dans la console.
+
+## Essais S1 (2026-12-19, sur le compte réel, localhost)
+
+Réussis : connexion Google, jeu fictif chargé puis retiré, ajout, fusion, suppression, étagère mise à jour en direct, accès refusé à un autre compte et hors de `users/` (lecture et écriture), coupure réseau simulée (`disableNetwork`) avec écriture locale puis envoi au retour, thème relu depuis Firestore après effacement de la copie locale, déconnexion. Collection laissée vide.
+
+Console : avertissements « Cross-Origin-Opener-Policy would block the window.closed call » pendant la connexion. Ils viennent de la surveillance de la fenêtre Google par Firebase et n'ont pas empêché la connexion.
+
+Non vérifié : vrai mode avion, deux appareils en même temps, Firefox, connexion sur le site publié et sur Chrome Android.
+
+## À prévoir
+
+- **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).
+- **Verrouiller les règles sur ton compte.** Les règles actuelles laissent tout compte Google créer ses propres données dans le projet (consommation du quota gratuit). Remplacer la condition par `request.auth.uid == uid && uid == 'nmSexk9XjVaFTSERdA13oHBVw333'`.
+- **Appareil partagé.** La déconnexion ne vide pas la copie locale de Firestore.
+
 ## Lancer et tester
 
     python3 -m http.server 8000 --bind 127.0.0.1
