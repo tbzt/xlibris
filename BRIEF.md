@@ -1,0 +1,132 @@
+# BRIEF — Bibliothèque (cabinet de bibliophile)
+
+## 1. Objet et usages
+
+Outil personnel, mono-utilisateur, synchronisé entre téléphone et ordinateur. Quatre usages :
+
+1. **Recenser** la bibliothèque et la visualiser comme des étagères bien rangées.
+2. **Éviter les doublons** : vérifier en boutique, sur téléphone, éventuellement hors ligne, si un titre est déjà possédé ou en wishlist.
+3. **Suivre la lecture** : pile à lire, en cours, lu ; états complémentaires pour les JdR.
+4. **Estimer** la valeur de la collection, à titre indicatif (revente, ordre de grandeur pour l'assurance). Aucune valeur probante n'est recherchée.
+
+Principe directeur : **zéro saisie obligatoire**. Les métadonnées viennent des sources en ligne ; seuls le statut de lecture et les champs facultatifs (état, prix payé, photo, justificatif, notes) relèvent de l'utilisateur.
+
+## 2. Entrées
+
+| Entrée | Mécanisme | Repli |
+|---|---|---|
+| Scan code-barres (ISBN 978/979, EAN/UPC) | `BarcodeDetector` (Chrome Android) | polyfill zxing-wasm (desktop Linux, Firefox) ; saisie du numéro |
+| PDF | pdf.js : 1) métadonnées internes, 2) regex ISBN sur les premières pages, 3) nom du fichier → recherche par titre | choix manuel parmi les candidats |
+| Recherche texte | titre / auteur / gamme sur les sources | — |
+
+Le scan fonctionne en deux modes : **Ajouter** et **Vérifier** (anti-doublon : réponse immédiate « possédé / en wishlist / absent », sans écriture).
+
+Le PDF n'est jamais téléversé : après identification, l'utilisateur colle le lien de partage de son cloud (Drive, Nextcloud, Dropbox…).
+
+## 3. Modèle de données (Firestore)
+
+```
+users/{uid}/items/{itemId}
+users/{uid}/settings/ui          # thème, vue, rangement par défaut
+```
+
+Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
+
+```js
+{
+  type: 'jdr' | 'bd' | 'comics' | 'livre' | 'cd' | 'vinyle',
+  possession: 'possede' | 'wishlist',
+  supports: ['papier', 'pdf'],            // JdR/livres ; ['cd'] ou ['vinyle'] pour la musique
+  ids: { isbn, ean, bnfArk, olid, googleId, rpggeekId, comicvineId, discogsReleaseId, mbid },
+  meta: {
+    titre, sousTitre, auteurs: [], editeur, collection,
+    serie, tome, gamme, edition, annee, pages, langue,
+    couvertureUrl,
+    prixInitial: { montant, devise, source }   // ex. zone prix BnF
+  },
+  univers: { valeur, deduit: true },           // déduit par Claude, corrigeable
+  dos: { couleur, largeur, hauteur },          // calculés (cf. § 6)
+  lecture: { statut: 'pile' | 'en_cours' | 'lu' | 'abandonne' | null, debut, fin },
+  jdr: { etats: [] },                          // 'a_mener' | 'mene' | 'joue' | 'parcouru' (multiples)
+  estimation: {
+    min, max, devise, date, methode: 'discogs' | 'claude',
+    confiance: 'faible' | 'moyenne' | 'forte',
+    comparables: [{ url, prix, date, source, etat }]
+  },
+  manuel: { etat, prixPaye, dateAchat, photoUrl, justificatifUrl, notes },   // tous facultatifs
+  pdf: { lien, service },
+  sources: [{ nom, date, champs: [] }],
+  dates: { ajout, maj }
+}
+```
+
+Statuts de lecture : non applicables à la musique (masqués). États JdR cumulables avec le statut de lecture.
+
+## 4. Sources de métadonnées
+
+Interface commune de chaque adaptateur (`js/sources/<nom>.js`) :
+
+```js
+export const name = 'openlibrary';
+export const handles = ['livre', 'bd'];        // types couverts
+export async function lookupByCode(code, keys) // → Candidate[]
+export async function search(query, keys)      // → Candidate[]
+// Candidate = { source, confidence, fields: {…sous-ensemble de meta/ids} }
+```
+
+`js/merge.js` fusionne les candidats en conservant la provenance de chaque champ ; priorité configurable par type.
+
+| Type | Sources (ordre indicatif) | Clé |
+|---|---|---|
+| Livres FR, BD FR, JdR FR | BnF (SRU), Open Library, Google Books | aucune |
+| JdR anglophones | RPGGeek XML API2 | jeton (enregistrement d'application) |
+| Comics | Comic Vine | clé gratuite |
+| CD / vinyles | Discogs (recherche par `barcode`), MusicBrainz + Cover Art Archive | jeton Discogs |
+
+Licence RPGGeek : usage non commercial uniquement.
+
+## 5. Estimation et déductions par Claude
+
+- **Musique** : Discogs (prix plancher, nombre en vente ; suggestions par état avec jeton).
+- **Autres types** : API Claude avec l'outil de recherche web. Sortie JSON imposée : liste de comparables `{url, prix, date, source, etat}` + fourchette. Comparables sans URL rejetés. Prix demandés ≠ prix de vente : l'interface l'indique.
+- **Univers** : une requête courte sans recherche web, à l'import, à partir de titre/série/éditeur/gamme. Marqué déduit.
+- Coût affiché par estimation ; réactualisation à la demande (pas de tâche automatique).
+- Usage ponctuel et personnel : pas d'extraction systématique de plateformes d'annonces.
+
+## 6. Design — « cabinet de bibliophile »
+
+Référence : maquette téléphone sur le canevas « Bibliothèque — cabinet de bibliophile ».
+
+**Typographie** : Cormorant Garamond (titres, dos, chiffres de cote, en petites capitales ou italique) ; Inter (interface).
+
+**Thèmes** (`data-theme`), transition animée ~0,4 s :
+
+| Jeton | vélin | acajou | nuit |
+|---|---|---|---|
+| fond | `#F3EDE2` | `#2A1D18` | `#14161B` |
+| encre | `#2B241E` | `#EEE2CC` | `#DEDAD2` |
+| atténué | `#6E6256` | `#B5A58E` | `#9A968E` |
+| filet | `#D9CFBF` | `#4A372D` | `#2C2F36` |
+| tablette | `#8C7458` | `#5B4030` | `#3A3E47` |
+| carte | `#EBE3D5` | `#33241D` | `#1B1E24` |
+| accent | `#8A6420` | `#D2AE66` | `#B9C7DE` |
+
+**Dos générés** (aucune source ne fournit de photo de dos) :
+- couleur : teinte « cuir » dérivée de la couleur dominante de la couverture, désaturée et assombrie ; identique pour toute une série ;
+- largeur ∝ nombre de pages (min. 18 px) ; hauteur selon le format ; disques plus bas ;
+- filet doré en tête, titre vertical en petites capitales, numéro de tome en pied ;
+- statut lisible sans texte : signet qui dépasse = en cours ; filet d'une autre couleur = pile à lire.
+
+**Vues** : étagère (par défaut), mur de couvertures (séries empilées avec compteur), liste dense triable.
+**Rangements** : Type · Univers · Teinte.
+**Interactions** : toucher un dos le fait sortir du rang (≈ 14 px, ressort doux) et ouvre la fiche ; appui long = changement de statut ; recherche unique + filtres repliés.
+
+## 7. Points ouverts (à trancher en session de prototypage)
+
+1. Ambiguïté (plusieurs pressages / notices) : décision automatique avec indice de confiance, ou choix en un geste.
+2. CORS : la BnF et RPGGeek acceptent-elles les appels depuis le navigateur ? Sinon, relais Cloudflare Worker (seule exception admise à « aucun backend »).
+3. Coût unitaire d'une estimation Claude et politique de réactualisation.
+
+## 8. Hors périmètre
+
+Valeur probante pour l'assurance ; API eBay des ventes conclues ; stockage des PDF ; multi-utilisateur partagé ; usage commercial.

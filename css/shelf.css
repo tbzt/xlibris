@@ -1,0 +1,130 @@
+/* Recherche et filtres */
+.search { margin: 1rem 0 1.5rem; }
+.search-line { display: flex; align-items: center; gap: .75rem; border-bottom: 1px solid var(--muted); }
+.search-line input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.search-line input::placeholder { color: var(--muted); opacity: 1; }
+.search-line output { font-size: .75rem; color: var(--muted); white-space: nowrap; }
+
+summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: pointer; width: max-content; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .75rem; align-items: end; }
+.filters label { font-size: .8125rem; color: var(--muted); }
+.filters select {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: .25rem;
+  padding: 0 .5rem;
+  font: inherit;
+  font-size: .875rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--muted);
+  border-radius: 2px;
+}
+
+/* Tablettes : le dégradé répète une planche par rangée, quel que soit le nombre de rangées. */
+.shelf { --row: 218px; --board: 5px; margin-bottom: 1.625rem; }
+.shelf-head { display: flex; justify-content: space-between; align-items: baseline; }
+.shelf-head h2 { margin: 0; font-size: 1.125rem; font-variant: small-caps; letter-spacing: .06em; }
+.shelf-head span { font-size: .75rem; color: var(--muted); }
+.shelf ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 3px;
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+  background: repeating-linear-gradient(to bottom,
+    transparent 0 calc(var(--row) - var(--board)),
+    var(--shelf) calc(var(--row) - var(--board)) var(--row));
+  box-shadow: 0 8px 10px -8px var(--shadow);
+}
+.shelf li { display: flex; align-items: flex-end; height: var(--row); padding-bottom: var(--board); }
+
+/* Dos */
+.spine {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px 2px 1px 1px;
+  color: var(--spine-ink);
+  font-family: var(--serif);
+  transition: transform .35s cubic-bezier(.2, 1.4, .4, 1), box-shadow .35s;
+}
+.spine::before { content: ""; flex: none; width: 70%; height: 1px; margin-top: 10px; background: var(--gild); }
+.spine[data-status="pile"]::before { height: 4px; background: var(--to-read); }
+.spine[data-status="en_cours"]::after {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  right: 25%;
+  width: 5px;
+  height: 10px;
+  background: var(--ribbon);
+}
+.spine[data-possession="wishlist"] { outline: 1px dashed var(--spine-ink); outline-offset: -3px; }
+.spine:hover { transform: translateY(-5px); }
+.spine[aria-expanded="true"] { transform: translateY(-14px); box-shadow: 0 10px 14px -8px var(--shadow); }
+.spine[aria-expanded="true"], .spine:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 1; }
+.spine-title {
+  flex: 1;
+  min-height: 0;
+  writing-mode: vertical-rl;
+  text-orientation: sideways;
+  transform: rotate(180deg);
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .875rem;
+  line-height: 1.2;
+  font-variant: small-caps;
+  letter-spacing: .05em;
+}
+.spine-volume { min-height: 8px; padding-bottom: 6px; font-size: .75rem; line-height: 1; }
+
+/* Fiche */
+.record {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  max-height: 65vh;
+  overflow-y: auto;
+  margin: 0 -1.5rem;
+  padding: 1rem 1.5rem;
+  background: var(--card);
+  border-top: 1px solid var(--rule);
+}
+.record-summary { display: flex; gap: 1rem; align-items: flex-start; }
+.record-text { flex: 1; min-width: 0; }
+.record h2 { margin: 0 0 .125rem; font-size: 1.25rem; line-height: 1.15; overflow-wrap: anywhere; }
+.record p { margin: 0; font-size: .8125rem; color: var(--muted); }
+.cover {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 2px;
+  color: var(--spine-ink);
+  font: italic 1.25rem var(--serif);
+}
+.close { flex: none; width: 2.75rem; padding: 0; border: 0; font-size: 1.5rem; line-height: 1; }
+.record dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .25rem 1.5rem; }
+.record dl div { display: flex; gap: .5rem; font-size: .875rem; }
+.record dt { flex: 0 0 6rem; color: var(--muted); }
+.record dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }

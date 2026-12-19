@@ -1,0 +1,40 @@
+// Lancer depuis la racine : node --test tests/*.test.mjs
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { createBackup, parseBackup } from '../js/backup.js';
+
+const item = (changes = {}) => ({
+  id: 'a', type: 'livre', possession: 'possede', supports: ['papier'], meta: { titre: 'Titre' }, ...changes,
+});
+const backup = (...items) => createBackup(items, {});
+
+test('aller-retour sans perte', () => {
+  assert.deepEqual(parseBackup(backup(item())).items, [item()]);
+});
+
+test('le jeu fictif est valide et couvre les six types', async () => {
+  const { items } = parseBackup(await readFile(new URL('../data/demo.json', import.meta.url), 'utf8'));
+  assert.equal(new Set(items.map((i) => i.type)).size, 6);
+  assert.ok(items.every((i) => i.id.startsWith('demo-')));
+});
+
+test('fichiers étrangers refusés', () => {
+  for (const text of ['pas du json', 'null', '[]', '{"items":[]}', '{"format":"bibliotheque","version":2,"items":[]}']) {
+    assert.throws(() => parseBackup(text), Error, text);
+  }
+});
+
+test('items invalides refusés', () => {
+  const invalid = [
+    null,
+    item({ id: 'a/b' }),
+    item({ type: 'toString' }),
+    item({ meta: { titre: ' ' } }),
+    item({ meta: { titre: 'T', auteurs: 'Seul' } }),
+    item({ lecture: { statut: 'fini' } }),
+    item({ pdf: { lien: 'javascript:alert(1)' } }),
+  ];
+  for (const value of invalid) assert.throws(() => parseBackup(backup(value)), /Import annulé/, JSON.stringify(value));
+  assert.throws(() => parseBackup(backup(item(), item())), /double/);
+});

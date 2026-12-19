@@ -1,0 +1,39 @@
+# CLAUDE.md — Bibliothèque (cabinet de bibliophile)
+
+Application web personnelle de gestion d'une bibliothèque physique et numérique : jeux de rôle (papier et PDF), BD, comics, livres, CD et vinyles. Wishlist, statuts de lecture, estimation indicative de la valeur, trois rangements visuels.
+
+Lire `BRIEF.md` avant toute session, puis la session courante dans `ROADMAP.md`.
+
+## Contraintes techniques (non négociables)
+
+- **Vanilla JS**, modules ES natifs (`<script type="module">`). Aucun framework, aucun bundler, aucune étape de build.
+- **Hébergement** : GitHub Pages, site statique servi depuis la racine du dépôt.
+- **Données** : Firebase (Authentication + Cloud Firestore avec persistance hors ligne). Aucun autre backend. Pas de Firebase Storage.
+- **Dépendances externes autorisées**, chargées par CDN avec version épinglée :
+  - SDK Firebase (modulaire) ;
+  - pdf.js (Mozilla) ;
+  - un polyfill de lecture de code-barres (zxing-wasm ou équivalent), chargé **uniquement** si `BarcodeDetector` est absent.
+  Toute autre dépendance doit être proposée et justifiée avant ajout.
+- **Clés et jetons** (Anthropic, Discogs, RPGGeek, Comic Vine) : saisis dans l'écran Réglages, stockés dans `localStorage` de l'appareil, **jamais** écrits dans Firestore, dans le dépôt ou dans les journaux. Chaque utilisateur fournit ses propres clés.
+- **PDF** : jamais stockés par l'application. La fiche conserve un lien vers le service cloud de l'utilisateur.
+- Compatible Chrome/Chromium desktop (Ubuntu) et Chrome Android. Firefox : tout sauf le scan natif (polyfill).
+
+## Conventions de code
+
+- Identifiants (variables, fonctions, fichiers) en anglais ; textes d'interface en français.
+- Un module = une responsabilité. Les adaptateurs de sources respectent l'interface commune décrite dans `BRIEF.md` § 4.
+- Pas d'état global implicite : l'état applicatif passe par `js/store.js`.
+- CSS : variables de thème sur `:root[data-theme="…"]`, aucune couleur codée en dur hors des fichiers de thème.
+- Accessibilité : vrais `<button>`, `<a>`, `<input>` + `<label>` ; `aria-label` sur les boutons-icônes ; contrastes AA dans les trois thèmes.
+
+## Garde-fous anti-fabrication
+
+- Ne jamais supposer le format d'une réponse d'API : l'appeler (ou lire sa documentation officielle) et consigner un exemple réel dans `docs/samples/<source>.json` avant d'écrire l'adaptateur.
+- Toute donnée importée porte sa provenance (`sources[]` : nom, date, champs fournis).
+- Toute valeur déduite par un modèle (univers, estimation) est marquée `deduit: true` et reste corrigeable.
+- Une estimation sans comparable sourcé (URL + date + prix) n'est pas affichée.
+- En cas d'incertitude sur une API, un comportement de navigateur ou une règle CORS : le signaler dans le compte rendu de session plutôt que de contourner silencieusement.
+
+## Fin de session
+
+Chaque session se termine par : la liste des fichiers modifiés, les tests manuels effectués, les points non vérifiés, la mise à jour de la case correspondante dans `ROADMAP.md`.

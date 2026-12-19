@@ -1,0 +1,680 @@
+{
+  "format": "bibliotheque",
+  "version": 1,
+  "date": "2026-12-16T00:00:00.000Z",
+  "settings": null,
+  "items": [
+    {
+      "id": "demo-nf1",
+      "type": "jdr",
+      "possession": "possede",
+      "supports": [
+        "papier",
+        "pdf"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Néon Fracture",
+        "sousTitre": "Livre de base",
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "serie": null,
+        "tome": null,
+        "gamme": "Néon Fracture",
+        "annee": 2024,
+        "pages": 320,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "univers": {
+        "valeur": "Néon",
+        "deduit": false
+      },
+      "lecture": {
+        "statut": "en_cours",
+        "debut": null,
+        "fin": null
+      },
+      "jdr": {
+        "etats": [
+          "a_mener",
+          "parcouru"
+        ]
+      },
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-nf2",
+      "type": "jdr",
+      "possession": "possede",
+      "supports": [
+        "papier"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Néon Fracture",
+        "sousTitre": "Écran du MJ",
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "serie": null,
+        "tome": null,
+        "gamme": "Néon Fracture",
+        "annee": 2024,
+        "pages": null,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "univers": {
+        "valeur": "Néon",
+        "deduit": false
+      },
+      "lecture": {
+        "statut": null,
+        "debut": null,
+        "fin": null
+      },
+      "jdr": {
+        "etats": []
+      },
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-nf3",
+      "type": "jdr",
+      "possession": "possede",
+      "supports": [
+        "pdf"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Ombres corporatistes",
+        "sousTitre": "Supplément",
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "serie": null,
+        "tome": null,
+        "gamme": "Néon Fracture",
+        "annee": 2025,
+        "pages": 192,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "univers": {
+        "valeur": "Néon",
+        "deduit": false
+      },
+      "lecture": {
+        "statut": "pile",
+        "debut": null,
+        "fin": null
+      },
+      "jdr": {
+        "etats": []
+      },
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-la1",
+      "type": "jdr",
+      "possession": "possede",
+      "supports": [
+        "papier"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Lanternes",
+        "sousTitre": "Livre de base",
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "serie": null,
+        "tome": null,
+        "gamme": "Lanternes",
+        "annee": 2021,
+        "pages": 288,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "univers": {
+        "valeur": "Lanternes",
+        "deduit": false
+      },
+      "lecture": {
+        "statut": "lu",
+        "debut": null,
+        "fin": null
+      },
+      "jdr": {
+        "etats": [
+          "mene",
+          "joue"
+        ]
+      },
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-la2",
+      "type": "jdr",
+      "possession": "wishlist",
+      "supports": [
+        "papier"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Lanternes",
+        "sousTitre": "Bestiaire",
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "serie": null,
+        "tome": null,
+        "gamme": "Lanternes",
+        "annee": 2022,
+        "pages": 160,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "univers": {
+        "valeur": "Lanternes",
+        "deduit": false
+      },
+      "lecture": {
+        "statut": null,
+        "debut": null,
+        "fin": null
+      },
+      "jdr": {
+        "etats": []
+      },
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-ca1",
+      "type": "bd",
+      "possession": "possede",
+      "supports": [
+        "papier"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Cartographe",
+        "sousTitre": null,
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "serie": "Cartographe",
+        "tome": "1",
+        "gamme": null,
+        "annee": 2019,
+        "pages": 56,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "univers": {
+        "valeur": "Cartographe",
+        "deduit": false
+      },
+      "lecture": {
+        "statut": "lu",
+        "debut": null,
+        "fin": null
+      },
+      "jdr": null,
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-ca2",
+      "type": "bd",
+      "possession": "possede",
+      "supports": [
+        "papier"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Cartographe",
+        "sousTitre": null,
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "serie": "Cartographe",
+        "tome": "2",
+        "gamme": null,
+        "annee": 2020,
+        "pages": 56,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "univers": {
+        "valeur": "Cartographe",
+        "deduit": false
+      },
+      "lecture": {
+        "statut": "lu",
+        "debut": null,
+        "fin": null
+      },
+      "jdr": null,
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-ca3",
+      "type": "bd",
+      "possession": "wishlist",
+      "supports": [
+        "papier"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Cartographe",
+        "sousTitre": null,
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "serie": "Cartographe",
+        "tome": "3",
+        "gamme": null,
+        "annee": 2022,
+        "pages": 64,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "univers": {
+        "valeur": "Cartographe",
+        "deduit": false
+      },
+      "lecture": {
+        "statut": null,
+        "debut": null,
+        "fin": null
+      },
+      "jdr": null,
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-co1",
+      "type": "comics",
+      "possession": "possede",
+      "supports": [
+        "papier"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Capitaine Boussole",
+        "sousTitre": null,
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "serie": "Capitaine Boussole",
+        "tome": "1",
+        "gamme": null,
+        "annee": 2017,
+        "pages": 144,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "univers": {
+        "valeur": "Boussole",
+        "deduit": false
+      },
+      "lecture": {
+        "statut": "pile",
+        "debut": null,
+        "fin": null
+      },
+      "jdr": null,
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-ro1",
+      "type": "livre",
+      "possession": "possede",
+      "supports": [
+        "papier"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Les rives d’ambre",
+        "sousTitre": null,
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "serie": null,
+        "tome": null,
+        "gamme": null,
+        "annee": 2018,
+        "pages": 410,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "univers": null,
+      "lecture": {
+        "statut": "abandonne",
+        "debut": null,
+        "fin": null
+      },
+      "jdr": null,
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-ro2",
+      "type": "livre",
+      "possession": "possede",
+      "supports": [
+        "papier"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "La nuit des câbles",
+        "sousTitre": null,
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "serie": null,
+        "tome": null,
+        "gamme": null,
+        "annee": 2023,
+        "pages": 352,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "univers": {
+        "valeur": "Néon",
+        "deduit": false
+      },
+      "lecture": {
+        "statut": "pile",
+        "debut": null,
+        "fin": null
+      },
+      "jdr": null,
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-ro3",
+      "type": "livre",
+      "possession": "possede",
+      "supports": [
+        "papier"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Traité des cartes",
+        "sousTitre": null,
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "serie": null,
+        "tome": null,
+        "gamme": null,
+        "annee": 2016,
+        "pages": 240,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "univers": {
+        "valeur": "Cartographe",
+        "deduit": false
+      },
+      "lecture": {
+        "statut": "en_cours",
+        "debut": null,
+        "fin": null
+      },
+      "jdr": null,
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-mu1",
+      "type": "vinyle",
+      "possession": "possede",
+      "supports": [
+        "vinyle"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Sillons",
+        "sousTitre": null,
+        "auteurs": [
+          "Artiste fictif"
+        ],
+        "editeur": "Label fictif",
+        "serie": null,
+        "tome": null,
+        "gamme": null,
+        "annee": 1998,
+        "pages": null,
+        "langue": null,
+        "couvertureUrl": null
+      },
+      "univers": null,
+      "lecture": null,
+      "jdr": null,
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-mu2",
+      "type": "cd",
+      "possession": "possede",
+      "supports": [
+        "cd"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Basse fréquence",
+        "sousTitre": null,
+        "auteurs": [
+          "Artiste fictif"
+        ],
+        "editeur": "Label fictif",
+        "serie": null,
+        "tome": null,
+        "gamme": null,
+        "annee": 2004,
+        "pages": null,
+        "langue": null,
+        "couvertureUrl": null
+      },
+      "univers": null,
+      "lecture": null,
+      "jdr": null,
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    }
+  ]
+}

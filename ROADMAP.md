@@ -1,0 +1,29 @@
+# ROADMAP — sessions Claude Code
+
+Une session = un objectif livrable et testable. Ne pas anticiper la session suivante.
+
+## Préalables (hors Claude Code)
+
+- [ ] Projet Firebase : Authentication (Google) + Firestore, règles limitant `users/{uid}` à son propriétaire
+- [ ] Jeton RPGGeek (enregistrement de l'application)
+- [ ] Jeton personnel Discogs
+- [ ] Clé Comic Vine
+- [ ] Clé API Anthropic
+- [ ] Dépôt GitHub + Pages activé
+
+## Sessions
+
+- [ ] **S0 — Socle.** Arborescence (`index.html`, `css/`, `js/`, `js/sources/`, `js/ui/`, `docs/samples/`), déploiement Pages, écran Réglages (saisie des clés → `localStorage`), export/import JSON de sauvegarde, jeu de données fictif.
+  - Fait le 2026-12-16 : tout sauf le déploiement Pages (dépôt GitHub à créer). Constats et points à trancher : `docs/analyse.md`.
+- [ ] **S1 — Données.** `js/store.js` : Auth Google, Firestore avec persistance hors ligne, CRUD des items selon `BRIEF.md` § 3, réglages UI.
+- [x] **S2 — Étagère.** Thèmes (3), vue étagère, dos générés (§ 6), fiche détail, recherche et filtres. Reprise fidèle de la maquette.
+  - Fait le 2026-12-16, avant S1 (bloquée par la création du projet Firebase). Polices hébergées dans le dépôt (`fonts/`) depuis le 2026-12-19.
+- [ ] **S3 — Autres vues.** Mur de couvertures (séries empilées), liste triable, rangements Type / Univers / Teinte, transitions.
+- [ ] **S4 — Prototypage sources livres.** BnF, Open Library, Google Books ; tests CORS réels ; échantillons dans `docs/samples/`. **Décision** sur les points ouverts 1 et 2.
+- [ ] **S5 — Scan.** `BarcodeDetector` + polyfill conditionnel, modes Ajouter / Vérifier, flux d'ajout, gestion de l'ambiguïté selon la décision S4.
+- [ ] **S6 — JdR et comics.** Adaptateurs RPGGeek et Comic Vine, `merge.js` avec provenance.
+- [ ] **S7 — Musique.** Discogs (code-barres) + MusicBrainz / Cover Art Archive, cote Discogs.
+- [ ] **S8 — PDF.** Import via pdf.js (métadonnées → ISBN → nom de fichier), champ lien cloud.
+- [ ] **S9 — Claude.** Déduction de l'univers ; estimation avec comparables sourcés (JSON imposé) ; affichage du coût. **Décision** sur le point ouvert 3.
+- [ ] **S10 — Lecture.** Statuts, états JdR, signets sur les dos, filtre pile à lire, dates et statistiques annuelles, wishlist.
+- [ ] **S11 — Audit.** UX, performances (bibliothèque de 1 000+ items), accessibilité dans les 3 thèmes, README, version 1.0.

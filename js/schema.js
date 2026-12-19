@@ -1,0 +1,71 @@
+// Modèle d'un item (BRIEF.md § 3) : valeurs admises et validation.
+
+export const TYPE_LABELS = {
+  jdr: 'Jeux de rôle',
+  bd: 'BD',
+  comics: 'Comics',
+  livre: 'Livres',
+  cd: 'CD',
+  vinyle: 'Vinyles',
+};
+
+export const POSSESSION_LABELS = { possede: 'Possédé', wishlist: 'En wishlist' };
+export const SUPPORT_LABELS = { papier: 'Papier', pdf: 'PDF', cd: 'CD', vinyle: 'Vinyle' };
+export const READING_LABELS = { pile: 'À lire', en_cours: 'En cours', lu: 'Lu', abandonne: 'Abandonné' };
+export const RPG_STATE_LABELS = { a_mener: 'À mener', mene: 'Mené', joue: 'Joué', parcouru: 'Parcouru' };
+
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isListOf = (value, labels) => Array.isArray(value) && value.every((v) => Object.hasOwn(labels, v));
+
+function isWebUrl(value) {
+  try {
+    return ['https:', 'http:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
+
+/** Retourne la liste des erreurs ; vide si l'item est valide. */
+export function validateItem(item) {
+  if (!isObject(item)) return ['item illisible'];
+  const errors = [];
+
+  // Un « / » est interdit dans un identifiant de document Firestore.
+  if (typeof item.id !== 'string' || !item.id || item.id.includes('/')) errors.push('id absent ou invalide');
+  if (!Object.hasOwn(TYPE_LABELS, item.type)) errors.push('type inconnu');
+  if (!Object.hasOwn(POSSESSION_LABELS, item.possession)) errors.push('possession inconnue');
+  if (!isListOf(item.supports, SUPPORT_LABELS)) errors.push('supports invalides');
+  if (typeof item.meta?.titre !== 'string' || !item.meta.titre.trim()) errors.push('titre absent');
+  if (item.meta?.auteurs != null
+    && !(Array.isArray(item.meta.auteurs) && item.meta.auteurs.every((a) => typeof a === 'string'))) {
+    errors.push('auteurs invalides');
+  }
+
+  for (const field of ['sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'langue']) {
+    if (item.meta?.[field] != null && typeof item.meta[field] !== 'string') errors.push(`${field} : texte attendu`);
+  }
+  for (const field of ['annee', 'pages']) {
+    if (item.meta?.[field] != null && !Number.isFinite(item.meta[field])) errors.push(`${field} : nombre attendu`);
+  }
+
+  for (const section of ['ids', 'univers', 'dos', 'lecture', 'jdr', 'estimation', 'manuel', 'pdf', 'dates']) {
+    if (item[section] != null && !isObject(item[section])) errors.push(`${section} invalide`);
+  }
+  if (item.lecture?.statut != null && !Object.hasOwn(READING_LABELS, item.lecture.statut)) {
+    errors.push('statut de lecture inconnu');
+  }
+  if (item.jdr?.etats != null && !isListOf(item.jdr.etats, RPG_STATE_LABELS)) errors.push('états JdR invalides');
+  if (item.dos?.couleur != null && !/^#[0-9a-f]{6}$/i.test(item.dos.couleur)) errors.push('couleur de dos invalide');
+  if (item.sources != null && !Array.isArray(item.sources)) errors.push('sources invalides');
+
+  const urls = {
+    'meta.couvertureUrl': item.meta?.couvertureUrl,
+    'manuel.photoUrl': item.manuel?.photoUrl,
+    'manuel.justificatifUrl': item.manuel?.justificatifUrl,
+    'pdf.lien': item.pdf?.lien,
+  };
+  for (const [path, url] of Object.entries(urls)) {
+    if (url != null && url !== '' && !isWebUrl(url)) errors.push(`${path} : lien http(s) attendu`);
+  }
+  return errors;
+}
