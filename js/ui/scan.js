@@ -2,10 +2,10 @@
 
 import { parseCode } from '../isbn.js';
 import { currentLoan } from '../item-edit.js';
-import { buildItem, groupBySource, mergeCandidates } from '../merge.js';
+import { buildItem, consistentPicks, groupBySource, mergeCandidates } from '../merge.js';
 import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
-import { SOURCES, SOURCE_LABELS } from '../sources/index.js';
+import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
 import { addItem, getItems, getSettings, saveSettings } from '../store.js';
 import { el } from './dom.js';
@@ -122,11 +122,13 @@ export function renderScan(root) {
   /** Proposition de fiche, redessinée à chaque réponse de source. */
   function renderProposal(state) {
     const done = state.pending.size === 0;
-    const picks = Object.fromEntries(Object.entries(state.groups).map(([source, list]) => [source, list[state.choice[source] ?? 0]]));
-    const progress = el('ul', { className: 'scan-sources note' }, ...SOURCES.map(({ name }) => {
+    const allPicks = Object.fromEntries(Object.entries(state.groups).map(([source, list]) => [source, list[state.choice[source] ?? 0]]));
+    const { picks, rejected } = consistentPicks(allPicks, getSettings().ajoutType);
+    const progress = el('ul', { className: 'scan-sources note' }, ...state.sources.map(({ name }) => {
       const list = state.groups[name];
       let text = 'en cours…';
       if (state.errors[name]) text = state.errors[name];
+      else if (rejected.includes(name)) text = `écartée (titre sans rapport : « ${list[0].fields.meta.titre} »)`;
       else if (list) text = list.length === 1 ? '1 notice' : `${list.length} notices`;
       else if (!state.pending.has(name)) text = 'aucune notice';
       return el('li', {}, `${SOURCE_LABELS[name]} : ${text}`);
@@ -179,10 +181,12 @@ export function renderScan(root) {
   /** Interroge toutes les sources en parallèle ; la fiche s'affiche dès la première réponse. */
   function lookup(isbn13, preferred = null) {
     const token = ++lookupToken;
-    const state = { isbn: isbn13, groups: {}, choice: {}, errors: {}, pending: new Set(SOURCES.map(({ name }) => name)) };
+    const keys = currentKeys();
+    const sources = activeSources(keys);
+    const state = { isbn: isbn13, sources, groups: {}, choice: {}, errors: {}, pending: new Set(sources.map(({ name }) => name)) };
     renderProposal(state);
-    for (const source of SOURCES) {
-      source.lookupByCode(isbn13)
+    for (const source of sources) {
+      source.lookupByCode(isbn13, keys)
         .then((candidates) => {
           if (candidates.length) state.groups[source.name] = candidates;
           if (preferred?.source === source.name) {
@@ -224,7 +228,8 @@ export function renderScan(root) {
     const token = ++lookupToken;
     status.textContent = `Recherche de « ${text} »…`;
     result.replaceChildren();
-    const outcomes = await Promise.allSettled(SOURCES.map((source) => source.search(text)));
+    const keys = currentKeys();
+    const outcomes = await Promise.allSettled(activeSources(keys).map((source) => source.search(text, keys)));
     if (token !== lookupToken) return;
     const failures = outcomes.filter(({ status: s }) => s === 'rejected').map(({ reason }) => reason.message);
     const candidates = outcomes.flatMap((outcome) => outcome.value ?? [])
@@ -238,7 +243,7 @@ export function renderScan(root) {
         if (ids?.isbn && findByCode(getItems(), ids.isbn).length) return addFromCode(ids.isbn);
         if (ids?.isbn) return lookup(ids.isbn, candidate);
         lookupToken += 1;
-        const state = { isbn: null, groups: { [candidate.source]: [candidate] }, choice: {}, errors: {}, pending: new Set() };
+        const state = { isbn: null, sources: [], groups: { [candidate.source]: [candidate] }, choice: {}, errors: {}, pending: new Set() };
         return renderProposal(state);
       };
       return el('li', {},

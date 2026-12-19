@@ -1,9 +1,19 @@
 // Registre des adaptateurs, dans l'ordre de priorité indicatif de BRIEF.md § 4.
-// Google Books est en attente : aucune réponse réussie sans clé (docs/samples/googlebooks-429.json).
+// Google Books n'est interrogé que si la clé de l'utilisateur est saisie (Réglages).
 
 import * as bnf from './bnf.js';
 import * as openlibrary from './openlibrary.js';
+import * as googlebooks from './googlebooks.js';
+import { KEY_SERVICES, getKey } from '../keys.js';
 
-export const SOURCES = [bnf, openlibrary];
+const ALL_SOURCES = [bnf, openlibrary, googlebooks];
 
-export const SOURCE_LABELS = { bnf: 'BnF', openlibrary: 'Open Library' };
+export const SOURCE_LABELS = { bnf: 'BnF', openlibrary: 'Open Library', googlebooks: 'Google Books' };
+
+/** Clés saisies sur cet appareil, à passer aux adaptateurs (interface BRIEF.md § 4). */
+export const currentKeys = () => Object.fromEntries(KEY_SERVICES.map(({ id }) => [id, getKey(id)]));
+
+/** Sources utilisables : celles qui exigent une clé ne sont gardées que si elle est saisie. */
+export function activeSources(keys = currentKeys()) {
+  return ALL_SOURCES.filter((source) => !source.requiresKey || keys[source.requiresKey]);
+}

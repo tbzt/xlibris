@@ -5,6 +5,7 @@ import { applyEdit } from '../item-edit.js';
 import { photoToDataUrl } from '../photo.js';
 import { POSSESSION_LABELS, READING_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
 import { deleteItem, deletePhoto, getPhoto, saveItem, savePhoto } from '../store.js';
+import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { el } from './dom.js';
 
 let formCount = 0; // identifiants uniques si plusieurs formulaires coexistent
@@ -81,6 +82,37 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     coverStatus.textContent = 'La photo sera retirée à l\'enregistrement.';
   });
 
+  // Couvertures proposées par les sources, à partir de l'ISBN de la fiche.
+  const found = el('div', { className: 'cover-choices' });
+  const findCovers = el('button', { type: 'button', hidden: !ids?.isbn }, 'Chercher une couverture par l\'ISBN');
+  findCovers.addEventListener('click', async () => {
+    const isbn = form.elements.isbn.value.trim() || ids?.isbn;
+    findCovers.disabled = true;
+    coverStatus.textContent = 'Recherche dans les sources…';
+    found.replaceChildren();
+    const keys = currentKeys();
+    const outcomes = await Promise.allSettled(activeSources(keys).map((source) => source.lookupByCode(isbn, keys)));
+    const covers = [...new Map(outcomes.flatMap((outcome) => outcome.value ?? [])
+      .filter(({ fields }) => fields.meta?.couvertureUrl)
+      .map(({ source, fields }) => [fields.meta.couvertureUrl, { source, title: fields.meta.titre }])).entries()];
+    findCovers.disabled = false;
+    const keyHint = keys.googlebooks ? '' : ' Une clé Google Books (Réglages) élargit la recherche.';
+    coverStatus.textContent = covers.length
+      ? `${covers.length} couverture(s) trouvée(s) : choisissez-en une.`
+      : `Aucune couverture trouvée pour cet ISBN : prenez une photo ou collez une adresse.${keyHint}`;
+    found.replaceChildren(...covers.map(([src, { source, title }]) => el('button', {
+      type: 'button',
+      className: 'cover-choice',
+      'aria-label': `Choisir la couverture de ${SOURCE_LABELS[source]} (« ${title} »)`,
+      title: title ?? '',
+      onclick: () => {
+        form.elements.couvertureUrl.value = src;
+        if (photoChange === 'keep' && !manuel?.photoCouverture) showPreview(src);
+        coverStatus.textContent = `Couverture de ${SOURCE_LABELS[source]} retenue, enregistrée avec la fiche.`;
+      },
+    }, el('img', { src, alt: '' }), el('span', {}, SOURCE_LABELS[source]), el('small', {}, title ?? ''))));
+  });
+
   const status = el('p', { className: 'note', role: 'status' });
   const deleteButton = el('button', { type: 'button', className: 'danger' }, 'Supprimer ce volume');
 
@@ -114,8 +146,10 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
           el('div', { className: 'actions' },
             el('label', { htmlFor: `${prefix}-photo`, className: 'button' }, 'Photo de la couverture'),
             photoInput,
-            removePhoto),
-          coverStatus)),
+            removePhoto,
+            findCovers),
+          coverStatus,
+          found)),
       textField(prefix, 'couvertureUrl', 'Ou adresse d\'une image', meta.couvertureUrl, {
         type: 'url', inputMode: 'url', placeholder: 'https://…', hint: 'Une photo, si elle existe, est affichée en priorité.',
       }),

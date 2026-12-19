@@ -1,0 +1,44 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 1,
+  "items": [
+    {
+      "kind": "books#volume",
+      "id": "ihkWngEACAAJ",
+      "etag": "9JKld3oHpHE",
+      "selfLink": "https://www.googleapis.com/books/v1/volumes/ihkWngEACAAJ",
+      "volumeInfo": {
+        "title": "Astérix le Gaulois",
+        "publishedDate": "2010",
+        "description": "Product Dimensions: 11.3 x 8.7 x 0.3 inches Weight: 0.9 Lb.",
+        "industryIdentifiers": [
+          { "type": "ISBN_10", "identifier": "201210133X" },
+          { "type": "ISBN_13", "identifier": "9782012101333" }
+        ],
+        "readingModes": { "text": false, "image": false },
+        "pageCount": 48,
+        "printType": "BOOK",
+        "categories": ["Humor"],
+        "maturityRating": "NOT_MATURE",
+        "allowAnonLogging": false,
+        "contentVersion": "preview-1.0.0",
+        "imageLinks": {
+          "smallThumbnail": "http://books.google.com/books/content?id=ihkWngEACAAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+          "thumbnail": "http://books.google.com/books/content?id=ihkWngEACAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+        },
+        "language": "fr",
+        "previewLink": "http://books.google.fr/books?id=ihkWngEACAAJ&dq=isbn:9782012101333&hl=&cd=1&source=gbs_api",
+        "infoLink": "http://books.google.fr/books?id=ihkWngEACAAJ&dq=isbn:9782012101333&hl=&source=gbs_api",
+        "canonicalVolumeLink": "https://books.google.com/books/about/Ast%C3%A9rix_le_Gaulois.html?hl=&id=ihkWngEACAAJ"
+      },
+      "saleInfo": { "country": "FR", "saleability": "NOT_FOR_SALE", "isEbook": false },
+      "accessInfo": {
+        "country": "FR", "viewability": "NO_PAGES", "embeddable": false, "publicDomain": false,
+        "textToSpeechPermission": "ALLOWED", "epub": { "isAvailable": false }, "pdf": { "isAvailable": false },
+        "webReaderLink": "http://play.google.com/books/reader?id=ihkWngEACAAJ&hl=&source=gbs_api",
+        "accessViewStatus": "NONE", "quoteSharingAllowed": false
+      },
+      "searchInfo": { "textSnippet": "Product Dimensions: 11.3 x 8.7 x 0.3 inches Weight: 0.9 Lb." }
+    }
+  ]
+}

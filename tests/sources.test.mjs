@@ -43,3 +43,29 @@ test('Open Library search.json → œuvre, sans éditeur ni ISBN', async () => {
   assert.equal(fields.meta.editeur, undefined);
   assert.equal(fields.ids?.isbn, undefined);
 });
+
+// ——— Google Books (échantillons relevés avec la clé de l'utilisateur) ———
+import { lookupByCode as googleLookup, matchingVolumes, volumeToFields } from '../js/sources/googlebooks.js';
+
+const googleSample = async (file) => JSON.parse(await readFile(new URL(`../docs/samples/${file}`, import.meta.url), 'utf8'));
+
+test('Google Books : notice portant l\'ISBN demandé, vignette en https sans effet de page', async () => {
+  const code = parseCode('9782012101333');
+  const [volume] = matchingVolumes(await googleSample('googlebooks-isbn.json'), code);
+  assert.deepEqual(compact(volumeToFields(volume)), {
+    meta: {
+      titre: 'Astérix le Gaulois', annee: 2010, pages: 48, langue: 'fr',
+      couvertureUrl: 'https://books.google.com/books/content?id=ihkWngEACAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api',
+    },
+    ids: { isbn: '9782012101333', googleId: 'ihkWngEACAAJ' },
+  });
+});
+
+test('Google Books : une autre édition (sans l\'ISBN) et une réponse vide ne donnent rien', async () => {
+  assert.deepEqual(matchingVolumes(await googleSample('googlebooks-autre-edition.json'), parseCode('9782070360024')), []);
+  assert.deepEqual(matchingVolumes(await googleSample('googlebooks-vide.json'), parseCode('9782374414836')), []);
+});
+
+test('Google Books : sans clé, aucun appel', async () => {
+  assert.deepEqual(await googleLookup('9782012101333', {}), []);
+});

@@ -57,3 +57,13 @@ test('findByCode reconnaît ISBN-10, ISBN-13, tirets et UPC', () => {
   assert.deepEqual(findByCode(items, '602547924179').map(({ id }) => id), ['c']);
   assert.deepEqual(findByCode(items, '9782012101333'), []);
 });
+
+test('consistentPicks écarte un titre sans rapport, garde les variantes de casse et d\'accents', async () => {
+  const { consistentPicks } = await import('../js/merge.js');
+  const ref = { source: 'openlibrary', fields: { meta: { titre: 'Watchmen' } } };
+  const wrong = { source: 'googlebooks', fields: { meta: { titre: 'Superman Kal' } } };
+  assert.deepEqual(consistentPicks({ openlibrary: ref, googlebooks: wrong }, 'livre').rejected, ['googlebooks']);
+  const variant = { source: 'googlebooks', fields: { meta: { titre: 'L’ÉTRANGER' } } };
+  const bnfRef = { source: 'bnf', fields: { meta: { titre: 'L\'Étranger' } } };
+  assert.deepEqual(consistentPicks({ bnf: bnfRef, googlebooks: variant }, 'livre').rejected, []);
+});

@@ -1,13 +1,14 @@
 // Fusion des candidats renvoyés par les sources, avec la provenance de chaque champ (BRIEF.md § 4).
 
 import { validateItem } from './schema.js';
+import { normalize } from './search.js';
 
 /** Ordre de confiance des sources par type ; une source absente de la liste passe après. */
 export const SOURCE_PRIORITY = {
-  livre: ['bnf', 'openlibrary'],
-  bd: ['bnf', 'openlibrary'],
-  jdr: ['bnf', 'openlibrary'],
-  comics: ['openlibrary', 'bnf'],
+  livre: ['bnf', 'openlibrary', 'googlebooks'],
+  bd: ['bnf', 'openlibrary', 'googlebooks'],
+  jdr: ['bnf', 'openlibrary', 'googlebooks'],
+  comics: ['openlibrary', 'bnf', 'googlebooks'],
 };
 
 const META_FIELDS = [
@@ -20,6 +21,24 @@ export function groupBySource(candidates) {
   const groups = {};
   for (const candidate of candidates) (groups[candidate.source] ??= []).push(candidate);
   return groups;
+}
+
+const significantWords = (title) => new Set(normalize(title ?? '').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2));
+
+/**
+ * Écarte les candidats dont le titre ne partage aucun mot avec celui de la source prioritaire :
+ * une base peut attribuer un ISBN au mauvais livre (Google Books : « Superman Kal » pour Watchmen).
+ * Retourne { picks, rejected: [source…] }.
+ */
+export function consistentPicks(picks, type) {
+  const order = [...new Set([...(SOURCE_PRIORITY[type] ?? []), ...Object.keys(picks)])].filter((source) => picks[source]);
+  const reference = significantWords(picks[order[0]]?.fields.meta?.titre);
+  if (!reference.size) return { picks, rejected: [] };
+  const rejected = order.slice(1).filter((source) => {
+    const words = significantWords(picks[source].fields.meta?.titre);
+    return words.size > 0 && ![...words].some((word) => reference.has(word));
+  });
+  return { picks: Object.fromEntries(Object.entries(picks).filter(([source]) => !rejected.includes(source))), rejected };
 }
 
 /**

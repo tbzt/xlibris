@@ -1,18 +1,19 @@
 // Essai des sources : interroge chaque adaptateur et affiche les candidats bruts, sans rien enregistrer.
 
 import { parseCode } from '../isbn.js';
-import { SOURCES, SOURCE_LABELS } from '../sources/index.js';
+import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { el } from './dom.js';
 
 const FIELD_LABELS = {
   titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteur(s)', editeur: 'Éditeur', collection: 'Collection',
   serie: 'Série', tome: 'Tome', annee: 'Année', pages: 'Pages', langue: 'Langue', prixInitial: 'Prix d\'origine',
-  isbn: 'ISBN', bnfArk: 'Notice BnF', olid: 'Open Library',
+  isbn: 'ISBN', bnfArk: 'Notice BnF', olid: 'Open Library', googleId: 'Google Books',
 };
 
 function display(key, value) {
   if (key === 'prixInitial') return `${value.montant.toLocaleString('fr')} ${value.devise}`;
   if (key === 'bnfArk') return el('a', { href: `https://catalogue.bnf.fr/${value}`, target: '_blank', rel: 'noopener noreferrer' }, value);
+  if (key === 'googleId') return el('a', { href: `https://books.google.com/books?id=${encodeURIComponent(value)}`, target: '_blank', rel: 'noopener noreferrer' }, value);
   if (key === 'olid') return el('a', { href: `https://openlibrary.org/books/${value}`, target: '_blank', rel: 'noopener noreferrer' }, value);
   return Array.isArray(value) ? value.join(', ') : String(value);
 }
@@ -27,10 +28,10 @@ function candidateCard({ confidence, fields }) {
       el('div', {}, el('dt', {}, 'Confiance'), el('dd', {}, confidence.toLocaleString('fr')))));
 }
 
-async function runSource(source, input, isCode) {
+async function runSource(source, input, isCode, keys) {
   const started = performance.now();
   try {
-    const candidates = await (isCode ? source.lookupByCode(input) : source.search(input));
+    const candidates = await (isCode ? source.lookupByCode(input, keys) : source.search(input, keys));
     return { source, candidates, ms: performance.now() - started };
   } catch (error) {
     return { source, error: error.message, ms: performance.now() - started };
@@ -66,7 +67,8 @@ export function renderSourcesTest(root) {
     }
     status.textContent = isCode ? `Recherche de l'ISBN ${code.isbn13}…` : `Recherche de « ${text} »…`;
     results.replaceChildren();
-    const outcomes = await Promise.all(SOURCES.map((source) => runSource(source, text, isCode)));
+    const keys = currentKeys();
+    const outcomes = await Promise.all(activeSources(keys).map((source) => runSource(source, text, isCode, keys)));
     status.textContent = 'Terminé. Rien n\'a été ajouté à la bibliothèque.';
     results.replaceChildren(...outcomes.map(sourceSection));
   });

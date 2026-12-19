@@ -13,6 +13,7 @@ export async function fetchFrom(source, url, { as = 'json', method = 'GET' } = {
   }
   if (method === 'HEAD') return response;
   if (response.status === 429) throw new Error(`${source} : quota de requêtes dépassé`);
+  if (response.status === 400 || response.status === 403) throw new Error(`${source} : clé refusée ou API non activée (HTTP ${response.status})`);
   if (!response.ok) throw new Error(`${source} : réponse HTTP ${response.status}`);
   return as === 'text' ? response.text() : response.json();
 }
