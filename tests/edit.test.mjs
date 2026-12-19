@@ -68,3 +68,11 @@ test('sauvegarde : photos exportées, relues et vérifiées', () => {
   assert.throws(() => parseBackup(createBackup([item], {}, { x1: 'https://example.org/a.jpg' })), /Photo invalide/);
   assert.deepEqual(parseBackup(JSON.stringify({ format: 'bibliotheque', version: 1, items: [item] })).photos, {});
 });
+
+test('applyEdit : prix d\'origine modifié en euros, vidé, ou inchangé (francs conservés)', () => {
+  const priced = { ...item, meta: { ...item.meta, prixInitial: { montant: 45, devise: 'FRF', source: 'bnf' } } };
+  assert.deepEqual(applyEdit(priced, { prixInitial: '45' }, 'd').meta.prixInitial, { montant: 45, devise: 'FRF', source: 'bnf' });
+  assert.deepEqual(applyEdit(priced, { prixInitial: '7,60' }, 'd').meta.prixInitial, { montant: 7.6, devise: 'EUR', source: 'manuel' });
+  assert.equal(applyEdit(priced, { prixInitial: '' }, 'd').meta.prixInitial, undefined);
+  assert.throws(() => applyEdit(priced, { prixInitial: 'cher' }, 'd'), /prix d'origine invalide/);
+});

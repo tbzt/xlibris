@@ -2,7 +2,7 @@
 
 import { parseCode } from '../isbn.js';
 import { currentLoan } from '../item-edit.js';
-import { buildItem, consistentPicks, groupBySource, mergeCandidates } from '../merge.js';
+import { asOtherEdition, buildItem, consistentPicks, groupBySource, mergeCandidates, withPrintedPrice } from '../merge.js';
 import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
@@ -112,10 +112,28 @@ export function renderScan(root) {
     return el('div', { className: 'field scan-type' }, el('label', { htmlFor: 'scan-type' }, music ? 'Support' : 'Type'), select);
   }
 
-  function addButtons(makeItem) {
+  /** Champ « prix imprimé » (livres) ; read() → montant, null si vide ; lève une erreur si illisible. */
+  function priceField(state, initial) {
+    const input = el('input', { id: 'scan-price', inputMode: 'decimal', autocomplete: 'off', placeholder: 'ex. 39', value: state.price ?? initial ?? '' });
+    input.addEventListener('input', () => { state.price = input.value; }); // survit aux redessins
+    const node = el('div', { className: 'field scan-price' },
+      el('label', { htmlFor: 'scan-price' }, 'Prix imprimé (€)'), input,
+      el('p', { className: 'note' }, 'Souvent à côté de l\'ISBN ; facultatif.'));
+    const read = () => {
+      const text = input.value.trim().replace(',', '.').replace(/\s*€$/, '');
+      if (!text) return null;
+      const amount = Number(text);
+      if (!Number.isFinite(amount) || amount < 0) throw new Error('Prix illisible : indiquez un nombre, par exemple 39 ou 12,50.');
+      return amount;
+    };
+    return { node, read };
+  }
+
+  function addButtons(makeItem, price = null) {
     const add = (possession) => () => {
       try {
-        addDone(makeItem(possession), possession);
+        const item = makeItem(possession);
+        addDone(price ? withPrintedPrice(item, price.read(), today()) : item, possession);
       } catch (error) {
         status.textContent = error.message;
       }
@@ -129,6 +147,18 @@ export function renderScan(root) {
     if (meta.edition) return [meta.edition, meta.editeur].filter(Boolean).join(' · ');
     return [meta.annee, meta.editeur, meta.collection, meta.pages && `${meta.pages} p.`, meta.prixInitial && `${meta.prixInitial.montant.toLocaleString('fr')} ${meta.prixInitial.devise}`]
       .filter(Boolean).join(' · ') || meta.titre;
+  }
+
+  /** Ajoute le code scanné aux identifiants ; une source reprise d'une autre édition est signalée dans la provenance. */
+  function withScannedCode(merged, state) {
+    if (!state.code) return merged;
+    const key = state.kind === 'disque' ? 'ean' : 'isbn';
+    const borrowed = Object.values(state.groups).flat().filter(({ otherEdition }) => otherEdition).map(({ source }) => source);
+    return {
+      ...merged,
+      ids: { [key]: state.code, ...merged.ids },
+      sources: merged.sources.map((entry) => (borrowed.includes(entry.nom) ? { ...entry, autreEdition: true } : entry)),
+    };
   }
 
   /** Proposition de fiche, redessinée à chaque réponse de source. */
@@ -157,7 +187,12 @@ export function renderScan(root) {
 
     const merged = mergeCandidates(picks, typeOf(state), today());
     const { meta } = merged;
-    const ambiguous = Object.entries(state.groups).filter(([, list]) => list.length > 1);
+    const price = state.kind === 'disque' ? null
+      : priceField(state, meta.prixInitial?.devise === 'EUR' ? String(meta.prixInitial.montant).replace('.', ',') : '');
+    const borrowed = Object.values(picks).find(({ otherEdition }) => otherEdition);
+    // Des notices indiscernables (mêmes année, éditeur, pages…) ne sont pas un vrai choix.
+    const ambiguous = Object.entries(state.groups)
+      .filter(([, list]) => new Set(list.map(editionLabel)).size > 1);
     const editions = ambiguous.map(([source, list]) => el('fieldset', { className: 'scan-editions' },
       el('legend', {}, `${list.length} ${state.kind === 'disque' ? 'pressages portent ce code' : 'éditions portent cet ISBN'} (${SOURCE_LABELS[source]}) : le premier est retenu.`),
       ...list.map((candidate, index) => {
@@ -174,22 +209,32 @@ export function renderScan(root) {
           el('h2', {}, [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ')),
           el('p', {}, factsOf(meta)),
           meta.serie && el('p', { className: 'note' }, `Série : ${meta.serie}`),
-          el('p', { className: 'note' }, `Sources : ${merged.sources.map(({ nom }) => SOURCE_LABELS[nom] ?? nom).join(', ')}`))),
+          el('p', { className: 'note' }, `Sources : ${merged.sources.map(({ nom }) => SOURCE_LABELS[nom] ?? nom).join(', ')}`),
+          borrowed && el('p', { className: 'note' }, `Repris d'une autre édition (${SOURCE_LABELS[borrowed.source]}) : ${Object.keys(borrowed.fields.meta).join(', ')}. Année, pages, langue et couverture restent à compléter ; l'ISBN scanné est conservé.`))),
       ...editions,
       typeSelect(state, () => { state.musicChosen = true; }),
-      addButtons((possession) => buildItem(mergeCandidates(picks, typeOf(state), today()), { type: typeOf(state), possession })),
+      price?.node ?? '',
+      addButtons((possession) => buildItem(withScannedCode(mergeCandidates(picks, typeOf(state), today()), state), { type: typeOf(state), possession }), price),
       progress));
   }
 
   function renderManual(state, progress) {
-    const title = el('input', { id: 'manual-title', required: true, autocomplete: 'off' });
+    const title = el('input', { id: 'manual-title', required: true, autocomplete: 'off', placeholder: state.kind === 'disque' ? 'Titre, artiste' : 'Titre, auteur' });
+    const price = state.kind === 'disque' ? null : priceField(state, '');
+    const search = el('button', { type: 'button', onclick: () => {
+      const text = title.value.trim();
+      if (text) searchText(text, { forState: state });
+      else title.focus();
+    } }, 'Chercher ce titre');
     result.replaceChildren(el('article', { className: 'proposal' },
-      el('p', {}, `Aucune source ne connaît ${state.label}. Vous pouvez saisir le titre.`),
-      el('div', { className: 'field' }, el('label', { htmlFor: 'manual-title' }, 'Titre'), title),
+      el('p', {}, `Aucune source ne connaît ${state.label}. Cherchez le titre (une autre édition fournira l'œuvre, l'ISBN scanné est conservé), ou saisissez-le simplement.`),
+      el('div', { className: 'field' }, el('label', { htmlFor: 'manual-title' }, 'Titre'),
+        el('div', { className: 'field-row' }, title, search)),
       typeSelect(state),
+      price?.node ?? '',
       addButtons((possession) => buildItem(
         { meta: { titre: title.value.trim() }, ids: { [state.kind === 'disque' ? 'ean' : 'isbn']: state.code }, sources: [] },
-        { type: typeOf(state), possession })),
+        { type: typeOf(state), possession }), price),
       progress));
   }
 
@@ -240,12 +285,14 @@ export function renderScan(root) {
     lookup(parsed.code);
   }
 
-  async function searchText(text) {
+  /** Recherche par titre. Avec forState (code inconnu des sources), le résultat choisi garde le code scanné. */
+  async function searchText(text, { forState = null } = {}) {
     const token = ++lookupToken;
     status.textContent = `Recherche de « ${text} »…`;
     result.replaceChildren();
     const keys = currentKeys();
-    const outcomes = await Promise.allSettled(activeSources(keys).map((source) => source.search(text, keys)));
+    const sources = forState ? sourcesForCode(forState.kind === 'disque' ? 'ean' : 'isbn', keys) : activeSources(keys);
+    const outcomes = await Promise.allSettled(sources.map((source) => source.search(text, keys)));
     if (token !== lookupToken) return;
     const failures = outcomes.filter(({ status: s }) => s === 'rejected').map(({ reason }) => reason.message);
     const candidates = outcomes.flatMap((outcome) => outcome.value ?? [])
@@ -256,6 +303,10 @@ export function renderScan(root) {
     result.replaceChildren(el('ol', { className: 'search-results' }, ...candidates.map((candidate) => {
       const { meta, ids } = candidate.fields;
       const choose = () => {
+        if (forState) {
+          lookupToken += 1;
+          return renderProposal({ ...forState, sources: [], groups: { [candidate.source]: [asOtherEdition(candidate)] }, choice: {}, errors: {}, pending: new Set() });
+        }
         const code = ids?.isbn ?? ids?.ean;
         if (code && findByCode(getItems(), code).length) return addFromCode(code);
         if (code) return lookup(code, candidate);

@@ -81,3 +81,31 @@ export function buildItem({ meta, ids, sources }, { type, possession }) {
   if (errors.length) throw new Error(`Fiche incomplète : ${errors.join(', ')}.`);
   return item;
 }
+
+// Champs qui décrivent l'œuvre plutôt que l'édition : seuls repris d'une autre édition.
+// La langue en est exclue : l'autre édition peut être l'original ou une traduction.
+const WORK_FIELDS = ['titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme'];
+
+/**
+ * Candidat d'une autre édition (trouvé par titre) adapté au code scanné : on garde l'œuvre,
+ * on écarte ce qui dépend de l'édition (année, pages, prix, couverture, identifiants).
+ * Le code scanné est ajouté ensuite par l'appelant, sans être attribué à cette source.
+ */
+export function asOtherEdition(found) {
+  const meta = Object.fromEntries(WORK_FIELDS.filter((field) => found.fields.meta?.[field] !== undefined)
+    .map((field) => [field, found.fields.meta[field]]));
+  return { ...found, otherEdition: true, fields: { type: found.fields.type, meta, ids: {} } };
+}
+
+/** Prix imprimé saisi à la main (euros) ; met à jour la provenance. Sans effet si le montant est inchangé. */
+export function withPrintedPrice(item, amount, date) {
+  if (amount == null || amount === item.meta.prixInitial?.montant) return item;
+  const sources = item.sources ?? [];
+  const manual = sources.find(({ nom }) => nom === 'manuel');
+  const champs = [...new Set([...(manual?.champs ?? []), 'prixInitial'])];
+  return {
+    ...item,
+    meta: { ...item.meta, prixInitial: { montant: amount, devise: 'EUR', source: 'manuel' } },
+    sources: [...sources.filter(({ nom }) => nom !== 'manuel'), { nom: 'manuel', date, champs }],
+  };
+}

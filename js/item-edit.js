@@ -33,6 +33,12 @@ export function applyEdit(item, values, date) {
   for (const field of NUMBER_FIELDS) if (field in values) meta[field] = parseNumber(values[field]);
   if ('auteurs' in values) meta.auteurs = parseNames(values.auteurs);
 
+  if ('prixInitial' in values) {
+    const amount = parseNumber(values.prixInitial);
+    if (amount === undefined) delete meta.prixInitial;
+    else if (amount !== item.meta.prixInitial?.montant) meta.prixInitial = { montant: amount, devise: 'EUR', source: MANUAL_SOURCE };
+  }
+
   const ids = { ...item.ids };
   for (const field of ID_FIELDS) if (field in values) ids[field] = values[field].replace(/[\s-]/g, '');
 

@@ -137,6 +137,9 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         textField(prefix, 'editeur', 'Éditeur', meta.editeur),
         textField(prefix, 'annee', 'Année', meta.annee, { inputMode: 'numeric' }),
         textField(prefix, 'pages', 'Pages', meta.pages, { inputMode: 'numeric' }),
+        textField(prefix, 'prixInitial', `Prix d'origine (${meta.prixInitial?.devise ?? 'EUR'})`, meta.prixInitial?.montant, {
+          inputMode: 'decimal', hint: 'Prix imprimé sur le livre ; un nouveau montant est noté en euros.',
+        }),
         textField(prefix, 'langue', 'Langue', meta.langue, { hint: 'Code à deux lettres : fr, en…' }),
         textField(prefix, 'isbn', 'ISBN', ids?.isbn, { inputMode: 'numeric' }),
         textField(prefix, 'ean', 'EAN', ids?.ean, { inputMode: 'numeric' }))),

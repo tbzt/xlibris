@@ -67,3 +67,21 @@ test('consistentPicks écarte un titre sans rapport, garde les variantes de cass
   const bnfRef = { source: 'bnf', fields: { meta: { titre: 'L\'Étranger' } } };
   assert.deepEqual(consistentPicks({ bnf: bnfRef, googlebooks: variant }, 'livre').rejected, []);
 });
+
+test('autre édition : seule l\'œuvre est reprise ; prix imprimé noté « manuel »', async () => {
+  const { asOtherEdition, withPrintedPrice } = await import('../js/merge.js');
+  const found = { source: 'bnf', confidence: 0.6, fields: {
+    meta: { titre: 'Pyramides', auteurs: ['Terry Pratchett'], editeur: 'Pocket', annee: 2000, pages: 412,
+      prixInitial: { montant: 45, devise: 'FRF', source: 'bnf' }, couvertureUrl: 'https://example.org/c.jpg' },
+    ids: { isbn: '9782266099714', bnfArk: 'ark:/x' } } };
+  const adapted = asOtherEdition(found);
+  assert.deepEqual(adapted.fields.meta, { titre: 'Pyramides', auteurs: ['Terry Pratchett'], editeur: 'Pocket' });
+  assert.deepEqual(adapted.fields.ids, {});
+  assert.equal(adapted.otherEdition, true);
+
+  const item = buildItem(mergeCandidates({ bnf: adapted }, 'livre', 'd'), { type: 'livre', possession: 'possede' });
+  const priced = withPrintedPrice(item, 7.6, '2026-12-19');
+  assert.deepEqual(priced.meta.prixInitial, { montant: 7.6, devise: 'EUR', source: 'manuel' });
+  assert.deepEqual(priced.sources.at(-1), { nom: 'manuel', date: '2026-12-19', champs: ['prixInitial'] });
+  assert.equal(withPrintedPrice(item, null, 'd'), item);
+});

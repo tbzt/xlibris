@@ -137,6 +137,14 @@ Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google
 - La recherche texte du Scanner interroge aussi MusicBrainz : livres et disques sont mêlés dans les résultats.
 - Non fait : Discogs (jeton à créer) et cote indicative ; aucune estimation n'est affichée sans comparable sourcé (CLAUDE.md).
 
+## Retours d'usage (2026-12-19, cinq livres scannés au téléphone)
+
+- 9782266211871, …211888, …211895 (Pratchett, Pocket, rééditions 2011) : absents de la BnF (seule l'édition Pocket de 2000, ISBN 2-266-09971-X, y est cataloguée) et d'Open Library ; connus de Google Books, sans couverture. Sur le téléphone, la clé Google Books n'était pas saisie (clés propres à chaque appareil) : aucun résultat.
+- 9782372553421 (JdR compatible Mörk Borg, Arkhane Asylum) et 9782490703258 (Antre-Monde) : inconnus des trois sources.
+- Ajouts : quand aucune source ne connaît l'ISBN, « Chercher ce titre » interroge les sources par titre ; le résultat choisi fournit l'œuvre (titre, auteurs, éditeur, collection, série, tome, gamme) mais ni l'année, ni les pages, ni la langue, ni la couverture ; l'ISBN scanné est conservé ; la provenance porte `autreEdition: true`.
+- Prix imprimé : champ facultatif à l'ajout (prérempli par la BnF quand elle donne un prix en euros) et dans « Modifier » ; noté `{ montant, devise: 'EUR', source: 'manuel' }`. Lecture automatique du prix sur la photo : pas d'OCR sans dépendance nouvelle ; `TextDetector` (Shape Detection API) n'est, à ma connaissance, pas disponible sans option expérimentale — non vérifié. Piste : lecture par Claude en S9 (clé Anthropic).
+- Notices Google Books en double (mêmes année, pages) : plus présentées comme un choix d'édition.
+
 ## À prévoir
 
 - **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).

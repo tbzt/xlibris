@@ -62,6 +62,8 @@ export function validateItem(item) {
   if (item.jdr?.etats != null && !isListOf(item.jdr.etats, RPG_STATE_LABELS)) errors.push('états JdR invalides');
   if (item.dos?.couleur != null && !/^#[0-9a-f]{6}$/i.test(item.dos.couleur)) errors.push('couleur de dos invalide');
   if (item.sources != null && !Array.isArray(item.sources)) errors.push('sources invalides');
+  const price = item.meta?.prixInitial;
+  if (price != null && !(Number.isFinite(price.montant) && price.montant >= 0 && typeof price.devise === 'string')) errors.push('prix d\'origine invalide');
   if (item.prets != null && !(Array.isArray(item.prets) && item.prets.every((pret) => (
     isObject(pret) && typeof pret.a === 'string' && pret.a.trim() && isDay(pret.depuis) && (pret.rendu == null || isDay(pret.rendu)))))) {
     errors.push('prêts invalides');
