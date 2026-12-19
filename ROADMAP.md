@@ -32,7 +32,8 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
   - Fait le 2026-12-19 : modification et suppression, prêts, photo de couverture (`users/{uid}/photos/{id}`) et adresse d'image, lien GRoG, photos incluses dans la sauvegarde ; adaptateur Google Books (clé de l'utilisateur) et bouton « Chercher une couverture par l'ISBN » ; contrôle de cohérence des titres entre sources.
 - [x] **S7 — Musique.** Discogs (code-barres) + MusicBrainz / Cover Art Archive, cote Discogs. Couvertures : Cover Art Archive puis Discogs, sinon photo ou adresse (comme S6).
   - Terminée (2026-12-19) : MusicBrainz + Cover Art Archive (sans clé), Discogs (jeton personnel), scan des CD et vinyles (EAN et UPC), pressages au choix, support déduit du format, cote indicative Discogs à la demande (prix plancher demandé + lien + date). Les suggestions de prix par état exigent un compte vendeur Discogs : non utilisées.
-- [ ] **S8 — PDF.** Import via pdf.js (métadonnées → ISBN → nom de fichier), champ lien cloud.
+- [x] **S8 — PDF.** Import via pdf.js (métadonnées → ISBN → nom de fichier), champ lien cloud.
+  - Fait le 2026-12-19 : bouton « Importer un PDF » du Scanner, lecture locale par pdf.js 6.5.438 (jsDelivr, chargé à la demande), ISBN cherchés dans les métadonnées puis les 6 premières et 3 dernières pages, titre des métadonnées puis nom du fichier ; lien de partage et service déduit (Drive, Dropbox, OneDrive, Nextcloud…), case « exemplaire papier », rattachement à une fiche existante.
 - [ ] **S9 — Claude.** Déduction de l'univers ; estimation avec comparables sourcés (JSON imposé) ; affichage du coût. **Décision** sur le point ouvert 3.
 - [ ] **S10 — Lecture.** Statuts, états JdR, signets sur les dos, filtre pile à lire, dates et statistiques annuelles, wishlist.
 - [ ] **S11 — Audit.** UX, performances (bibliothèque de 1 000+ items), accessibilité dans les 3 thèmes, README, version 1.0.

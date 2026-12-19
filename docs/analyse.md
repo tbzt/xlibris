@@ -148,6 +148,15 @@ Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google
 - Prix imprimé : champ facultatif à l'ajout (prérempli par la BnF quand elle donne un prix en euros) et dans « Modifier » ; noté `{ montant, devise: 'EUR', source: 'manuel' }`. Lecture automatique du prix sur la photo : pas d'OCR sans dépendance nouvelle ; `TextDetector` (Shape Detection API) n'est, à ma connaissance, pas disponible sans option expérimentale — non vérifié. Piste : lecture par Claude en S9 (clé Anthropic).
 - Notices Google Books en double (mêmes année, pages) : plus présentées comme un choix d'édition.
 
+## S8 — PDF (2026-12-19)
+
+- pdf.js 6.5.438 (dernière version publiée, 2026-11-01), `build/pdf.min.mjs` depuis jsDelivr, importé seulement au premier PDF. Le worker vient d'une autre origine : pdf.js l'enveloppe lui-même dans un `blob:` (`getWorkerSrc`, vérifié dans le code de la version épinglée). Cette version utilise `URL.parse` : Chrome 126 ou plus récent ; Chrome Android à jour convient, **non vérifié sur le téléphone**.
+- Le fichier est lu en mémoire (`File.arrayBuffer`) ; rien n'est envoyé ni conservé ; `isEvalSupported: false`.
+- Indices, dans l'ordre : ISBN des métadonnées (titre, sujet, mots-clés) ; ISBN des 6 premières et 3 dernières pages (page de copyright, 4e de couverture) ; titre des métadonnées s'il est exploitable (« Untitled », « Microsoft Word - … », noms de fichiers .indd écartés) ; nom du fichier nettoyé (étiquettes entre crochets ou parenthèses, versions, « ebook », « FR »…). ISBN-13 : 978/979 avec clé vérifiée ; ISBN-10 seulement après la mention « ISBN ». Un PDF numérique porte souvent deux ISBN (papier et numérique) : tous sont proposés, le premier est cherché.
+- Le premier indice est cherché automatiquement ; les autres restent cliquables. Pendant un import, la recherche par titre n'interroge que les sources de livres (les disques polluaient les résultats).
+- Fiche créée : `supports: ['pdf']` (ou `['papier', 'pdf']`), `pdf: { lien, service }`. Si l'ISBN est déjà en fiche : bouton « Rattacher le PDF », sans doublon. Le service est déduit de l'adresse et recalculé quand le lien change dans « Modifier ».
+- Essais : PDF fabriqués pour l'occasion (ISBN en page 2 avec titre « Microsoft Word » ; sans ISBN ni titre), pas de vrai PDF du commerce. PDF scannés (images seules) : aucun texte, donc seulement le nom du fichier ; PDF protégés par mot de passe : message explicite (non essayé).
+
 ## À prévoir
 
 - **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).

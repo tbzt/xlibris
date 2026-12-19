@@ -2,12 +2,13 @@
 
 import { parseCode } from '../isbn.js';
 import { currentLoan } from '../item-edit.js';
-import { asOtherEdition, buildItem, consistentPicks, groupBySource, mergeCandidates, withPrintedPrice } from '../merge.js';
+import { asOtherEdition, attachPdf, buildItem, consistentPicks, groupBySource, mergeCandidates, withPdf, withPrintedPrice } from '../merge.js';
+import { cloudService, identifyPdf } from '../pdf.js';
 import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
-import { addItem, getItems, getSettings, saveSettings } from '../store.js';
+import { addItem, getItems, getSettings, saveItem, saveSettings } from '../store.js';
 import { el } from './dom.js';
 import { formatDay, plural } from './view-helpers.js';
 
@@ -49,6 +50,9 @@ export function renderScan(root) {
   const video = el('video', { className: 'scan-video', hidden: true, 'aria-label': 'Image de la caméra' });
   const cameraButton = el('button', { type: 'button', className: 'primary' }, 'Activer la caméra');
   const photoInput = el('input', { type: 'file', id: 'scan-photo', accept: 'image/*', className: 'visually-hidden' });
+  const pdfInput = el('input', { type: 'file', id: 'scan-pdf', accept: 'application/pdf,.pdf', className: 'visually-hidden' });
+  const pdfBox = el('div', { className: 'scan-pdf' });
+  let pdfContext = null; // { fileName, pages, link, paper } tant qu'un PDF est en cours d'identification
   const query = el('input', { id: 'scan-query', type: 'search', autocomplete: 'off', inputMode: 'text' });
   const queryLabel = el('label', { htmlFor: 'scan-query' });
   const form = el('form', { className: 'field' }, queryLabel,
@@ -87,8 +91,22 @@ export function renderScan(root) {
   }
 
   // ——— Mode Ajouter ———
+  /** Lien de partage saisi pour le PDF en cours ; lève une erreur s'il n'est pas une adresse web. */
+  function pdfOptions() {
+    const link = pdfContext.link.trim();
+    if (link && !/^https?:\/\/\S+$/i.test(link)) throw new Error('Lien du PDF : collez une adresse commençant par https://.');
+    return { link, service: link ? cloudService(link) : null, paper: pdfContext.paper };
+  }
+
+  function closePdf() {
+    pdfContext = null;
+    pdfBox.replaceChildren();
+  }
+
   function addDone(item, possession) {
+    if (pdfContext) item = withPdf(item, pdfOptions());
     addItem(item);
+    closePdf();
     status.textContent = `${possession === 'wishlist' ? 'Ajouté à la wishlist' : 'Ajouté à la bibliothèque'} : ${summaryOf(item)}. Scannez le suivant.`;
     result.replaceChildren();
     query.value = '';
@@ -268,6 +286,49 @@ export function renderScan(root) {
     }
   }
 
+  /** PDF d'un livre déjà en fiche : le rattacher plutôt que créer un doublon. */
+  function attachButtons(items) {
+    return el('div', { className: 'scan-actions' }, ...items.map((item) => el('button', {
+      type: 'button',
+      className: 'primary',
+      onclick: () => {
+        try {
+          saveItem(attachPdf(item, pdfOptions()));
+          status.textContent = `PDF rattaché à « ${summaryOf(item)} ».`;
+          result.replaceChildren();
+          closePdf();
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      },
+    }, `Rattacher le PDF à « ${summaryOf(item)} »`)));
+  }
+
+  /** Panneau du PDF en cours : indices trouvés, lien de partage, exemplaire papier. */
+  function renderPdfBox(found) {
+    const link = el('input', { id: 'pdf-link', type: 'url', inputMode: 'url', autocomplete: 'off', placeholder: 'https://…', value: pdfContext.link });
+    const service = el('p', { className: 'note' }, 'Lien de partage de votre cloud (Drive, Nextcloud, Dropbox…), facultatif : le fichier n\'est ni envoyé ni conservé.');
+    link.addEventListener('input', () => {
+      pdfContext.link = link.value;
+      const name = /^https?:\/\//i.test(link.value) && cloudService(link.value);
+      service.textContent = name ? `Service : ${name}.` : 'Lien de partage de votre cloud (Drive, Nextcloud, Dropbox…), facultatif : le fichier n\'est ni envoyé ni conservé.';
+    });
+    const paper = el('input', { type: 'checkbox', id: 'pdf-paper', checked: pdfContext.paper });
+    paper.addEventListener('change', () => { pdfContext.paper = paper.checked; });
+    const clue = (text, action) => el('li', {}, el('button', { type: 'button', className: 'link', onclick: action }, text));
+    const clues = [
+      ...found.isbns.map(({ isbn, from }) => clue(`ISBN ${isbn} (${from})`, () => (mode() === 'verifier' ? verify(isbn) : addFromCode(isbn)))),
+      ...found.titles.map(({ text, from }) => clue(`« ${text} » (${from})`, () => searchText(text))),
+    ];
+    pdfBox.replaceChildren(el('article', { className: 'proposal' },
+      el('h2', {}, `PDF : ${pdfContext.fileName}`),
+      el('p', { className: 'note' }, `${plural(found.pages, 'page')}, lu sur cet appareil.${found.isbns.length ? '' : ' Aucun ISBN trouvé dans les métadonnées ni sur les premières et dernières pages.'}`),
+      clues.length ? el('div', {}, el('p', {}, 'Indices (choisissez-en un autre si la proposition ne convient pas) :'), el('ul', { className: 'pdf-clues' }, ...clues)) : null,
+      el('div', { className: 'field' }, el('label', { htmlFor: 'pdf-link' }, 'Lien du PDF'), link, service),
+      el('div', { className: 'check' }, paper, el('label', { htmlFor: 'pdf-paper' }, 'J\'ai aussi l\'exemplaire papier')),
+      el('div', { className: 'actions' }, el('button', { type: 'button', onclick: () => { closePdf(); showMode(); } }, 'Abandonner ce PDF'))));
+  }
+
   function addFromCode(code) {
     const parsed = parseCode(code);
     if (!parsed) {
@@ -278,7 +339,7 @@ export function renderScan(root) {
     if (existing.length) {
       lookupToken += 1;
       status.textContent = 'Ce code est déjà dans la bibliothèque : rien n\'a été ajouté.';
-      result.replaceChildren(verdictCard(verdictFor(parsed.code)));
+      result.replaceChildren(verdictCard(verdictFor(parsed.code)), pdfContext ? attachButtons(existing) : '');
       return;
     }
     status.textContent = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13} lu.` : `Code de disque ${parsed.code} lu.`;
@@ -291,7 +352,9 @@ export function renderScan(root) {
     status.textContent = `Recherche de « ${text} »…`;
     result.replaceChildren();
     const keys = currentKeys();
-    const sources = forState ? sourcesForCode(forState.kind === 'disque' ? 'ean' : 'isbn', keys) : activeSources(keys);
+    // Un PDF n'est jamais un disque : sources de livres seulement.
+    const kind = forState ? (forState.kind === 'disque' ? 'ean' : 'isbn') : (pdfContext ? 'isbn' : null);
+    const sources = kind ? sourcesForCode(kind, keys) : activeSources(keys);
     const outcomes = await Promise.allSettled(sources.map((source) => source.search(text, keys)));
     if (token !== lookupToken) return;
     const failures = outcomes.filter(({ status: s }) => s === 'rejected').map(({ reason }) => reason.message);
@@ -378,14 +441,43 @@ export function renderScan(root) {
     }
   });
 
+  pdfInput.addEventListener('change', async () => {
+    const [file] = pdfInput.files;
+    pdfInput.value = '';
+    if (!file) return;
+    lookupToken += 1;
+    result.replaceChildren();
+    pdfBox.replaceChildren();
+    status.textContent = `Lecture de ${file.name} sur cet appareil…`;
+    try {
+      const found = await identifyPdf(file);
+      pdfContext = { fileName: file.name, link: '', paper: false };
+      renderPdfBox(found);
+      const [first] = found.isbns;
+      if (first) {
+        status.textContent = `ISBN ${first.isbn} trouvé (${first.from}).`;
+        if (mode() === 'verifier') verify(first.isbn);
+        else addFromCode(first.isbn);
+      } else if (found.titles.length) {
+        searchText(found.titles[0].text);
+      } else {
+        status.textContent = 'Ni ISBN ni titre exploitable dans ce PDF : cherchez le titre ci-dessus.';
+      }
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+
   root.replaceChildren(
     el('h1', {}, 'Scanner'),
     el('div', { className: 'choices scan-modes', role: 'group', 'aria-label': 'Mode' }, ...modeButtons),
     el('div', { className: 'scan-inputs' },
       hasCamera() ? cameraButton : null,
       el('label', { htmlFor: 'scan-photo', className: 'button' }, 'Lire une photo'),
-      photoInput),
-    video, form, status, result);
+      photoInput,
+      el('label', { htmlFor: 'scan-pdf', className: 'button' }, 'Importer un PDF'),
+      pdfInput),
+    video, form, status, pdfBox, result);
   showMode();
 
   return () => {

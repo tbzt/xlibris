@@ -35,3 +35,14 @@
 .search-results { list-style: none; margin: 0; padding: 0; }
 .search-results li { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid var(--rule); }
 .search-results li > div { min-width: 0; overflow-wrap: anywhere; }
+
+/* Import PDF */
+.scan-pdf .proposal { margin-bottom: 1rem; }
+.scan-pdf h2 { overflow-wrap: anywhere; }
+.scan-pdf input[type="url"] { width: 100%; box-sizing: border-box; }
+.pdf-clues { list-style: none; padding: 0; margin: .25rem 0 .75rem; }
+.pdf-clues li { padding: .125rem 0; }
+button.link {
+  background: none; border: 0; padding: .375rem 0; min-height: 2.75rem; text-align: left;
+  color: var(--accent); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; font: inherit;
+}

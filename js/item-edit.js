@@ -1,5 +1,6 @@
 // Modification d'un item : champs corrigés à la main, prêts. Fonctions pures.
 
+import { cloudService } from './pdf.js';
 import { validateItem } from './schema.js';
 
 export const MANUAL_SOURCE = 'manuel';
@@ -56,7 +57,10 @@ export function applyEdit(item, values, date) {
     manuel: withoutEmpty(manuel),
     lecture: { ...item.lecture, statut: 'statut' in values ? (values.statut || null) : (item.lecture?.statut ?? null) },
   };
-  if ('pdf' in values) next.pdf = withoutEmpty({ ...item.pdf, lien: values.pdf.trim() });
+  if ('pdf' in values) {
+    const lien = values.pdf.trim();
+    next.pdf = withoutEmpty({ ...item.pdf, lien, service: lien ? (lien === item.pdf?.lien ? item.pdf.service : cloudService(lien)) : undefined });
+  }
   for (const section of ['ids', 'manuel', 'pdf']) if (next[section] && !Object.keys(next[section]).length) delete next[section];
   // Une nouvelle adresse de couverture invalide l'ancienne teinte, recalculée ensuite.
   if (!sameValue(item.meta.couvertureUrl, next.meta.couvertureUrl) && next.dos?.couleur) {

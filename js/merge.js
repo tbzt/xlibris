@@ -116,3 +116,21 @@ export function withPrintedPrice(item, amount, date) {
     sources: [...sources.filter(({ nom }) => nom !== 'manuel'), { nom: 'manuel', date, champs }],
   };
 }
+
+/**
+ * Fiche d'un PDF : support « pdf » (et « papier » si l'exemplaire existe aussi), lien de partage facultatif.
+ * Le fichier lui-même n'est jamais conservé.
+ */
+export function withPdf(item, { link = '', service = null, paper = false } = {}) {
+  const lien = link.trim();
+  const next = { ...item, supports: paper ? ['papier', 'pdf'] : ['pdf'] };
+  if (lien) next.pdf = { lien, ...(service ? { service } : {}) };
+  return next;
+}
+
+/** Rattache un PDF à une fiche existante : ajoute le support, garde le lien existant si aucun n'est donné. */
+export function attachPdf(item, { link = '', service = null } = {}) {
+  const lien = link.trim();
+  const supports = [...new Set([...(item.supports ?? []), 'pdf'])];
+  return { ...item, supports, ...(lien ? { pdf: { lien, ...(service ? { service } : {}) } } : {}) };
+}

@@ -188,7 +188,7 @@ export function renderRecord(root, item, options) {
         el('h2', {}, title),
         el('p', {}, facts),
         el('p', {}, supports.map((support) => SUPPORT_LABELS[support]).join(' + ')),
-        pdf?.lien && el('p', {}, el('a', { href: pdf.lien, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir le PDF'))),
+        pdf?.lien && el('p', {}, el('a', { href: pdf.lien, target: '_blank', rel: 'noopener noreferrer' }, `Ouvrir le PDF${pdf.service ? ` (${pdf.service})` : ''}`))),
       el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, '×')),
     loanBlock(item, rerender) ?? '',
     estimationBlock(item, rerender) ?? '',
