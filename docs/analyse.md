@@ -21,7 +21,7 @@ Le point ouvert 2 du brief se réduit donc à RPGGeek et Comic Vine.
 
 ## À trancher
 
-1. **Clés et origine partagée (avant S1).** `localStorage` est commun à tous les sites d'un même `utilisateur.github.io`. Tout autre projet Pages du compte pourrait lire les clés. Remède : un domaine personnalisé ou un compte/une organisation dédiés.
+1. **Clés et origine partagée (avant S1).** `localStorage` est commun à tous les sites de `tbzt.github.io`. Les autres projets Pages du compte (Ardoise, chimere, recohero, GNomon…) pourraient lire les clés de xlibris, et inversement. Remède : un domaine personnalisé ou un compte/une organisation dédiés.
 2. **Accent vélin (S7).** `#8A6420` sur la carte `#EBE3D5` donne 4,20:1, sous le seuil AA de 4,5:1 ; la maquette l'emploie pour le prix. `#825E1D` donne 4,62:1. Sans effet en S2 : aucun texte en accent sur la carte. À régler avant l'affichage des prix (S7).
 3. **Polices — réglé le 2026-12-19.** Cormorant Garamond et Inter (v21, licence SIL OFL 1.1) sont hébergées dans `fonts/`, sans appel à Google Fonts. Seuls les jeux latin et latin étendu sont inclus (252 Ko) ; le second ne se charge que si un texte l'exige.
 4. **Google Books (S4).** Ajouter une cinquième clé, ou se passer de cette source.

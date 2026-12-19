@@ -9,12 +9,12 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 - [ ] Jeton personnel Discogs
 - [ ] Clé Comic Vine
 - [ ] Clé API Anthropic
-- [ ] Dépôt GitHub + Pages activé
+- [x] Dépôt GitHub + Pages activé : `tbzt/xlibris`, https://tbzt.github.io/xlibris/
 
 ## Sessions
 
-- [ ] **S0 — Socle.** Arborescence (`index.html`, `css/`, `js/`, `js/sources/`, `js/ui/`, `docs/samples/`), déploiement Pages, écran Réglages (saisie des clés → `localStorage`), export/import JSON de sauvegarde, jeu de données fictif.
-  - Fait le 2026-12-16 : tout sauf le déploiement Pages (dépôt GitHub à créer). Constats et points à trancher : `docs/analyse.md`.
+- [x] **S0 — Socle.** Arborescence (`index.html`, `css/`, `js/`, `js/sources/`, `js/ui/`, `docs/samples/`), déploiement Pages, écran Réglages (saisie des clés → `localStorage`), export/import JSON de sauvegarde, jeu de données fictif.
+  - Fait le 2026-12-16 ; déployé sur Pages le 2026-12-19. Constats et points à trancher : `docs/analyse.md`.
 - [ ] **S1 — Données.** `js/store.js` : Auth Google, Firestore avec persistance hors ligne, CRUD des items selon `BRIEF.md` § 3, réglages UI.
 - [x] **S2 — Étagère.** Thèmes (3), vue étagère, dos générés (§ 6), fiche détail, recherche et filtres. Reprise fidèle de la maquette.
   - Fait le 2026-12-16, avant S1 (bloquée par la création du projet Firebase). Polices hébergées dans le dépôt (`fonts/`) depuis le 2026-12-19.
