@@ -1,5 +1,6 @@
 // Écran Réglages : compte, clés API, sauvegarde, jeu fictif.
 
+import { APP_VERSION } from '../version.js';
 import { createBackup, parseBackup } from '../backup.js';
 import { KEY_SERVICES, getKey, setKey } from '../keys.js';
 import {
@@ -46,6 +47,7 @@ const template = `
 
   <h2>Outils</h2>
   <p><a href="#/sources">Essai des sources</a> <span class="note">— ce que renvoient les sources pour un ISBN, un code de disque ou un titre.</span></p>
+  <p class="note">Bibliothèque, version ${APP_VERSION}.</p>
 
   <h2>Jeu fictif</h2>
   <p class="note">Titres inventés, pour essayer l'application. Leur retrait ne touche pas au reste de la collection.</p>

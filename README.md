@@ -1,0 +1,62 @@
+# Bibliothèque
+
+Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, comics, jeux de rôle (papier et PDF), CD et vinyles. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et trois rangements visuels (étagère, mur de couvertures, liste).
+
+Site : https://tbzt.github.io/xlibris/ — version 1.0.0.
+
+## Fonctions
+
+- **Ajouter** : scan à la caméra, photo d'un code-barres, saisie d'un ISBN ou d'un code de disque (EAN, UPC), recherche par titre, import d'un PDF (lu sur l'appareil, jamais envoyé). Les sources sont interrogées en parallèle et la fiche est proposée avant tout enregistrement ; éditions et pressages au choix ; ISBN inconnu : reprise d'une autre édition, ISBN scanné conservé ; prix imprimé facultatif.
+- **Vérifier** en boutique : « déjà possédé / en wishlist / absent », depuis la copie locale, hors ligne compris.
+- **Fiches** : modification (champs corrigés notés « manuel » dans la provenance), couverture (sources, photo, adresse), prêts et historique, univers (suggestions, application à toute une série), lien vers le PDF dans votre cloud.
+- **Lecture** : statut en un geste (à lire, en cours, lu, abandonné) avec dates, états des JdR, signets sur les dos, raccourcis, écran **Bilan** par année.
+- **Valeur** : disques, cote Discogs (prix le plus bas demandé, lien et date) ; autres types, annonces relevées à la main (adresse, prix, date) et fourchette. Aucune estimation sans annonce sourcée.
+- **Vues** : étagère (dos générés), mur de couvertures (séries empilées), liste triable ; rangement par type, univers ou teinte ; trois thèmes (Vélin, Acajou, Nuit).
+- **Sauvegarde** : export et import JSON (photos comprises), depuis les Réglages.
+
+## Sources de données
+
+| Source | Pour | Clé |
+| --- | --- | --- |
+| BnF (SRU) | livres, BD, JdR français | aucune |
+| Open Library | livres, couvertures | aucune |
+| Google Books | livres, couvertures | clé de l'utilisateur |
+| MusicBrainz, Cover Art Archive | CD, vinyles, pochettes | aucune |
+| Discogs | CD, vinyles, cote | jeton personnel de l'utilisateur |
+
+Les clés se saisissent dans **Réglages** et restent dans le `localStorage` de l'appareil : jamais dans Firestore, le dépôt ou les journaux. À saisir sur chaque appareil. Aucun service payant n'est utilisé (décision du 2026-12-19 : pas d'API Claude).
+
+## Installer sa propre copie
+
+1. Forker le dépôt et activer GitHub Pages (branche `main`, racine).
+2. Créer un projet Firebase : Authentication (fournisseur Google, domaine `<compte>.github.io` autorisé) et Cloud Firestore.
+3. Publier les règles de `firestore.rules` (chaque compte ne lit et n'écrit que `users/{uid}`).
+4. Remplacer la configuration web dans `js/firebase-config.js` (elle identifie le projet ; ce sont les règles qui protègent les données).
+5. Facultatif : clé Google Books (API Books activée dans le projet Google Cloud) et jeton personnel Discogs, saisis dans les Réglages.
+
+## Développer
+
+Vanilla JS, modules ES natifs : ni framework, ni bundler, ni étape de build. Dépendances chargées par CDN, version épinglée : SDK Firebase 13.5.1, pdf.js 6.5.438 (au premier PDF), polyfill `barcode-detector` 3.2.6 (seulement sans `BarcodeDetector` natif).
+
+```bash
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+```bash
+node --test tests/*.test.mjs
+```
+
+Les tests du navigateur (analyse des notices BnF) s'ouvrent sur `http://127.0.0.1:8000/tests/navigateur.html`.
+
+Arborescence : `js/` (données, fusion, schéma, lecture, estimation…), `js/sources/` (un adaptateur par source, interface commune), `js/ui/` (écrans), `css/` (couleurs uniquement dans `themes.css`), `docs/samples/` (réponses réelles des API), `docs/analyse.md` (constats et décisions de chaque session).
+
+## Compatibilité
+
+Chrome et Chromium (bureau, Ubuntu), Chrome Android. Firefox : tout, le scan passant par le polyfill. pdf.js 6 demande un navigateur récent (Chrome 126 ou plus).
+
+## Documents
+
+- `BRIEF.md` : cahier des charges.
+- `ROADMAP.md` : sessions et état d'avancement.
+- `CLAUDE.md` : contraintes techniques et garde-fous.
+- `docs/analyse.md` : journal des constats, mesures et décisions.

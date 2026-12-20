@@ -174,6 +174,37 @@ Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google
 - Bilan (`#/bilan`) : par année (années trouvées dans les dates de lecture, d'achat et d'ajout) : terminés (par type, par mois, liste), pages lues (livres sans nombre de pages signalés), commencés, abandonnés, volumes ajoutés, achats datés et dépense (prix payés saisis) ; état actuel de la pile, des lectures en cours et de la wishlist. Graphique par mois en tableau HTML (accessible), barres en CSS.
 - Signets et filets sur les dos : faits en S2 (`data-status`), vérifiés sur un volume passé à « Lu ».
 
+## S11 — audit (2026-12-19)
+
+### Contrastes (WCAG 2.1 AA, calculés depuis `css/themes.css`)
+
+| Couple | Vélin | Acajou | Nuit |
+| --- | --- | --- | --- |
+| texte / fond | 13,1 | 12,7 | 13,0 |
+| texte secondaire / fond | 5,1 | 6,8 | 6,1 |
+| texte secondaire / carte | 4,7 | 6,2 | 5,7 |
+| accent / carte | 4,85 (était 4,2) | 7,1 | 9,8 |
+| bouton principal (fond / accent) | 5,3 | 7,8 | 10,6 |
+| signet « en cours » / fond (3:1 requis) | 5,5 | 3,85 (était 2,5) | 4,3 (était 2,8) |
+
+- Corrections : `--accent` du thème Vélin #8A6420 → #7E5B1C ; `--ribbon` propre aux thèmes sombres (#D9474D).
+- Titres des dos : 4,9 à 10,4 sur les sept cuirs ; teintes calculées d'après les couvertures : pire cas 5,1:1 (balayage de toutes les couleurs de départ).
+- `--rule` (1,3 à 1,5:1) ne sert qu'à des filets décoratifs ; les bordures des champs utilisent `--muted` (≥ 4,6:1).
+
+### Performances (1 200 volumes fictifs, en mémoire, aucune écriture Firestore)
+
+- Rendu : étagère 114 ms (4 825 nœuds), mur 38 ms (2 505), liste 137 ms (10 823) ; recherche plein texte 7 ms ; rangements 3 à 6 ms ; bilan 1 ms ; couleurs 1 ms. Couvertures du mur chargées en différé (`loading="lazy"`).
+- Saisie dans la recherche : mises à jour regroupées par image (`requestAnimationFrame`).
+- Animations des volumes coupées au-delà de 300 (S3).
+- **Non mesuré** : chargement de 1 000+ documents depuis Firestore (aurait demandé d'écrire dans la base de l'utilisateur) ; mesures faites sur l'ordinateur, pas sur le téléphone.
+
+### Accessibilité et ergonomie
+
+- Audit scripté des écrans Collection, fiche, Modifier, Scanner, Bilan, Réglages, Essai des sources : aucun bouton sans nom, aucun champ sans libellé, aucune image sans `alt`, aucun identifiant en double, aucun `aria-controls` cassé ; un seul `h1` par écran, titres en ordre ; `lang="fr"`.
+- Cibles tactiles : liens de recherche d'annonces portés à 44 px de haut ; les liens dans une phrase relèvent de l'exception « en ligne » (WCAG 2.5.8).
+- Mobile (375 px) : pas de défilement horizontal ; fiche lisible.
+- **Non vérifié** : lecteur d'écran réel (NVDA, TalkBack), navigation complète au clavier sur chaque écran (vérifiée en S2–S3 pour la collection).
+
 ## À prévoir
 
 - **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).

@@ -205,7 +205,15 @@ export function renderCollection(root) {
     for (const { name, initial } of FILTERS) form.elements[name].value = active ? initial : (values[name] ?? initial);
     update();
   });
-  form.addEventListener('input', update);
+  // Frappe rapide dans une grande collection : une seule mise à jour par image affichée.
+  let pendingFrame = 0;
+  form.addEventListener('input', () => {
+    if (pendingFrame) return;
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = 0;
+      update();
+    });
+  });
   form.addEventListener('reset', () => setTimeout(update)); // après la remise à zéro des champs
   form.addEventListener('submit', (event) => event.preventDefault());
   root.onkeydown = (event) => {

@@ -25,7 +25,7 @@
   --rule: #D9CFBF;
   --shelf: #8C7458;
   --card: #EBE3D5;
-  --accent: #8A6420;
+  --accent: #7E5B1C; /* 4,85:1 sur --card (AA) ; #8A6420 n'atteignait que 4,2:1 */
   --shadow: rgb(60 40 20 / .45);
 }
 
@@ -38,6 +38,7 @@
   --shelf: #5B4030;
   --card: #33241D;
   --accent: #D2AE66;
+  --ribbon: #D9474D; /* signet lisible sur fond sombre (3,85:1) */
   --shadow: rgb(0 0 0 / .7);
 }
 
@@ -50,5 +51,6 @@
   --shelf: #3A3E47;
   --card: #1B1E24;
   --accent: #B9C7DE;
+  --ribbon: #D9474D; /* 4,27:1 */
   --shadow: rgb(0 0 0 / .8);
 }

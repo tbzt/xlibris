@@ -313,3 +313,4 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .record-bought input { width: 7rem; }
 .record-reading .choices { flex-wrap: wrap; gap: .25rem 1rem; }
 .shortcuts { flex-wrap: wrap; gap: .25rem 1rem; margin: .25rem 0; }
+.search-links a { display: inline-flex; align-items: center; min-height: 2.75rem; } /* cible tactile (WCAG 2.5.8) */
