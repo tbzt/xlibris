@@ -500,3 +500,36 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
   .groups { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 2.5rem; }
   .groups > section { flex: 1 1 min(var(--fill, 100%), 66%); min-width: 15rem; }
 }
+
+/* Lien direct vers le PDF (S26) : liste et mur */
+.pdf-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  font: 600 .6875rem var(--sans);
+  letter-spacing: .06em;
+  color: var(--accent);
+  text-decoration: none;
+}
+.pdf-link:hover, .pdf-link:focus-visible { text-decoration: underline; }
+.list th .pdf-link { vertical-align: middle; margin-left: .25rem; }
+.wall li { position: relative; }
+.wall li > .pdf-link {
+  position: absolute;
+  top: .25rem;
+  right: .25rem;
+  min-width: 0;
+  min-height: 0;
+  padding: .125rem .375rem;
+  border-radius: 2px;
+  background: var(--card);
+  box-shadow: 0 1px 4px var(--shadow);
+}
+.wall li > .pdf-link::after { content: ""; position: absolute; inset: -.5rem; } /* cible tactile élargie */
+
+/* Écoute d'un disque (S26) */
+.record-listen { margin: .75rem 0 0; display: grid; gap: .375rem; }
+.record-listen .choices { flex-wrap: wrap; gap: .25rem 1rem; }
+.record-listen .note { margin: 0; }

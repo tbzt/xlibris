@@ -3,6 +3,7 @@
 
 import { FIELD_LABELS, GENRE_SEARCH, applyCompletion, codeOf, completionFor, describeFields, toComplete } from '../completion.js';
 import { findDuplicates, markWanted } from '../duplicates.js';
+import { toEstimate } from '../estimation.js';
 import { parseCode } from '../isbn.js';
 import { STALE_DAYS, quotesOverview, refreshQuote, staleQuotes } from '../market.js';
 import { SOURCE_LABELS, currentKeys, sourcesForCode } from '../sources/index.js';
@@ -288,6 +289,17 @@ export function renderInventory(root) {
   return subscribe(render);
 }
 
+/** Volumes de valeur sans estimation (S26) : le formulaire d'estimation n'est proposé que pour eux, dans la fiche. */
+function valueSection(items) {
+  const list = toEstimate(items);
+  return el('section', { 'aria-labelledby': 'inventory-value', className: 'no-print' },
+    el('h2', { id: 'inventory-value' }, 'Volumes de valeur à estimer'),
+    list.length
+      ? el('ul', {}, ...list.map(({ item, raison }) => el('li', {}, el('strong', {}, titleOf(item)), el('span', { className: 'note' }, ` — ${raison}`))))
+      : el('p', {}, 'Aucun volume de valeur sans estimation.'),
+    el('p', { className: 'note' }, 'Retenus : prix payé ou d\'origine d\'au moins 30 €, mention de rareté (collector, tirage limité, épuisé, dédicacé… ; l\'étiquette « valeur » suffit), BD, comics ou JdR d\'avant 1990. Dans la fiche : « Estimer la valeur », avec des annonces relevées.'));
+}
+
 /** Résumé en tête de l'Entretien : ce qui attend, avec un lien vers chaque section. */
 function maintenanceSummary(items) {
   const counts = [
@@ -295,6 +307,7 @@ function maintenanceSummary(items) {
     ['inventory-duplicates', findDuplicates(items).length, 'doublon possible', 'doublons possibles'],
     ['inventory-completion', toComplete(items).length, 'fiche à compléter', 'fiches à compléter'],
     ['inventory-genre', toComplete(items, GENRE_SEARCH).length, 'genre à trouver', 'genres à trouver'],
+    ['inventory-value', toEstimate(items).length, 'volume de valeur à estimer', 'volumes de valeur à estimer'],
   ].filter(([, count]) => count);
   if (!counts.length) return el('p', {}, 'Rien n\'attend : pas de série incomplète, de doublon ni de fiche à compléter.');
   return el('p', { className: 'maintenance-summary' }, ...counts.flatMap(([id, count, one, many], index) => [
@@ -319,6 +332,7 @@ export function renderMaintenance(root) {
       duplicatesSection(items, editable, render),
       completion,
       genres,
+      valueSection(items),
       quotes,
       el('p', { className: 'note' }, 'Liste imprimable des volumes possédés (assurance) : ', el('a', { href: '#/inventaire' }, 'Inventaire'), '.'));
   }

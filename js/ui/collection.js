@@ -24,6 +24,7 @@ const FILTERS = [
   { name: 'statut', label: 'Lecture', options: READING_LABELS, initial: '' },
   { name: 'jdr', label: 'États JdR', options: RPG_STATE_LABELS, initial: '' },
   { name: 'pret', label: 'Prêt', options: { oui: 'Prêtés', non: 'Non prêtés' }, initial: '' },
+  { name: 'ecoute', label: 'Écoute', options: { prefere: 'Préférés', recent: 'Écoutés depuis 30 jours' }, initial: '' }, // S26, disques
   { name: 'note', label: 'Ma note', options: { 5: '5 étoiles', 4: '4 et plus', 3: '3 et plus', sans: 'Sans note' }, initial: '' },
   // Choix tirés des volumes (refreshDynamicFilters).
   { name: 'etiquette', label: 'Étiquette', options: {}, initial: '', dynamic: (items) => knownTags(items) },
@@ -129,9 +130,11 @@ export function renderCollection(root) {
       choiceGroup('Vue', 'vue', VIEW_LABELS)),
     el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
+      el('span', { className: 'pinned-tags', style: 'display: contents' }), // étiquettes épinglées (S26)
       el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?')),
     el('details', { className: 'filters-box' }, el('summary', {}, 'Filtres'),
       el('div', { className: 'filters' }, ...FILTERS.map(filterField),
+        el('button', { type: 'button', className: 'pin-tag', hidden: true }, 'Épingler'),
         el('button', { type: 'reset' }, 'Réinitialiser'))));
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
@@ -199,6 +202,9 @@ export function renderCollection(root) {
       button.setAttribute('aria-pressed', String(shortcutActive(values)));
       button.textContent = `${label} (${filterItems(all, values).length.toLocaleString('fr')})`;
     }
+    showPinnedTags(all);
+    // Les disques seuls ont une écoute : le filtre n'apparaît qu'avec eux.
+    form.elements.ecoute.closest('label').hidden = !all.some(({ type }) => type === 'cd' || type === 'vinyle');
     showOldLoans(all);
     showNextRead(all);
     const found = filterItems(all, criteria);
@@ -281,6 +287,26 @@ export function renderCollection(root) {
       '.');
   }
 
+  // Étiquettes épinglées (S26) : un raccourci par étiquette encore utilisée ; épinglées depuis le filtre Étiquette.
+  const tagValues = (tag) => ({ possession: '', etiquette: tag });
+  function showPinnedTags(all) {
+    const known = new Set(knownTags(all));
+    const pinnedList = getSettings().raccourcis ?? [];
+    const pinned = pinnedList.filter((tag) => known.has(tag));
+    form.querySelector('.pinned-tags').replaceChildren(...pinned.map((tag) => el('button', {
+      type: 'button',
+      className: 'pinned',
+      'data-tag': tag,
+      'aria-pressed': String(shortcutActive(tagValues(tag))),
+    }, `${tag} (${filterItems(all, tagValues(tag)).length.toLocaleString('fr')})`)));
+    const current = form.elements.etiquette.value;
+    const pin = form.querySelector('.pin-tag');
+    const isPinned = pinnedList.includes(current);
+    pin.hidden = !current || (!isPinned && pinnedList.length >= 6); // six raccourcis épinglés au plus
+    pin.textContent = isPinned ? `Retirer « ${current} » des raccourcis` : `Épingler « ${current} » en raccourci`;
+    pin.dataset.pinned = String(isPinned);
+  }
+
   /** Raccourci actif : ses valeurs sont posées et les autres filtres sont à leur valeur par défaut. */
   function shortcutActive(values) {
     return FILTERS.every(({ name, initial }) => form.elements[name].value === (values[name] ?? initial));
@@ -299,9 +325,19 @@ export function renderCollection(root) {
       if (picks) nextRead.querySelector('h2')?.focus();
       return;
     }
-    const button = event.target.closest('[data-shortcut]');
+    const pin = event.target.closest('.pin-tag');
+    if (pin) {
+      const tag = form.elements.etiquette.value;
+      const raccourcis = getSettings().raccourcis ?? [];
+      const next = pin.dataset.pinned === 'true' ? raccourcis.filter((value) => value !== tag) : [...raccourcis, tag];
+      saveSettings({ ...getSettings(), raccourcis: next });
+      update();
+      pin.focus();
+      return;
+    }
+    const button = event.target.closest('[data-shortcut], [data-tag]');
     if (!button) return;
-    const { values } = SHORTCUTS[Number(button.dataset.shortcut)];
+    const { values } = button.dataset.tag != null ? { values: tagValues(button.dataset.tag) } : SHORTCUTS[Number(button.dataset.shortcut)];
     const active = shortcutActive(values);
     for (const { name, initial } of FILTERS) form.elements[name].value = active ? initial : (values[name] ?? initial);
     update();

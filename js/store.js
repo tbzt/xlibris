@@ -38,6 +38,7 @@ import {
   overlayItem, pickActiveLibrary, readingKey, readingRecord, sortLibraries, splitItem,
 } from './libraries.js';
 import { newReservation, sharedReading, sharedReadingId } from './family.js';
+import { pinnedTags } from './search.js';
 
 const SETTINGS_KEY = 'bibliotheque.ui'; // copie locale, pour afficher le bon thème avant la connexion
 const SYNCED_KEY = 'bibliotheque.synchro.'; // + id de bibliothèque : date de la copie locale (Vérifier, S20)
@@ -112,6 +113,7 @@ function cleanSettings(raw) {
     ),
     bibliotheque: typeof raw?.bibliotheque === 'string' ? raw.bibliotheque : '',
     partageLectures: raw?.partageLectures === true, // lectures visibles des membres (Bilan familial), sur accord
+    raccourcis: pinnedTags(raw?.raccourcis), // S26 : étiquettes épinglées en raccourcis de la Collection
   };
 }
 

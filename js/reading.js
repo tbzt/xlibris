@@ -4,6 +4,30 @@ import { RPG_STATE_LABELS } from './schema.js';
 
 export const isMusic = ({ type }) => type === 'cd' || type === 'vinyle';
 
+// --- Écoute (S26) : gestes personnels d'un disque, à la place du statut de lecture ---
+
+export const RECENT_DAYS = 30;
+
+/** Préféré : coché ou décoché. */
+export function toggleFavorite(item) {
+  if (!isMusic(item)) return item;
+  const ecoute = { ...item.ecoute, prefere: !item.ecoute?.prefere };
+  if (!ecoute.prefere) delete ecoute.prefere;
+  const { ecoute: ignored, ...rest } = item;
+  return Object.keys(ecoute).length ? { ...rest, ecoute } : rest;
+}
+
+/** Écouté ce jour. */
+export const markListened = (item, date) => (isMusic(item) ? { ...item, ecoute: { ...item.ecoute, derniere: date } } : item);
+
+/** Écouté dans les 30 derniers jours (dates AAAA-MM-JJ). */
+export function listenedRecently(item, today) {
+  const last = item.ecoute?.derniere;
+  if (!last) return false;
+  const days = (Date.parse(today) - Date.parse(last)) / 86400000;
+  return days >= 0 && days <= RECENT_DAYS;
+}
+
 /**
  * Change le statut de lecture et tient les dates à jour :
  * - en cours : début = aujourd'hui, sauf lecture déjà commencée (relecture d'un livre lu ou abandonné : nouveau début) ;

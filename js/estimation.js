@@ -84,3 +84,35 @@ export function removeComparable(item, url, date) {
   else delete next.estimation;
   return next;
 }
+
+// --- Volumes qui méritent une estimation (S26, revue UX U7) ---
+
+const VALUE_PRICE = 30; // euros : prix payé ou d'origine à partir duquel l'estimation est proposée
+const OLD_YEAR = 1990; // BD, comics et JdR anciens : souvent recherchés
+const VALUE_WORDS = /collector|limité|numérot|tirage de t[êe]te|\bluxe\b|épuisé|dédicac|signé|édition originale|\bvaleur\b/i;
+
+/**
+ * Raison de proposer une estimation manuelle, ou null : volume possédé (hors musique, estimée par la cote Discogs)
+ * au prix payé ou d'origine d'au moins 30 €, mention de rareté (collector, tirage limité, épuisé, dédicacé…,
+ * dans l'édition, le sous-titre, les étiquettes ou les notes ; l'étiquette « valeur » suffit), ou BD, comics, JdR d'avant 1990.
+ */
+export function valueReason(item) {
+  if (item.possession !== 'possede' || item.type === 'cd' || item.type === 'vinyle') return null;
+  const paid = item.manuel?.prixPaye;
+  const original = item.meta.prixInitial?.montant;
+  if (paid >= VALUE_PRICE) return `payé ${paid.toLocaleString('fr')} €`;
+  if (original >= VALUE_PRICE) return `prix d'origine ${original.toLocaleString('fr')} €`;
+  const words = [item.meta.edition, item.meta.sousTitre, ...(item.etiquettes ?? []), item.manuel?.notes].filter(Boolean).join(' ');
+  const rare = words.match(VALUE_WORDS);
+  if (rare) return `mention « ${rare[0].toLowerCase()} »`;
+  if (['bd', 'comics', 'jdr'].includes(item.type) && item.meta.annee && item.meta.annee < OLD_YEAR) return `paru en ${item.meta.annee}`;
+  return null;
+}
+
+/** Volumes de valeur sans estimation, pour l'Entretien : [{ item, raison }], par titre. */
+export function toEstimate(items) {
+  return items.filter((item) => !item.estimation?.comparables?.length)
+    .map((item) => ({ item, raison: valueReason(item) }))
+    .filter(({ raison }) => raison)
+    .sort((a, b) => a.item.meta.titre.localeCompare(b.item.meta.titre, 'fr'));
+}

@@ -6,8 +6,8 @@ import { POSSESSION_LABELS, READING_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPOR
 import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
 import { quoteTrend, refreshQuote } from '../market.js';
 import { findForItem, handles as wikidataHandles } from '../sources/wikidata.js';
-import { addComparable, removeComparable, searchLinks } from '../estimation.js';
-import { isMusic, markBought, setReadingStatus, toggleRpgState } from '../reading.js';
+import { addComparable, removeComparable, searchLinks, valueReason } from '../estimation.js';
+import { isMusic, listenedRecently, markBought, markListened, setReadingStatus, toggleFavorite, toggleRpgState } from '../reading.js';
 import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
   addItems, cancelGift, canEditLibrary, getItems, getLibraries, getLibrary, getReservation, getSettings, getUser, reserveGift, saveItem, saveReading,
@@ -235,6 +235,39 @@ function seriesBlock(item) {
 }
 
 /**
+ * Écoute d'un disque (S26) : gestes personnels, à la place du statut de lecture. Annulables.
+ * « Préféré » se coche ou se décoche ; « Écouté aujourd'hui » date la dernière écoute.
+ */
+function listenBlock(item, rerender) {
+  if (!isMusic(item) || item.possession !== 'possede') return null;
+  const save = (next, text) => {
+    saveReading(next);
+    rerender(next);
+    offerUndo(text, () => saveReading(item));
+  };
+  const day = today();
+  const labelId = `listen-${item.id}`;
+  const favorite = item.ecoute?.prefere === true;
+  const last = item.ecoute?.derniere;
+  return el('div', { className: 'record-listen' },
+    el('p', { className: 'record-label', id: labelId }, 'Écoute', scopeTag('personnel')),
+    el('div', { className: 'choices', role: 'group', 'aria-labelledby': labelId },
+      el('button', {
+        type: 'button',
+        'aria-pressed': String(favorite),
+        onclick: () => save(toggleFavorite(item), favorite ? 'Retiré des préférés.' : 'Ajouté aux préférés.'),
+      }, el('span', { 'aria-hidden': 'true' }, favorite ? '♥ ' : '♡ '), 'Préféré'),
+      el('button', {
+        type: 'button',
+        'aria-pressed': String(last === day),
+        disabled: last === day,
+        onclick: () => save(markListened(item, day), 'Écoute du jour notée.'),
+      }, last === day ? 'Écouté aujourd\'hui' : 'Je l\'écoute aujourd\'hui')),
+    last && last !== day ? el('p', { className: 'note' },
+      `Dernière écoute le ${formatDay(last)}${listenedRecently(item, day) ? '' : ' : à ressortir ?'}`) : '');
+}
+
+/**
  * Wishlist d'un autre membre : réserver discrètement le volume pour l'offrir. Le propriétaire de la bibliothèque
  * ne voit jamais les réservations (règles Firestore) ; les autres membres voient qu'il est déjà pris.
  */
@@ -443,6 +476,8 @@ const plainMoney = (amount) => amount.toLocaleString('fr', { maximumFractionDigi
 function manualEstimationBlock(item, rerender) {
   if (item.type === 'cd' || item.type === 'vinyle') return null;
   const estimation = item.estimation?.methode === 'discogs' ? null : item.estimation;
+  // S26 (revue UX U7) : proposée seulement pour un volume de valeur (prix, rareté, ancienneté) ou déjà estimé.
+  if (!estimation?.comparables?.length && !valueReason(item)) return null;
   const comparables = estimation?.comparables ?? [];
   const status = el('p', { className: 'note', role: 'status' });
   const save = (next) => {
@@ -560,6 +595,7 @@ export function renderRecord(root, item, options) {
     editable && wishlistBlock(item, rerender) || (item.possession === 'wishlist' ? el('p', {}, el('strong', {}, 'En wishlist.')) : ''),
     giftBlock(item, rerender) ?? '',
     readingBlock(item, rerender) ?? '',
+    listenBlock(item, rerender) ?? '',
     seriesBlock(item) ?? '',
     el('div', { className: 'record-actions' },
       editable ? el('button', {

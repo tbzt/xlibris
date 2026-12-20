@@ -75,6 +75,9 @@ export function validateItem(item) {
   if (item.sources != null && !Array.isArray(item.sources)) errors.push('sources invalides');
   if (item.univers != null && !(typeof item.univers.valeur === 'string' && item.univers.valeur.trim())) errors.push('univers invalide');
   errors.push(...wishErrors(item.souhait)); // S25 : envie, prix visé, lien
+  if (item.ecoute != null && !(isObject(item.ecoute)
+    && (item.ecoute.prefere == null || typeof item.ecoute.prefere === 'boolean')
+    && (item.ecoute.derniere == null || isDay(item.ecoute.derniere)))) errors.push('écoute invalide'); // S26, disques
   const estimation = item.estimation;
   if (estimation != null && !(Array.isArray(estimation.comparables) && estimation.comparables.length
     && estimation.comparables.every((entry) => isObject(entry) && isWebUrl(entry.url) && Number.isFinite(entry.prix) && isDay(entry.date)))) {

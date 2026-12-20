@@ -1,5 +1,7 @@
 // Outils partagés par les trois vues de la collection.
 
+import { el } from './dom.js';
+
 export const plural = (count, word) => `${count.toLocaleString('fr')} ${word}${count > 1 ? 's' : ''}`;
 
 const names = new Map();
@@ -27,3 +29,15 @@ export function withTransition(change) {
 
 /** '2026-12-19' → « 19 décembre 2026 ». */
 export const formatDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** Lien direct vers le PDF d'un volume (S26 : liste et mur), ou '' ; s'ouvre dans un nouvel onglet. */
+export function pdfLink(item) {
+  if (!item.pdf?.lien) return '';
+  return el('a', {
+    className: 'pdf-link',
+    href: item.pdf.lien,
+    target: '_blank',
+    rel: 'noopener noreferrer',
+    'aria-label': `Ouvrir le PDF de ${item.meta.titre}${item.pdf.service ? ` (${item.pdf.service})` : ''}`,
+  }, 'PDF');
+}

@@ -5,6 +5,7 @@ import { wishSummary } from '../wish.js';
 import { READING_LABELS, TYPE_LABELS } from '../schema.js';
 import { describeItem } from '../spine.js';
 import { el } from './dom.js';
+import { pdfLink } from './view-helpers.js';
 
 const SECONDARY = ['univers', 'annee']; // masquées sur petit écran
 
@@ -30,7 +31,7 @@ function titleCell(item, ctx) {
     'aria-controls': 'record',
     'data-id': item.id,
     onclick: () => ctx.onPick(item.id),
-  }, [titre, tome && `t. ${tome}`].filter(Boolean).join(' — '), sousTitre && el('small', {}, sousTitre)));
+  }, [titre, tome && `t. ${tome}`].filter(Boolean).join(' — '), sousTitre && el('small', {}, sousTitre)), pdfLink(item));
 }
 
 function header(column, ctx) {

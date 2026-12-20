@@ -173,3 +173,5 @@ Les hypothèses marquées **[hyp.]** ne valent que pour orienter. Protocole lég
 - B2 (famille) : 3 tâches sans aide (ajouter un livre lu, le noter, prêter un livre à quelqu'un). Noter les hésitations à voix haute.
 - B1 en boutique : 5 vérifications chronométrées, dont une hors ligne et une sans code-barres.
 - Une semaine d'usage, puis une question : « Qu'est-ce qui vous a agacé au moins deux fois ? »
+
+**S26** (1.11.0) : Q8 (étiquettes épinglées), B5 (PDF depuis la Liste et le Mur), U7 (estimation réservée aux volumes de valeur, liste dans l'Entretien) et statuts musique (Préféré, écoute) faits. Reste la question du rangement « Teinte ».

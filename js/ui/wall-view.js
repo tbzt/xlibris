@@ -4,7 +4,7 @@ import { stackFamilies } from '../arrangement.js';
 import { describeItem } from '../spine.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
-import { plural, transitionName } from './view-helpers.js';
+import { pdfLink, plural, transitionName } from './view-helpers.js';
 
 const MUSIC = ['cd', 'vinyle'];
 
@@ -37,7 +37,7 @@ function tile(item, ctx) {
   }, face(item, ctx));
   button.style.viewTransitionName = transitionName(item.id, ctx.animate);
   const caption = item.meta.tome ? `${coverTitle(item)} — t. ${item.meta.tome}` : coverTitle(item);
-  return el('li', {}, button, el('span', { className: 'caption', 'aria-hidden': 'true' }, caption));
+  return el('li', {}, button, pdfLink(item), el('span', { className: 'caption', 'aria-hidden': 'true' }, caption));
 }
 
 function stack({ family, items }, ctx) {

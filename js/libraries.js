@@ -64,13 +64,14 @@ export function pickActiveLibrary(libraries, wanted, uid) {
 
 const hasReading = (lecture) => Boolean(lecture && (lecture.statut || lecture.debut || lecture.fin));
 const hasReview = (avis) => Boolean(avis && (avis.note || avis.texte));
+const hasListening = (ecoute) => Boolean(ecoute && (ecoute.prefere || ecoute.derniere)); // disques (S26)
 
 /**
  * Sépare un volume en partie commune (stockée dans la bibliothèque) et partie personnelle.
  * personal vaut null quand il n'y a rien de personnel à garder.
  */
 export function splitItem(item) {
-  const { lecture, jdr, avis, ...rest } = item;
+  const { lecture, jdr, avis, ecoute, ...rest } = item;
   const shared = { ...rest };
   if (jdr) {
     const { etats, ...otherRpg } = jdr;
@@ -78,11 +79,12 @@ export function splitItem(item) {
   }
   if (!isMusic(item)) shared.lecture = { statut: null }; // forme commune attendue par le schéma
   const etats = jdr?.etats?.length ? [...jdr.etats] : [];
-  const personal = hasReading(lecture) || etats.length || hasReview(avis)
+  const personal = hasReading(lecture) || etats.length || hasReview(avis) || hasListening(ecoute)
     ? {
       lecture: { statut: lecture?.statut ?? null, debut: lecture?.debut ?? null, fin: lecture?.fin ?? null },
       etats,
       ...(hasReview(avis) ? { avis: { note: avis.note ?? null, texte: avis.texte ?? '' } } : {}),
+      ...(hasListening(ecoute) ? { ecoute: { prefere: ecoute.prefere === true, derniere: ecoute.derniere ?? null } } : {}),
     }
     : null;
   return { shared, personal };
@@ -92,10 +94,13 @@ export function splitItem(item) {
 export function overlayItem(item, personal) {
   const avis = personal?.avis ? { avis: { ...personal.avis } } : {};
   if (isMusic(item)) {
-    const { lecture, avis: ignored, ...rest } = item;
-    return { ...rest, ...avis };
+    const { lecture, avis: ignored, ecoute: alsoIgnored, ...rest } = item;
+    const ecoute = personal?.ecoute && hasListening(personal.ecoute)
+      ? { ecoute: Object.fromEntries(Object.entries(personal.ecoute).filter(([, value]) => value)) }
+      : {};
+    return { ...rest, ...avis, ...ecoute };
   }
-  const { avis: ignored, ...shared } = item;
+  const { avis: ignored, ecoute: alsoIgnored, ...shared } = item;
   const result = { ...shared, ...avis, lecture: personal?.lecture ? { ...personal.lecture } : { statut: null } };
   if (item.type === 'jdr' || personal?.etats?.length) result.jdr = { ...item.jdr, etats: [...(personal?.etats ?? [])] };
   return result;

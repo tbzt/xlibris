@@ -1,6 +1,7 @@
 // Recherche plein texte et filtres de la collection.
 
 import { cleanCode, parseCode } from './isbn.js';
+import { listenedRecently } from './reading.js';
 
 /** Minuscules, sans accents ni apostrophes : base de toute comparaison de textes. */
 export const normalize = (text) => text
@@ -30,6 +31,8 @@ const matchers = {
   // Genre (S22) et éditeur ou label : comparés sans casse ni accents ; NO_GENRE : volumes sans genre.
   genre: (item, value) => (value === NO_GENRE ? !item.meta.genre?.trim() : normalize(item.meta.genre ?? '').trim() === normalize(value).trim()),
   editeur: (item, value) => normalize(item.meta.editeur ?? '').trim() === normalize(value).trim(),
+  // Écoute d'un disque (S26) : préférés, ou écoutés depuis 30 jours.
+  ecoute: (item, value) => (value === 'prefere' ? item.ecoute?.prefere === true : listenedRecently(item, new Date().toISOString().slice(0, 10))),
   // Note : « au moins n étoiles », ou « sans » note.
   note: (item, value) => (value === 'sans' ? !item.avis?.note : (item.avis?.note ?? 0) >= Number(value)),
 };
@@ -76,4 +79,17 @@ export function findByCode(items, input) {
   const target = canonicalCode(input);
   if (!target) return [];
   return items.filter(({ ids }) => [ids?.isbn, ids?.ean].some((value) => value && canonicalCode(value) === target));
+}
+
+// --- Étiquettes épinglées (S26) ---
+
+const MAX_PINNED = 6;
+/** Étiquettes épinglées : textes non vides, sans doublon (casse ignorée), six au plus. */
+export function pinnedTags(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  return raw.filter((tag) => typeof tag === 'string' && tag.trim())
+    .map((tag) => tag.trim())
+    .filter((tag) => !seen.has(tag.toLowerCase()) && seen.add(tag.toLowerCase()))
+    .slice(0, MAX_PINNED);
 }

@@ -159,6 +159,17 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Vérifié dans le navigateur (hors connexion ; jeu fictif, store simulé) : navigation « Entretien », écrans Entretien (résumé, lien vers une section sous l'en-tête collant) et Inventaire ; fiche d'un volume en wishlist (envie, prix visé, lien, erreur lisible, Détails), colonne Envie ; à 375 px, recherche collée en haut pendant le défilement, saisie et « Réinitialiser » ; ordinateur inchangé.
   - **Non vérifié** : les blocs « Pourquoi ? » du Scanner à l'écran (code inconnu et autre édition : parcours qui demandent la connexion) ; enregistrement réel du souhait.
 
+- [x] **S26 — Derniers points de la revue UX.** Choisi par l'utilisateur le 2026-12-20 (Q8, B5, U7, statuts musique).
+  - Fait le 2026-12-20 :
+    - étiquettes épinglées : dans Filtres, une étiquette choisie s'épingle (« Épingler « Pour samedi » en raccourci ») et devient un raccourci compté à côté de « Pile à lire » ; six au plus ; réglage `raccourcis` de l'utilisateur ; un raccourci dont l'étiquette n'est plus utilisée disparaît ;
+    - PDF en un geste : lien « PDF » à côté du titre dans la Liste et en pastille sur la couverture dans le Mur (nouvel onglet, intitulé « Ouvrir le PDF de… ») ;
+    - estimation manuelle proposée seulement pour un volume de valeur (possédé, prix payé ou d'origine ≥ 30 €, mention de rareté : collector, limité, numéroté, épuisé, dédicacé, signé, édition originale, étiquette « valeur » ; BD, comics, JdR d'avant 1990) ou déjà estimé ; section « Volumes de valeur à estimer » dans l'Entretien, avec la raison ;
+    - disques : bloc « Écoute » personnel dans la fiche (Préféré, « Je l'écoute aujourd'hui », dernière écoute ; « à ressortir ? » après 30 jours), annulable ; filtre « Écoute » (préférés, écoutés depuis 30 jours) ; gardé avec la lecture personnelle (`ecoute`, `users/{uid}/lectures`), jamais dans la partie commune ;
+    - version 1.11.0 ; `tests/s26.test.mjs` ; 126 tests.
+  - Vérifié dans le navigateur (hors connexion ; jeu fictif, store simulé) : épingler, raccourci compté et actif, retirer ; lien PDF dans la Liste (44 px) et pastille dans le Mur ; Écoute d'un vinyle (Préféré, écoute du jour) ; formulaire d'estimation présent pour un volume payé 45 €, absent pour un autre ; section de l'Entretien et résumé.
+  - **Non vérifié** : écriture réelle de l'écoute dans Firestore (la règle des lectures ne filtre pas les champs : rien à changer, à confirmer connecté). La copie partagée des lectures (Bilan familial) ne reprend pas l'écoute (`sharedReading` ne garde que la lecture).
+  - Reste ouvert : rangement « Teinte », à garder ou non (question pour l'utilisateur).
+
 ## Sources JdR françaises (décidée le 2026-12-20)
 
 Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :
