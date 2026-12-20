@@ -264,7 +264,8 @@ export function renderScan(root) {
     // Éditeur probable : déduit des volumes de la collection au même préfixe ISBN, marqué comme tel dans la provenance.
     const publisher = state.kind === 'isbn' ? probablePublisher(getItems(), state.code) : null;
     result.replaceChildren(el('article', { className: 'proposal' },
-      el('p', {}, `Aucune source ne connaît ${state.label}. Cherchez le titre (une autre édition fournira l'œuvre, l'ISBN scanné est conservé), ou saisissez-le simplement.`),
+      el('p', {}, `Aucune source ne connaît ${state.label}. Cherchez le titre (une autre édition fournira l'œuvre, l'ISBN scanné est conservé), lisez la page du produit, ou saisissez-le simplement.`),
+      state.kind === 'isbn' ? pageField(state) : '',
       publisher && el('p', { className: 'note' }, `Éditeur probable : ${publisher.editeur} (déduit : ${plural(publisher.volumes, 'volume')} de la collection au préfixe ISBN ${publisher.prefixe}). Il sera repris dans la fiche, modifiable.`),
       el('div', { className: 'field' }, el('label', { htmlFor: 'manual-title' }, 'Titre'),
         el('div', { className: 'field-row' }, title, search)),
@@ -278,6 +279,36 @@ export function renderScan(root) {
         },
         { type: typeOf(state), possession }), price),
       progress));
+  }
+
+  /**
+   * ISBN inconnu des sources : le relais ne cherche pas par ISBN (aucun des sites lus ne le permet), il lit la page
+   * dont on colle l'adresse. Lien de recherche web de l'ISBN pour la trouver ; l'ISBN scanné est gardé.
+   */
+  function pageField(state) {
+    const web = el('a', {
+      href: `https://www.google.com/search?q=${encodeURIComponent(state.code)}`, target: '_blank', rel: 'noopener noreferrer',
+    }, 'Chercher cet ISBN sur le web');
+    if (!getRelay()) {
+      return el('p', { className: 'note' }, web, ' (nouvel onglet). Avec un relais de lecture (Réglages), la page GRoG, Black Book ou Philibert du produit pourrait être lue ici.');
+    }
+    const url = el('input', {
+      id: 'manual-page', type: 'url', inputMode: 'url', autocomplete: 'off', placeholder: 'https://www.legrog.org/jeux/…',
+    });
+    const read = () => {
+      const value = url.value.trim();
+      if (value) readPage(value, state.code);
+      else url.focus();
+    };
+    url.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      read();
+    });
+    return el('div', { className: 'field' },
+      el('label', { htmlFor: 'manual-page' }, 'Adresse de la page du produit (fiche GRoG, Black Book Éditions, Philibert)'),
+      el('div', { className: 'field-row' }, url, el('button', { type: 'button', onclick: read }, 'Lire la page')),
+      el('p', { className: 'note' }, web, ' (nouvel onglet), puis copiez ici l\'adresse de la fiche trouvée.'));
   }
 
   /** Interroge toutes les sources en parallèle ; la fiche s'affiche dès la première réponse. */
@@ -416,8 +447,11 @@ export function renderScan(root) {
     })));
   }
 
-  /** Adresse d'une page produit collée : lue par le relais, puis complétée par les sources si elle porte un code. */
-  async function readPage(url) {
+  /**
+   * Adresse d'une page produit collée : lue par le relais, puis complétée par les sources si elle porte un code.
+   * scannedCode : ISBN déjà scanné, gardé dans la fiche si la page n'en porte pas.
+   */
+  async function readPage(url, scannedCode = null) {
     const token = ++lookupToken;
     result.replaceChildren();
     if (!isKnownPage(url)) {
@@ -433,7 +467,10 @@ export function renderScan(root) {
       return;
     }
     if (token !== lookupToken) return;
-    const [page] = candidates;
+    let [page] = candidates;
+    if (page && scannedCode && !page.fields.ids?.isbn && !page.fields.ids?.ean) {
+      page = { ...page, fields: { ...page.fields, ids: { ...page.fields.ids, isbn: scannedCode } } };
+    }
     if (!page) {
       status.textContent = 'Cette page n\'est pas une fiche d\'ouvrage ou de produit : ouvrez la page du livre lui-même.';
       return;
