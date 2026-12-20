@@ -96,6 +96,8 @@ export async function search(query, keys)      // → Candidate[]
 | JdR anglophones | RPGGeek XML API2 | jeton (enregistrement d'application) |
 | Comics | Comic Vine | clé gratuite |
 | CD / vinyles | Discogs (recherche par `barcode`), MusicBrainz + Cover Art Archive | jeton Discogs |
+| Films, séries (DVD, Blu-ray) | BnF (S31 : EAN en zone 073, titre avec le type de document « h ») | aucune |
+| Jeux de société | BoardGameGeek XML API2 (S32, en attente) | jeton (application enregistrée) |
 
 Licence RPGGeek : usage non commercial uniquement.
 

@@ -45,6 +45,7 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 - [ ] **Bibliothèque partagée** (S24) : étiquettes « personnel » et « commun » dans une fiche ; absentes dans une bibliothèque à soi seul.
 - [ ] **Appui maintenu** (S23, revu en S28), sur le téléphone : appui maintenu sur un dos → volume coché et menu rapide (statut, PDF, fiche), sans sélection de texte ni menu du navigateur ; « Lu » choisi → sélection refermée ; autre volume touché → ajouté à la sélection ; statut changé puis « Annuler ».
 - [ ] **Emprunts** (S29) : Scanner → « Emprunté… » → « Je l'ai chez moi » ; fiche « à rendre dans 21 jours », raccourci « Empruntés » ; « Rendu » puis « Annuler » ; « Lu sur place » compté dans le Bilan.
+- [ ] **Films** (S31) : scanner un DVD ou un Blu-ray → catégorie Film ou Série, titre, réalisateur ; chercher un film par son titre.
 - [ ] **Catégorie d'un disque** (S29) : scanner un single ou une bande originale → catégorie proposée « Single, EP » ou « Bande originale ».
 - [ ] **Que lire ensuite ?** (S23) : trois propositions de la vraie pile, dont la suite d'une série entamée ; un titre ouvre la fiche.
 - [ ] **Fiche d'un tome de série** (S23) : « Il vous manque… », ajout en wishlist, « Annuler ».

@@ -8,7 +8,7 @@ import { cloudService, identifyPdf } from '../pdf.js';
 import { probablePublisher } from '../publisher.js';
 import { getRelay } from '../keys.js';
 import { bookshopSearchLinks, fromUrl as fromProductPage, isKnownPage, pageSearchLinks } from '../sources/productpage.js';
-import { ADD_CHOICES, kindLabel } from '../catalog.js';
+import { ADD_CHOICES, kindLabel, rayonOfType, resolveKind } from '../catalog.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
@@ -357,7 +357,7 @@ export function renderScan(root) {
     const ambiguous = Object.entries(state.groups)
       .filter(([, list]) => new Set(list.map(editionLabel)).size > 1);
     const editions = ambiguous.map(([source, list]) => el('fieldset', { className: 'scan-editions' },
-      el('legend', {}, `${list.length} ${state.kind === 'disque' ? 'pressages portent ce code' : 'éditions portent cet ISBN'} (${SOURCE_LABELS[source]}) : le premier est retenu.`),
+      el('legend', {}, `${list.length} ${state.kind !== 'disque' ? 'éditions portent cet ISBN' : rayonOfType(resolveKind(typeOf(state)).type) === 'films' ? 'éditions portent ce code' : 'pressages portent ce code'} (${SOURCE_LABELS[source]}) : le premier est retenu.`),
       ...list.map((candidate, index) => {
         const id = `edition-${source}-${index}`;
         const radio = el('input', { type: 'radio', name: `edition-${source}`, id, checked: (state.choice[source] ?? 0) === index });
@@ -594,11 +594,14 @@ export function renderScan(root) {
     // Un PDF n'est jamais un disque : sources de livres seulement.
     const kind = forState ? (forState.kind === 'disque' ? 'ean' : 'isbn') : (pdfContext ? 'isbn' : null);
     const sources = kind ? sourcesForCode(kind, keys) : activeSources(keys);
-    const outcomes = await Promise.allSettled(sources.map((source) => source.search(text, keys)));
+    // BnF (S31) : vidéos pour un film ou une série, livres pour un ISBN, les deux sans code ; rien pour un disque.
+    const filmKind = forState?.kind === 'disque' && rayonOfType(resolveKind(typeOf(forState)).type) === 'films';
+    const doctypes = forState ? (forState.kind === 'disque' ? (filmKind ? 'h' : null) : 'a') : (pdfContext ? 'a' : 'a h');
+    const outcomes = await Promise.allSettled(sources.map((source) => source.search(text, keys, { doctypes })));
     if (token !== lookupToken) return;
     const failures = outcomes.filter(({ status: s }) => s === 'rejected').map(({ reason }) => reason.message);
     const candidates = outcomes.flatMap((outcome) => outcome.value ?? [])
-      .sort((a, b) => b.confidence - a.confidence).slice(0, 12);
+      .sort((a, b) => b.confidence - a.confidence).slice(0, 20); // livres, disques et vidéos (S31)
     status.textContent = candidates.length
       ? `${plural(candidates.length, 'résultat')}${failures.length ? ` (${failures.join(' ; ')})` : ''}.`
       : `Aucun résultat${failures.length ? ` (${failures.join(' ; ')})` : ''}.`;
@@ -618,7 +621,7 @@ export function renderScan(root) {
         if (code && findByCode(getItems(), code).length) return addFromCode(code);
         if (code) return lookup(code, candidate);
         lookupToken += 1;
-        const music = candidate.source === 'musicbrainz';
+        const music = candidate.source === 'musicbrainz' || Boolean(candidate.fields.type); // disque, film (S31)
         const state = {
           kind: music ? 'disque' : 'isbn', code: null, label: '', musicType: candidate.fields.type ?? 'cd',
           sources: [], groups: { [candidate.source]: [candidate] }, choice: {}, errors: {}, pending: new Set(),
@@ -626,7 +629,8 @@ export function renderScan(root) {
         return renderProposal(state);
       };
       return el('li', {},
-        el('div', {}, el('strong', {}, meta.titre), el('span', { className: 'note' }, ` — ${factsOf(meta)} (${SOURCE_LABELS[candidate.source]})`)),
+        el('div', {}, el('strong', {}, [meta.titre, meta.sousTitre].filter(Boolean).join(' — ')),
+          el('span', { className: 'note' }, ` — ${candidate.fields.type ? `${kindLabel(candidate.fields.type)} · ` : ''}${factsOf(meta)} (${SOURCE_LABELS[candidate.source]})`)),
         el('button', { type: 'button', onclick: choose, 'aria-label': `Choisir ${meta.titre}${meta.annee ? `, ${meta.annee}` : ''}` }, 'Choisir'));
     })), candidates.length ? rpgPages : '');
   }

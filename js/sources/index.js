@@ -22,8 +22,10 @@ export function activeSources(keys = currentKeys()) {
   return ALL_SOURCES.filter((source) => !source.requiresKey || keys[source.requiresKey]);
 }
 
-/** Sources à interroger pour un code : ISBN → livres, EAN / UPC hors ISBN → disques. */
+/** Codes lus par une source : déclarés (BnF : ISBN et EAN, S31), sinon ISBN pour les livres, EAN / UPC pour les disques. */
+const codesOf = (source) => source.codes ?? (source.handles.some((type) => MUSIC.includes(type)) ? ['ean', 'upc'] : ['isbn']);
+
+/** Sources à interroger pour un code : ISBN → livres ; EAN / UPC hors ISBN → disques et vidéos. */
 export function sourcesForCode(kind, keys = currentKeys()) {
-  const music = kind !== 'isbn';
-  return activeSources(keys).filter(({ handles }) => handles.some((type) => MUSIC.includes(type)) === music);
+  return activeSources(keys).filter((source) => codesOf(source).includes(kind));
 }

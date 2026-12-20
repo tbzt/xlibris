@@ -15,6 +15,9 @@ export const SOURCE_PRIORITY = {
   vinyle: ['discogs', 'musicbrainz'],
   manga: ['bnf', 'openlibrary', 'googlebooks'],
   livrejeu: ['bnf', 'openlibrary', 'googlebooks'],
+  // S31 : films et séries d'après la BnF ; un DVD de concert peut aussi être connu de Discogs.
+  film: ['bnf', 'discogs', 'musicbrainz'],
+  serie: ['bnf', 'discogs', 'musicbrainz'],
 };
 // S27 : catégories de musique (album, single…) → même ordre que les disques.
 // Le type peut porter un support (« single:cd ») : la priorité suit la catégorie.

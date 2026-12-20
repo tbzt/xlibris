@@ -1,5 +1,6 @@
 // Catalogue général de la BnF, interface SRU, notices UNIMARC.
 // Échantillons : docs/samples/bnf-*.xml. Appel direct depuis le navigateur (CORS ouvert).
+// S31 : aussi les vidéos (DVD, Blu-ray), par code-barres EAN (zone 073) ou par titre (bnf-film-*.xml, bnf-serie-titre.xml).
 
 import { parseCode } from '../isbn.js';
 import { normalize } from '../search.js';
@@ -7,12 +8,15 @@ import { genreFromBnf } from '../genre.js';
 import { candidate, fetchFrom, languageFrom, yearFrom } from './common.js';
 
 export const name = 'bnf';
-export const handles = ['livre', 'bd', 'comics', 'jdr'];
+export const handles = ['livre', 'bd', 'comics', 'jdr', 'film', 'serie'];
+/** Codes lus : ISBN (livres) et EAN / UPC (vidéos ; les disques restent à Discogs et MusicBrainz). */
+export const codes = ['isbn', 'ean', 'upc'];
 
 const ENDPOINT = 'https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=unimarcXchange';
 const MARC = 'info:lc/xmlns/marcxchange-v2';
 const SEARCH_LIMIT = 10;
-const SEARCH_POOL = 30; // la BnF ne classe pas par pertinence : on trie localement un lot plus large
+const SEARCH_POOL = 30;
+const VIDEO_SHARE = 5; // vidéos gardées dans une recherche mêlée (S31) // la BnF ne classe pas par pertinence : on trie localement un lot plus large
 // Rôles UNIMARC retenus comme auteurs : auteur (070), illustrateur (440), scénariste (690), rôle absent.
 // Les traducteurs (730), préfaciers, directeurs de publication (zone 702) sont écartés.
 const AUTHOR_ROLES = ['070', '440', '690', null];
@@ -45,6 +49,54 @@ const authors = (record) => {
   return main.length ? main : names(record, ['702'], AUTHOR_ROLES.filter(Boolean));
 };
 
+// Vidéos (S31). Rôles UNIMARC : réalisateur (300) ; acteurs (005) et compositeur (230) écartés.
+const DIRECTOR_ROLES = ['300'];
+
+/** Notice d'image animée : position 6 de l'en-tête « g » (docs/samples/bnf-film-ean.xml : « cgm »). */
+export const isVideoRecord = (record) => record.getElementsByTagNameNS(MARC, 'leader')[0]?.textContent?.[6] === 'g';
+
+/** « 1 DVD vidéo monoface zone 2 », « 1 BD vidéo » (Blu-ray) → support ; null si la zone 215 ne le dit pas. */
+export function videoSupport(text) {
+  if (/\bBD vidéo|blu-?ray/i.test(text ?? '')) return 'bluray';
+  if (/\bDVD\b/i.test(text ?? '')) return 'dvd';
+  return null;
+}
+
+/** Série : notes 300 « Série en version originale… » ou « série télévisée » (docs/samples/bnf-serie-titre.xml). */
+const isSeries = (record) => fieldsOf(record, '300').some((subs) => /^série\b|série télévisée/i.test(valueOf(subs, 'a') ?? ''));
+
+/** « TF1 vidéo [éd., distrib.] » → « TF1 vidéo ». */
+const withoutRole = (text) => text?.replace(/\s*\[[^\]]*\]\s*$/, '').trim() || null;
+
+/**
+ * Notice vidéo → champs : catégorie et support (« film:dvd », « serie:bluray »), titre (200 $a), partie (200 $h, « Livre V »)
+ * en sous-titre, mention d'édition (200 $e, « édition collector »), réalisateurs, éditeur, année, EAN.
+ */
+export function videoToFields(record) {
+  const title = first(record, '200', 'a');
+  if (!title || title.startsWith('[')) return null;
+  const series = isSeries(record);
+  const support = videoSupport(first(record, '215', 'a'));
+  const coded = first(record, '100', 'a');
+  return {
+    type: `${series ? 'serie' : 'film'}${support ? `:${support}` : ''}`,
+    meta: {
+      titre: title,
+      sousTitre: first(record, '200', 'h'),
+      edition: first(record, '200', 'e'),
+      serie: series ? title : null,
+      auteurs: names(record, ['700', '701', '702'], DIRECTOR_ROLES).filter((person, index, all) => all.indexOf(person) === index),
+      editeur: withoutRole(first(record, '214', 'c') ?? first(record, '210', 'c')),
+      annee: yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
+      langue: languageFrom(first(record, '101', 'a')),
+    },
+    ids: {
+      ean: first(record, '073', 'a'),
+      bnfArk: record.getAttribute('id'),
+    },
+  };
+}
+
 /** « [Recueil. Emysfer] », « [Recueil. Ptolus » → « Emysfer », « Ptolus » ; null pour un autre titre entre crochets. */
 export const recueilName = (title) => title?.match(/^\[Recueil\.\s*([^\]]+?)\s*\]?$/)?.[1] ?? null;
 const unbracket = (text) => text?.replace(/^\[|\]$/g, '').trim() || null;
@@ -65,6 +117,7 @@ const pages = (text) => Number(text?.match(/(\d+)\s*(?:p\.|pages)/)?.[1]) || nul
  * Leur nom devient titre et gamme ; la mention d'édition (010 $b, « éd. complète (boîte) ») est reprise.
  */
 export function recordToFields(record) {
+  if (isVideoRecord(record)) return videoToFields(record);
   let title = first(record, '200', 'a');
   const isbn = parseCode(first(record, '010', 'a') ?? '');
   const recueil = recueilName(title);
@@ -113,7 +166,13 @@ const quoted = (text) => `"${text.replace(/["\\]/g, ' ')}"`;
 /** La BnF indexe l'ISBN tel qu'imprimé : un livre d'avant 2007 n'est connu que par son ISBN-10. */
 export async function lookupByCode(code) {
   const parsed = parseCode(code);
-  if (parsed?.kind !== 'isbn') return [];
+  if (!parsed) return [];
+  if (parsed.kind !== 'isbn') {
+    // Vidéos (S31) : la zone 073 garde l'EAN imprimé ; un UPC (12 chiffres) est aussi essayé précédé de 0.
+    const forms = [parsed.code, parsed.kind === 'upc' && `0${parsed.code}`].filter(Boolean).map((form) => `bib.ean all "${form}"`);
+    const records = parseResponse(await fetchFrom(name, query(forms.join(' or '), SEARCH_LIMIT), { as: 'text' }));
+    return records.filter(({ type }) => type).map((fields) => candidate(name, 0.9, { ...fields, ids: { ...fields.ids, ean: fields.ids.ean ?? parsed.code } }));
+  }
   const forms = [parsed.isbn13, parsed.isbn10].filter(Boolean).map((form) => `bib.isbn adj "${form}"`);
   const records = parseResponse(await fetchFrom(name, query(forms.join(' or '), SEARCH_LIMIT), { as: 'text' }));
   return records.map((fields) => candidate(name, 0.9, { ...fields, ids: { ...fields.ids, isbn: parsed.isbn13 } }));
@@ -128,13 +187,22 @@ export function relevance(fields, text) {
   return normalize(titre) === normalize(text) ? Math.min(1, found + 0.5) : found;
 }
 
-export async function search(text) {
+/**
+ * options.doctypes (S31) : types de document BnF cherchés, « a » (textes imprimés, par défaut), « h » (vidéos),
+ * « a h » (les deux) ; null : aucune recherche (un disque cherché par titre).
+ */
+export async function search(text, keys, { doctypes = 'a' } = {}) {
+  if (!doctypes) return [];
   const words = quoted(text.trim());
-  const cql = `(bib.title all ${words} or bib.author all ${words}) and bib.doctype any "a"`;
-  const records = parseResponse(await fetchFrom(name, query(cql, SEARCH_POOL), { as: 'text' }));
-  return records
-    .map((fields) => ({ fields, score: relevance(fields, text) }))
-    .sort((a, b) => b.score - a.score || (b.fields.meta.annee ?? 0) - (a.fields.meta.annee ?? 0))
-    .slice(0, SEARCH_LIMIT)
-    .map(({ fields, score }) => candidate(name, Math.round(score * 60) / 100, fields));
+  // Une requête par type, classée à part : mêlés, les livres (bien plus nombreux) cacheraient les vidéos.
+  const lots = await Promise.all(doctypes.split(' ').map(async (doctype) => {
+    const video = doctype === 'h';
+    const cql = `(bib.title all ${words} or bib.author all ${words}) and bib.doctype any "${doctype}"`;
+    const records = parseResponse(await fetchFrom(name, query(cql, video ? SEARCH_LIMIT : SEARCH_POOL), { as: 'text' }));
+    return records
+      .map((fields) => ({ fields, score: relevance(fields, text) }))
+      .sort((a, b) => b.score - a.score || (b.fields.meta.annee ?? 0) - (a.fields.meta.annee ?? 0))
+      .slice(0, video && doctypes !== 'h' ? VIDEO_SHARE : SEARCH_LIMIT);
+  }));
+  return lots.flat().map(({ fields, score }) => candidate(name, Math.round(score * 60) / 100, fields));
 }

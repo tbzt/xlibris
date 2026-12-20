@@ -15,6 +15,8 @@ La BnF répond en XML (UNIMARC) : ses échantillons gardent ce format.
 | `page-philibert.html` | blocs JSON-LD d'une page produit Philibert (jeu de société, faute de page JdR relevée), descriptions retirées |
 | `isbn-ranges-fr.xml` | extrait de `isbn-international.org/export_rangemessage.xml` : tranches des groupes 978-2 et 979-10 |
 | `grog-france-des-ombres.html`, `grog-te-deum.html`, `grog-premier-cahier-gris.html` | (2026-12-20) fiches d'ouvrage du GRoG, pages enregistrées par l'utilisateur (Claude ne consulte pas le GRoG) : meta Open Graph et `book:`, matériel, blocs Références et Contributeurs ; descriptions retirées |
+| `bnf-film-ean.xml`, `bnf-film-bluray.xml` | (2026-12-20, S31) `query=bib.ean all "3384442252317"` (DVD) et `"3384442252324"` (Blu-ray) : notices d'image animée, en-tête « cgm », EAN en 073, support en 215 (« DVD vidéo », « BD vidéo »), réalisateurs en 702 rôle 300 |
+| `bnf-serie-titre.xml` | `query=bib.title all "kaamelott livre" and bib.doctype any "h"` (5 premières sur 9) : coffrets de série, partie en 200 $h, note 300 « Série en version originale… » |
 | `openlibrary-books.json` | `api/books?bibkeys=ISBN:9782012101333,ISBN:9782070360024&jscmd=data&format=json` |
 | `openlibrary-search.json` | `search.json?q=égrégore&fields=…&limit=5` |
 | `googlebooks-429.json` | `volumes?q=isbn:9782012101333` sans clé : quota anonyme épuisé |
