@@ -89,6 +89,14 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Vérifié dans le navigateur (hors connexion) : chargement des modules, Scanner en mode Rafale, panneau vide ; interrogation réelle d'une entrée (ISBN 9782205046731 : BnF et Open Library, fiche valide).
   - **Reste à vérifier connecté** (ajouté à `docs/verifications.md`) : rafale à la caméra sur le téléphone, mode avion puis retour du réseau, ajout groupé, cotes actualisées et historique.
 
+- [ ] **S20 — Confort mobile et droit à l'erreur.** Issue de la revue UX simulée (`docs/revue-ux.md`, version 1.3.0), retenue par l'utilisateur le 2026-12-20. Références entre parenthèses : numéros de la revue.
+  - Navigation mobile : barre d'onglets en bas sous 40 rem (Collection · Scanner central · Bilan · Plus), la barre actuelle déborde à 375 px (D1) ; pastilles de thème déplacées dans les Réglages (D2).
+  - Droit à l'erreur : bandeau « Annuler » de quelques secondes après ajout (Scanner, rafale comprise), suppression, changement de statut et « Je l'ai acheté » ; `confirm()` gardé pour l'irréversible massif (U1).
+  - Vérifier : recherche par titre dans la copie locale, avec les autres tomes de la série possédés ; « Ajouter à la wishlist » sur un verdict absent, après un geste explicite ; date de la copie locale dans le verdict (Q1, Q2, U8).
+  - Fiche : intitulés visibles « Lecture » et « À la table » (états JdR), ordre statut → actions (Modifier, Prêter, PDF) → note → reste replié ; note et avis proposés au passage à « Lu » ou « Abandonné », étoiles repliées avant ; toucher l'étoile active ne l'efface plus (D6, D7, U2, U3).
+  - Collection vide orientée vers le Scanner, puis l'import d'un tableur ; jeu fictif en lien discret (D8). Invite de recherche annonçant ISBN, étiquettes, emplacement (Q10).
+  - Hors S20, à reprendre plus tard : serre-livres (D4), « Que lire ensuite ? » (U4), raccourcis d'application (Q3), appui long sur un dos promis par le BRIEF § 6 et non implémenté (Q4), Réglages à deux niveaux (U6).
+
 ## Sources JdR françaises (décidée le 2026-12-20)
 
 Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :

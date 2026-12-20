@@ -5,6 +5,8 @@
 > - **[vu]** : constaté dans le navigateur ou lu dans le code ;
 > - **[hyp.]** : hypothèse de comportement, à confirmer par un vrai essai.
 >
+> Revue faite sur la version 1.3.0 ; la 1.4.0 (S19 : rafale, Scanner hors ligne, cotes) est sortie le même jour et couvre Q5 et Q6.
+>
 > Non rendus, faute de session connectée : écran Collection complet (recherche, filtres), Scanner, Bilan, Inventaire et Réglages. Ces écrans sont jugés d'après le code.
 
 ---
@@ -117,8 +119,8 @@ Priorité : **P1** = bloquant ou fréquent ; **P2** = gêne réelle ; **P3** = a
 | Q2 | **Vérifier par titre** (hors ligne, dans la copie locale) en plus de l'ISBN, avec « vous avez aussi : tomes 1, 2, 4 de la série ». | B1, B3 | **P1** |
 | Q3 | **Raccourcis d'application** (`shortcuts` du manifeste) : « Vérifier » et « Ajouter » depuis l'icône (appui long sur Android), qui ouvrent le Scanner dans le bon mode, caméra prête. | B1 | P2 |
 | Q4 | **Appui long sur un dos : changement de statut.** Promis par le BRIEF § 6, **non implémenté** (aucun gestionnaire `pointerdown` ni `contextmenu`). **[vu]** Soit l'implémenter (menu de statut + Ouvrir le PDF), soit le retirer du brief. | tous | P2 |
-| Q5 | **Compteur de séance de scan** (« 14 ajoutés ») et récapitulatif en fin de série, avec retrait possible de chaque ligne. | B4 | P2 |
-| Q6 | **Cote Discogs par lots** dans l'Inventaire (même principe que « Fiches à compléter » : lots de 10, une seconde d'écart). | B4 | P3 |
+| Q5 | ~~Compteur de séance de scan et récapitulatif en fin de série.~~ **Couvert par S19** (mode Rafale : codes cochés puis ajoutés en une fois). | B4 | — |
+| Q6 | ~~Cote Discogs par lots dans l'Inventaire.~~ **Couvert par S19** (Inventaire → Cotes des disques, lots de 20). | B4 | — |
 | Q7 | **PDF accessible depuis la liste** (icône dans la colonne titre) et depuis le mur. | B5 | P3 |
 | Q8 | **Étiquettes épinglées en raccourcis** (« Pour samedi » à côté de « Pile à lire »). | B5 | P3 |
 | Q9 | **Tomes manquants dans la fiche** d'un volume de série (« il vous manque le tome 3 ») et dans Vérifier, et pas seulement dans l'Inventaire. | B3 | P2 |
@@ -151,12 +153,12 @@ Priorité : **P1** = bloquant ou fréquent ; **P2** = gêne réelle ; **P3** = a
 |---|---|---|
 | **Faible** | D1 nav mobile · Q1 wishlist depuis Vérifier · D8 état vide · U8 fraîcheur de la copie | D2 thèmes déplacés · D7 intitulés · U3 étoiles · Q3 raccourcis d'app |
 | **Moyen** | U1 Annuler · Q2 Vérifier par titre · U2 note à la complétion · Q9 tomes manquants en fiche | D4 serre-livres · D6 fiche réordonnée · U6 Réglages à deux niveaux · Q4 appui long |
-| **Plus lourd** | — | U4 « Que lire ensuite ? » · Q5 récap de scan · Q6 cote par lots · Inventaire scindé |
+| **Plus lourd** | — | U4 « Que lire ensuite ? » · Inventaire scindé |
 
-### Session suggérée — S19 « Confort mobile et droit à l'erreur »
+### Session retenue — S20 « Confort mobile et droit à l'erreur » (voir `ROADMAP.md`)
 
 1. Barre d'onglets mobile, thèmes déplacés (D1, D2).
-2. Bandeau « Annuler » (U1).
+2. Bandeau « Annuler » (U1), y compris après un ajout en rafale (S19).
 3. Vérifier : par titre, « Ajouter à la wishlist », fraîcheur de la copie (Q1, Q2, U8).
 4. Fiche : intitulés, ordre, note à la complétion (D6, D7, U2).
 5. État vide orienté Scanner (D8).
