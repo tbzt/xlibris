@@ -168,7 +168,7 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
     - version 1.11.0 ; `tests/s26.test.mjs` ; 126 tests.
   - Vérifié dans le navigateur (hors connexion ; jeu fictif, store simulé) : épingler, raccourci compté et actif, retirer ; lien PDF dans la Liste (44 px) et pastille dans le Mur ; Écoute d'un vinyle (Préféré, écoute du jour) ; formulaire d'estimation présent pour un volume payé 45 €, absent pour un autre ; section de l'Entretien et résumé.
   - **Non vérifié** : écriture réelle de l'écoute dans Firestore (la règle des lectures ne filtre pas les champs : rien à changer, à confirmer connecté). La copie partagée des lectures (Bilan familial) ne reprend pas l'écoute (`sharedReading` ne garde que la lecture).
-  - Reste ouvert : rangement « Teinte », à garder ou non (question pour l'utilisateur).
+  - Rangement « Teinte » : gardé (décision de l'utilisateur, 2026-12-20).
 
 - [x] **S27 — Rayons, catégories, supports.** Demandé par l'utilisateur le 2026-12-20 : segmenter comme une médiathèque (livres, musique, films, ludothèque), JdR en ludothèque.
   - Fait le 2026-12-20 :
@@ -211,6 +211,15 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
     - version 1.14.0 ; `tests/s29.test.mjs` ; 149 tests.
   - Vérifié dans le navigateur (hors connexion ; jeu fictif avec deux emprunts, store simulé, sources coupées) : rappel, raccourci, fiche, « Rendu » puis « Annuler », « Que lire ensuite ? », Modifier (date de retour changée) ; Scanner : bloc « Emprunté… », « Lu sur place » enregistré (lieu, rendu, Lu).
   - **Non vérifié** : écritures réelles dans Firestore ; téléphone ; Discogs : la documentation officielle (formats, descriptions « Single », « Compilation ») a répondu 403, la catégorie n'est donc lue que dans MusicBrainz, sans deviner les libellés Discogs.
+
+- [x] **S30 — Rangement des disques.** Demandé par l'utilisateur le 2026-12-20 : par artiste, puis par date.
+  - Fait le 2026-12-20 : dans chaque rayon et rangement, les disques suivent l'artiste (premier nom, A → Z, sans article en tête : The, Les, Le, La, L'), puis l'année, puis le titre ; sans artiste : à la fin ; livres inchangés (série, tome) ; prénom et nom gardés tels que la source les donne (aucune règle sûre pour distinguer un groupe d'une personne) ; version 1.15.0 ; `tests/s30.test.mjs` ; 152 tests.
+  - Vérifié : ordre du jeu fictif (même artiste : 1998 avant 2004). **Non vérifié** : la vraie discothèque (compilations à « Various », rangées à V).
+
+- [ ] **S31 — Jeux de société par BoardGameGeek.** Choisi par l'utilisateur le 2026-12-20 (dépendance acceptée).
+  - Constats du 2026-12-20 : l'API XML2 répond 401 « Unauthorized » sans jeton (appel réel) ; la documentation officielle (« Using the XML API », version du 2025-07-02, et « BGG XML API2 ») impose une application enregistrée sur `boardgamegeek.com/applications` (licence non commerciale gratuite, réponse « une semaine ou plus »), puis un jeton envoyé en `Authorization: Bearer …` ; appels depuis le navigateur admis mais déconseillés (requêtes à réduire au minimum, environ 5 s entre deux) ; logo « Powered by BGG » exigé pour une application publique ; recherche par nom seulement (`search?query=…&type=boardgame`, `thing?id=…`) : aucune recherche par code-barres décrite, le Scanner ne reconnaîtra donc pas une boîte à son code ; la documentation ne montre pas le format des réponses.
+  - Préalable utilisateur : demander l'application (non commerciale, usage personnel), puis créer un jeton et le saisir dans Réglages → Avancé (`localStorage`, jamais dans Firestore ni le dépôt).
+  - Ensuite : un appel réel avec ce jeton, consigné dans `docs/samples/bgg-*.xml` avant l'adaptateur ; recherche par titre pour les jeux (Scanner, Modifier → couverture) ; mention « Powered by BGG ».
 
 ## Sources JdR françaises (décidée le 2026-12-20)
 

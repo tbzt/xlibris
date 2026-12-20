@@ -67,7 +67,23 @@ export function createColorLookup(items) {
   };
 }
 
-export function compareItems({ meta: a }, { meta: b }) {
+/**
+ * Nom de classement d'un artiste : sans article en tête (The Beatles → Beatles, Les Rita Mitsouko → Rita Mitsouko),
+ * comme chez un disquaire. Prénom et nom gardés dans l'ordre donné par la source (aucune règle sûre pour les inverser).
+ */
+export const artistSortName = (name = '') => name.trim().replace(/^(?:(?:the|les|le|la)\s+|l['’]\s*)(?=\S)/i, '').trim() || name;
+
+/** Disques (S30) : par artiste (A → Z), puis par année, puis par titre ; sans artiste, après les autres. */
+function compareRecords(a, b) {
+  const artist = (meta) => artistSortName(meta.auteurs?.[0] ?? '');
+  return (!artist(a) - !artist(b))
+    || collator.compare(artist(a), artist(b))
+    || (a.annee ?? 9999) - (b.annee ?? 9999)
+    || collator.compare(a.titre, b.titre);
+}
+
+export function compareItems({ type: typeA, meta: a }, { type: typeB, meta: b }) {
+  if (isMusicType(typeA) && isMusicType(typeB)) return compareRecords(a, b);
   const sortName = (meta) => meta.serie || meta.gamme || meta.titre;
   return collator.compare(sortName(a), sortName(b))
     || collator.compare(a.tome ?? '', b.tome ?? '')
