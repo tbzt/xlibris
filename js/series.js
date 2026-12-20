@@ -3,6 +3,7 @@
 // Une série = même type et même nom de série (meta.serie, casse et accents ignorés). Seuls les tomes
 // numérotés simplement comptent (« 3 », « 03 », « T3 », « tome 3 ») ; hors-série et intégrales sont ignorés.
 
+import { isMusicType } from './catalog.js';
 import { normalize } from './search.js';
 import { MANUAL_SOURCE } from './item-edit.js';
 
@@ -103,7 +104,7 @@ export function wishlistTome(modele, number, date) {
       ...(meta.langue ? { langue: meta.langue } : {}),
     },
     ...(modele.univers ? { univers: { ...modele.univers } } : {}),
-    ...(modele.type !== 'cd' && modele.type !== 'vinyle' ? { lecture: { statut: null } } : {}),
+    ...(!isMusicType(modele.type) ? { lecture: { statut: null } } : {}),
     sources: [{ nom: MANUAL_SOURCE, date, champs: ['titre', 'serie', 'tome', 'auteurs', 'editeur'] }],
   };
 }

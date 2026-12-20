@@ -1,5 +1,6 @@
 // Fusion des candidats renvoyés par les sources, avec la provenance de chaque champ (BRIEF.md § 4).
 
+import { isMusicType, resolveKind } from './catalog.js';
 import { validateItem } from './schema.js';
 import { normalize } from './search.js';
 
@@ -12,7 +13,11 @@ export const SOURCE_PRIORITY = {
   comics: ['openlibrary', 'bnf', 'googlebooks'],
   cd: ['discogs', 'musicbrainz'],
   vinyle: ['discogs', 'musicbrainz'],
+  manga: ['bnf', 'openlibrary', 'googlebooks'],
+  livrejeu: ['bnf', 'openlibrary', 'googlebooks'],
 };
+// S27 : catégories de musique (album, single…) → même ordre que les disques.
+const priorityOf = (type) => SOURCE_PRIORITY[type] ?? (isMusicType(type) ? SOURCE_PRIORITY.cd : []);
 
 /**
  * Exceptions par champ. Couverture : les images de Cover Art Archive et d'Open Library autorisent la lecture
@@ -40,7 +45,7 @@ const significantWords = (title) => new Set(normalize(title ?? '').split(/[^\p{L
  * Retourne { picks, rejected: [source…] }.
  */
 export function consistentPicks(picks, type) {
-  const order = [...new Set([...(SOURCE_PRIORITY[type] ?? []), ...Object.keys(picks)])].filter((source) => picks[source]);
+  const order = [...new Set([...priorityOf(type), ...Object.keys(picks)])].filter((source) => picks[source]);
   const reference = significantWords(picks[order[0]]?.fields.meta?.titre);
   if (!reference.size) return { picks, rejected: [] };
   const rejected = order.slice(1).filter((source) => {
@@ -55,7 +60,7 @@ export function consistentPicks(picks, type) {
  * de priorité du type, qui le fournit. Retourne { meta, ids, sources }.
  */
 export function mergeCandidates(picks, type, date) {
-  const order = [...new Set([...(SOURCE_PRIORITY[type] ?? []), ...Object.keys(picks)])].filter((source) => picks[source]);
+  const order = [...new Set([...priorityOf(type), ...Object.keys(picks)])].filter((source) => picks[source]);
   const meta = {};
   const ids = {};
   const given = new Map(order.map((source) => [source, []]));
@@ -81,9 +86,11 @@ export function mergeCandidates(picks, type, date) {
 }
 
 /** Item prêt pour store.addItem (sans id) ; lève une erreur si le modèle n'est pas respecté. */
-export function buildItem({ meta, ids, sources }, { type, possession }) {
-  const music = type === 'cd' || type === 'vinyle';
-  const item = { type, possession, supports: music ? [type] : ['papier'], ids, meta, sources };
+export function buildItem({ meta, ids, sources }, { type: kind, possession }) {
+  // S27 : « cd », « vinyle » → album avec ce support ; « film:dvd » → film en DVD ; sinon le support par défaut du rayon.
+  const { type, supports } = resolveKind(kind);
+  const music = isMusicType(type);
+  const item = { type, possession, supports, ids, meta, sources };
   if (!music) item.lecture = { statut: null }; // statuts de lecture masqués pour la musique (BRIEF.md § 3)
   const errors = validateItem({ ...item, id: 'nouveau' });
   if (errors.length) throw new Error(`Fiche incomplète : ${errors.join(', ')}.`);

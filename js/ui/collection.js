@@ -4,7 +4,8 @@
 import { activeLoans, loanDuration } from '../family.js';
 import { ARRANGEMENT_LABELS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
 import { leatherFromCover } from '../cover-color.js';
-import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
+import { RAYON_LABELS, isMusicType, knownCategories } from '../catalog.js';
+import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { NO_GENRE, NO_PLACE, filterItems, knownGenres, knownPlaces, knownPublishers, knownTags } from '../search.js';
 import { pileOf, suggestNext } from '../next-read.js';
 import { createColorLookup } from '../spine.js';
@@ -18,10 +19,11 @@ import { plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
 
 const FILTERS = [
-  { name: 'type', label: 'Type', options: TYPE_LABELS, initial: '' },
+  { name: 'rayon', label: 'Rayon', options: RAYON_LABELS, initial: '' }, // S27
+  { name: 'type', label: 'Catégorie', options: {}, initial: '', dynamic: (items) => knownCategories(items) },
   { name: 'possession', label: 'Possession', options: POSSESSION_LABELS, initial: 'possede' },
   { name: 'support', label: 'Support', options: SUPPORT_LABELS, initial: '' },
-  { name: 'statut', label: 'Lecture', options: READING_LABELS, initial: '' },
+  { name: 'statut', label: 'Statut', options: READING_LABELS, initial: '' }, // à lire, en cours, lu (vu, joué : S27)
   { name: 'jdr', label: 'États JdR', options: RPG_STATE_LABELS, initial: '' },
   { name: 'pret', label: 'Prêt', options: { oui: 'Prêtés', non: 'Non prêtés' }, initial: '' },
   { name: 'ecoute', label: 'Écoute', options: { prefere: 'Préférés', recent: 'Écoutés depuis 30 jours' }, initial: '' }, // S26, disques
@@ -44,7 +46,7 @@ function refreshDynamicFilters(form, items) {
     if ([...select.options].map(({ value }) => value).join('\u0000') === wanted.join('\u0000')) continue;
     select.replaceChildren(el('option', { value: '' }, 'Tous'), ...values.map((value) => el('option', { value }, value)));
     select.value = values.includes(current) ? current : '';
-    select.closest('label').hidden = values.length === (name === 'emplacement' || name === 'genre' ? 1 : 0);
+    select.closest('label').hidden = values.length === (name === 'emplacement' || name === 'genre' || name === 'type' ? 1 : 0);
   }
 }
 
@@ -204,7 +206,9 @@ export function renderCollection(root) {
     }
     showPinnedTags(all);
     // Les disques seuls ont une écoute : le filtre n'apparaît qu'avec eux.
-    form.elements.ecoute.closest('label').hidden = !all.some(({ type }) => type === 'cd' || type === 'vinyle');
+    form.elements.ecoute.closest('label').hidden = !all.some(({ type }) => isMusicType(type));
+    // États JdR : seulement avec des jeux de rôle.
+    form.elements.jdr.closest('label').hidden = !all.some(({ type }) => type === 'jdr');
     showOldLoans(all);
     showNextRead(all);
     const found = filterItems(all, criteria);

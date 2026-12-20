@@ -1,19 +1,13 @@
 // Rangements (Type, Univers, Teinte), piles de séries du mur, tris de la liste.
 
-import { READING_LABELS, TYPE_LABELS } from './schema.js';
+import { RAYON_LABELS, categoryOf } from './catalog.js';
+import { READING_LABELS } from './schema.js';
 import { compareItems, familyOf } from './spine.js';
 import { compareWish } from './wish.js';
 
 export const VIEW_LABELS = { etagere: 'Étagère', mur: 'Mur', liste: 'Liste' };
-export const ARRANGEMENT_LABELS = { type: 'Type', univers: 'Univers', genre: 'Genre', teinte: 'Teinte' };
-
-const TYPE_GROUPS = [
-  { name: 'Jeux de rôle', types: ['jdr'] },
-  { name: 'BD', types: ['bd'] },
-  { name: 'Comics', types: ['comics'] },
-  { name: 'Livres', types: ['livre'] },
-  { name: 'Musique', types: ['cd', 'vinyle'] },
-];
+// S27 : la valeur « type » est gardée dans les réglages ; elle range désormais par rayon, puis catégorie.
+export const ARRANGEMENT_LABELS = { type: 'Rayon', univers: 'Univers', genre: 'Genre', teinte: 'Teinte' };
 const NO_UNIVERSE = 'Sans univers';
 const NO_GENRE = 'Sans genre';
 const GREY_SATURATION = 0.12;
@@ -67,9 +61,23 @@ export function arrangeItems(items, arrangement, hexOf) {
   }
   if (arrangement === 'univers') return byName(items, (item) => item.univers?.valeur, NO_UNIVERSE);
   if (arrangement === 'genre') return byName(items, (item) => item.meta.genre, NO_GENRE);
-  return TYPE_GROUPS
-    .map(({ name, types }) => ({ name, items: items.filter((item) => types.includes(item.type)).sort(compareItems) }))
-    .filter((group) => group.items.length);
+  return byCategory(items);
+}
+
+/**
+ * Rangement par rayon (S27) : un groupe par catégorie, dans l'ordre du catalogue (Livres, Musique, Films, Ludothèque) ;
+ * les livres par forme (Romans, Essais…). rayon : nom du rayon, affiché au-dessus du titre du groupe.
+ */
+function byCategory(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const { key, plural, rayon, rank } = categoryOf(item);
+    // Surtitre omis quand il redirait le titre (« Films » > « Films »).
+    if (!groups.has(key)) groups.set(key, { name: plural, rayon: RAYON_LABELS[rayon] === plural ? null : RAYON_LABELS[rayon], rank, items: [] });
+    groups.get(key).items.push(item);
+  }
+  return [...groups.values()].sort((a, b) => a.rank - b.rank)
+    .map(({ name, rayon, items: members }) => ({ name, rayon, items: members.sort(compareItems) }));
 }
 
 /** Pour le mur : volumes consécutifs d'une même série ou gamme réunis en une pile, dans l'ordre reçu. */
@@ -104,18 +112,17 @@ export function stackFamilies(items) {
 }
 
 const READING_ORDER = Object.keys(READING_LABELS);
-const TYPE_ORDER = Object.keys(TYPE_LABELS);
 const fullTitle = ({ meta }) => [meta.titre, meta.tome, meta.sousTitre].filter(Boolean).join(' ');
 const compareText = (a, b) => (a ? (b ? collator.compare(a, b) : -1) : (b ? 1 : 0)); // vides à la fin
 
 export const LIST_COLUMNS = {
   titre: { label: 'Titre', compare: (a, b) => collator.compare(fullTitle(a), fullTitle(b)) },
   auteurs: { label: 'Auteur(s)', compare: (a, b) => compareText(a.meta.auteurs?.join(', '), b.meta.auteurs?.join(', ')) },
-  type: { label: 'Type', compare: (a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) },
+  type: { label: 'Catégorie', compare: (a, b) => categoryOf(a).rank - categoryOf(b).rank },
   univers: { label: 'Univers', compare: (a, b) => compareText(a.univers?.valeur, b.univers?.valeur) },
   annee: { label: 'Année', compare: (a, b) => (a.meta.annee ?? Infinity) - (b.meta.annee ?? Infinity) },
   statut: {
-    label: 'Lecture',
+    label: 'Statut', // S27 : lu, vu, joué
     compare: (a, b) => {
       const rank = (item) => (item.lecture?.statut ? READING_ORDER.indexOf(item.lecture.statut) : READING_ORDER.length);
       return rank(a) - rank(b);

@@ -2,8 +2,8 @@
 // appui long sur téléphone, clic droit ou touche Menu (Maj+F10) sur ordinateur : tous émettent « contextmenu ».
 // Statut de lecture (annulable), PDF, fiche. Flèches pour se déplacer, Échap pour fermer.
 
-import { isMusic, setReadingStatus } from '../reading.js';
-import { READING_LABELS } from '../schema.js';
+import { statusLabelsFor } from '../catalog.js';
+import { setReadingStatus } from '../reading.js';
 import { saveReading } from '../store.js';
 import { el } from './dom.js';
 import { offerUndo } from './undo.js';
@@ -40,8 +40,9 @@ export function openQuickMenu(anchor, item, { onOpenRecord }) {
     focusAnchor(anchor);
   };
   const entries = [];
-  if (!isMusic(item)) {
-    for (const [value, label] of Object.entries(READING_LABELS)) {
+  const statuses = statusLabelsFor(item); // S27 : à lire, à voir, à jouer ; rien pour la musique
+  if (statuses) {
+    for (const [value, label] of Object.entries(statuses)) {
       entries.push(el('button', {
         type: 'button',
         role: 'menuitemradio',

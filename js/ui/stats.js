@@ -12,7 +12,8 @@ import { formatDay, plural } from './view-helpers.js';
 
 // Singulier et pluriel, pour « 1 jeu de rôle, 3 BD ».
 const TYPE_WORDS = {
-  livre: ['livre', 'livres'], bd: ['BD', 'BD'], comics: ['comics', 'comics'], jdr: ['jeu de rôle', 'jeux de rôle'],
+  livre: ['livre', 'livres'], bd: ['BD', 'BD'], comics: ['comics', 'comics'], manga: ['manga', 'mangas'],
+  jdr: ['jeu de rôle', 'jeux de rôle'], livrejeu: ['livre-jeu', 'livres-jeux'],
 };
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const euros = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });

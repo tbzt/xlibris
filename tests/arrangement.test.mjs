@@ -7,10 +7,13 @@ const make = (id, meta = {}, rest = {}) => ({
 });
 const ids = (items) => items.map((item) => item.id);
 
-test('rangement par type : ordre des tablettes, musique réunie', () => {
-  const items = [make('cd', {}, { type: 'cd' }), make('jdr', {}, { type: 'jdr' }), make('vin', {}, { type: 'vinyle' })];
+test('rangement par rayon (S27) : livres par forme, musique réunie, ludothèque à la fin', () => {
+  const items = [make('cd', {}, { type: 'cd' }), make('jdr', {}, { type: 'jdr' }), make('vin', {}, { type: 'vinyle' }),
+    make('polar', { genre: 'Policier' }), make('essai', { genre: 'Essai' }), make('autre')];
   const groups = arrangeItems(items, 'type', () => '#000000');
-  assert.deepEqual(groups.map((g) => [g.name, ids(g.items)]), [['Jeux de rôle', ['jdr']], ['Musique', ['cd', 'vin']]]);
+  assert.deepEqual(groups.map((g) => [g.rayon, g.name, ids(g.items)]), [
+    ['Livres', 'Romans', ['polar']], ['Livres', 'Essais', ['essai']], ['Livres', 'Autres livres', ['autre']],
+    ['Musique', 'Albums', ['cd', 'vin']], ['Ludothèque', 'Jeux de rôle', ['jdr']]]);
 });
 
 test('rangement par univers : alphabétique, « Sans univers » en dernier', () => {

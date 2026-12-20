@@ -3,7 +3,7 @@
 import { shelfRuns } from '../arrangement.js';
 import { describeItem, spineSize, spineTitle } from '../spine.js';
 import { el } from './dom.js';
-import { plural, transitionName } from './view-helpers.js';
+import { groupTitle, plural, transitionName } from './view-helpers.js';
 
 function spine(item, ctx) {
   const { width, height } = spineSize(item);
@@ -41,12 +41,12 @@ const bookend = (name) => el('li', { className: 'bookend' }, el('span', { title:
  * --fill donne la largeur que réclament les dos du groupe, la mise en page fait le reste (css/shelf.css).
  */
 export function renderShelves(container, groups, ctx) {
-  container.replaceChildren(el('div', { className: 'groups' }, ...groups.map(({ name, items }) => {
+  container.replaceChildren(el('div', { className: 'groups' }, ...groups.map(({ name, rayon, items }) => {
     const runs = shelfRuns(items);
     const bookends = runs.filter((run) => run.name).length;
     const fill = items.reduce((sum, item) => sum + spineSize(item).width + SPINE_GAP, SHELF_PADDING + bookends * (BOOKEND_WIDTH + SPINE_GAP));
     const section = el('section', { className: 'shelf' },
-      el('div', { className: 'shelf-head' }, el('h2', {}, name), el('span', {}, plural(items.length, 'volume'))),
+      el('div', { className: 'shelf-head' }, groupTitle(name, rayon), el('span', {}, plural(items.length, 'volume'))),
       el('ul', {}, ...runs.flatMap((run) => [run.name ? bookend(run.name) : '', ...run.items.map((item) => spine(item, ctx))])));
     section.style.setProperty('--fill', `${fill}px`);
     return section;

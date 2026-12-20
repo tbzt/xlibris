@@ -41,3 +41,6 @@ export function pdfLink(item) {
     'aria-label': `Ouvrir le PDF de ${item.meta.titre}${item.pdf.service ? ` (${item.pdf.service})` : ''}`,
   }, 'PDF');
 }
+
+/** Titre d'un groupe de l'étagère ou du mur ; rangement par rayon (S27) : le rayon en surtitre (« Livres », puis « Romans »). */
+export const groupTitle = (name, rayon) => el('h2', {}, rayon ? el('span', { className: 'kicker' }, rayon) : '', rayon ? ' ' : '', name);

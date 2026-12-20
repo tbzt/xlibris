@@ -2,7 +2,7 @@
 
 import { LIST_COLUMNS, listColumns, sortForList } from '../arrangement.js';
 import { wishSummary } from '../wish.js';
-import { READING_LABELS, TYPE_LABELS } from '../schema.js';
+import { categoryOf, statusLabelsFor } from '../catalog.js';
 import { describeItem } from '../spine.js';
 import { el } from './dom.js';
 import { pdfLink } from './view-helpers.js';
@@ -11,10 +11,10 @@ const SECONDARY = ['univers', 'annee']; // masquées sur petit écran
 
 const cells = {
   auteurs: ({ meta }) => meta.auteurs?.join(', '),
-  type: ({ type }) => TYPE_LABELS[type],
+  type: (item) => categoryOf(item).label, // S27 : Roman, Bande dessinée, Album, Film…
   univers: ({ univers }) => univers?.valeur,
   annee: ({ meta }) => meta.annee,
-  statut: ({ lecture, possession }) => [READING_LABELS[lecture?.statut], possession === 'wishlist' && 'wishlist']
+  statut: (item) => [statusLabelsFor(item)?.[item.lecture?.statut], item.possession === 'wishlist' && 'wishlist']
     .filter(Boolean).join(' · '),
   envie: ({ souhait }) => wishSummary(souhait),
 };

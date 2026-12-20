@@ -1,4 +1,5 @@
 // Lancer depuis la racine : node --test tests/*.test.mjs
+import { rayonOf } from '../js/catalog.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -13,9 +14,10 @@ test('aller-retour sans perte', () => {
   assert.deepEqual(parseBackup(backup(item())).items, [item()]);
 });
 
-test('le jeu fictif est valide et couvre les six types', async () => {
+test('le jeu fictif est valide et couvre les quatre rayons (S27)', async () => {
   const { items } = parseBackup(await readFile(new URL('../data/demo.json', import.meta.url), 'utf8'));
-  assert.equal(new Set(items.map((i) => i.type)).size, 6);
+  assert.deepEqual([...new Set(items.map(rayonOf))].sort(), ['films', 'livres', 'ludotheque', 'musique']);
+  assert.equal(new Set(items.map((i) => i.type)).size, 7);
   assert.ok(items.every((i) => i.id.startsWith('demo-')));
 });
 

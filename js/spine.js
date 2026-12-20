@@ -1,15 +1,29 @@
 // Dos générés (BRIEF.md § 6) : dimensions, titre, couleur et ordre de rangement.
 
-import { READING_LABELS } from './schema.js';
+import { isMusicType, rayonOfType, statusLabelsFor } from './catalog.js';
 
 const LEATHER_COUNT = 7; // --leather-0 à --leather-6 dans css/themes.css
 const MIN_WIDTH = 18;
 const MAX_WIDTH = 64;
 const WIDTH_PER_PAGE = 0.105;
 
-const HEIGHTS = { jdr: 182, bd: 188, comics: 172, livre: 160, cd: 132, vinyle: 144 };
+// S27 : par catégorie ; la musique par support (un vinyle dépasse un CD), les films par boîtier.
+const HEIGHTS = {
+  jdr: 182, bd: 188, comics: 172, livre: 160, manga: 150, livrejeu: 160, cd: 132, vinyle: 144, cassette: 110,
+  dvd: 176, bluray: 152, jeu: 150, jeuvideo: 152,
+};
 // Utilisée quand le nombre de pages est inconnu.
-const DEFAULT_WIDTHS = { jdr: 24, bd: 18, comics: 20, livre: 24, cd: 18, vinyle: 18 };
+const DEFAULT_WIDTHS = {
+  jdr: 24, bd: 18, comics: 20, livre: 24, manga: 20, livrejeu: 22, cd: 18, vinyle: 18, cassette: 18,
+  dvd: 18, bluray: 16, jeu: 48, jeuvideo: 16,
+};
+
+/** Clé de taille : la catégorie, ou le support pour la musique et les films. */
+function sizeKey({ type, supports = [] }) {
+  if (isMusicType(type)) return ['vinyle', 'cassette'].find((support) => supports.includes(support)) ?? 'cd';
+  if (rayonOfType(type) === 'films') return supports.includes('bluray') ? 'bluray' : 'dvd';
+  return HEIGHTS[type] ? type : 'livre';
+}
 
 const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
 
@@ -19,11 +33,13 @@ export function familyOf({ id, meta }) {
   return name ? `famille:${name.toLocaleLowerCase('fr')}` : `item:${id}`;
 }
 
-export function spineSize({ type, meta, dos }) {
-  const computed = meta.pages > 0 ? Math.round(meta.pages * WIDTH_PER_PAGE) : DEFAULT_WIDTHS[type];
+export function spineSize(item) {
+  const { meta, dos } = item;
+  const key = sizeKey(item);
+  const computed = meta.pages > 0 ? Math.round(meta.pages * WIDTH_PER_PAGE) : DEFAULT_WIDTHS[key];
   return {
     width: Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, dos?.largeur || computed)),
-    height: dos?.hauteur || HEIGHTS[type],
+    height: dos?.hauteur || HEIGHTS[key],
   };
 }
 
@@ -60,12 +76,13 @@ export function compareItems({ meta: a }, { meta: b }) {
 }
 
 /** Nom accessible d'un volume : titre, tome, statut de lecture, wishlist. */
-export function describeItem({ meta, lecture, possession, prets }) {
+export function describeItem(item) {
+  const { meta, lecture, possession, prets } = item;
   return [
     meta.titre,
     meta.sousTitre,
     meta.tome && `tome ${meta.tome}`,
-    READING_LABELS[lecture?.statut]?.toLowerCase(),
+    statusLabelsFor(item)?.[lecture?.statut]?.toLowerCase(), // S27 : lu, vu, joué
     possession === 'wishlist' && 'en wishlist',
     prets?.some(({ rendu }) => !rendu) && 'prêté',
   ].filter(Boolean).join(', ');

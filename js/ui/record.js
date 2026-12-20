@@ -2,7 +2,8 @@
 // estimations ; détails, prêts passés et provenance dépliables.
 
 import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
-import { POSSESSION_LABELS, READING_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
+import { ACTIVITY_LABELS, activityOfType, categoryPath, peopleLabel, statusLabelsFor } from '../catalog.js';
+import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
 import { quoteTrend, refreshQuote } from '../market.js';
 import { findForItem, handles as wikidataHandles } from '../sources/wikidata.js';
@@ -48,24 +49,27 @@ function cover(item, color) {
   return plate;
 }
 
-function details({ type, meta, univers, possession, lecture, jdr, ids, manuel, etiquettes, souhait }) {
-  const music = type === 'cd' || type === 'vinyle';
+function details(item) {
+  const { meta, univers, possession, lecture, jdr, ids, manuel, etiquettes, souhait, supports } = item;
+  const music = isMusic(item);
+  const statuses = statusLabelsFor(item);
   const rows = {
-    Type: TYPE_LABELS[type],
+    // S27 : rayon et catégorie (« Livres › Roman »), support.
+    Catégorie: categoryPath(item),
+    Support: supports?.map((support) => SUPPORT_LABELS[support]).filter(Boolean).join(', '),
     Possession: POSSESSION_LABELS[possession],
     Envie: possession === 'wishlist' && WISH_LABELS[souhait?.envie],
     'Prix visé': possession === 'wishlist' && souhait?.prixVise != null && `${souhait.prixVise.toLocaleString('fr')} €`,
     'Vu chez': possession === 'wishlist' && souhait?.lien
       && el('a', { href: souhait.lien, target: '_blank', rel: 'noopener noreferrer' }, siteOf(souhait.lien) ?? souhait.lien),
-    Lecture: READING_LABELS[lecture?.statut],
+    [ACTIVITY_LABELS[activityOfType(item.type)]]: statuses?.[lecture?.statut],
     'Commencé le': lecture?.debut && formatDay(lecture.debut),
     'Terminé le': lecture?.fin && formatDay(lecture.fin),
     'États JdR': joinLabels(jdr?.etats, RPG_STATE_LABELS),
     Genre: meta.genre,
     Styles: meta.styles?.join(', '),
     Label: music ? meta.editeur : null,
-    'Auteur(s)': music ? null : meta.auteurs?.join(', '),
-    'Artiste(s)': music ? meta.auteurs?.join(', ') : null,
+    [peopleLabel(item)]: meta.auteurs?.join(', '),
     Série: meta.serie,
     Tome: meta.tome,
     Gamme: meta.gamme,
@@ -167,7 +171,9 @@ function loanBlock(item, rerender) {
 const FINISHED = ['lu', 'abandonne'];
 
 function readingBlock(item, rerender) {
-  if (isMusic(item)) return null;
+  const statuses = statusLabelsFor(item); // S27 : à lire, à voir, à jouer ; rien pour la musique
+  if (!statuses) return null;
+  const activity = ACTIVITY_LABELS[activityOfType(item.type)];
   // Statut et états JdR sont personnels : modifiables même dans une bibliothèque en consultation.
   // Annulable quelques secondes (S20) : les dates de début et de fin reviennent avec le statut.
   const save = (next, text) => {
@@ -181,13 +187,13 @@ function readingBlock(item, rerender) {
   const dates = [debut && `commencé le ${formatDay(debut)}`, fin && `${current === 'abandonne' ? 'abandonné' : 'terminé'} le ${formatDay(fin)}`]
     .filter(Boolean).join(', ');
   const block = el('div', { className: 'record-reading' },
-    el('p', { className: 'record-label', id: labelId('reading') }, 'Lecture', scopeTag('personnel')),
+    el('p', { className: 'record-label', id: labelId('reading') }, activity, scopeTag('personnel')),
     el('div', { className: 'choices', role: 'group', 'aria-labelledby': labelId('reading') },
-      ...Object.entries(READING_LABELS).map(([value, label]) => el('button', {
+      ...Object.entries(statuses).map(([value, label]) => el('button', {
         type: 'button',
         'aria-pressed': String(current === value),
         onclick: () => save(setReadingStatus(item, current === value ? null : value, today()),
-          current === value ? `Statut « ${label} » retiré.` : `Lecture : ${label.toLowerCase()}.`),
+          current === value ? `Statut « ${label} » retiré.` : `${activity} : ${label.toLowerCase()}.`),
       }, label))),
     dates ? el('p', { className: 'note' }, dates.charAt(0).toUpperCase() + dates.slice(1), '.') : '');
   if (item.type === 'jdr') {
@@ -413,7 +419,7 @@ const money = (amount, currency) => amount.toLocaleString('fr', { style: 'curren
  * sourcé (lien, date, prix). Un prix demandé n'est pas un prix de vente.
  */
 function estimationBlock(item, rerender) {
-  if (item.type !== 'cd' && item.type !== 'vinyle') return null;
+  if (!isMusic(item)) return null;
   const keys = currentKeys();
   const status = el('p', { className: 'note', role: 'status' });
   const block = el('div', { className: 'record-estimation' });
@@ -474,7 +480,7 @@ const plainMoney = (amount) => amount.toLocaleString('fr', { maximumFractionDigi
  * automatique des sites. Sans annonce sourcée, rien n'est affiché (CLAUDE.md).
  */
 function manualEstimationBlock(item, rerender) {
-  if (item.type === 'cd' || item.type === 'vinyle') return null;
+  if (isMusic(item)) return null;
   const estimation = item.estimation?.methode === 'discogs' ? null : item.estimation;
   // S26 (revue UX U7) : proposée seulement pour un volume de valeur (prix, rareté, ancienneté) ou déjà estimé.
   if (!estimation?.comparables?.length && !valueReason(item)) return null;

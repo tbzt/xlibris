@@ -596,7 +596,7 @@
     },
     {
       "id": "demo-mu1",
-      "type": "vinyle",
+      "type": "album",
       "possession": "possede",
       "supports": [
         "vinyle"
@@ -637,7 +637,7 @@
     },
     {
       "id": "demo-mu2",
-      "type": "cd",
+      "type": "album",
       "possession": "possede",
       "supports": [
         "cd"
@@ -660,6 +660,96 @@
       },
       "univers": null,
       "lecture": null,
+      "jdr": null,
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-fi1",
+      "type": "film",
+      "possession": "possede",
+      "supports": [
+        "bluray"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Les Marées lentes",
+        "sousTitre": null,
+        "auteurs": [
+          "Réalisatrice fictive"
+        ],
+        "editeur": "Studio fictif",
+        "serie": null,
+        "tome": null,
+        "gamme": null,
+        "annee": 2019,
+        "pages": null,
+        "langue": null,
+        "couvertureUrl": null
+      },
+      "univers": null,
+      "lecture": {
+        "statut": null,
+        "debut": null,
+        "fin": null
+      },
+      "jdr": null,
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-js1",
+      "type": "jeu",
+      "possession": "possede",
+      "supports": [
+        "boite"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Comptoirs d'Orient",
+        "sousTitre": null,
+        "auteurs": [
+          "Autrice fictive"
+        ],
+        "editeur": "Éditeur fictif",
+        "serie": null,
+        "tome": null,
+        "gamme": null,
+        "annee": 2022,
+        "pages": null,
+        "langue": null,
+        "couvertureUrl": null
+      },
+      "univers": null,
+      "lecture": {
+        "statut": null,
+        "debut": null,
+        "fin": null
+      },
       "jdr": null,
       "estimation": null,
       "sources": [

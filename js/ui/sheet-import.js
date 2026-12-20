@@ -41,7 +41,7 @@ export function renderSheetImport(root, { enabled }) {
   function showMapping(headers, rows) {
     const mapping = guessMapping(headers);
     const fieldSelects = headers.map((header, index) => select(`sheet-col-${index}`, SHEET_FIELDS, mapping[index], `Champ pour la colonne ${header || index + 1}`));
-    const defaultType = select('sheet-type', TYPE_LABELS, 'livre', 'Type par défaut');
+    const defaultType = select('sheet-type', TYPE_LABELS, 'livre', 'Catégorie par défaut');
     const defaultPossession = select('sheet-possession', POSSESSION_LABELS, 'possede', 'Possession par défaut');
     const skipKnown = el('input', { type: 'checkbox', id: 'sheet-skip', checked: true });
     const preview = el('div', { 'aria-live': 'polite' });

@@ -31,6 +31,8 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 
 - [ ] **Genre à l'ajout** (S22) : scanner un roman récent → « Genre : Roman » dans la fiche ; un CD (jeton Discogs) → genre, styles, label.
 - [ ] **Entretien → Genres à trouver** (S22) : « Chercher », décocher un genre, enregistrer ; le genre apparaît dans la fiche et la provenance nomme la source.
+- [ ] **Rayons** (S27) : la collection réelle s'ouvre rangée par rayon ; les disques apparaissent en Musique › Albums avec leur support ; modifier un disque l'enregistre en « album ».
+- [ ] **Ajout d'un film ou d'un jeu** (S27) : scanner un DVD ou une boîte de jeu → code inconnu → catégorie choisie → bien rangé.
 - [ ] **Étiquettes épinglées** (S26) : épingler une étiquette dans Filtres, la retrouver en raccourci sur un autre appareil.
 - [ ] **Écoute d'un disque** (S26) : Préféré et écoute du jour gardés après rechargement ; invisibles des autres membres.
 - [ ] **PDF en un geste** (S26) : lien de la Liste et pastille du Mur ouvrent le bon fichier sur le téléphone.

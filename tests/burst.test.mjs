@@ -28,7 +28,9 @@ test('Rafale : entrée, code canonique, interrogation, ajout', () => {
   assert.equal(resolveEntry(entry, { bnf: [], openlibrary: [] }, { type: 'livre', date: 'd' }).statut, 'inconnu');
   assert.equal(resolveEntry(entry, { bnf: [], openlibrary: [] }, { type: 'livre', date: 'd', failures: 2, total: 2 }).statut, 'erreur');
   const vinyl = resolveEntry(disc, { discogs: [candidate('discogs', { titre: 'OK Computer' }, {}, { type: 'vinyle' })] }, { type: 'livre', date: 'd' });
-  assert.equal(entryToItem(vinyl, { bookType: 'livre', possession: 'possede' }).type, 'vinyle');
+  // S27 : un vinyle est un album, sur support vinyle.
+  const added = entryToItem(vinyl, { bookType: 'livre', possession: 'possede' });
+  assert.deepEqual([added.type, added.supports], ['album', ['vinyle']]);
   assert.throws(() => entryToItem(entry, { bookType: 'livre', possession: 'possede' }), /pas de fiche/);
 
   const queue = [{ ...entry, statut: 'trouve' }, { ...disc, statut: 'erreur' }, { ...entry, code: 'b', ajoute: '2026-12-19', statut: 'attente' }];

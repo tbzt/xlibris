@@ -8,7 +8,8 @@ import { parseCode } from '../isbn.js';
 import { STALE_DAYS, quotesOverview, refreshQuote, staleQuotes } from '../market.js';
 import { SOURCE_LABELS, currentKeys, sourcesForCode } from '../sources/index.js';
 import { formatNumbers, missingTomes, wishlistTome } from '../series.js';
-import { SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
+import { CATEGORY_LABELS, RAYON_LABELS, categoryOf, isMusicType } from '../catalog.js';
+import { SUPPORT_LABELS } from '../schema.js';
 import { addItems, canEditLibrary, getItems, getLibrary, saveItem, subscribe } from '../store.js';
 import { el } from './dom.js';
 import { deleteWithUndo, offerUndoAdd } from './undo.js';
@@ -24,16 +25,21 @@ function estimateOf({ estimation }) {
   return { min: estimation.min, max: Number.isFinite(estimation.max) ? estimation.max : estimation.min };
 }
 
-/** Inventaire des volumes possédés, par type puis par titre : tableau imprimable, totaux. */
+/** Inventaire des volumes possédés, par rayon et catégorie (S27) puis par titre : tableau imprimable, totaux. */
 function inventoryTable(items) {
   const owned = items.filter(({ possession }) => possession === 'possede')
-    .sort((a, b) => a.type.localeCompare(b.type) || titleOf(a).localeCompare(titleOf(b), 'fr', { numeric: true }));
+    .sort((a, b) => categoryOf(a).rank - categoryOf(b).rank || titleOf(a).localeCompare(titleOf(b), 'fr', { numeric: true }));
   const paid = owned.filter(({ manuel }) => Number.isFinite(manuel?.prixPaye));
   const estimated = owned.map(estimateOf).filter(Boolean);
   const totalPaid = paid.reduce((sum, { manuel }) => sum + manuel.prixPaye, 0);
   const totalMin = estimated.reduce((sum, { min }) => sum + min, 0);
   const totalMax = estimated.reduce((sum, { max }) => sum + max, 0);
-  const byType = Object.keys(TYPE_LABELS).map((type) => [type, owned.filter((item) => item.type === type)]).filter(([, list]) => list.length);
+  const byCategory = new Map();
+  for (const item of owned) {
+    const { key, plural, rayon } = categoryOf(item);
+    if (!byCategory.has(key)) byCategory.set(key, { caption: `${RAYON_LABELS[rayon]} › ${plural}`, list: [] });
+    byCategory.get(key).list.push(item);
+  }
 
   return el('div', { className: 'inventory' },
     el('p', { className: 'print-only' }, `${getLibrary()?.nom ?? 'Bibliothèque'} — inventaire au ${formatDay(today())}`),
@@ -44,8 +50,8 @@ function inventoryTable(items) {
       el('div', { className: 'stat' }, el('span', { className: 'stat-value' }, estimated.length ? (totalMin === totalMax ? money(totalMin) : `${money(totalMin)} à ${money(totalMax)}`) : '—'),
         el('span', { className: 'stat-label' }, 'estimation indicative'),
         el('span', { className: 'note' }, `${estimated.length} volume(s) estimé(s), d'après des annonces sourcées`))),
-    ...byType.map(([type, list]) => el('table', { className: 'inventory-table' },
-      el('caption', {}, `${TYPE_LABELS[type]} (${list.length})`),
+    ...[...byCategory.values()].map(({ caption, list }) => el('table', { className: 'inventory-table' },
+      el('caption', {}, `${caption} (${list.length})`),
       el('thead', {}, el('tr', {}, ...['Titre', 'Auteur(s)', 'Éditeur', 'Année', 'ISBN / EAN', 'Support', 'Emplacement', 'État', 'Prix payé', 'Estimation']
         .map((label) => el('th', { scope: 'col' }, label)))),
       el('tbody', {}, ...list.map((item) => {
@@ -79,7 +85,7 @@ function missingSection(items, editable) {
       const button = el('button', { type: 'button' }, entry.manquants.length > 1 ? `Ajouter les ${entry.manquants.length} en wishlist` : `Ajouter le tome ${entry.manquants[0]} en wishlist`);
       button.addEventListener('click', () => add(entry, entry.manquants, button));
       return el('li', {},
-        el('strong', {}, entry.serie), ` (${TYPE_LABELS[entry.type]}) — possédés : ${formatNumbers(entry.possedes)}`,
+        el('strong', {}, entry.serie), ` (${CATEGORY_LABELS[entry.type] ?? ''}) — possédés : ${formatNumbers(entry.possedes)}`,
         entry.wishlist.length ? ` ; en wishlist : ${formatNumbers(entry.wishlist)}` : '',
         el('br'), `Manquent : ${formatNumbers(entry.manquants)}`,
         editable ? el('div', { className: 'actions' }, button) : '');
@@ -199,7 +205,7 @@ const QUOTE_BATCH = 20;
 
 /** Cotes Discogs des disques : total, plus fortes variations, actualisation des cotes anciennes par lots. */
 function quotesSection(items, editable) {
-  const discs = items.filter(({ type }) => type === 'cd' || type === 'vinyle');
+  const discs = items.filter(({ type }) => isMusicType(type));
   if (!discs.length) return '';
   const { total, cotes, moves } = quotesOverview(items);
   const stale = staleQuotes(items, today());

@@ -39,6 +39,7 @@ import {
 } from './libraries.js';
 import { newReservation, sharedReading, sharedReadingId } from './family.js';
 import { pinnedTags } from './search.js';
+import { migrateItem } from './catalog.js';
 
 const SETTINGS_KEY = 'bibliotheque.ui'; // copie locale, pour afficher le bon thème avant la connexion
 const SYNCED_KEY = 'bibliotheque.synchro.'; // + id de bibliothèque : date de la copie locale (Vérifier, S20)
@@ -49,7 +50,7 @@ const SETTING_VALUES = {
   vue: ['etagere', 'mur', 'liste'],
   rangement: ['type', 'univers', 'genre', 'teinte'],
   scan: ['ajouter', 'verifier', 'rafale'],
-  ajoutType: ['livre', 'bd', 'comics', 'jdr'],
+  ajoutType: ['livre', 'bd', 'comics', 'jdr', 'manga', 'livrejeu'],
 };
 
 const ERROR_MESSAGES = {
@@ -248,7 +249,8 @@ function openLibrary(libraryId, attempt = 0) {
   stopItems = onSnapshot(collection(db, 'libraries', libraryId, 'items'), { includeMetadataChanges: true }, (snapshot) => {
     if (state.libraryId !== libraryId) return;
     const changed = state.status !== 'ready' || snapshot.docChanges().length > 0;
-    const rawItems = changed ? snapshot.docs.map((document) => ({ ...document.data(), id: document.id })) : state.rawItems;
+    // S27 : un volume d'avant (cd, vinyle) est lu sous sa forme actuelle (album + support), réécrit à sa prochaine modification.
+    const rawItems = changed ? snapshot.docs.map((document) => migrateItem({ ...document.data(), id: document.id })) : state.rawItems;
     let { syncedAt } = state;
     if (!snapshot.metadata.fromCache) {
       syncedAt = now();

@@ -1,18 +1,13 @@
 // Modèle d'un item (BRIEF.md § 3) : valeurs admises et validation.
 
+import { CATEGORY_LABELS, SUPPORT_LABELS, migrateItem } from './catalog.js';
 import { wishErrors } from './wish.js';
 
-export const TYPE_LABELS = {
-  jdr: 'Jeux de rôle',
-  bd: 'BD',
-  comics: 'Comics',
-  livre: 'Livres',
-  cd: 'CD',
-  vinyle: 'Vinyles',
-};
+// S27 : le type est la catégorie (catalog.js) ; rayons, supports et libellés y sont définis.
+export const TYPE_LABELS = CATEGORY_LABELS;
+export { SUPPORT_LABELS };
 
 export const POSSESSION_LABELS = { possede: 'Possédé', wishlist: 'En wishlist' };
-export const SUPPORT_LABELS = { papier: 'Papier', pdf: 'PDF', cd: 'CD', vinyle: 'Vinyle' };
 export const READING_LABELS = { pile: 'À lire', en_cours: 'En cours', lu: 'Lu', abandonne: 'Abandonné' };
 export const RPG_STATE_LABELS = { a_mener: 'À mener', mene: 'Mené', joue: 'Joué', parcouru: 'Parcouru' };
 export const TAG_MAX = 40; // longueur d'une étiquette
@@ -36,8 +31,9 @@ const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.lengt
   && !id.includes('/') && id !== '.' && id !== '..' && !/^__.*__$/.test(id);
 
 /** Retourne la liste des erreurs ; vide si l'item est valide. */
-export function validateItem(item) {
-  if (!isObject(item)) return ['item illisible'];
+export function validateItem(raw) {
+  if (!isObject(raw)) return ['item illisible'];
+  const item = migrateItem(raw); // S27 : un volume d'avant (cd, vinyle) est valide, converti à la lecture
   const errors = [];
 
   if (!isDocumentId(item.id)) errors.push('id absent ou invalide');

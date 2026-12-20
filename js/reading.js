@@ -1,8 +1,9 @@
 // Lecture, états JdR, wishlist et bilan annuel. Fonctions pures.
 
+import { activityOfType, isMusicType } from './catalog.js';
 import { RPG_STATE_LABELS } from './schema.js';
 
-export const isMusic = ({ type }) => type === 'cd' || type === 'vinyle';
+export const isMusic = ({ type }) => isMusicType(type);
 
 // --- Écoute (S26) : gestes personnels d'un disque, à la place du statut de lecture ---
 
@@ -96,8 +97,10 @@ const countBy = (list, key) => list.reduce((counts, item) => {
  */
 export function yearStats(items, year, readings = items) {
   const inYear = (day) => yearOf(day) === year;
-  const books = items.filter((item) => !isMusic(item));
-  const readBooks = readings.filter((item) => !isMusic(item));
+  // S27 : le Bilan compte les lectures (livres, JdR, livres-jeux), pas les films vus ni les jeux joués.
+  const isReading = ({ type }) => activityOfType(type) === 'lecture';
+  const books = items.filter(isReading);
+  const readBooks = readings.filter(isReading);
   const read = readBooks.filter(({ lecture }) => lecture?.statut === 'lu' && inYear(lecture.fin));
   const bought = items.filter(({ manuel }) => inYear(manuel?.dateAchat));
   const months = Array(12).fill(0);

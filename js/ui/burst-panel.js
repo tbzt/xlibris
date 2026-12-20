@@ -1,7 +1,7 @@
 // Scanner → Rafale (S19) : codes scannés à la suite, interrogés dès que le réseau le permet, ajoutés d'un geste.
 
 import { BURST_STATES, entryToItem, newEntry, resolveEntry, toResolve } from '../burst.js';
-import { TYPE_LABELS } from '../schema.js';
+import { ADD_CHOICES } from '../catalog.js';
 import { findByCode } from '../search.js';
 import { currentKeys, sourcesForCode } from '../sources/index.js';
 import {
@@ -12,7 +12,7 @@ import { offerUndoAdd } from './undo.js';
 import { plural } from './view-helpers.js';
 
 const PAUSE_MS = 1100; // MusicBrainz : une requête par seconde au plus
-const BOOK_TYPES = ['livre', 'bd', 'comics', 'jdr'];
+
 const now = () => new Date().toISOString();
 const today = () => now().slice(0, 10);
 
@@ -67,7 +67,7 @@ export function mountBurstPanel(root, { onManual }) {
     const isChecked = ({ code, statut }) => checked.get(code) ?? statut === 'trouve';
 
     const typeSelect = el('select', { id: 'burst-type' },
-      ...BOOK_TYPES.map((value) => el('option', { value, selected: getSettings().ajoutType === value }, TYPE_LABELS[value])));
+      ...ADD_CHOICES.livre.map(([value, text]) => el('option', { value, selected: getSettings().ajoutType === value }, text)));
     typeSelect.addEventListener('change', () => saveSettings({ ...getSettings(), ajoutType: typeSelect.value }));
 
     const rows = entries.map((entry) => {

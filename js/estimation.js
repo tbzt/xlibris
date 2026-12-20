@@ -1,6 +1,7 @@
 // Estimation manuelle (livres, BD, comics, JdR) : annonces relevées par l'utilisateur, chacune sourcée
 // (adresse, date, prix). Aucune lecture automatique des sites d'annonces. Fonctions pures.
 
+import { isMusicType } from './catalog.js';
 import { isbn13To10 } from './isbn.js';
 
 export const MANUAL_METHOD = 'manuel';
@@ -97,7 +98,7 @@ const VALUE_WORDS = /collector|limité|numérot|tirage de t[êe]te|\bluxe\b|épu
  * dans l'édition, le sous-titre, les étiquettes ou les notes ; l'étiquette « valeur » suffit), ou BD, comics, JdR d'avant 1990.
  */
 export function valueReason(item) {
-  if (item.possession !== 'possede' || item.type === 'cd' || item.type === 'vinyle') return null;
+  if (item.possession !== 'possede' || isMusicType(item.type)) return null;
   const paid = item.manuel?.prixPaye;
   const original = item.meta.prixInitial?.montant;
   if (paid >= VALUE_PRICE) return `payé ${paid.toLocaleString('fr')} €`;
@@ -105,7 +106,7 @@ export function valueReason(item) {
   const words = [item.meta.edition, item.meta.sousTitre, ...(item.etiquettes ?? []), item.manuel?.notes].filter(Boolean).join(' ');
   const rare = words.match(VALUE_WORDS);
   if (rare) return `mention « ${rare[0].toLowerCase()} »`;
-  if (['bd', 'comics', 'jdr'].includes(item.type) && item.meta.annee && item.meta.annee < OLD_YEAR) return `paru en ${item.meta.annee}`;
+  if (['bd', 'comics', 'manga', 'jdr', 'jeu'].includes(item.type) && item.meta.annee && item.meta.annee < OLD_YEAR) return `paru en ${item.meta.annee}`;
   return null;
 }
 

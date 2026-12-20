@@ -1,5 +1,6 @@
 // Format de sauvegarde JSON. Les clés API en sont volontairement absentes.
 
+import { migrateItem } from './catalog.js';
 import { validateItem } from './schema.js';
 
 const FORMAT = 'bibliotheque';
@@ -55,5 +56,5 @@ export function parseBackup(text) {
     const more = problems.length > 5 ? `\n… et ${problems.length - 5} autre(s)` : '';
     throw new Error(`Import annulé, rien n'a été modifié.\n${problems.slice(0, 5).join('\n')}${more}`);
   }
-  return { items: data.items, settings: data.settings ?? null, photos };
+  return { items: data.items.map(migrateItem), settings: data.settings ?? null, photos }; // S27 : cd, vinyle → album
 }

@@ -1,6 +1,7 @@
 // Import d'un tableur (S16) : fichier CSV lu sur l'appareil, colonnes associées aux champs, volumes prêts à ajouter.
 // Fonctions pures. Aucun envoi : le fichier ne quitte pas le navigateur.
 
+import { isMusicType, resolveKind } from './catalog.js';
 import { parseTags, parseNames } from './item-edit.js';
 import { parseCode } from './isbn.js';
 import { validateItem } from './schema.js';
@@ -64,11 +65,20 @@ const HEADER_HINTS = {
 
 const TYPE_WORDS = {
   livre: ['livre', 'livres', 'roman', 'romans', 'book', 'essai', 'poche'],
-  bd: ['bd', 'bande dessinee', 'bandes dessinees', 'manga', 'mangas'],
+  bd: ['bd', 'bande dessinee', 'bandes dessinees'],
+  manga: ['manga', 'mangas'],
   comics: ['comics', 'comic', 'graphic novel'],
   jdr: ['jdr', 'jeu de role', 'jeux de role', 'rpg'],
+  // S27 : un support suffit à dire la catégorie (« cd » → album sur CD, « dvd » → film en DVD).
   cd: ['cd', 'album cd'],
   vinyle: ['vinyle', 'vinyles', 'vinyl', 'lp', '33 tours', '45 tours'],
+  'film:dvd': ['dvd', 'film dvd'],
+  'film:bluray': ['blu-ray', 'bluray', 'blu ray'],
+  film: ['film', 'films', 'movie'],
+  serie: ['serie', 'series', 'serie tv'],
+  jeu: ['jeu de societe', 'jeux de societe', 'jeu', 'board game', 'boardgame'],
+  jeuvideo: ['jeu video', 'jeux video', 'video game'],
+  livrejeu: ['livre jeu', 'livres jeux', 'livre dont vous etes le heros', 'ldvelh', 'gamebook'],
 };
 const STATUS_WORDS = {
   lu: ['lu', 'lue', 'read', 'termine', 'oui'],
@@ -192,8 +202,8 @@ export function rowsToItems(rows, mapping, { type = 'livre', possession = 'posse
       skipped.push({ line, reason: 'titre vide' });
       return;
     }
-    const itemType = lookup(TYPE_WORDS, cell('type')) ?? type;
-    const music = itemType === 'cd' || itemType === 'vinyle';
+    const { type: itemType, supports } = resolveKind(lookup(TYPE_WORDS, cell('type')) ?? type);
+    const music = isMusicType(itemType);
     const code = cleanCodeCell(cell('isbn'));
     const parsedCode = code ? parseCode(code) : null;
     if (code && skipKnown && (findByCode(existing, code).length || seenCodes.has(code))) {
@@ -229,7 +239,7 @@ export function rowsToItems(rows, mapping, { type = 'livre', possession = 'posse
     const item = {
       type: itemType,
       possession: wish ? 'wishlist' : possession,
-      supports: music ? [itemType] : ['papier'],
+      supports,
       meta,
       ...(parsedCode ? { ids: parsedCode.kind === 'isbn' ? { isbn: parsedCode.isbn13 } : { ean: code } } : {}),
       ...(Object.keys(manuel).length ? { manuel } : {}),

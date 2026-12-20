@@ -3,10 +3,11 @@
 // Une invitation plutôt qu'une dette (revue UX, U4) : la suite d'une série entamée, le plus ancien de la pile,
 // et un volume au hasard. Seuls les volumes possédés, hors musique, au statut « À lire » sont proposés.
 
+import { activityOfType } from './catalog.js';
 import { seriesKey } from './item-edit.js';
 import { tomeNumber } from './series.js';
 
-const isMusic = ({ type }) => type === 'cd' || type === 'vinyle';
+const isMusic = ({ type }) => activityOfType(type) !== 'lecture'; // S27 : à lire seulement (ni disques, ni films, ni jeux)
 const STARTED = ['lu', 'en_cours'];
 
 /** Volumes de la pile à lire. */

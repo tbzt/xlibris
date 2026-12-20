@@ -8,7 +8,8 @@ import { cloudService, identifyPdf } from '../pdf.js';
 import { probablePublisher } from '../publisher.js';
 import { getRelay } from '../keys.js';
 import { bookshopSearchLinks, fromUrl as fromProductPage, isKnownPage, pageSearchLinks } from '../sources/productpage.js';
-import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
+import { ADD_CHOICES } from '../catalog.js';
+import { POSSESSION_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
@@ -221,22 +222,21 @@ export function renderScan(root) {
     query.value = '';
   }
 
-  const BOOK_TYPES = ['livre', 'bd', 'comics', 'jdr'];
-  const MUSIC_TYPES = ['cd', 'vinyle'];
 
   /** Type de la fiche : livres, mémorisé dans les réglages ; disques, d'après le pressage. */
   const typeOf = (state) => (state.kind === 'disque' ? state.musicType : getSettings().ajoutType);
 
   function typeSelect(state, onChange) {
     const music = state.kind === 'disque';
+    // S27 : un code EAN peut être un disque, un film ou un jeu ; un ISBN, un livre, une BD, un JdR…
     const select = el('select', { id: 'scan-type' },
-      ...(music ? MUSIC_TYPES : BOOK_TYPES).map((value) => el('option', { value, selected: typeOf(state) === value }, TYPE_LABELS[value])));
+      ...ADD_CHOICES[music ? 'code' : 'livre'].map(([value, text]) => el('option', { value, selected: typeOf(state) === value }, text)));
     select.addEventListener('change', () => {
       if (music) state.musicType = select.value;
       else saveSettings({ ...getSettings(), ajoutType: select.value });
       onChange?.();
     });
-    return el('div', { className: 'field scan-type' }, el('label', { htmlFor: 'scan-type' }, music ? 'Support' : 'Type'), select);
+    return el('div', { className: 'field scan-type' }, el('label', { htmlFor: 'scan-type' }, 'Catégorie'), select);
   }
 
   /** Champ « prix imprimé » (livres) ; read() → montant, null si vide ; lève une erreur si illisible. */

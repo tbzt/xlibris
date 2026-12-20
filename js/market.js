@@ -4,6 +4,7 @@
 // l'estimation affichée reste le dernier relevé, avec son annonce sourcée (CLAUDE.md).
 // Les fonctions sont pures, sauf refreshQuote (appel à Discogs, dépendances remplaçables pour les tests).
 
+import { isMusicType } from './catalog.js';
 import { lookupByCode as discogsLookup, marketStats } from './sources/discogs.js';
 
 export const QUOTE_MAX = 60; // relevés gardés par disque
@@ -37,7 +38,7 @@ export function quoteTrend(history) {
 /** Disques dont la cote est absente ou plus ancienne que STALE_DAYS (avec un pressage Discogs ou un EAN). */
 export function staleQuotes(items, today, days = STALE_DAYS) {
   return items
-    .filter(({ type, possession }) => (type === 'cd' || type === 'vinyle') && possession === 'possede')
+    .filter(({ type, possession }) => isMusicType(type) && possession === 'possede')
     .filter(({ ids }) => ids?.discogsReleaseId || ids?.ean)
     .filter(({ estimation }) => estimation?.methode !== 'discogs' || !estimation.date || daysBetween(estimation.date, today) > days)
     .sort((a, b) => (a.estimation?.date ?? '').localeCompare(b.estimation?.date ?? ''));

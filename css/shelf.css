@@ -533,3 +533,13 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
 .record-listen { margin: .75rem 0 0; display: grid; gap: .375rem; }
 .record-listen .choices { flex-wrap: wrap; gap: .25rem 1rem; }
 .record-listen .note { margin: 0; }
+
+/* Rangement par rayon (S27) : le rayon en surtitre du groupe */
+.shelf-head h2 .kicker {
+  display: block;
+  font: 600 .6875rem var(--sans);
+  font-variant: normal;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}

@@ -116,7 +116,7 @@ test('Tableur : CSV avec guillemets, colonnes devinées (Goodreads), lignes éca
 test('Tableur : point-virgule, type et possession lus, dates et notes', () => {
   const { headers, rows } = parseCsv('Titre;Type;Possession;Prix;Date d\'achat;Emplacement\nBlacksad;BD;wishlist;14,95 €;05/03/2024;\nAbbey Road;vinyle;;25;2024-01-02;Salon\n');
   const { items } = rowsToItems(rows, guessMapping(headers), { date: '2026-12-20' });
-  assert.deepEqual(items.map(({ type, possession, supports }) => [type, possession, supports]), [['bd', 'wishlist', ['papier']], ['vinyle', 'possede', ['vinyle']]]);
+  assert.deepEqual(items.map(({ type, possession, supports }) => [type, possession, supports]), [['bd', 'wishlist', ['papier']], ['album', 'possede', ['vinyle']]]);
   assert.deepEqual(items[0].manuel, { prixPaye: 14.95, dateAchat: '2024-03-05' });
   assert.equal(items[1].lecture, undefined);
   assert.equal(items[1].manuel.emplacement, 'Salon');

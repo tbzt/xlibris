@@ -1,6 +1,7 @@
 // Recherche plein texte et filtres de la collection.
 
 import { cleanCode, parseCode } from './isbn.js';
+import { SUPPORT_LABELS, categoryOf, rayonOf } from './catalog.js';
 import { listenedRecently } from './reading.js';
 
 /** Minuscules, sans accents ni apostrophes : base de toute comparaison de textes. */
@@ -10,15 +11,20 @@ export const normalize = (text) => text
   .replace(/[’']/g, ' ')
   .toLowerCase();
 
-function searchableText({ meta, univers, ids, etiquettes, manuel }) {
+function searchableText(item) {
+  const { meta, univers, ids, etiquettes, manuel, supports } = item;
   return normalize([
     meta.titre, meta.sousTitre, meta.serie, meta.gamme, meta.collection, meta.editeur, meta.genre, ...(meta.styles ?? []),
     ...(meta.auteurs ?? []), univers?.valeur, ids?.isbn, ids?.ean, ...(etiquettes ?? []), manuel?.emplacement,
+    // S27 : « manga », « vinyle », « blu-ray » trouvent la catégorie et le support.
+    categoryOf(item).label, ...(supports ?? []).map((support) => SUPPORT_LABELS[support]),
   ].filter(Boolean).join(' '));
 }
 
 const matchers = {
-  type: (item, value) => item.type === value,
+  // S27 : rayon, et catégorie par clé (« bd ») ou par nom affiché (« Roman », forme d'un livre).
+  rayon: (item, value) => rayonOf(item) === value,
+  type: (item, value) => item.type === value || categoryOf(item).label === value,
   possession: (item, value) => item.possession === value,
   support: (item, value) => item.supports.includes(value),
   statut: (item, value) => item.lecture?.statut === value,

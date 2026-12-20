@@ -5,7 +5,8 @@ import { applyEdit, knownUniverses, seriesKey, seriesSiblings, withUniverse } fr
 import { genreSuggestions } from '../genre.js';
 import { knownPlaces, knownTags } from '../search.js';
 import { photoToDataUrl } from '../photo.js';
-import { POSSESSION_LABELS, READING_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
+import { ACTIVITY_LABELS, CATEGORIES, RAYON_LABELS, SUPPORTS_BY_RAYON, activityOfType, isMusicType, peopleLabel, rayonOfType, resolveKind, statusLabelsFor } from '../catalog.js';
+import { POSSESSION_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { deletePhoto, getItems, getLibrary, getPhoto, getUser, saveItem, savePhoto } from '../store.js';
 import { sharesLibrary } from '../family.js';
 import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
@@ -30,7 +31,7 @@ function textField(prefix, name, label, value, props = {}) {
 
 /** Genre (S22) : saisie libre, genres déjà utilisés et propositions en liste ; styles pour la musique. */
 function genreField(prefix, item) {
-  const music = item.type === 'cd' || item.type === 'vinyle';
+  const music = isMusicType(item.type);
   const listId = `${prefix}-genres`;
   return el('div', { className: 'edit-grid' },
     textField(prefix, 'genre', 'Genre', item.meta.genre, {
@@ -49,21 +50,39 @@ function selectField(prefix, name, label, labels, value, { empty } = {}) {
       ...Object.entries(labels).map(([key, text]) => el('option', { value: key, selected: key === value }, text))));
 }
 
+/** Catégorie (S27) : rangée par rayon (Livres, Musique, Films, Ludothèque). */
+function categoryField(prefix, type) {
+  const id = `${prefix}-type`;
+  return el('div', { className: 'field' },
+    el('label', { htmlFor: id }, 'Catégorie'),
+    el('select', { id, name: 'type' },
+      ...Object.entries(RAYON_LABELS).map(([rayon, label]) => el('optgroup', { label },
+        ...Object.entries(CATEGORIES).filter(([, category]) => category.rayon === rayon)
+          .map(([key, category]) => el('option', { value: key, selected: key === type }, category.label))))));
+}
+
+/** Cases des supports du rayon, plus ceux déjà cochés ailleurs ; aucun coché → celui du rayon par défaut. */
+function supportChecks(prefix, type, checked) {
+  const offered = SUPPORTS_BY_RAYON[rayonOfType(type)];
+  const kept = checked.filter((value) => SUPPORT_LABELS[value]);
+  const chosen = kept.length ? kept : resolveKind(type).supports;
+  return [...new Set([...offered, ...kept])].map((value) => {
+    const id = `${prefix}-support-${value}`;
+    return el('span', { className: 'check' },
+      el('input', { type: 'checkbox', id, name: 'supports', value, checked: chosen.includes(value) }),
+      el('label', { htmlFor: id }, SUPPORT_LABELS[value]));
+  });
+}
+
 function supportsField(prefix, item) {
-  return el('fieldset', { className: 'field checks' }, el('legend', {}, 'Supports'),
-    ...Object.entries(SUPPORT_LABELS).map(([value, text]) => {
-      const id = `${prefix}-support-${value}`;
-      return el('span', { className: 'check' },
-        el('input', { type: 'checkbox', id, name: 'supports', value, checked: item.supports.includes(value) }),
-        el('label', { htmlFor: id }, text));
-    }));
+  return el('fieldset', { className: 'field checks supports' }, el('legend', {}, 'Supports'), ...supportChecks(prefix, item.type, item.supports));
 }
 
 /** Remplace le contenu de root par le formulaire ; onDone(item) revient à la fiche, onDeleted() la ferme. */
 export function renderEditForm(root, item, { onDone, onDeleted }) {
   const prefix = `edit${(formCount += 1)}`;
   const { meta, ids, manuel } = item;
-  const music = item.type === 'cd' || item.type === 'vinyle'; // pas de lecture pour la musique
+  const statuses = statusLabelsFor(item); // S27 : à lire, à voir, à jouer ; rien pour la musique
   // Couverture : 'keep' (inchangée), une data URL (nouvelle photo) ou 'remove'.
   let photoChange = 'keep';
 
@@ -208,10 +227,10 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       : '',
     el('fieldset', {}, el('legend', {}, 'Classement'),
       el('div', { className: 'edit-grid' },
-        selectField(prefix, 'type', 'Type', TYPE_LABELS, item.type),
+        categoryField(prefix, item.type),
         selectField(prefix, 'possession', 'Possession', POSSESSION_LABELS, item.possession),
-        ...(music ? [] : [
-          selectField(prefix, 'statut', 'Lecture', READING_LABELS, item.lecture?.statut, { empty: 'Non renseigné' }),
+        ...(!statuses ? [] : [
+          selectField(prefix, 'statut', ACTIVITY_LABELS[activityOfType(item.type)], statuses, item.lecture?.statut, { empty: 'Non renseigné' }),
           textField(prefix, 'debut', 'Commencé le', item.lecture?.debut, { type: 'date', max: today() }),
           textField(prefix, 'fin', 'Terminé le', item.lecture?.fin, { type: 'date', max: today() }),
         ])),
@@ -222,7 +241,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       el('div', { className: 'edit-grid' },
         textField(prefix, 'titre', 'Titre', meta.titre, { required: true }),
         textField(prefix, 'sousTitre', 'Sous-titre', meta.sousTitre),
-        textField(prefix, 'auteurs', 'Auteur(s)', meta.auteurs?.join(', '), { hint: 'Séparés par des virgules.' }),
+        textField(prefix, 'auteurs', peopleLabel(item), meta.auteurs?.join(', '), { hint: 'Séparés par des virgules.' }),
         textField(prefix, 'serie', 'Série', meta.serie),
         textField(prefix, 'tome', 'Tome', meta.tome),
         textField(prefix, 'gamme', 'Gamme', meta.gamme),
@@ -274,6 +293,22 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       el('button', { type: 'button', onclick: () => onDone(item) }, 'Annuler')),
     status,
     el('div', { className: 'danger-zone' }, deleteButton));
+
+  // S27 : changer de catégorie propose les supports du nouveau rayon et les mots de son activité (vu, joué…).
+  form.elements.type.addEventListener('change', () => {
+    const type = form.elements.type.value;
+    const fieldset = form.querySelector('fieldset.supports');
+    const offered = SUPPORTS_BY_RAYON[rayonOfType(type)];
+    const checked = [...form.querySelectorAll('input[name=supports]:checked')].map(({ value }) => value).filter((value) => offered.includes(value));
+    fieldset.replaceChildren(fieldset.querySelector('legend'), ...supportChecks(prefix, type, checked));
+    const select = form.elements.statut;
+    if (!select) return;
+    const labels = statusLabelsFor({ type });
+    for (const name of ['statut', 'debut', 'fin']) form.elements[name].closest('.field').hidden = !labels;
+    if (!labels) return;
+    select.closest('.field').querySelector('label').textContent = ACTIVITY_LABELS[activityOfType(type)];
+    for (const option of select.options) if (option.value) option.textContent = labels[option.value];
+  });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();

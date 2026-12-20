@@ -10,6 +10,7 @@
 // Le genre reste une saisie libre : ces listes ne sont que des propositions.
 
 // Une bande dessinée (805) ou un jeu (793) ne reçoit pas de genre : son type le dit déjà.
+import { isMusicType } from './catalog.js';
 const CLASSIFICATION = {
   800: 'Critique littéraire', 801: 'Poésie', 802: 'Théâtre', 803: 'Roman', 804: 'Essai', 809: 'Jeunesse', 920: 'Biographie',
 };
@@ -68,8 +69,8 @@ export function genreFromDiscogs(result) {
 
 /** Genres déjà utilisés dans la collection, puis les propositions, sans doublon (casse ignorée), pour un type. */
 export function genreSuggestions(items, type) {
-  const music = type === 'cd' || type === 'vinyle';
-  const used = items.filter((item) => ((item.type === 'cd' || item.type === 'vinyle') === music))
+  const music = isMusicType(type);
+  const used = items.filter((item) => isMusicType(item.type) === music)
     .map(({ meta }) => meta?.genre?.trim()).filter(Boolean);
   const seen = new Set();
   return [...used, ...(music ? [] : BOOK_GENRES)].filter((value) => {

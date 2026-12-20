@@ -2,6 +2,7 @@
 // (import d'un tableur, saisie à la main). Fonctions pures. Un champ déjà rempli n'est jamais remplacé ;
 // chaque champ ajouté porte sa provenance ; l'utilisateur valide avant tout enregistrement.
 
+import { isMusicType } from './catalog.js';
 import { consistentPicks, mergeCandidates } from './merge.js';
 import { normalize } from './search.js';
 
@@ -15,9 +16,9 @@ export const FIELD_LABELS = {
 };
 
 /** Genres à trouver (S22) : livres (BnF, zone 105) et disques (Discogs) ; les autres types n'ont pas de source de genre. */
-export const GENRE_SEARCH = { essential: ['genre'], types: ['livre', 'cd', 'vinyle'], only: ['genre', 'styles'] };
+export const GENRE_SEARCH = { essential: ['genre'], types: ['livre', 'album', 'single', 'compilation', 'bo'], only: ['genre', 'styles'] };
 
-const isMusicType = (type) => type === 'cd' || type === 'vinyle';
+// S27 : catégories de musique (catalog.js).
 const isEmpty = (value) => value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
 
 /** Code à relancer : ISBN, sinon EAN ; null sans code. */

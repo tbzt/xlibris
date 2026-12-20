@@ -1,12 +1,12 @@
 // Vue mur : couvertures, une pile par série avec son compteur.
 
+import { isMusicType } from '../catalog.js';
 import { stackFamilies } from '../arrangement.js';
 import { describeItem } from '../spine.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
-import { pdfLink, plural, transitionName } from './view-helpers.js';
+import { groupTitle, pdfLink, plural, transitionName } from './view-helpers.js';
 
-const MUSIC = ['cd', 'vinyle'];
 
 /** Titre complet d'un volume, tel qu'imprimé sur sa couverture. */
 const coverTitle = ({ meta }) => [meta.titre, meta.sousTitre].filter(Boolean).join(' — ');
@@ -32,7 +32,7 @@ function tile(item, ctx) {
     'data-id': item.id,
     'data-status': item.lecture?.statut ?? '',
     'data-possession': item.possession,
-    'data-music': String(MUSIC.includes(item.type)),
+    'data-music': String(isMusicType(item.type)), // couverture carrée
     onclick: () => ctx.onPick(item.id),
   }, face(item, ctx));
   button.style.viewTransitionName = transitionName(item.id, ctx.animate);
@@ -49,7 +49,7 @@ function stack({ family, items }, ctx) {
     'aria-label': `${name}, ${plural(items.length, 'volume')}, déplier`,
     'aria-expanded': 'false',
     'data-family': family,
-    'data-music': String(MUSIC.includes(first.type)),
+    'data-music': String(isMusicType(first.type)),
     onclick: () => ctx.onToggle(family),
   }, face(first, ctx, name, null), el('span', { className: 'count', 'aria-hidden': 'true' }, String(items.length)));
   button.style.viewTransitionName = transitionName(first.id, ctx.animate);
@@ -71,13 +71,13 @@ const TILE_SPAN = 110; // px : tuile minimale (96) et son écart, comme .wall ul
 
 /** Une rangée par groupe ; sur grand écran, les rangées courtes se partagent une ligne (S21, --fill). */
 export function renderWall(container, groups, ctx) {
-  container.replaceChildren(el('div', { className: 'groups' }, ...groups.map(({ name, items }) => {
+  container.replaceChildren(el('div', { className: 'groups' }, ...groups.map(({ name, rayon, items }) => {
     const tiles = stackFamilies(items).flatMap((group) => {
       if (group.items.length === 1) return [tile(group.items[0], ctx)];
       return ctx.expanded.has(group.family) ? openStack(group, ctx) : [stack(group, ctx)];
     });
     const section = el('section', { className: 'wall' },
-      el('div', { className: 'shelf-head' }, el('h2', {}, name), el('span', {}, plural(items.length, 'volume'))),
+      el('div', { className: 'shelf-head' }, groupTitle(name, rayon), el('span', {}, plural(items.length, 'volume'))),
       el('ul', {}, ...tiles));
     section.style.setProperty('--fill', `${tiles.length * TILE_SPAN}px`);
     return section;

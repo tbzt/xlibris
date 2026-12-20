@@ -170,6 +170,21 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - **Non vérifié** : écriture réelle de l'écoute dans Firestore (la règle des lectures ne filtre pas les champs : rien à changer, à confirmer connecté). La copie partagée des lectures (Bilan familial) ne reprend pas l'écoute (`sharedReading` ne garde que la lecture).
   - Reste ouvert : rangement « Teinte », à garder ou non (question pour l'utilisateur).
 
+- [x] **S27 — Rayons, catégories, supports.** Demandé par l'utilisateur le 2026-12-20 : segmenter comme une médiathèque (livres, musique, films, ludothèque), JdR en ludothèque.
+  - Fait le 2026-12-20 :
+    - `js/catalog.js` : quatre rayons (Livres, Musique, Films, Ludothèque) ; seize catégories (Livre, Bande dessinée, Comics, Manga ; Album, Single-EP, Compilation, Bande originale ; Film, Série, Documentaire, Spectacle ; Jeu de rôle, Jeu de société, Livre-jeu, Jeu vidéo) ; supports par rayon (papier, PDF, numérique, livre audio, CD, vinyle, cassette, DVD, Blu-ray, boîte) ; le champ `type` garde la catégorie ;
+    - un livre s'affiche selon la forme de son genre (Roman, Nouvelles, Poésie, Théâtre, Essai, Documentaire, Jeunesse, Beau livre ; sinon « Autres livres ») : rien à ressaisir, corrigeable par le genre ;
+    - conversion : `cd`, `vinyle` → `album` avec ce support, à la lecture (store, sauvegarde, tableur, ajout) ; réécrit à la prochaine modification du volume ; les anciennes valeurs restent valides ;
+    - rangement « Rayon » (ex-Type) : un groupe par catégorie, le rayon en surtitre ; filtres Rayon et Catégorie (catégories présentes) ; « Statut » ; recherche par catégorie et support (« manga », « vinyle », « blu-ray ») ; colonne Catégorie ; Inventaire par « Rayon › Catégorie » ;
+    - statuts selon l'activité : lecture (à lire, lu), visionnage (à voir, vu), partie (à jouer, joué) ; rien pour la musique (bloc Écoute) ; le Bilan et « Que lire ensuite ? » ne comptent que les lectures ;
+    - fiche : « Catégorie : Films › Film », support, Réalisation (films) ou Artiste(s) (musique) ; Modifier : catégories par rayon, supports du rayon et mots du statut mis à jour au changement de catégorie ;
+    - Scanner et rafale : catégorie au lieu de type ; un code EAN peut être un album (CD, vinyle), un film (DVD, Blu-ray), une série, un jeu de société ou un jeu vidéo ; un ISBN, un livre, une BD, des comics, un manga, un JdR, un livre-jeu ; tableur : « manga », « dvd », « film », « jeu de société »… reconnus ;
+    - dos : tailles par catégorie, et par support pour la musique (vinyle plus haut) et les films (DVD, Blu-ray) ; boîte de jeu plus large ;
+    - jeu fictif : un film et un jeu de société ; version 1.12.0 ; `tests/s27.test.mjs` ; 131 tests.
+  - Vérifié dans le navigateur (hors connexion ; jeu fictif, store simulé) : groupes « Livres › Romans, Essais, Bandes dessinées, Comics », « Musique › Albums », « Films », « Ludothèque › Jeux de rôle, Jeux de société » ; filtres ; fiche d'un film (Visionnage, À voir, Vu ; Détails) ; Modifier (Film → Jeu de société : supports Boîte, statuts À jouer, Joué ; Film → Série) ; un ancien CD affiché comme album.
+  - **Non vérifié** : lecture de la collection réelle (conversion de ses disques), écriture dans Firestore (règles sans contrôle du type : rien à changer, à confirmer) ; appareil resté sur une version antérieure qui recevrait un volume « album » (le service worker met l'application à jour au chargement suivant).
+  - **Reste** : aucune source ne connaît encore les films ni les jeux de société (saisie à la main, ou titre) ; à proposer comme dépendances, après un échantillon réel (`docs/samples/`) : BoardGameGeek (même API que RPGGeek) pour les jeux, BnF ou TMDB (clé personnelle) pour les films. Catégorie d'un disque (single, compilation, bande originale) : à déduire du format Discogs.
+
 ## Sources JdR françaises (décidée le 2026-12-20)
 
 Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :

@@ -34,9 +34,12 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
 
 ```js
 {
-  type: 'jdr' | 'bd' | 'comics' | 'livre' | 'cd' | 'vinyle',
+  type: 'livre' | 'bd' | 'comics' | 'manga'          // S27 : la catégorie (js/catalog.js), rangée par rayon :
+      | 'album' | 'single' | 'compilation' | 'bo'     //   Livres, Musique, Films, Ludothèque. Un livre s'affiche
+      | 'film' | 'serie' | 'docu' | 'spectacle'       //   selon la forme de son genre (Roman, Essai…).
+      | 'jdr' | 'jeu' | 'livrejeu' | 'jeuvideo',      //   Anciens 'cd', 'vinyle' : convertis en 'album' à la lecture.
   possession: 'possede' | 'wishlist',
-  supports: ['papier', 'pdf'],            // JdR/livres ; ['cd'] ou ['vinyle'] pour la musique
+  supports: ['papier', 'pdf'],            // papier, pdf, numerique, audio, cd, vinyle, cassette, dvd, bluray, boite (S27)
   ids: { isbn, ean, bnfArk, olid, googleId, rpggeekId, comicvineId, discogsReleaseId, mbid },
   meta: {
     titre, sousTitre, auteurs: [], editeur, collection,
