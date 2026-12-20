@@ -5,7 +5,7 @@ import { renderLibrariesSection } from './libraries-settings.js';
 import { createBackup, parseBackup } from '../backup.js';
 import { KEY_SERVICES, getKey, setKey } from '../keys.js';
 import {
-  getAllPhotos, getItems, getLibrary, getSettings, getStatus, getUser, putItems, putPhotos, replaceItems, saveSettings, signIn, signOut,
+  canEditLibrary, getAllPhotos, getItems, getLibrary, getSettings, getStatus, getUser, putItems, putPhotos, replaceItems, saveSettings, signIn, signOut,
 } from '../store.js';
 
 const DEMO_PREFIX = 'demo-';
@@ -154,6 +154,10 @@ export function renderSettings(root) {
   const detach = ready ? renderLibrariesSection(find('#libraries')) : () => {};
   find('[data-needs-account]').hidden = ready;
   for (const button of root.querySelectorAll('#export, [data-import], #demo-load, #demo-remove')) button.disabled = !ready;
+  // Bibliothèque en consultation : export possible, import et jeu fictif non.
+  if (ready && !canEditLibrary()) {
+    for (const button of root.querySelectorAll('[data-import], #demo-load, #demo-remove')) button.disabled = true;
+  }
 
   for (const { id } of KEY_SERVICES) find(`#key-${id}`).value = getKey(id);
 

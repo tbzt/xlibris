@@ -1,6 +1,6 @@
 rules_version = '2';
 // Copie des règles publiées dans la console Firebase (Firestore Database → Règles).
-// Version 2 (S13, 2026-12-20) : bibliothèques partageables, lectures personnelles, comptes autorisés.
+// Version 3 (S14, 2026-12-20) : bibliothèques, lectures personnelles, comptes autorisés, invitations et rôles.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -40,6 +40,31 @@ service cloud.firestore {
       return allowed() && libraryData(lib).membres.get(request.auth.uid, '') in ['proprietaire', 'editeur'];
     }
 
+    function isOwner(lib) {
+      return libraryData(lib).proprietaire == request.auth.uid;
+    }
+    function validName(data) {
+      return data.nom is string && data.nom.size() > 0 && data.nom.size() <= 60;
+    }
+    // Courriel du compte, en minuscules (identifiant des invitations).
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    // Invitation : invitations/{libId}__{courriel}, créée par le propriétaire, lue et supprimée par l'invité.
+    match /invitations/{inv} {
+      allow read: if allowed()
+        && (resource.data.email == myEmail() || resource.data.proprietaire == request.auth.uid);
+      allow create, update: if allowed()
+        && request.resource.data.proprietaire == request.auth.uid
+        && isOwner(request.resource.data.bibliotheque)
+        && inv == request.resource.data.bibliotheque + '__' + request.resource.data.email
+        && request.resource.data.email == request.resource.data.email.lower()
+        && request.resource.data.role in ['lecteur', 'editeur'];
+      allow delete: if allowed()
+        && (resource.data.email == myEmail() || resource.data.proprietaire == request.auth.uid);
+    }
+
     match /libraries/{lib} {
       // resource == null : savoir si la bibliothèque principale existe déjà (première ouverture).
       allow read: if allowed() && (resource == null || request.auth.uid in resource.data.membresIds);
@@ -48,15 +73,46 @@ service cloud.firestore {
         && request.resource.data.membres.keys().hasOnly([request.auth.uid])
         && request.resource.data.membres[request.auth.uid] == 'proprietaire'
         && request.resource.data.membresIds == [request.auth.uid]
-        && request.resource.data.nom is string
-        && request.resource.data.nom.size() > 0 && request.resource.data.nom.size() <= 60;
-      // S13 : le propriétaire renomme ; les membres et la propriété ne changent pas encore (S14).
+        && validName(request.resource.data);
       allow update: if allowed()
-        && resource.data.proprietaire == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nom'])
-        && request.resource.data.nom is string
-        && request.resource.data.nom.size() > 0 && request.resource.data.nom.size() <= 60;
+        && request.resource.data.proprietaire == resource.data.proprietaire
+        && request.resource.data.membresIds.toSet() == request.resource.data.membres.keys().toSet()
+        && request.resource.data.membres.values().toSet().hasOnly(['proprietaire', 'editeur', 'lecteur'])
+        && validName(request.resource.data)
+        && (ownerUpdate() || acceptInvitation(lib) || leaveLibrary());
       allow delete: if allowed() && resource.data.proprietaire == request.auth.uid;
+
+      function changedKeys() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      function changedMembers() {
+        return request.resource.data.membres.diff(resource.data.membres).affectedKeys();
+      }
+      function changedProfiles() {
+        return request.resource.data.get('profils', {}).diff(resource.data.get('profils', {})).affectedKeys();
+      }
+      // Propriétaire : nom, membres et rôles, profils ; il reste propriétaire.
+      function ownerUpdate() {
+        return resource.data.proprietaire == request.auth.uid
+          && changedKeys().hasOnly(['nom', 'membres', 'membresIds', 'profils'])
+          && request.resource.data.membres[request.auth.uid] == 'proprietaire';
+      }
+      // Invité : s'ajoute lui-même, avec le rôle prévu par l'invitation adressée à son courriel.
+      function acceptInvitation(lib) {
+        return changedKeys().hasOnly(['membres', 'membresIds', 'profils'])
+          && changedMembers().hasOnly([request.auth.uid])
+          && changedProfiles().hasOnly([request.auth.uid])
+          && request.resource.data.membres[request.auth.uid]
+            == get(/databases/$(database)/documents/invitations/$(lib + '__' + myEmail())).data.role;
+      }
+      // Membre (non propriétaire) : se retire.
+      function leaveLibrary() {
+        return resource.data.proprietaire != request.auth.uid
+          && changedKeys().hasOnly(['membres', 'membresIds', 'profils'])
+          && changedMembers().hasOnly([request.auth.uid])
+          && changedProfiles().hasOnly([request.auth.uid])
+          && !(request.auth.uid in request.resource.data.membres);
+      }
 
       match /items/{id} {
         allow read: if isMember(lib);

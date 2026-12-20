@@ -74,3 +74,30 @@ test('bibliothèques : création, droits, ordre, choix de celle à afficher', ()
   assert.equal(pickActiveLibrary([libraries[0]], '', 'u1'), 'z');
   assert.equal(pickActiveLibrary([], '', 'u1'), null);
 });
+
+test('partage : courriels, invitations, membres', async () => {
+  const { invitationId, membersOf, normalizeEmail } = await import('../js/libraries.js');
+  assert.equal(normalizeEmail('  Camille.Martin@Gmail.com '), 'camille.martin@gmail.com');
+  assert.throws(() => normalizeEmail('camille'), /illisible/);
+  assert.equal(invitationId('lib1', 'A@B.fr'), 'lib1__a@b.fr');
+  const library = {
+    membres: { u1: 'proprietaire', u3: 'lecteur', u2: 'editeur' },
+    profils: { u1: { nom: 'Dominique', email: 'd@x.fr' }, u2: { nom: 'Camille', email: 'c@x.fr' } },
+  };
+  assert.deepEqual(membersOf(library).map(({ uid, role, nom }) => [uid, role, nom]),
+    [['u1', 'proprietaire', 'Dominique'], ['u2', 'editeur', 'Camille'], ['u3', 'lecteur', '']]);
+});
+
+test('Vérifier sur toutes les bibliothèques', async () => {
+  const { verdictAcross } = await import('../js/libraries.js');
+  const mine = { library: { id: 'a', nom: 'Moi' }, items: [{ id: '1', possession: 'wishlist', code: 'X' }] };
+  const theirs = { library: { id: 'b', nom: 'Camille' }, items: [{ id: '2', possession: 'possede', code: 'X' }, { id: '3', possession: 'wishlist', code: 'Y' }] };
+  const by = (code) => (items) => items.filter((item) => item.code === code);
+  assert.equal(verdictAcross([mine, theirs], by('X')).text, 'Déjà dans « Camille »');
+  assert.equal(verdictAcross([mine, theirs], by('X')).found.length, 2);
+  assert.equal(verdictAcross([mine, theirs], by('Y')).text, 'Dans la wishlist de « Camille »');
+  assert.equal(verdictAcross([{ ...mine, items: [{ id: '4', possession: 'possede', code: 'Y' }] }, theirs], by('Y')).text, 'Déjà possédé');
+  assert.equal(verdictAcross([mine, theirs], by('Z')).text, 'Absent de vos bibliothèques');
+  assert.equal(verdictAcross([mine], by('Z')).text, 'Absent de la bibliothèque');
+  assert.equal(verdictAcross([mine], by('X')).kind, 'wishlist');
+});

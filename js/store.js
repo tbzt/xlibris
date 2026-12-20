@@ -23,15 +23,19 @@ import {
   onSnapshot,
   persistentLocalCache,
   persistentMultipleTabManager,
+  arrayRemove,
+  arrayUnion,
+  deleteField,
   query,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 import { ADMIN_UID, firebaseConfig } from './firebase-config.js';
 import {
-  canEdit, cleanLibraryName, defaultLibraryName, mainLibraryId, newLibrary, overlayItem, pickActiveLibrary,
-  readingKey, readingRecord, sortLibraries, splitItem,
+  INVITE_ROLES, canEdit, cleanLibraryName, defaultLibraryName, invitationId, mainLibraryId, newLibrary, normalizeEmail,
+  overlayItem, pickActiveLibrary, readingKey, readingRecord, sortLibraries, splitItem,
 } from './libraries.js';
 
 const SETTINGS_KEY = 'bibliotheque.ui'; // copie locale, pour afficher le bon thème avant la connexion
@@ -73,6 +77,8 @@ const state = {
   libraryId: null, // bibliothèque affichée
   rawItems: [], // volumes tels que stockés dans la bibliothèque
   lectures: new Map(), // lectures personnelles, par clé readingKey
+  invitationsRecues: [], // invitations adressées à ce compte
+  invitationsEnvoyees: [], // invitations envoyées par ce compte (bibliothèques possédées)
   items: [], // volumes affichés : rawItems + lectures personnelles
   settings: cleanSettings(readLocalSettings()),
   pendingWrites: false,
@@ -128,6 +134,8 @@ export const getLibrary = () => state.libraries.find(({ id }) => id === state.li
 export const canEditLibrary = () => canEdit(getLibrary(), state.user?.uid);
 /** Lectures personnelles de toutes les bibliothèques : [{ key, bibliotheque, item, lecture, etats, volume }]. */
 export const getReadings = () => [...state.lectures].map(([key, record]) => ({ ...record, key }));
+export const getReceivedInvitations = () => state.invitationsRecues;
+export const getSentInvitations = () => state.invitationsEnvoyees;
 
 function libraryPath(...segments) {
   if (!state.user) throw new Error('Connectez-vous pour modifier la bibliothèque.');
@@ -291,6 +299,19 @@ function startSync(user) {
     update({ lectures, items: overlaid(state.rawItems, lectures) });
   }, (error) => update({ error: describe(error) }));
 
+  // Invitations : reçues (courriel du compte) et envoyées (bibliothèques possédées).
+  const asList = (snapshot) => snapshot.docs.map((document) => ({ ...document.data(), id: document.id }));
+  const stopReceived = user.email ? onSnapshot(
+    query(collection(db, 'invitations'), where('email', '==', normalizeEmail(user.email))),
+    (snapshot) => update({ invitationsRecues: asList(snapshot) }),
+    (error) => update({ error: describe(error) }),
+  ) : () => {};
+  const stopSent = onSnapshot(
+    query(collection(db, 'invitations'), where('proprietaire', '==', uid)),
+    (snapshot) => update({ invitationsEnvoyees: asList(snapshot) }),
+    (error) => update({ error: describe(error) }),
+  );
+
   const librariesQuery = query(collection(db, 'libraries'), where('membresIds', 'array-contains', uid));
   const stopLibraries = onSnapshot(librariesQuery, { includeMetadataChanges: true }, (snapshot) => {
     // pending : créée sur cet appareil, pas encore confirmée par le serveur (ses volumes ne sont pas encore lisibles).
@@ -306,6 +327,8 @@ function startSync(user) {
   return () => {
     stopSettings();
     stopReadings();
+    stopReceived();
+    stopSent();
     stopLibraries();
     stopItems();
     stopItems = () => {};
@@ -318,14 +341,18 @@ onAuthStateChanged(auth, (user) => {
   stopSync = () => {};
   photoCache.clear();
   mainLibraryChecked = false;
-  const empty = { libraries: [], libraryId: null, rawItems: [], lectures: new Map(), items: [], pendingWrites: false, error: null };
+  const empty = {
+    libraries: [], libraryId: null, rawItems: [], lectures: new Map(), items: [], invitationsRecues: [], invitationsEnvoyees: [],
+    pendingWrites: false, error: null,
+  };
+  otherLibrariesCache.clear();
   if (!user) {
     update({ status: 'signed-out', user: null, ...empty });
     return;
   }
   const { uid, displayName, email } = user;
   update({ status: 'loading', user: { uid, displayName, email }, ...empty });
-  stopSync = startSync({ uid, displayName });
+  stopSync = startSync({ uid, displayName, email });
 });
 
 /** Ouvre la fenêtre de connexion Google. Lève une erreur lisible en cas d'échec. */
@@ -352,6 +379,18 @@ export function addItem(item) {
 /** Remplace l'item entier (un champ vidé disparaît) et date la modification. */
 export function saveItem(item) {
   commitInBatches(itemOperations(item, { ...item.dates, maj: now() }));
+}
+
+/** Lecture personnelle seule (statut, dates, états JdR) : possible aussi dans une bibliothèque en consultation. */
+export function saveReading(item) {
+  const operation = readingOperation(item);
+  if (operation) commitInBatches([operation]);
+  const key = readingKey(state.libraryId, item.id);
+  const record = readingRecord(state.libraryId, item, now());
+  const lectures = new Map(state.lectures);
+  if (record) lectures.set(key, record);
+  else lectures.delete(key);
+  update({ lectures, items: overlaid(state.rawItems, lectures) }); // affichage immédiat, même hors ligne
 }
 
 export function deleteItem(id) {
@@ -508,4 +547,88 @@ export async function getAllowedEmails() {
 
 export function saveAllowedEmails(emails) {
   return track(setDoc(doc(db, 'config', 'acces'), { emails, maj: now() }));
+}
+
+// --- Partage (S14) ---
+
+const libraryRef = (id) => doc(db, 'libraries', id);
+const myProfile = () => ({ nom: state.user.displayName ?? '', email: normalizeEmail(state.user.email ?? '') });
+
+/** Invite un courriel dans une bibliothèque possédée (lecteur ou éditeur). Remplace une invitation en attente. */
+export async function inviteMember(libraryId, email, role) {
+  const library = state.libraries.find(({ id }) => id === libraryId);
+  if (library?.proprietaire !== state.user?.uid) throw new Error('Seul le propriétaire peut inviter.');
+  if (!INVITE_ROLES.includes(role)) throw new Error('Rôle inconnu.');
+  const address = normalizeEmail(email);
+  if (address === normalizeEmail(state.user.email ?? '')) throw new Error('C\'est votre propre courriel.');
+  if (Object.values(library.profils ?? {}).some((profile) => profile.email === address)) throw new Error('Cette personne est déjà membre.');
+  if (!library.profils?.[state.user.uid]) track(updateDoc(libraryRef(libraryId), { [`profils.${state.user.uid}`]: myProfile() }));
+  await track(setDoc(doc(db, 'invitations', invitationId(libraryId, address)), {
+    email: address, bibliotheque: libraryId, nom: library.nom, role, proprietaire: state.user.uid, de: state.user.displayName ?? '', cree: now(),
+  }));
+  return address;
+}
+
+export function cancelInvitation(id) {
+  return track(deleteDoc(doc(db, 'invitations', id)));
+}
+
+/** Accepte : s'ajoute aux membres avec le rôle prévu, puis retire l'invitation (un seul lot). */
+export async function acceptInvitation(invitation) {
+  const { uid } = state.user;
+  const batch = writeBatch(db);
+  batch.update(libraryRef(invitation.bibliotheque), {
+    [`membres.${uid}`]: invitation.role,
+    membresIds: arrayUnion(uid),
+    [`profils.${uid}`]: myProfile(),
+  });
+  batch.delete(doc(db, 'invitations', invitation.id));
+  await track(batch.commit());
+  selectLibrary(invitation.bibliotheque);
+}
+
+export const declineInvitation = (invitation) => cancelInvitation(invitation.id);
+
+export function setMemberRole(libraryId, uid, role) {
+  if (!INVITE_ROLES.includes(role)) throw new Error('Rôle inconnu.');
+  return track(updateDoc(libraryRef(libraryId), { [`membres.${uid}`]: role }));
+}
+
+/** Retire un membre (propriétaire), ou se retire soi-même (membre). Ses lectures personnelles restent les siennes. */
+export async function removeMember(libraryId, uid) {
+  await track(updateDoc(libraryRef(libraryId), {
+    [`membres.${uid}`]: deleteField(),
+    membresIds: arrayRemove(uid),
+    [`profils.${uid}`]: deleteField(),
+  }));
+  if (uid === state.user.uid && state.settings.bibliotheque === libraryId) selectLibrary(mainLibraryId(uid));
+}
+
+export const leaveLibrary = (libraryId) => removeMember(libraryId, state.user.uid);
+
+// --- Volumes des autres bibliothèques (mode Vérifier) ---
+
+const OTHER_LIBRARIES_TTL = 10 * 60 * 1000;
+const otherLibrariesCache = new Map(); // libId → { date, items }
+
+/**
+ * Volumes de toutes les bibliothèques accessibles : [{ library, items }], la bibliothèque affichée en premier.
+ * Les autres sont lues une fois puis gardées 10 minutes (quota de lectures Firestore).
+ */
+export async function getAllLibrariesItems() {
+  const active = getLibrary();
+  const others = state.libraries.filter(({ id, pending }) => id !== active?.id && !pending);
+  const loaded = await Promise.all(others.map(async (library) => {
+    const cached = otherLibrariesCache.get(library.id);
+    if (cached && Date.now() - cached.date < OTHER_LIBRARIES_TTL) return { library, items: cached.items };
+    try {
+      const snapshot = await getDocs(collection(db, 'libraries', library.id, 'items'));
+      const items = snapshot.docs.map((document) => ({ ...document.data(), id: document.id }));
+      otherLibrariesCache.set(library.id, { date: Date.now(), items });
+      return { library, items };
+    } catch {
+      return { library, items: [], unreadable: true };
+    }
+  }));
+  return [...(active ? [{ library: active, items: state.items }] : []), ...loaded];
 }

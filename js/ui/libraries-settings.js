@@ -1,13 +1,15 @@
 // Réglages : bibliothèques (créer, afficher, renommer, supprimer), ancienne copie, comptes autorisés.
 
-import { ROLE_LABELS, cleanLibraryName, mainLibraryId } from '../libraries.js';
+import { INVITE_ROLES, ROLE_LABELS, cleanLibraryName, mainLibraryId, membersOf } from '../libraries.js';
 import {
-  countLibraryItems, createLibrary, deleteLegacyCopy, deleteLibrary, getAllowedEmails, getLegacyCopy, getLibraries,
-  getLibrary, getUser, isAdmin, renameLibrary, saveAllowedEmails, selectLibrary, subscribe,
+  cancelInvitation, countLibraryItems, createLibrary, deleteLegacyCopy, deleteLibrary, getAllowedEmails, getLegacyCopy,
+  getLibraries, getLibrary, getSentInvitations, getUser, inviteMember, isAdmin, leaveLibrary, removeMember, renameLibrary,
+  saveAllowedEmails, selectLibrary, setMemberRole, subscribe,
 } from '../store.js';
 import { el } from './dom.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const openPanels = new Set(); // panneaux de partage ouverts
 
 /** Exécute action ; affiche son message (ou son erreur) dans status. */
 async function run(status, action) {
@@ -60,7 +62,84 @@ function libraryRow(library, uid, status) {
       }),
     }, 'Supprimer') : '');
 
-  return el('li', { className: 'library-row' }, el('p', {}, name, ' ', role), actions, renameForm);
+  if (!owner) {
+    actions.append(el('button', {
+      type: 'button',
+      onclick: () => run(status, async () => {
+        if (!confirm(`Quitter « ${library.nom} » ? Vous ne la verrez plus, sauf nouvelle invitation. Vos statuts de lecture restent les vôtres.`)) return 'Annulé.';
+        await leaveLibrary(library.id);
+        return `Vous avez quitté « ${library.nom} ».`;
+      }),
+    }, 'Quitter'));
+  }
+  return el('li', { className: 'library-row' }, el('p', {}, name, ' ', role), actions, renameForm, owner ? sharePanel(library, uid, status) : '');
+}
+
+const roleSelect = (id, value, label) => el('select', { id, 'aria-label': label },
+  ...INVITE_ROLES.map((role) => el('option', { value: role, selected: role === value }, ROLE_LABELS[role])));
+
+/** Partage d'une bibliothèque possédée : membres et rôles, invitations en attente, nouvelle invitation. */
+function sharePanel(library, uid, status) {
+  const members = membersOf(library).filter((member) => member.uid !== uid);
+  const pending = getSentInvitations().filter(({ bibliotheque }) => bibliotheque === library.id);
+  const who = ({ nom, email }) => [nom, email && `(${email})`].filter(Boolean).join(' ') || 'membre';
+
+  const memberItems = members.map((member) => {
+    const select = roleSelect(`role-${library.id}-${member.uid}`, member.role, `Rôle de ${who(member)}`);
+    select.addEventListener('change', () => run(status, async () => {
+      await setMemberRole(library.id, member.uid, select.value);
+      return `${who(member)} : ${ROLE_LABELS[select.value].toLowerCase()}.`;
+    }));
+    return el('li', {}, who(member), ' ', select, ' ', el('button', {
+      type: 'button',
+      onclick: () => run(status, async () => {
+        if (!confirm(`Retirer ${who(member)} de « ${library.nom} » ?`)) return 'Annulé.';
+        await removeMember(library.id, member.uid);
+        return `${who(member)} retiré(e).`;
+      }),
+    }, 'Retirer'));
+  });
+  const pendingItems = pending.map((invitation) => el('li', {},
+    `${invitation.email} — ${ROLE_LABELS[invitation.role].toLowerCase()}, invitation en attente `,
+    el('button', { type: 'button', onclick: () => run(status, async () => {
+      await cancelInvitation(invitation.id);
+      return `Invitation de ${invitation.email} annulée.`;
+    }) }, 'Annuler')));
+
+  const emailId = `invite-${library.id}`;
+  const form = el('form', { className: 'field-row' },
+    el('label', { htmlFor: emailId }, 'Inviter'),
+    el('input', { id: emailId, name: 'email', type: 'email', autocomplete: 'off', placeholder: 'courriel Google', required: true }),
+    roleSelect(`invite-role-${library.id}`, 'lecteur', 'Rôle proposé'),
+    el('button', { type: 'submit' }, 'Inviter'));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(status, async () => {
+      const role = form.querySelector('select').value;
+      const email = await inviteMember(library.id, form.elements.email.value, role);
+      let note = '';
+      if (isAdmin()) {
+        const allowed = await getAllowedEmails();
+        if (!allowed.includes(email)) {
+          await saveAllowedEmails([...allowed, email]);
+          note = ' Courriel ajouté aux comptes autorisés.';
+        }
+      }
+      form.reset();
+      return `Invitation envoyée à ${email} (${ROLE_LABELS[role].toLowerCase()}). Prévenez cette personne : elle la verra à sa prochaine connexion.${note}`;
+    });
+  });
+
+  const count = members.length + pending.length;
+  const panel = el('details', { className: 'share-panel', open: openPanels.has(library.id) },
+    el('summary', {}, count ? `Partage (${members.length} membre(s)${pending.length ? `, ${pending.length} invitation(s)` : ''})` : 'Partager'),
+    el('p', { className: 'note' }, 'Lecteur : consulte et note ses propres lectures. Éditeur : peut aussi ajouter, modifier et supprimer des volumes.'),
+    members.length ? el('ul', { className: 'record-list' }, ...memberItems) : '',
+    pending.length ? el('ul', { className: 'record-list' }, ...pendingItems) : '',
+    form);
+  // La liste est redessinée à chaque changement : le panneau reste ouvert s'il l'était.
+  panel.addEventListener('toggle', () => (panel.open ? openPanels.add(library.id) : openPanels.delete(library.id)));
+  return panel;
 }
 
 function createForm(status) {
@@ -147,7 +226,8 @@ export function renderLibrariesSection(root) {
   function render() {
     const uid = getUser()?.uid;
     const libraries = getLibraries();
-    const key = JSON.stringify([uid, getLibrary()?.id, libraries.map(({ id, nom, membres }) => [id, nom, membres])]);
+    const key = JSON.stringify([uid, getLibrary()?.id, libraries.map(({ id, nom, membres, profils }) => [id, nom, membres, profils]),
+      getSentInvitations().map(({ id, role }) => [id, role])]);
     if (key === shownKey) return;
     shownKey = key;
     list.replaceChildren(...libraries.map((library) => libraryRow(library, uid, status)));

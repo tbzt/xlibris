@@ -8,6 +8,18 @@ import { isMusic } from './reading.js';
 
 export const ROLE_LABELS = { proprietaire: 'Propriétaire', editeur: 'Éditeur', lecteur: 'Lecteur' };
 export const EDIT_ROLES = ['proprietaire', 'editeur'];
+export const INVITE_ROLES = ['lecteur', 'editeur'];
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Courriel en minuscules ; lève une erreur s'il est illisible. */
+export function normalizeEmail(value) {
+  const email = String(value ?? '').trim().toLowerCase();
+  if (!EMAIL.test(email)) throw new Error(`Courriel illisible : ${value || '(vide)'}.`);
+  return email;
+}
+
+/** Identifiant de l'invitation : une par bibliothèque et par courriel. */
+export const invitationId = (libId, email) => `${libId}__${normalizeEmail(email)}`;
 const NAME_MAX = 60;
 
 /** Clé du document de lecture personnelle. Les identifiants Firestore ne contiennent pas « __ ». */
@@ -109,4 +121,29 @@ export function readingsAsItems(records) {
     meta: { titre: volume?.titre ?? '', ...(volume?.tome ? { tome: volume.tome } : {}), auteurs: volume?.auteur ? [volume.auteur] : [], ...(volume?.pages ? { pages: volume.pages } : {}) },
     lecture,
   }));
+}
+
+/** Membres d'une bibliothèque, propriétaire d'abord : [{ uid, role, nom, email }]. */
+export function membersOf(library) {
+  const order = { proprietaire: 0, editeur: 1, lecteur: 2 };
+  return Object.entries(library?.membres ?? {})
+    .map(([uid, role]) => ({ uid, role, nom: library.profils?.[uid]?.nom ?? '', email: library.profils?.[uid]?.email ?? '' }))
+    .sort((a, b) => order[a.role] - order[b.role] || (a.nom || a.email).localeCompare(b.nom || b.email, 'fr'));
+}
+
+/**
+ * Verdict du mode Vérifier sur toutes les bibliothèques. groups : [{ library, items }], la bibliothèque affichée en premier.
+ * Ordre : possédé ici, possédé ailleurs, wishlist ici, wishlist ailleurs, absent.
+ */
+export function verdictAcross(groups, matchesOf) {
+  const [active, ...others] = groups;
+  const found = groups.flatMap(({ library, items }) => matchesOf(items).map((item) => ({ item, library })));
+  const here = (possession) => found.some(({ item, library }) => library.id === active?.library.id && item.possession === possession);
+  const elsewhere = (possession) => found.find(({ item, library }) => library.id !== active?.library.id && item.possession === possession);
+  const several = others.length > 0;
+  if (here('possede')) return { kind: 'possede', text: 'Déjà possédé', found };
+  if (elsewhere('possede')) return { kind: 'possede', text: `Déjà dans « ${elsewhere('possede').library.nom} »`, found };
+  if (here('wishlist')) return { kind: 'wishlist', text: 'En wishlist', found };
+  if (elsewhere('wishlist')) return { kind: 'wishlist', text: `Dans la wishlist de « ${elsewhere('wishlist').library.nom} »`, found };
+  return { kind: 'absent', text: several ? 'Absent de vos bibliothèques' : 'Absent de la bibliothèque', found };
 }

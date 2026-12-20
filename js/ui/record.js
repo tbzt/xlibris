@@ -6,7 +6,7 @@ import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
 import { lookupByCode as discogsLookup, marketStats } from '../sources/discogs.js';
 import { addComparable, removeComparable, searchLinks } from '../estimation.js';
 import { isMusic, markBought, setReadingStatus, toggleRpgState } from '../reading.js';
-import { saveItem } from '../store.js';
+import { canEditLibrary, getLibrary, saveItem, saveReading } from '../store.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
 import { renderEditForm } from './record-edit.js';
@@ -79,6 +79,8 @@ function loanBlock(item, rerender) {
     rerender(next);
   };
 
+  if (loan && !canEditLibrary()) return el('p', { className: 'loan-current' }, `Prêté à ${loan.a} depuis le ${formatDay(loan.depuis)}`);
+  if (!canEditLibrary()) return null;
   if (loan) {
     block.append(
       el('p', { className: 'loan-current' }, `Prêté à ${loan.a} depuis le ${formatDay(loan.depuis)}`),
@@ -119,8 +121,9 @@ function loanBlock(item, rerender) {
  */
 function readingBlock(item, rerender) {
   if (isMusic(item)) return null;
+  // Statut et états JdR sont personnels : modifiables même dans une bibliothèque en consultation.
   const save = (next) => {
-    saveItem(next);
+    saveReading(next);
     rerender(next);
   };
   const current = item.lecture?.statut ?? null;
@@ -314,6 +317,7 @@ export function renderRecord(root, item, options) {
   const grog = item.type === 'jdr'
     && el('a', { href: `https://www.legrog.org/recherche?q=${encodeURIComponent(meta.gamme || meta.titre)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Voir sur le GRoG');
 
+  const editable = canEditLibrary();
   delete root.dataset.mode;
   root.replaceChildren(
     el('div', { className: 'record-summary' },
@@ -324,19 +328,20 @@ export function renderRecord(root, item, options) {
         el('p', {}, supports.map((support) => SUPPORT_LABELS[support]).join(' + ')),
         pdf?.lien && el('p', {}, el('a', { href: pdf.lien, target: '_blank', rel: 'noopener noreferrer' }, `Ouvrir le PDF${pdf.service ? ` (${pdf.service})` : ''}`))),
       el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, '×')),
-    wishlistBlock(item, rerender) ?? '',
+    editable ? '' : el('p', { className: 'note' }, `En consultation (« ${getLibrary()?.nom ?? ''} ») : seuls vos statuts de lecture sont modifiables.`),
+    editable && wishlistBlock(item, rerender) || (item.possession === 'wishlist' ? el('p', {}, el('strong', {}, 'En wishlist.')) : ''),
     readingBlock(item, rerender) ?? '',
     loanBlock(item, rerender) ?? '',
-    estimationBlock(item, rerender) ?? '',
-    manualEstimationBlock(item, rerender) ?? '',
+    editable && estimationBlock(item, rerender) || '',
+    editable && manualEstimationBlock(item, rerender) || '',
     el('div', { className: 'record-actions' },
-      el('button', {
+      editable ? el('button', {
         type: 'button',
         onclick: () => {
           root.dataset.mode = 'edit';
           renderEditForm(root, item, { onDone: rerender, onDeleted: onClose });
         },
-      }, 'Modifier'),
+      }, 'Modifier') : '',
       grog || ''),
     el('details', {}, el('summary', {}, 'Détails'), details(item)),
     loanHistory(item) ?? '',

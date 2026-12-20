@@ -231,6 +231,26 @@ Décisions (voir `docs/proposition-famille.md`) : D1 a, D2 a, D3 a, D4 a.
 - Vérifié en réel : 10 volumes identiques à l'ancienne copie (comparaison champ par champ), 5 statuts devenus personnels, bibliothèque d'essai créée, affichée, renommée, supprimée (volume et lecture compris), Bilan sur deux bibliothèques.
 - **Non vérifié** : un compte non autorisé (pas de second compte Google disponible pendant la session) ; hors ligne lors de la première ouverture (la migration demande le réseau) ; suppression de l'ancienne copie (laissée à l'utilisateur).
 
+## S14 — partage (2026-12-20)
+
+### Données et règles (firestore.rules, version 3)
+
+- `invitations/{libId}__{courriel}` : `email` (minuscules), `bibliotheque`, `nom`, `role` (lecteur | editeur), `proprietaire`, `de`, `cree`. Collection de premier niveau : les requêtes `email ==` (invité) et `proprietaire ==` (propriétaire) n'exigent ni index de groupe de collections ni `get()` dans les règles de liste.
+- Bibliothèque, mise à jour : `membresIds` doit toujours correspondre aux clés de `membres`, le propriétaire ne change pas, rôles connus uniquement ; puis l'un des trois cas :
+  - propriétaire : nom, membres, rôles, `profils` ; il reste propriétaire ;
+  - invité : ne s'ajoute que lui-même, avec le rôle de l'invitation adressée à son courriel (lue par `get()`), dans le même lot que la suppression de l'invitation (les règles voient l'état d'avant le lot) ;
+  - membre non propriétaire : ne retire que lui-même.
+- `profils { uid: { nom, email } }` : noms affichés dans la liste des membres, écrits par chacun pour lui-même (et par le propriétaire).
+- Lecteur : `saveReading` n'écrit que `users/{uid}/lectures` ; fiche sans Modifier, prêt, estimation, achat ; scanner sans ajout ; import et jeu fictif désactivés.
+- Vérifier : bibliothèques autres que l'affichée lues une fois à l'ouverture du scanner, gardées 10 minutes (quota de lectures) ; verdict « possédé ici » > « possédé ailleurs » > « wishlist ici » > « wishlist ailleurs » > absent (`verdictAcross`).
+- Administrateur : inviter un courriel l'ajoute aux comptes autorisés.
+
+### Vérifié / non vérifié
+
+- Vérifié en réel : invitation (courriel normalisé, ajout aux comptes autorisés, panneau de partage), annulation ; Vérifier depuis chacune de deux bibliothèques (trois verdicts) ; bibliothèque d'essai supprimée, liste des comptes autorisés remise à son état initial.
+- **Non vérifié** (second compte nécessaire) : acceptation et refus d'une invitation, consultation en lecture seule, changement de rôle, retrait d'un membre, départ volontaire. Les essais d'écritures interdites (rôle « propriétaire » dans une invitation, départ du propriétaire, changement de propriétaire) n'ont pas été lancés sur la bibliothèque réelle.
+- Limite : un lecteur ne voit pas l'estimation de valeur (les blocs d'estimation mêlent affichage et actions) ; les autres champs (prix payé, notes, prêts) restent visibles dans Détails, conformément à D1.
+
 ## À prévoir
 
 - **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).

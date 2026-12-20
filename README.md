@@ -12,7 +12,8 @@ Site : https://tbzt.github.io/xlibris/ — version 1.0.0.
 - **Lecture** : statut en un geste (à lire, en cours, lu, abandonné) avec dates, états des JdR, signets sur les dos, raccourcis, écran **Bilan** par année.
 - **Valeur** : disques, cote Discogs (prix le plus bas demandé, lien et date) ; autres types, annonces relevées à la main (adresse, prix, date) et fourchette. Aucune estimation sans annonce sourcée.
 - **Vues** : étagère (dos générés), mur de couvertures (séries empilées), liste triable ; rangement par type, univers ou teinte ; trois thèmes (Vélin, Acajou, Nuit).
-- **Bibliothèques** : plusieurs par compte (par exemple celle d'un enfant), choisies en haut de l'écran ; statuts de lecture et états JdR personnels ; Bilan sur toutes les bibliothèques. Partage entre comptes : S14.
+- **Bibliothèques** : plusieurs par compte (par exemple celle d'un enfant), choisies en haut de l'écran ; statuts de lecture et états JdR personnels ; Bilan sur toutes les bibliothèques.
+- **Partage** : invitation par courriel Google, comme lecteur (consultation, statuts de lecture personnels) ou éditeur ; en boutique, Vérifier consulte toutes les bibliothèques accessibles.
 - **Comptes autorisés** : seuls l'administrateur et les courriels Google qu'il inscrit (Réglages) peuvent se connecter.
 - **Sauvegarde** : export et import JSON de la bibliothèque affichée (photos comprises), depuis les Réglages.
 

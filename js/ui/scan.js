@@ -8,7 +8,10 @@ import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
-import { addItem, getItems, getLibraries, getLibrary, getSettings, saveItem, saveSettings } from '../store.js';
+import { verdictAcross } from '../libraries.js';
+import {
+  addItem, canEditLibrary, getAllLibrariesItems, getItems, getLibraries, getLibrary, getSettings, saveItem, saveSettings,
+} from '../store.js';
 import { el } from './dom.js';
 import { formatDay, plural } from './view-helpers.js';
 
@@ -24,25 +27,31 @@ const summaryOf = ({ meta }) => [meta.titre, meta.tome && `tome ${meta.tome}`].f
 const factsOf = (meta) => [meta.auteurs?.join(', '), meta.editeur, meta.collection, meta.annee, meta.pages && `${meta.pages} p.`]
   .filter(Boolean).join(' · ');
 
-/** Verdict du mode Vérifier : possédé l'emporte sur wishlist. */
+// Volumes des autres bibliothèques, chargés à l'ouverture du scanner (mode Vérifier).
+let otherGroups = [];
+
+/** Verdict du mode Vérifier, sur toutes les bibliothèques : possédé l'emporte sur wishlist, ici sur ailleurs. */
 function verdictFor(code) {
   const parsed = parseCode(code);
-  if (!parsed) return { kind: 'invalide', text: `Code non reconnu : ${code}`, matches: [] };
-  const matches = findByCode(getItems(), parsed.code);
+  if (!parsed) return { kind: 'invalide', text: `Code non reconnu : ${code}`, found: [] };
+  const active = getLibrary();
+  const groups = [{ library: active ?? { id: '', nom: '' }, items: getItems() }, ...otherGroups.filter(({ library }) => library.id !== active?.id)];
   const label = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13}` : `Code ${parsed.code}`;
-  if (matches.some(({ possession }) => possession === 'possede')) return { kind: 'possede', text: 'Déjà possédé', label, matches };
-  if (matches.length) return { kind: 'wishlist', text: 'En wishlist', label, matches };
-  return { kind: 'absent', text: 'Absent de la bibliothèque', label, matches };
+  return { ...verdictAcross(groups, (items) => findByCode(items, parsed.code)), label };
 }
 
-function verdictCard({ kind, text, label, matches }) {
+function verdictCard({ kind, text, label, found }) {
+  const several = getLibraries().length > 1;
   return el('div', { className: `verdict verdict-${kind}` },
     el('p', { className: 'verdict-text' }, text),
     label && el('p', { className: 'note' }, label),
-    matches.length ? el('ul', {}, ...matches.map((item) => el('li', {}, `${summaryOf(item)} — ${POSSESSION_LABELS[item.possession]}${loanText(item)}`))) : null);
+    found.length ? el('ul', {}, ...found.map(({ item, library }) => el('li', {},
+      `${summaryOf(item)} — ${POSSESSION_LABELS[item.possession]}${several ? ` (« ${library.nom} »)` : ''}${loanText(item)}`))) : null);
 }
 
 export function renderScan(root) {
+  otherGroups = [];
+  if (getLibraries().length > 1) getAllLibrariesItems().then((groups) => { otherGroups = groups; }).catch(() => {});
   let stopCamera = null;
   let lookupToken = 0;
   const history = [];
@@ -104,6 +113,10 @@ export function renderScan(root) {
   }
 
   function addDone(item, possession) {
+    if (!canEditLibrary()) {
+      status.textContent = `« ${getLibrary()?.nom} » est en consultation : choisissez une de vos bibliothèques en haut de l'écran pour ajouter.`;
+      return;
+    }
     if (pdfContext) item = withPdf(item, pdfOptions());
     addItem(item);
     closePdf();
@@ -471,7 +484,7 @@ export function renderScan(root) {
 
   root.replaceChildren(
     el('h1', {}, 'Scanner'),
-    getLibraries().length > 1 ? el('p', { className: 'note' }, `Bibliothèque : ${getLibrary()?.nom ?? ''} (à changer en haut de l'écran).`) : '',
+    getLibraries().length > 1 ? el('p', { className: 'note' }, `Bibliothèque : ${getLibrary()?.nom ?? ''}${canEditLibrary() ? '' : ' (en consultation : vérification seulement)'} — à changer en haut de l'écran. Le mode Vérifier consulte toutes vos bibliothèques.`) : '',
     el('div', { className: 'choices scan-modes', role: 'group', 'aria-label': 'Mode' }, ...modeButtons),
     el('div', { className: 'scan-inputs' },
       hasCamera() ? cameraButton : null,

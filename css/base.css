@@ -139,3 +139,10 @@ button.link {
 .library-name { font-family: var(--serif); font-size: 1.125rem; }
 .library-row .field-row { margin-top: .5rem; }
 #allowed-emails { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: 2px; padding: .5rem; }
+.invitations { margin: 1rem 0 0; display: grid; gap: .5rem; }
+.invitation { padding: .75rem 1rem; background: var(--card); border-left: .25rem solid var(--accent); }
+.invitation p { margin: 0 0 .5rem; }
+.share-panel { margin-top: .5rem; }
+.share-panel summary { cursor: pointer; padding: .375rem 0; }
+.share-panel li { margin: .25rem 0; }
+.share-panel select { min-height: 2.75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: 2px; padding: 0 .5rem; }
