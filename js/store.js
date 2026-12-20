@@ -474,6 +474,21 @@ export function deleteItem(id) {
   if (state.settings.partageLectures) track(deleteDoc(sharedReadingRef(state.libraryId, id)));
 }
 
+/** Supprime plusieurs volumes (actions groupées, S28) : fiches, photos et lectures, par lots. */
+export function deleteItems(ids) {
+  const shared = state.settings.partageLectures;
+  return commitInBatches(ids.flatMap((id) => {
+    const key = readingKey(state.libraryId, id);
+    const read = state.lectures.has(key);
+    return [
+      (batch) => batch.delete(itemRef(id)),
+      (batch) => batch.delete(photoRef(id)),
+      ...(read ? [(batch) => batch.delete(readingRef(key))] : []),
+      ...(shared ? [(batch) => batch.delete(sharedReadingRef(state.libraryId, id))] : []),
+    ];
+  }));
+}
+
 // Photos de couverture : une vignette JPEG (data URL) par item, dans libraries/{libId}/photos/{id}.
 // À part des items, pour que la collection reste légère ; lues à la demande, puis gardées en mémoire.
 const photoCache = new Map();

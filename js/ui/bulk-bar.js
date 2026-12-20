@@ -1,0 +1,260 @@
+// Barre de la sélection multiple (S28) : une ligne fine (fermer, compte, « Tout », actions) et, au-dessus, le panneau
+// de l'action ouverte, où un geste suffit : un statut, une catégorie, une étiquette se touchent et s'appliquent.
+// Chaque changement est annulable (bandeau « Annuler », Ctrl+Z).
+
+import { BULK_ACTIONS, applyBulk, sharedValue, statusWordsFor, tagCoverage } from '../bulk.js';
+import { CATEGORIES, RAYON_LABELS, isMusicType } from '../catalog.js';
+import { genreSuggestions } from '../genre.js';
+import { POSSESSION_LABELS } from '../schema.js';
+import { knownPlaces, knownTags } from '../search.js';
+import { canEditLibrary, deleteItems, getItems, getPhoto, putItems, saveReading, savePhoto } from '../store.js';
+import { el } from './dom.js';
+import { offerUndo } from './undo.js';
+import { plural } from './view-helpers.js';
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+// Actions de la ligne, dans l'ordre d'usage ; seul le statut (personnel) reste en consultation.
+const ACTIONS = [
+  ['statut', 'Statut'],
+  ['etiquettes', 'Étiquettes'],
+  ['genre', 'Genre'],
+  ['type', 'Catégorie'],
+  ['place', 'Emplacement'],
+  ['possession', 'Possession'],
+  ['delete', 'Supprimer'],
+];
+const READ_ONLY = ['statut'];
+const SUGGESTIONS = 12; // genres, emplacements proposés d'un geste
+
+/** Option d'un panneau : pressée quand toute la sélection a déjà cette valeur, « mixed » quand une partie l'a. */
+const option = (text, { pressed = false, onclick, className = '' }) => el('button', {
+  type: 'button', className: `bulk-option ${className}`.trim(), 'aria-pressed': String(pressed), onclick,
+}, text);
+
+/**
+ * Crée la barre. getSelected() rend les volumes sélectionnés (collection à jour), getVisible() ceux qu'affichent les
+ * filtres ; onSelectAll() coche les affichés, onDone() referme la sélection. Retourne { node, refresh, reset }.
+ */
+export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) {
+  const count = el('span', { className: 'bulk-count', role: 'status' });
+  const selectAll = el('button', { type: 'button', className: 'link bulk-all', onclick: () => onSelectAll() });
+  const actions = el('div', { className: 'bulk-actions', role: 'toolbar', 'aria-label': 'Actions sur la sélection' });
+  const panel = el('div', { className: 'bulk-panel', id: 'bulk-panel', role: 'group', hidden: true });
+  const status = el('p', { className: 'bulk-status', role: 'status' });
+  const node = el('section', { className: 'bulk-bar', 'aria-label': 'Sélection', hidden: true },
+    panel,
+    status,
+    el('div', { className: 'bulk-line' },
+      el('button', { type: 'button', className: 'bulk-close', 'aria-label': 'Terminer la sélection', title: 'Terminer (Échap)', onclick: () => onDone() }, '✕'),
+      count, selectAll, actions));
+
+  let open = null; // action dont le panneau est ouvert
+
+  // Hauteur de la barre, pour placer le bandeau « Annuler » au-dessus d'elle (CSS --bulk-height).
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--bulk-height', `${node.hidden ? 0 : node.offsetHeight}px`);
+  }).observe(node);
+
+  function toggle(action) {
+    open = open === action ? null : action;
+    status.textContent = '';
+    refresh();
+    (open ? panel.querySelector('.bulk-option, button, input') : actions.querySelector(`[data-action="${action}"]`))?.focus();
+  }
+
+  function refresh() {
+    const selected = getSelected();
+    const visible = getVisible();
+    const visibleIds = new Set(visible.map(({ id }) => id));
+    const hidden = selected.filter(({ id }) => !visibleIds.has(id)).length;
+    count.textContent = `${plural(selected.length, 'sélectionné')}${hidden ? ` (dont ${hidden} masqué${hidden > 1 ? 's' : ''} par les filtres)` : ''}`;
+    const selectedIds = new Set(selected.map(({ id }) => id));
+    selectAll.hidden = visible.every(({ id }) => selectedIds.has(id));
+    selectAll.textContent = `Tout (${visible.length.toLocaleString('fr')})`;
+    selectAll.setAttribute('aria-label', `Tout sélectionner : ${plural(visible.length, 'volume')} ${visible.length > 1 ? 'affichés' : 'affiché'}`);
+
+    const allowed = canEditLibrary() ? ACTIONS : ACTIONS.filter(([key]) => READ_ONLY.includes(key));
+    const usable = allowed.filter(([key]) => key !== 'statut' || statusWordsFor(selected)); // des disques seuls : pas de statut
+    if (open && !usable.some(([key]) => key === open)) open = null;
+    const focused = document.activeElement?.dataset?.action;
+    actions.replaceChildren(...usable.map(([key, label]) => el('button', {
+      type: 'button',
+      className: `bulk-action${key === 'delete' ? ' danger' : ''}`,
+      'data-action': key,
+      'aria-expanded': String(open === key),
+      'aria-controls': 'bulk-panel',
+      onclick: () => toggle(key),
+    }, label)));
+    if (focused) actions.querySelector(`[data-action="${focused}"]`)?.focus();
+
+    // Le panneau suit la sélection ; une saisie en cours et le focus sont gardés.
+    const typed = panel.querySelector('input')?.value ?? '';
+    const focusedOption = panel.contains(document.activeElement) ? document.activeElement.textContent : null;
+    panel.hidden = !open || !selected.length;
+    panel.setAttribute('aria-label', open ? ACTIONS.find(([key]) => key === open)[1] : '');
+    panel.replaceChildren(...(open && selected.length ? panelFor(open, selected) : []));
+    const input = panel.querySelector('input');
+    if (input) input.value = typed;
+    if (focusedOption != null) {
+      [...panel.querySelectorAll('button, input')].find((candidate) => candidate.textContent === focusedOption && candidate.tagName === 'BUTTON')?.focus();
+    }
+  }
+
+  /** Applique une action ; close : refermer le panneau ensuite (les étiquettes restent ouvertes pour enchaîner). */
+  function run(action, value, { close = true } = {}) {
+    try {
+      change(getSelected(), action, value);
+    } catch (error) {
+      status.textContent = error.message;
+      return;
+    }
+    if (close && !status.textContent) open = null;
+    refresh();
+  }
+
+  function change(selected, action, value) {
+    const { changed, unchanged } = applyBulk(selected, action, value, today());
+    if (!changed.length) {
+      status.textContent = selected.length > 1 ? 'Rien à changer : tous les volumes sont déjà ainsi.' : 'Rien à changer.';
+      return;
+    }
+    status.textContent = '';
+    const before = changed.map(({ before: item }) => item);
+    const after = changed.map(({ after: item }) => item);
+    const named = ['genre', 'place', 'tagAdd', 'tagRemove'].includes(action) && value.trim() ? ` « ${value.trim()} »` : '';
+    const text = `${BULK_ACTIONS[action]}${named} : ${plural(after.length, 'volume')}${unchanged ? ` (${unchanged} déjà à jour)` : ''}.`;
+    if (action === 'statut') {
+      after.forEach(saveReading); // lecture personnelle : possible aussi en consultation
+      offerUndo(text, () => before.forEach(saveReading));
+    } else {
+      const maj = new Date().toISOString();
+      putItems(after.map((item) => ({ ...item, dates: { ...item.dates, maj } })));
+      offerUndo(text, () => putItems(before));
+    }
+  }
+
+  async function remove(selected) {
+    const photos = await Promise.all(selected.map(({ id, manuel }) => (manuel?.photoCouverture ? getPhoto(id) : null)));
+    deleteItems(selected.map(({ id }) => id));
+    onDone();
+    offerUndo(`${plural(selected.length, 'volume')} ${selected.length > 1 ? 'supprimés' : 'supprimé'}.`, () => {
+      putItems(selected);
+      selected.forEach(({ id }, index) => { if (photos[index]) savePhoto(id, photos[index]); });
+    });
+  }
+
+  /** Champ libre + bouton, pour une valeur qui n'est pas proposée (nouveau genre, nouvelle étiquette…). */
+  function freeEntry(label, placeholder, submitText, onSubmit) {
+    const input = el('input', { type: 'text', name: 'value', autocomplete: 'off', placeholder, 'aria-label': label });
+    return el('form', {
+      className: 'bulk-entry',
+      onsubmit: (event) => {
+        event.preventDefault();
+        const value = input.value.trim();
+        if (!value) return;
+        input.value = '';
+        onSubmit(value);
+      },
+    }, input, el('button', { type: 'submit' }, submitText));
+  }
+
+  function panelFor(action, selected) {
+    const all = getItems();
+    switch (action) {
+      case 'statut': {
+        const words = statusWordsFor(selected);
+        const shared = sharedValue(selected.filter((item) => !isMusicType(item.type)), (item) => item.lecture?.statut);
+        const music = selected.filter((item) => isMusicType(item.type)).length;
+        return [
+          el('div', { className: 'bulk-options' },
+            ...Object.entries(words).map(([value, text]) => option(text, { pressed: shared === value, onclick: () => run('statut', value) })),
+            option('Sans statut', { pressed: shared === '', className: 'quiet', onclick: () => run('statut', '') })),
+          music ? el('p', { className: 'note' }, music > 1 ? `${music} disques, sans statut, sont laissés tels quels.` : 'Un disque, sans statut, est laissé tel quel.') : '',
+        ];
+      }
+      case 'etiquettes': {
+        const tags = tagCoverage(selected, knownTags(all));
+        return [
+          tags.length ? el('div', { className: 'bulk-options' }, ...tags.map(({ tag, count: carried }) => {
+            const every = carried === selected.length;
+            const button = option(tag, {
+              pressed: every ? true : carried ? 'mixed' : false,
+              // Tous l'ont : on la retire ; sinon on l'ajoute à tous.
+              onclick: () => run(every ? 'tagRemove' : 'tagAdd', tag, { close: false }),
+            });
+            if (carried && !every) button.append(el('small', {}, ` ${carried}/${selected.length}`));
+            return button;
+          })) : '',
+          freeEntry('Nouvelle étiquette', 'Nouvelle étiquette…', 'Ajouter', (value) => run('tagAdd', value, { close: false })),
+          el('p', { className: 'note' }, tags.length ? 'Toucher une étiquette l\'ajoute à tous ; cochée, la toucher la retire de tous.' : 'Plusieurs étiquettes : séparées par des virgules.'),
+        ];
+      }
+      case 'genre': {
+        const music = selected.every(({ type }) => isMusicType(type));
+        const shared = sharedValue(selected, (item) => item.meta.genre);
+        const genres = genreSuggestions(all, music ? 'album' : 'livre').slice(0, SUGGESTIONS);
+        return [
+          el('div', { className: 'bulk-options' },
+            ...genres.map((genre) => option(genre, { pressed: shared === genre, onclick: () => run('genre', genre) })),
+            selected.some((item) => item.meta.genre) ? option('Retirer le genre', { className: 'quiet', onclick: () => run('genre', '') }) : ''),
+          freeEntry('Autre genre', 'Autre genre…', 'Appliquer', (value) => run('genre', value)),
+        ];
+      }
+      case 'type': {
+        const shared = sharedValue(selected, (item) => item.type);
+        return [
+          el('div', { className: 'bulk-rayons' }, ...Object.entries(RAYON_LABELS).map(([rayon, label]) => el('div', { className: 'bulk-rayon' },
+            el('span', { className: 'kicker' }, label),
+            el('div', { className: 'bulk-options' }, ...Object.entries(CATEGORIES).filter(([, category]) => category.rayon === rayon)
+              .map(([key, category]) => option(category.label, { pressed: shared === key, onclick: () => run('type', key) })))))),
+          el('p', { className: 'note' }, 'Un support absent du nouveau rayon est remplacé par celui du rayon.'),
+        ];
+      }
+      case 'place': {
+        const shared = sharedValue(selected, (item) => item.manuel?.emplacement);
+        const places = knownPlaces(all).slice(0, SUGGESTIONS);
+        return [
+          places.length || selected.some((item) => item.manuel?.emplacement) ? el('div', { className: 'bulk-options' },
+            ...places.map((place) => option(place, { pressed: shared === place, onclick: () => run('place', place) })),
+            selected.some((item) => item.manuel?.emplacement) ? option('Retirer l\'emplacement', { className: 'quiet', onclick: () => run('place', '') }) : '') : '',
+          freeEntry('Nouvel emplacement', 'Salon, étagère 2…', 'Appliquer', (value) => run('place', value)),
+        ];
+      }
+      case 'possession': {
+        const shared = sharedValue(selected, (item) => item.possession);
+        return [
+          el('div', { className: 'bulk-options' }, ...Object.entries(POSSESSION_LABELS)
+            .map(([value, text]) => option(text, { pressed: shared === value, onclick: () => run('possession', value) }))),
+          el('p', { className: 'note' }, 'Passer en « Possédé » note l\'achat à la date du jour.'),
+        ];
+      }
+      case 'delete':
+        return [
+          el('p', { className: 'bulk-question' }, `Supprimer ${selected.length > 1 ? `ces ${plural(selected.length, 'volume')}` : 'ce volume'}, avec photo et lecture ? Annulation possible quelques secondes.`),
+          el('div', { className: 'bulk-options' },
+            el('button', { type: 'button', className: 'danger', onclick: () => remove(selected) }, `Supprimer ${plural(selected.length, 'volume')}`),
+            el('button', { type: 'button', onclick: () => toggle('delete') }, 'Garder')),
+        ];
+      default:
+        return [];
+    }
+  }
+
+  // Échap : referme le panneau ; sans panneau, la collection referme la sélection.
+  node.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !open) return;
+    event.stopPropagation();
+    toggle(open);
+  });
+
+  return {
+    node,
+    refresh,
+    /** Referme le panneau (sortie de la sélection). */
+    reset: () => {
+      open = null;
+      status.textContent = '';
+    },
+  };
+}

@@ -33,6 +33,8 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 - [ ] **Entretien → Genres à trouver** (S22) : « Chercher », décocher un genre, enregistrer ; le genre apparaît dans la fiche et la provenance nomme la source.
 - [ ] **Rayons** (S27) : la collection réelle s'ouvre rangée par rayon ; les disques apparaissent en Musique › Albums avec leur support ; modifier un disque l'enregistre en « album ».
 - [ ] **Ajout d'un film ou d'un jeu** (S27) : scanner un DVD ou une boîte de jeu → code inconnu → catégorie choisie → bien rangé.
+- [ ] **Appui maintenu** (S28) : sur téléphone, maintenir un dos → coché et menu rapide (légère vibration), sans menu du navigateur ; « Lu » → statut posé, sélection refermée ; ou toucher un autre dos → les deux sélectionnés ; faire défiler l'étagère ne sélectionne rien ; maintenir un autre dos coche la plage.
+- [ ] **Actions groupées** (S28) : Sélectionner, filtrer, « Tout », ajouter une étiquette puis Annuler ; supprimer quelques volumes d'essai avec photo, Annuler : volumes et photos reviennent.
 - [ ] **Étiquettes épinglées** (S26) : épingler une étiquette dans Filtres, la retrouver en raccourci sur un autre appareil.
 - [ ] **Écoute d'un disque** (S26) : Préféré et écoute du jour gardés après rechargement ; invisibles des autres membres.
 - [ ] **PDF en un geste** (S26) : lien de la Liste et pastille du Mur ouvrent le bon fichier sur le téléphone.

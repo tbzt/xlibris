@@ -10,6 +10,7 @@ import { NO_GENRE, NO_PLACE, filterItems, knownGenres, knownPlaces, knownPublish
 import { pileOf, suggestNext } from '../next-read.js';
 import { createColorLookup } from '../spine.js';
 import { canEditLibrary, getItems, getSettings, putItems, saveSettings, subscribe } from '../store.js';
+import { createBulkBar } from './bulk-bar.js';
 import { el } from './dom.js';
 import { renderList } from './list-view.js';
 import { openQuickMenu } from './quick-menu.js';
@@ -123,7 +124,9 @@ export function renderCollection(root) {
   const queryInput = el('input', { type: 'search', name: 'query', placeholder: 'Titre, auteur, ISBN, étiquette…', 'aria-label': 'Rechercher' });
   const countOutput = el('output', { name: 'count' });
   for (const control of [queryInput, countOutput]) control.setAttribute('form', 'collection-search'); // propriété en lecture seule
-  const searchLine = el('div', { className: 'search-line', role: 'search' }, queryInput, countOutput);
+  // Sélection de plusieurs volumes pour une action groupée (S28).
+  const pickToggle = el('button', { type: 'button', className: 'link pick-toggle', title: 'Ou maintenir l\'appui sur un volume (Ctrl+clic, Maj+clic sur ordinateur)' }, 'Sélectionner');
+  const searchLine = el('div', { className: 'search-line', role: 'search' }, queryInput, countOutput, pickToggle);
   const form = el('form', { id: 'collection-search', className: 'search', 'aria-label': 'Affichage et filtres' },
     // Téléphone (S24, revue UX D3) : vue et rangement repliés derrière « Affichage », qui dit le choix en cours.
     el('button', { type: 'button', className: 'display-toggle', 'aria-expanded': 'false', 'aria-controls': 'view-bar' }, 'Affichage'),
@@ -142,7 +145,138 @@ export function renderCollection(root) {
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
   const content = el('div');
   const record = el('section', { id: 'record', className: 'record', hidden: true, 'aria-label': 'Fiche', 'aria-live': 'polite' });
-  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, reminder, nextRead, content, record);
+
+  let picking = null; // ids sélectionnés en mode sélection (S28), sinon null
+  let found = [];
+  const bulk = createBulkBar({
+    getSelected: () => (picking ? getItems().filter(({ id }) => picking.has(id)) : []),
+    getVisible: () => found,
+    onSelectAll: () => {
+      for (const { id } of found) picking.add(id);
+      markPicked();
+    },
+    onDone: () => setPicking(false),
+  });
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, reminder, nextRead, content, record, bulk.node);
+
+  /** En mode sélection, chaque dos, couverture ou titre devient une case à cocher. */
+  function markPicked() {
+    if (!picking) return;
+    for (const marker of content.querySelectorAll('[data-id]')) {
+      marker.removeAttribute('aria-expanded');
+      marker.removeAttribute('aria-controls');
+      marker.setAttribute('aria-pressed', String(picking.has(marker.dataset.id)));
+    }
+    bulk.refresh();
+  }
+
+  /** Entre en mode sélection (ids déjà cochés) ou en sort ; focus : rendre le focus au bouton ou à la barre. */
+  function setPicking(on, ids = [], { focus = true } = {}) {
+    picking = on ? new Set(ids) : null;
+    if (!on) bulk.reset();
+    lastPicked = ids.at(-1) ?? null;
+    pickToggle.hidden = on; // « Terminer » est dans la barre de sélection
+    root.classList.toggle('picking', on);
+    bulk.node.hidden = !on;
+    if (on) select(null);
+    update();
+    if (!focus) return;
+    if (on) bulk.node.querySelector('.bulk-action')?.focus();
+    else pickToggle.focus();
+  }
+  pickToggle.addEventListener('click', () => setPicking(!picking));
+
+  // Appui maintenu, Ctrl+clic, Maj+clic (S28) : la sélection commence sans passer par le bouton.
+  let lastPicked = null; // dernier volume coché ou décoché, point de départ d'une plage
+  const pickables = () => [...content.querySelectorAll('.spine[data-id], .tile[data-id], .row-title[data-id]')];
+
+  /** Coche ou décoche un volume ; la sélection vide referme le mode. */
+  function togglePick(id) {
+    if (!picking) {
+      setPicking(true, [id], { focus: false });
+      return;
+    }
+    if (picking.has(id)) picking.delete(id);
+    else picking.add(id);
+    lastPicked = id;
+    if (!picking.size) setPicking(false, [], { focus: false });
+    else markPicked();
+  }
+
+  /** Coche tous les volumes affichés entre le dernier touché et celui-ci (ordre de l'écran). */
+  function pickRange(id) {
+    if (!picking || !lastPicked) {
+      togglePick(id);
+      return;
+    }
+    const ids = pickables().map((marker) => marker.dataset.id);
+    const [from, to] = [ids.indexOf(lastPicked), ids.indexOf(id)].sort((a, b) => a - b);
+    if (from < 0) {
+      togglePick(id);
+      return;
+    }
+    for (const rangeId of ids.slice(from, to + 1)) picking.add(rangeId);
+    lastPicked = id;
+    markPicked();
+  }
+
+  const HOLD_MS = 450; // durée de l'appui maintenu
+  let hold = null; // { timer, x, y }
+  let swallowClick = false; // le clic qui suit un appui maintenu ne doit pas décocher
+  const cancelHold = () => {
+    if (hold) clearTimeout(hold.timer);
+    hold = null;
+  };
+  function longPress(marker) {
+    cancelHold();
+    swallowClick = true;
+    navigator.vibrate?.(15);
+    const { id } = marker.dataset;
+    if (picking) { // déjà en sélection : appui maintenu = plage depuis le dernier volume touché
+      pickRange(id);
+      return;
+    }
+    // Hors sélection : ce volume est coché et son menu rapide s'ouvre (statut, PDF, fiche) ; une entrée choisie
+    // n'agit que sur lui et referme la sélection, toucher d'autres volumes les ajoute.
+    togglePick(id);
+    const anchor = pickables().find((candidate) => candidate.dataset.id === id); // l'étagère a été redessinée
+    const item = getItems().find((candidate) => candidate.id === id);
+    if (!anchor || !item) return;
+    openQuickMenu(anchor, item, {
+      onOpenRecord: (recordId) => select(recordId),
+      onChoose: () => {
+        if (picking?.size === 1 && picking.has(id)) setPicking(false, [], { focus: false });
+      },
+      hint: 'Touchez d\'autres volumes pour les sélectionner avec.',
+    });
+  }
+  content.addEventListener('pointerdown', (event) => {
+    swallowClick = false;
+    cancelHold();
+    const marker = event.button === 0 && event.target.closest('.spine[data-id], .tile[data-id], .row-title[data-id]');
+    if (!marker) return;
+    hold = { x: event.clientX, y: event.clientY, timer: setTimeout(() => longPress(marker), HOLD_MS) };
+  });
+  content.addEventListener('pointermove', (event) => {
+    if (hold && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 10) cancelHold(); // défilement
+  });
+  for (const type of ['pointerup', 'pointercancel']) content.addEventListener(type, cancelHold);
+  // Phase de capture : passe avant le clic du volume (fiche ou case à cocher).
+  content.addEventListener('click', (event) => {
+    const marker = event.target.closest('.spine[data-id], .tile[data-id], .row-title[data-id]');
+    if (!marker) return;
+    if (swallowClick) {
+      swallowClick = false;
+      event.stopPropagation();
+      event.preventDefault();
+      return;
+    }
+    if (!(event.ctrlKey || event.metaKey || event.shiftKey)) return;
+    event.stopPropagation();
+    event.preventDefault();
+    if (event.shiftKey) pickRange(marker.dataset.id);
+    else togglePick(marker.dataset.id);
+  }, true);
 
   let selectedId = null;
   let recordItem = null; // volume affiché dans la fiche, pour ne la redessiner que s'il change
@@ -211,7 +345,7 @@ export function renderCollection(root) {
     form.elements.jdr.closest('label').hidden = !all.some(({ type }) => type === 'jdr');
     showOldLoans(all);
     showNextRead(all);
-    const found = filterItems(all, criteria);
+    found = filterItems(all, criteria);
     colorOf = createColorLookup(all);
     form.elements.count.value = plural(found.length, 'volume');
 
@@ -221,7 +355,14 @@ export function renderCollection(root) {
       animate: found.length <= MAX_ANIMATED,
       expanded,
       sort,
-      onPick: (id) => (id === selectedId ? close() : select(id)),
+      onPick: (id) => {
+        if (!picking) {
+          if (id === selectedId) close();
+          else select(id);
+          return;
+        }
+        togglePick(id);
+      },
       onToggle: (family) => withTransition(() => {
         if (expanded.has(family)) expanded.delete(family);
         else expanded.add(family);
@@ -237,6 +378,7 @@ export function renderCollection(root) {
     };
 
     if (!found.length) {
+      if (picking) bulk.refresh();
       content.replaceChildren(el('p', {}, 'Aucun volume ne correspond à cette recherche et à ces filtres.'));
     } else if (vue === 'liste') {
       renderList(content, found, ctx);
@@ -245,6 +387,11 @@ export function renderCollection(root) {
       (vue === 'mur' ? renderWall : renderShelves)(content, groups, ctx);
     }
 
+    if (picking) {
+      const existing = new Set(all.map(({ id }) => id));
+      for (const id of picking) if (!existing.has(id)) picking.delete(id); // supprimés entre-temps
+      markPicked();
+    }
     if (selectedId && !found.some(({ id }) => id === selectedId)) select(null);
     else if (selectedId) select(selectedId); // fiche redessinée seulement si le volume a changé
   }
@@ -346,11 +493,18 @@ export function renderCollection(root) {
     for (const { name, initial } of FILTERS) form.elements[name].value = active ? initial : (values[name] ?? initial);
     update();
   });
-  // Appui long sur un dos ou une couverture, clic droit, touche Menu (S23) : statut, PDF, fiche.
+  // Clic droit, touche Menu (S23) : statut, PDF, fiche. L'appui maintenu sélectionne et ouvre ce menu (S28) :
+  // le menu natif du navigateur qui l'accompagne sur téléphone est retenu.
   content.addEventListener('contextmenu', (event) => {
-    const marker = event.target.closest('.spine[data-id], .tile[data-id]');
-    const item = marker && getItems().find(({ id }) => id === marker.dataset.id);
-    if (!item) return;
+    const marker = event.target.closest('.spine[data-id], .tile[data-id], .row-title[data-id]');
+    if (!marker) return;
+    if (hold || swallowClick || picking || event.pointerType === 'touch') {
+      event.preventDefault();
+      if (hold) longPress(marker); // le menu natif arrive avant la fin du délai
+      return;
+    }
+    const item = getItems().find(({ id }) => id === marker.dataset.id);
+    if (!item || marker.classList.contains('row-title')) return;
     event.preventDefault();
     openQuickMenu(marker, item, { onOpenRecord: (id) => select(id) });
   });
@@ -369,6 +523,7 @@ export function renderCollection(root) {
   form.addEventListener('submit', (event) => event.preventDefault());
   root.onkeydown = (event) => {
     if (event.key === 'Escape' && selectedId) close();
+    else if (event.key === 'Escape' && picking) setPicking(false); // un panneau ouvert se referme d'abord (bulk-bar.js)
   };
 
   update();

@@ -1,0 +1,136 @@
+// Actions groupées (S28) : un même changement appliqué à plusieurs volumes sélectionnés. Fonctions pures.
+// Chaque action rend les volumes réellement changés ; un volume déjà dans l'état voulu est laissé tel quel.
+
+import { CATEGORIES, SUPPORTS_BY_RAYON, isMusicType, resolveKind, statusLabelsFor } from './catalog.js';
+import { applyEdit, parseTags } from './item-edit.js';
+import { markBought, setReadingStatus } from './reading.js';
+import { normalize } from './search.js';
+
+/** Libellés des actions (journal, bandeau « Annuler »). */
+export const BULK_ACTIONS = {
+  genre: 'Genre',
+  tagAdd: 'Étiquette ajoutée',
+  tagRemove: 'Étiquette retirée',
+  place: 'Emplacement',
+  type: 'Catégorie',
+  statut: 'Statut',
+  possession: 'Possession',
+  delete: 'Supprimer',
+};
+
+/** Statuts proposés en masse quand la sélection mêle lectures, films et jeux : valeurs communes, mots génériques. */
+export const BULK_STATUS_LABELS = {
+  pile: 'À lire, voir, jouer',
+  en_cours: 'En cours',
+  lu: 'Lu, vu, joué',
+  abandonne: 'Abandonné',
+};
+
+/** Mots des statuts pour la sélection : ceux de l'activité si elle est la même partout (À voir, Vu), sinon génériques. */
+export function statusWordsFor(items) {
+  const words = items.filter((item) => !isMusicType(item.type)).map(statusLabelsFor);
+  if (!words.length) return null; // que des disques : pas de statut
+  return words.every((labels) => labels === words[0]) ? words[0] : BULK_STATUS_LABELS;
+}
+
+/** Valeur commune à tous les volumes (getter), ou undefined si elles diffèrent ou s'il n'y a aucun volume. */
+export function sharedValue(items, getter) {
+  if (!items.length) return undefined;
+  const first = getter(items[0]) ?? '';
+  return items.every((item) => (getter(item) ?? '') === first) ? first : undefined;
+}
+
+/**
+ * Étiquettes à proposer pour la sélection : d'abord celles qu'elle porte (count : nombre de volumes qui l'ont),
+ * de la plus répandue à la plus rare, puis les autres étiquettes connues (count 0), jusqu'à limit en tout.
+ */
+export function tagCoverage(items, known = [], limit = 16) {
+  const counts = new Map(); // clé normalisée → { tag, count }
+  for (const tag of items.flatMap(({ etiquettes }) => etiquettes ?? [])) {
+    const key = normalize(tag);
+    const entry = counts.get(key) ?? { tag, count: 0 };
+    entry.count += 1;
+    counts.set(key, entry);
+  }
+  const carried = [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'fr'));
+  const others = known.filter((tag) => !counts.has(normalize(tag))).map((tag) => ({ tag, count: 0 }));
+  return [...carried, ...others].slice(0, Math.max(limit, carried.length));
+}
+
+const sameTags = (a = [], b = []) => a.length === b.length && a.every((tag, index) => tag === b[index]);
+
+function withTags(item, tags) {
+  if (sameTags(item.etiquettes, tags)) return item;
+  const { etiquettes, ...rest } = item;
+  return tags.length ? { ...rest, etiquettes: tags } : rest;
+}
+
+/** Catégorie changée ; les supports qui n'existent pas dans le nouveau rayon sont remplacés par celui par défaut. */
+function withCategory(item, type, date) {
+  const category = CATEGORIES[type];
+  if (!category) throw new Error('Catégorie inconnue.');
+  if (item.type === type) return item;
+  const allowed = SUPPORTS_BY_RAYON[category.rayon];
+  const kept = (item.supports ?? []).filter((support) => allowed.includes(support));
+  return applyEdit(item, { type, supports: kept.length ? kept : resolveKind(type).supports }, date);
+}
+
+/** Un volume → sa version après l'action (le même objet s'il n'y a rien à changer). */
+function applyOne(item, action, value, date) {
+  switch (action) {
+    case 'genre': {
+      const genre = String(value ?? '').replace(/\s+/g, ' ').trim();
+      return (item.meta.genre ?? '') === genre ? item : applyEdit(item, { genre }, date);
+    }
+    case 'place': {
+      const place = String(value ?? '').replace(/\s+/g, ' ').trim();
+      return (item.manuel?.emplacement ?? '') === place ? item : applyEdit(item, { emplacement: place }, date);
+    }
+    case 'tagAdd': {
+      const current = item.etiquettes ?? [];
+      const known = new Set(current.map(normalize));
+      return withTags(item, [...current, ...parseTags(value).filter((tag) => !known.has(normalize(tag)))]);
+    }
+    case 'tagRemove': {
+      const removed = normalize(String(value ?? '').trim());
+      return withTags(item, (item.etiquettes ?? []).filter((tag) => normalize(tag) !== removed));
+    }
+    case 'type':
+      return withCategory(item, value, date);
+    case 'statut': {
+      if (isMusicType(item.type) || (item.lecture?.statut ?? '') === (value ?? '')) return item; // pas de statut pour un disque
+      return setReadingStatus(item, value || null, date);
+    }
+    case 'possession': {
+      if (item.possession === value) return item;
+      if (value === 'possede') return markBought(item, date);
+      if (value === 'wishlist') return { ...item, possession: 'wishlist' };
+      throw new Error('Possession inconnue.');
+    }
+    default:
+      throw new Error(`Action inconnue : ${action}.`);
+  }
+}
+
+/**
+ * Applique l'action aux volumes. Retourne { changed: [{ before, after }], unchanged } ;
+ * lève une erreur lisible (titre du volume en tête) si un résultat est refusé, sans rien appliquer.
+ * La suppression n'est pas traitée ici : elle ne transforme pas les volumes.
+ */
+export function applyBulk(items, action, value, date) {
+  if (action === 'tagAdd' && !parseTags(value).length) throw new Error('Indiquez au moins une étiquette.');
+  if (action === 'tagRemove' && !String(value ?? '').trim()) throw new Error('Choisissez l\'étiquette à retirer.');
+  const changed = [];
+  let unchanged = 0;
+  for (const item of items) {
+    let after;
+    try {
+      after = applyOne(item, action, value, date);
+    } catch (error) {
+      throw new Error(`« ${item.meta.titre} » : ${error.message}`);
+    }
+    if (after === item) unchanged += 1;
+    else changed.push({ before: item, after });
+  }
+  return { changed, unchanged };
+}

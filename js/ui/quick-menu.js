@@ -1,5 +1,6 @@
-// Menu rapide d'un dos ou d'une couverture (S23, BRIEF.md § 6 « appui long = changement de statut ») :
-// appui long sur téléphone, clic droit ou touche Menu (Maj+F10) sur ordinateur : tous émettent « contextmenu ».
+// Menu rapide d'un dos ou d'une couverture (S23) : clic droit ou touche Menu (Maj+F10) sur ordinateur.
+// Appui maintenu (S28, collection.js) : le volume est coché et ce menu s'ouvre aussi ; choisir une entrée n'agit que
+// sur ce volume, toucher d'autres volumes les ajoute à la sélection.
 // Statut de lecture (annulable), PDF, fiche. Flèches pour se déplacer, Échap pour fermer.
 
 import { statusLabelsFor } from '../catalog.js';
@@ -29,13 +30,17 @@ function focusAnchor(anchor) {
   target?.focus();
 }
 
-/** Ouvre le menu près de anchor. onOpenRecord(id) ouvre la fiche. */
-export function openQuickMenu(anchor, item, { onOpenRecord }) {
+/**
+ * Ouvre le menu près de anchor. onOpenRecord(id) ouvre la fiche ; onChoose() est appelé avant toute entrée choisie ;
+ * hint : ligne d'aide sous les entrées (appui maintenu : « touchez d'autres volumes… », S28).
+ */
+export function openQuickMenu(anchor, item, { onOpenRecord, onChoose = () => {}, hint = '' }) {
   closeQuickMenu();
   const { meta, pdf, lecture } = item;
   const current = lecture?.statut ?? null;
   const done = (action) => () => {
     closeQuickMenu();
+    onChoose();
     action();
     focusAnchor(anchor);
   };
@@ -55,14 +60,15 @@ export function openQuickMenu(anchor, item, { onOpenRecord }) {
     }
   }
   if (pdf?.lien) {
-    entries.push(el('a', { role: 'menuitem', href: pdf.lien, target: '_blank', rel: 'noopener noreferrer', onclick: () => closeQuickMenu() }, 'Ouvrir le PDF'));
+    entries.push(el('a', { role: 'menuitem', href: pdf.lien, target: '_blank', rel: 'noopener noreferrer', onclick: () => { closeQuickMenu(); onChoose(); } }, 'Ouvrir le PDF'));
   }
   entries.push(el('button', { type: 'button', role: 'menuitem', onclick: done(() => onOpenRecord(item.id)) }, 'Ouvrir la fiche'));
 
   const title = [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
   const menu = el('div', { className: 'quick-menu', role: 'menu', 'aria-label': title },
     el('p', { className: 'quick-menu-title', 'aria-hidden': 'true' }, title),
-    ...entries);
+    ...entries,
+    hint ? el('p', { className: 'quick-menu-hint' }, hint) : '');
   document.body.append(menu);
   place(menu, anchor);
 

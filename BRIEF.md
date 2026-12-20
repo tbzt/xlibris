@@ -139,7 +139,7 @@ Référence : maquette téléphone sur le canevas « Bibliothèque — cabinet d
 
 **Vues** : étagère (par défaut), mur de couvertures (séries empilées avec compteur), liste dense triable.
 **Rangements** : Type · Univers · Teinte.
-**Interactions** : toucher un dos le fait sortir du rang (≈ 14 px, ressort doux) et ouvre la fiche ; appui long = changement de statut (menu rapide, S23 : statut, PDF, fiche ; aussi au clic droit) ; recherche unique + filtres repliés. Serre-livres au nom de la série entre deux suites de volumes (S23).
+**Interactions** : toucher un dos le fait sortir du rang (≈ 14 px, ressort doux) et ouvre la fiche ; appui maintenu = menu rapide (S23 : statut, PDF, fiche) et début d'une sélection multiple (S28 : le volume est coché, toucher d'autres volumes les ajoute) ; clic droit ou touche Menu : menu rapide seul ; recherche unique + filtres repliés. Serre-livres au nom de la série entre deux suites de volumes (S23). En sélection (S28 : appui maintenu, Ctrl+clic, ou bouton « Sélectionner »), toucher coche le volume, l'appui maintenu coche une plage, Maj+clic aussi ; plus rien de coché referme le mode ; une barre en bas applique une action à la sélection (genre, étiquettes, emplacement, catégorie, statut, possession, suppression), annulable.
 
 ## 7. Points ouverts (à trancher en session de prototypage)
 
