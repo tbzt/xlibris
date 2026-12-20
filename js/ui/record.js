@@ -18,14 +18,15 @@ import { renderEditForm } from './record-edit.js';
 import { offerUndo } from './undo.js';
 import { formatDay } from './view-helpers.js';
 
+const wideScreen = window.matchMedia('(min-width: 64rem)');
 const joinLabels = (values, labels) => (values ?? []).map((value) => labels[value]).join(', ');
 const today = () => new Date().toISOString().slice(0, 10);
 const sourceLabel = (name) => (name === 'manuel' ? 'Saisie manuelle' : SOURCE_LABELS[name] ?? name);
 
 function cover(item, color) {
-  const image = coverImage(item, { className: 'cover' });
+  const image = coverImage(item, { className: 'cover record-cover' });
   if (image) return image;
-  const plate = el('div', { className: 'cover', 'aria-hidden': 'true' }, item.meta.titre.trim().charAt(0));
+  const plate = el('div', { className: 'cover record-cover', 'aria-hidden': 'true' }, item.meta.titre.trim().charAt(0));
   plate.style.backgroundColor = color;
   return plate;
 }
@@ -467,13 +468,14 @@ export function renderRecord(root, item, options) {
           renderEditForm(root, item, { onDone: rerender, onDeleted: onClose });
         },
       }, 'Modifier') : '',
+      loanBlock(item, rerender) ?? '',
       works.links),
-    loanBlock(item, rerender) ?? '',
     reviewBlock(item, rerender, { justFinished }),
     works.proposal,
     editable && estimationBlock(item, rerender) || '',
     editable && manualEstimationBlock(item, rerender) || '',
-    el('details', {}, el('summary', {}, 'Détails'), details(item)),
+    // Grand écran : la fiche a la place de montrer les détails d'emblée.
+    el('details', { open: wideScreen.matches }, el('summary', {}, 'Détails'), details(item)),
     loanHistory(item) ?? '',
     provenance(item) ?? '',
   );

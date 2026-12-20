@@ -24,14 +24,13 @@ main:focus { outline: none; }
   display: flex;
   flex-wrap: wrap;
   gap: .75rem 2rem;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--rule);
 }
 .masthead p { margin: 0; }
-.eyebrow { font-size: .75rem; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
-.brand { font: italic 500 2.25rem/1 var(--serif); }
+.brand { font: italic 500 2rem/1 var(--serif); text-decoration: none; }
 
 nav { flex-basis: 100%; display: flex; gap: 1.25rem; }
 nav a { padding: .5rem 0; color: var(--muted); text-decoration: none; border-bottom: 1px solid transparent; }
@@ -159,6 +158,7 @@ button.link {
 .library-row .field-row { margin-top: .5rem; }
 #allowed-emails { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: 2px; padding: .5rem; }
 .invitations { margin: 1rem 0 0; display: grid; gap: .5rem; }
+.invitations[hidden] { display: none; } /* sinon une marge vide en tête de chaque écran */
 .invitation { padding: .75rem 1rem; background: var(--card); border-left: .25rem solid var(--accent); }
 .invitation p { margin: 0 0 .5rem; }
 .share-panel { margin-top: .5rem; }
@@ -217,3 +217,17 @@ a.button {
 a.button.primary { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 .empty-collection { margin: 2rem 0; }
 .empty-title { font: italic 500 1.5rem/1.2 var(--serif); margin: 0 0 1rem; }
+
+/* Grand écran (S21) : page plus large, en-tête sur une ligne et collé en haut. */
+@media (min-width: 64rem) {
+  :root { --head: 4rem; }
+  body { max-width: 104rem; padding: 0 2.5rem 4rem; }
+  .masthead {
+    position: sticky; top: 0; z-index: 4; flex-wrap: nowrap; gap: 2.5rem;
+    min-height: var(--head); padding: .5rem 0; background: var(--bg);
+  }
+  .brand { font-size: 1.75rem; }
+  nav { order: 1; flex: 1 1 auto; flex-basis: auto; gap: 1.75rem; }
+  .library-picker { order: 2; }
+  .sync { order: 3; flex-basis: auto; max-width: 20rem; }
+}

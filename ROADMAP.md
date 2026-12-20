@@ -106,6 +106,17 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Vérifié dans le navigateur (hors connexion, 375 px et ordinateur) : chargement des modules modifiés, page à 375 px de large sans défilement horizontal (Collection et Réglages), onglets et Scanner au centre, thème dans les Réglages, fiche d'un JdR (intitulés, cases, ordre, « Noter » replié), invitation après « Lu » conservée au redessin, bandeau « Annuler » (annulation exécutée, « Annulé. »).
   - **Non vérifié** : tout ce qui écrit (connexion nécessaire) — voir `docs/verifications.md` ; le service worker ne s'enregistre pas dans le navigateur intégré (erreur déjà présente avant S20, fichier servi et syntaxe valide) : démarrage hors ligne de la 1.5.0 à vérifier sur le téléphone. Limite connue : une photo de couverture jamais affichée sur l'appareil et supprimée hors ligne n'est pas remise par l'annulation.
 
+- [x] **S21 — Grand écran.** Demandé par l'utilisateur le 2026-12-20 : écran de PC mal exploité, en-tête trop haut, fiche en désordre avec une couverture minuscule.
+  - Fait le 2026-12-20 :
+    - en-tête : « Cabinet » retiré ; le nom devient un lien vers la Collection ; à partir de 64 rem, une seule ligne collée en haut (nom, navigation, bibliothèque, synchronisation) ;
+    - page élargie à 104 rem (au lieu de 64) ; outils de la Collection sur deux lignes (recherche ; raccourcis à gauche, rangement et vue à droite, qui passent l'un sous l'autre si la place manque) ;
+    - fiche : à partir de 64 rem, colonne à droite collée sous l'en-tête (la collection reste visible et cliquable à gauche), plus large en modification ; couverture de 9,5 rem en 2:3 (64 px sur téléphone, au lieu de 52), titre plus grand, fermeture en coin, « Prêter » à côté de « Modifier », blocs séparés par un filet, « Détails » ouverts d'emblée ; sur téléphone, feuille du bas inchangée ;
+    - correctif : la zone d'invitations, vide, gardait 52 px en tête de chaque écran (`display: grid` l'emportait sur `hidden`) ;
+    - version 1.6.0 ; 110 tests.
+  - Vérifié dans le navigateur avec le jeu fictif (store simulé en mémoire, sans connexion ni écriture) : 1440 et 1920 px, 375 px ; Vélin, Acajou, Nuit ; étagère et mur ; fiche, modification, fermeture ; pas de défilement horizontal.
+  - **Non vérifié** : avec la vraie collection connectée (couvertures réelles, longues listes) ; tablette en portrait (en dessous de 64 rem, mise en page téléphone élargie).
+  - Piste non faite : sur grand écran, mur et étagères laissent beaucoup de vide quand un type n'a que quelques volumes (rangées côte à côte à étudier).
+
 ## Sources JdR françaises (décidée le 2026-12-20)
 
 Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :

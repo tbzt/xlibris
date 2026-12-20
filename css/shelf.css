@@ -346,3 +346,43 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .choices.states button[aria-pressed="true"] { box-shadow: none; }
 details.record-review > summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; color: var(--accent); }
 .stars { align-items: center; flex-wrap: wrap; }
+
+/* Fiche : couverture plus grande, blocs séparés par un filet (S21). */
+.record .record-cover { width: 64px; height: 92px; }
+.record-actions .record-loan { margin: 0; }
+.record-actions .record-loan:has(form) { flex-basis: 100%; }
+.record > .record-reading, .record > .record-review, .record > .record-estimation {
+  padding-top: .75rem; border-top: 1px solid var(--rule);
+}
+
+/* Grand écran (S21) : outils sur deux lignes ; la fiche ouverte devient une colonne à droite, collée sous l'en-tête. */
+@media (min-width: 64rem) {
+  /* Raccourcis à gauche, rangement et vue à droite ; ils passent l'un sous l'autre si la place manque (fiche ouverte). */
+  .search { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 2.5rem; }
+  .search-line, .search > details { flex-basis: 100%; }
+  .search .shortcuts { order: 1; margin: 0; }
+  .search .view-bar { order: 2; margin: 0; flex-wrap: nowrap; }
+  .search > details { order: 3; }
+
+  #view:has(> .record:not([hidden])) {
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(26rem, 32vw, 36rem); column-gap: 2.5rem; align-items: start;
+  }
+  #view:has(> .record[data-mode="edit"]) { grid-template-columns: minmax(0, 1fr) clamp(30rem, 42vw, 46rem); }
+  #view:has(> .record:not([hidden])) > * { grid-column: 1; }
+  #view:has(> .record:not([hidden])) > .record {
+    grid-column: 2; grid-row: 1 / span 20; position: sticky; top: calc(var(--head) + 1rem); bottom: auto;
+    max-height: calc(100vh - var(--head) - 2rem); margin: 1rem 0 0; padding: 1.5rem;
+    border: 1px solid var(--rule); border-radius: 4px; box-shadow: 0 4px 24px -12px var(--shadow);
+  }
+  #view > .record[data-mode="edit"] { max-height: calc(100vh - var(--head) - 2rem); }
+  .record .record-summary { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1.25rem; margin-bottom: .5rem; }
+  .record .record-text { padding-right: 2rem; } /* place du bouton de fermeture */
+  .record .close { position: absolute; top: .75rem; right: .75rem; }
+  .record .record-cover {
+    width: 9.5rem; height: auto; aspect-ratio: 2 / 3; font-size: 3rem;
+    border-radius: 3px; box-shadow: 0 6px 18px -6px var(--shadow);
+  }
+  .record h2 { font-size: 1.625rem; margin-bottom: .5rem; }
+  .record .record-text p { font-size: .875rem; margin-bottom: .25rem; }
+  .record dl { grid-template-columns: 1fr; }
+}
