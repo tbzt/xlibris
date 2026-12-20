@@ -6,6 +6,8 @@ import { photoToDataUrl } from '../photo.js';
 import { POSSESSION_LABELS, READING_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
 import { deleteItem, deletePhoto, getItems, getPhoto, saveItem, savePhoto } from '../store.js';
 import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
+import { getRelay } from '../keys.js';
+import { fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
 import { el } from './dom.js';
 
 let formCount = 0; // identifiants uniques si plusieurs formulaires coexistent
@@ -83,36 +85,80 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     coverStatus.textContent = 'La photo sera retirée à l\'enregistrement.';
   });
 
-  // Couvertures proposées par les sources, à partir de l'ISBN de la fiche.
+  // Couvertures proposées : sources interrogées par l'ISBN, page déjà connue de la fiche (relue par le relais),
+  // ou page dont l'utilisateur colle l'adresse (GRoG, Black Book, Philibert).
+  const relay = getRelay();
   const found = el('div', { className: 'cover-choices' });
-  const findCovers = el('button', { type: 'button', hidden: !ids?.isbn }, 'Chercher une couverture par l\'ISBN');
+  const offerCovers = (covers) => found.replaceChildren(...covers.map(([src, { source, title }]) => el('button', {
+    type: 'button',
+    className: 'cover-choice',
+    'aria-label': `Choisir la couverture de ${SOURCE_LABELS[source] ?? source} (« ${title} »)`,
+    title: title ?? '',
+    onclick: () => {
+      form.elements.couvertureUrl.value = src;
+      if (photoChange === 'keep' && !manuel?.photoCouverture) showPreview(src);
+      coverStatus.textContent = `Couverture de ${SOURCE_LABELS[source] ?? source} retenue, enregistrée avec la fiche.`;
+    },
+  }, el('img', { src, alt: '' }), el('span', {}, SOURCE_LABELS[source] ?? source), el('small', {}, title ?? ''))));
+  /** Candidats → [[adresse de l'image, { source, title }]], sans doublon d'image. */
+  const coversOf = (candidates) => [...new Map(candidates
+    .filter(({ fields }) => fields.meta?.couvertureUrl)
+    .map(({ source, fields }) => [fields.meta.couvertureUrl, { source, title: fields.meta.titre }])).entries()];
+
+  const knownPage = ids?.pageUrl && relay && isKnownPage(ids.pageUrl) ? ids.pageUrl : null;
+  const findCovers = el('button', { type: 'button', hidden: !ids?.isbn && !knownPage }, 'Chercher une couverture');
   findCovers.addEventListener('click', async () => {
     const isbn = form.elements.isbn.value.trim() || ids?.isbn;
     findCovers.disabled = true;
     coverStatus.textContent = 'Recherche dans les sources…';
     found.replaceChildren();
     const keys = currentKeys();
-    const outcomes = await Promise.allSettled(activeSources(keys).map((source) => source.lookupByCode(isbn, keys)));
-    const covers = [...new Map(outcomes.flatMap((outcome) => outcome.value ?? [])
-      .filter(({ fields }) => fields.meta?.couvertureUrl)
-      .map(({ source, fields }) => [fields.meta.couvertureUrl, { source, title: fields.meta.titre }])).entries()];
+    const lookups = isbn ? activeSources(keys).map((source) => source.lookupByCode(isbn, keys)) : [];
+    if (knownPage) lookups.push(fromProductPage(knownPage, relay));
+    const outcomes = await Promise.allSettled(lookups);
+    const covers = coversOf(outcomes.flatMap((outcome) => outcome.value ?? []));
     findCovers.disabled = false;
     const keyHint = keys.googlebooks ? '' : ' Une clé Google Books (Réglages) élargit la recherche.';
     coverStatus.textContent = covers.length
       ? `${covers.length} couverture(s) trouvée(s) : choisissez-en une.`
-      : `Aucune couverture trouvée pour cet ISBN : prenez une photo ou collez une adresse.${keyHint}`;
-    found.replaceChildren(...covers.map(([src, { source, title }]) => el('button', {
-      type: 'button',
-      className: 'cover-choice',
-      'aria-label': `Choisir la couverture de ${SOURCE_LABELS[source]} (« ${title} »)`,
-      title: title ?? '',
-      onclick: () => {
-        form.elements.couvertureUrl.value = src;
-        if (photoChange === 'keep' && !manuel?.photoCouverture) showPreview(src);
-        coverStatus.textContent = `Couverture de ${SOURCE_LABELS[source]} retenue, enregistrée avec la fiche.`;
-      },
-    }, el('img', { src, alt: '' }), el('span', {}, SOURCE_LABELS[source]), el('small', {}, title ?? ''))));
+      : `Aucune couverture trouvée : collez l'adresse d'une page, prenez une photo ou collez l'adresse d'une image.${keyHint}`;
+    offerCovers(covers);
   });
+
+  const pageInput = el('input', {
+    id: `${prefix}-page`, type: 'url', inputMode: 'url', autocomplete: 'off', placeholder: 'https://www.legrog.org/jeux/…',
+  });
+  const readPage = el('button', { type: 'button' }, 'Lire la page');
+  readPage.addEventListener('click', async () => {
+    const url = pageInput.value.trim();
+    if (!url) return pageInput.focus();
+    if (!isKnownPage(url)) {
+      coverStatus.textContent = 'Pages lisibles : fiches d\'ouvrage du GRoG, pages produit de Black Book Éditions et de Philibert.';
+      return;
+    }
+    readPage.disabled = true;
+    coverStatus.textContent = 'Lecture de la page…';
+    try {
+      const covers = coversOf(await fromProductPage(url, relay));
+      coverStatus.textContent = covers.length ? 'Couverture trouvée sur la page : choisissez-la pour la retenir.' : 'Pas de couverture sur cette page.';
+      offerCovers(covers);
+    } catch (error) {
+      coverStatus.textContent = error.message;
+    } finally {
+      readPage.disabled = false;
+    }
+  });
+  // Entrée dans ce champ lit la page au lieu d'enregistrer toute la fiche.
+  pageInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    readPage.click();
+  });
+  const pageField = el('div', { className: 'field' },
+    el('label', { htmlFor: pageInput.id }, 'Couverture d\'une page (GRoG, Black Book, Philibert)'),
+    relay
+      ? el('div', { className: 'field-row' }, pageInput, readPage)
+      : el('p', { className: 'note' }, 'Indiquez d\'abord l\'adresse du relais de lecture dans les Réglages.'));
 
   // Univers : saisie libre, avec les univers déjà utilisés en suggestion ; application à la série d'un geste.
   const universes = knownUniverses(getItems());
@@ -179,6 +225,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
             findCovers),
           coverStatus,
           found)),
+      pageField,
       textField(prefix, 'couvertureUrl', 'Ou adresse d\'une image', meta.couvertureUrl, {
         type: 'url', inputMode: 'url', placeholder: 'https://…', hint: 'Une photo, si elle existe, est affichée en priorité.',
       }),
