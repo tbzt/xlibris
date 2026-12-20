@@ -18,6 +18,10 @@
 .verdict-wishlist { border-left-color: var(--gild); }
 .verdict-emprunte { border-left-color: var(--muted); }
 .verdict-absent { border-left-color: var(--to-read); }
+/* S34 : même œuvre, autre édition (déjà lue à la médiathèque, possédée en poche…) */
+.same-work { margin: .75rem 0; padding: .5rem .75rem; border-left: 4px solid var(--ribbon); background: var(--card); font-weight: 600; }
+.same-work p { margin: 0; }
+.work-badge { margin-left: .5rem; padding: 0 .375rem; border: 1px solid var(--ribbon); border-radius: 2px; font-size: .75rem; white-space: nowrap; }
 .scan-history { margin-top: 1rem; font-size: .875rem; }
 
 .proposal { padding: 1rem 1.25rem; background: var(--card); box-shadow: var(--shadow); }

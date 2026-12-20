@@ -6,7 +6,7 @@ import { normalize } from './search.js';
 
 export const MANUAL_SOURCE = 'manuel';
 
-const TEXT_FIELDS = ['titre', 'sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition', 'langue', 'couvertureUrl', 'genre'];
+const TEXT_FIELDS = ['titre', 'sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition', 'langue', 'couvertureUrl', 'genre', 'systeme', 'typeOuvrage'];
 const NUMBER_FIELDS = ['annee', 'pages'];
 const ID_FIELDS = ['isbn', 'ean'];
 
@@ -196,5 +196,77 @@ export function withDeducedUniverse(item, valeur, { source, id }, date) {
     univers: { valeur, deduit: true },
     ids: { ...item.ids, [source]: id },
     sources: [...sources, { nom: source, date, champs: ['univers', source] }],
+  };
+}
+
+// ——— Page produit lue depuis Modifier (S34) : tous les champs, pas seulement la couverture ———
+
+/** Champs du formulaire Modifier qu'une page (GRoG, Philibert, Black Book) peut remplir, avec leur libellé. */
+export const PAGE_FIELDS = {
+  titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteurs', gamme: 'Gamme', edition: 'Édition', editeur: 'Éditeur',
+  annee: 'Année', pages: 'Pages', langue: 'Langue', isbn: 'ISBN', ean: 'EAN',
+  // S34 : ce qui sert pour un JdR — genre, système, type d'ouvrage, prix, description (gardée en note).
+  genre: 'Genre', systeme: 'Système de jeu', typeOuvrage: 'Type d\'ouvrage', prixInitial: 'Prix d\'origine', notes: 'Notes',
+};
+
+/** Valeur d'un champ de page dans des champs de source ({ meta, ids, notes }) ou dans une fiche ({ meta, ids, manuel }). */
+function fieldValue(record, name) {
+  if (name === 'isbn' || name === 'ean') return record.ids?.[name];
+  if (name === 'notes') return record.notes ?? record.manuel?.notes;
+  if (name === 'prixInitial') return record.meta?.prixInitial?.montant;
+  return record.meta?.[name];
+}
+
+const formText = (value) => (Array.isArray(value) ? value.join(', ') : value == null ? '' : String(value).trim());
+const sameText = (a, b) => formText(a).toLocaleLowerCase('fr') === formText(b).toLocaleLowerCase('fr');
+
+/** Valeurs de la page telles que le formulaire les écrit : { champ: texte }, champs vides écartés. */
+export function pageFormValues(fields) {
+  const values = {};
+  for (const name of Object.keys(PAGE_FIELDS)) {
+    const text = formText(fieldValue(fields, name));
+    if (text) values[name] = text;
+  }
+  return values;
+}
+
+/**
+ * Ce que la page apporte au formulaire. current(name) : valeur affichée du champ.
+ * current(name) undefined : champ absent du formulaire, ignoré.
+ * fill : champs vides de la fiche, remplis d'office ; differ : champs déjà remplis autrement, repris sur demande.
+ */
+export function pageFormPlan(fields, current) {
+  const fill = [];
+  const differ = [];
+  for (const [name, value] of Object.entries(pageFormValues(fields))) {
+    if (current(name) === undefined) continue; // champ absent du formulaire (gamme d'un disque…)
+    const shown = formText(current(name));
+    if (!shown) fill.push([name, value]);
+    else if (!sameText(shown, value)) differ.push([name, shown, value]);
+  }
+  return { fill, differ };
+}
+
+/**
+ * Provenance après enregistrement : les champs dont la valeur est celle de la page sont attribués à son site
+ * (et retirés de « manuel ») ; l'adresse de la page est gardée dans ids.pageUrl.
+ */
+export function withPageProvenance(item, { source, fields }, date) {
+  const page = pageFormValues(fields);
+  const taken = Object.keys(page).filter((name) => sameText(fieldValue(item, name), page[name]));
+  const pageUrl = fields.ids?.pageUrl;
+  if (!taken.length && !pageUrl) return item;
+  const champs = [...taken, ...(pageUrl ? ['pageUrl'] : [])];
+  const others = (item.sources ?? [])
+    .map((entry) => (entry.nom === 'manuel' ? { ...entry, champs: entry.champs.filter((name) => !taken.includes(name)) } : entry))
+    .filter((entry) => entry.nom !== source && (entry.nom !== 'manuel' || entry.champs.length));
+  const previous = (item.sources ?? []).find(({ nom }) => nom === source)?.champs ?? [];
+  // Prix repris : sa source est le site, plus « manuel » (applyEdit l'a marqué ainsi à la saisie).
+  const meta = taken.includes('prixInitial') ? { ...item.meta, prixInitial: { ...item.meta.prixInitial, source } } : item.meta;
+  return {
+    ...item,
+    meta,
+    ids: pageUrl ? { ...item.ids, pageUrl } : item.ids,
+    sources: [...others, { nom: source, date, champs: [...new Set([...previous, ...champs])] }],
   };
 }

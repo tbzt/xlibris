@@ -3,6 +3,7 @@
 // « cartographe 3 » ou « cartographe t3 » : les mots cherchent la série ou le titre, le nombre le tome.
 // La réponse donne aussi l'état de la série : tomes possédés, en wishlist, manquants.
 
+import { statusLabelsFor } from './catalog.js';
 import { verdictAcross } from './libraries.js';
 import { filterItems, normalize } from './search.js';
 import { seriesHoldings, tomeNumber } from './series.js';
@@ -42,4 +43,54 @@ export function verdictByTitle(groups, text) {
   const all = groups.flatMap(({ items }) => items);
   const series = seriesHoldings(all, filterItems(all, { query }));
   return { ...verdict, series, total: verdict.found.length, tome };
+}
+
+// ——— Même œuvre, autre édition (S34) ———
+// Un livre lu à la médiathèque, ou possédé en poche, n'a pas l'ISBN de l'édition vue en librairie : on reconnaît
+// l'œuvre à son titre (sans sous-titre ni ponctuation), son tome et un nom d'auteur commun, dans le même rayon.
+
+const workTitle = (text) => normalize(String(text ?? '').split(/\s[:;]\s|\s[-–—]\s/)[0])
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const nameWords = (authors) => new Set((authors ?? []).flatMap((name) => normalize(name).split(/[^\p{L}\p{N}]+/u))
+  .filter((word) => word.length > 2));
+
+/** Volumes de la même œuvre que meta (type : catégorie de la fiche proposée), tous statuts confondus. */
+export function sameWork(items, { type, meta }, rayonOf) {
+  const title = workTitle(meta?.titre);
+  if (!title) return [];
+  const authors = nameWords(meta.auteurs);
+  const tome = tomeNumber(meta.tome);
+  return items.filter((item) => {
+    if (rayonOf(item.type) !== rayonOf(type)) return false;
+    if (workTitle(item.meta.titre) !== title || tomeNumber(item.meta.tome) !== tome) return false;
+    const theirs = nameWords(item.meta.auteurs);
+    return !authors.size || !theirs.size || [...authors].some((word) => theirs.has(word));
+  });
+}
+
+/** Phrase d'alerte pour les volumes de la même œuvre (le plus parlant d'abord : possédé, lu, wishlist). */
+export function sameWorkText(matches, formatDay = (day) => day) {
+  const owned = matches.find(({ possession }) => possession === 'possede');
+  if (owned) return `Vous possédez déjà ce titre dans une autre édition : « ${owned.meta.titre} »${owned.meta.editeur ? ` (${owned.meta.editeur})` : ''}.`;
+  const read = matches.find(({ possession, lecture }) => possession === 'emprunte' && lecture?.statut === 'lu')
+    ?? matches.find(({ possession }) => possession === 'emprunte');
+  if (read) {
+    const { emprunt, lecture } = read;
+    const place = emprunt?.lieu ?? 'médiathèque';
+    const done = (statusLabelsFor(read)?.lu ?? 'Lu').toLowerCase();
+    if (lecture?.statut === 'lu') return `Déjà ${done} : emprunté à « ${place} »${lecture.fin ? `, terminé le ${formatDay(lecture.fin)}` : ''}.`;
+    return emprunt?.rendu ? `Déjà emprunté à « ${place} », rendu le ${formatDay(emprunt.rendu)}.` : `Emprunté à « ${place} », chez vous.`;
+  }
+  if (matches.some(({ possession }) => possession === 'wishlist')) return 'Ce titre est déjà dans votre wishlist (autre édition).';
+  return null;
+}
+
+/** Repère court d'un résultat de recherche : « déjà possédé », « déjà lu », « en wishlist »… ; null si inconnu. */
+export function workBadge(matches) {
+  if (matches.some(({ possession }) => possession === 'possede')) return 'déjà possédé';
+  const read = matches.find(({ possession, lecture }) => possession === 'emprunte' && lecture?.statut === 'lu');
+  if (read) return `déjà ${(statusLabelsFor(read)?.lu ?? 'Lu').toLowerCase()} (${read.emprunt?.lieu ?? 'médiathèque'})`;
+  if (matches.some(({ possession }) => possession === 'emprunte')) return 'déjà emprunté';
+  if (matches.some(({ possession }) => possession === 'wishlist')) return 'en wishlist';
+  return null;
 }

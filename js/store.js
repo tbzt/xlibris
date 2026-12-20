@@ -49,6 +49,7 @@ const SETTING_VALUES = {
   theme: ['velin', 'acajou', 'nuit'],
   vue: ['etagere', 'mur', 'liste'],
   rangement: ['type', 'univers', 'genre', 'teinte'],
+  tablettes: ['separees', 'continues'], // S34 (revue n° 2, R8) : une tablette par groupe, ou toutes à la suite
   scan: ['ajouter', 'verifier', 'rafale'],
   ajoutType: ['livre', 'bd', 'comics', 'jdr', 'manga', 'livrejeu'],
 };

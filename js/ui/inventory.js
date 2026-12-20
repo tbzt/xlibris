@@ -70,6 +70,14 @@ function inventoryTable(items) {
       })))));
 }
 
+/**
+ * Explication d'une rubrique (S34, revue n° 2, R9) : visible quand la rubrique a du travail à proposer ;
+ * repliée sous « Comment ? » quand tout va bien, pour qu'une rubrique vide tienne en une ligne.
+ */
+const explain = (text, busy) => (busy
+  ? el('p', { className: 'note' }, text)
+  : el('details', { className: 'why' }, el('summary', {}, 'Comment ?'), el('p', { className: 'note' }, text)));
+
 /** Séries incomplètes, avec ajout en wishlist des tomes manquants. */
 function missingSection(items, editable) {
   const series = missingTomes(items);
@@ -89,8 +97,8 @@ function missingSection(items, editable) {
         entry.wishlist.length ? ` ; en wishlist : ${formatNumbers(entry.wishlist)}` : '',
         el('br'), `Manquent : ${formatNumbers(entry.manquants)}`,
         editable ? el('div', { className: 'actions' }, button) : '');
-    })) : el('p', {}, 'Aucun tome manquant : chaque série possédée est complète jusqu\'à son dernier tome numéroté.'),
-    el('p', { className: 'note' }, 'D\'après les champs « Série » et « Tome » des fiches (tomes numérotés seulement). Les tomes parus après le dernier possédé ne sont pas connus de l\'application.'));
+    })) : el('p', {}, 'Aucun tome manquant.'),
+    explain('D\'après les champs « Série » et « Tome » des fiches (tomes numérotés seulement) : chaque série possédée doit être complète jusqu\'à son dernier tome numéroté. Les tomes parus après le dernier possédé ne sont pas connus de l\'application.', series.length));
 }
 
 const BATCH = 10;
@@ -115,14 +123,14 @@ const COMPLETION_MODES = {
   champs: {
     id: 'inventory-completion', title: 'Fiches à compléter', search: {},
     found: (count) => `${plural(count, 'volume')} avec un ISBN ou un EAN mais sans ${['auteur', 'éditeur', 'année', 'couverture'].join(', ')} (l'un au moins).`,
-    none: 'Aucune fiche à compléter : chaque volume avec un code a auteur, éditeur, année et couverture, ou a déjà été relancé pendant cette visite.',
-    note: `Les sources (${Object.values(FIELD_LABELS).length} champs possibles : ${Object.values(FIELD_LABELS).join(', ')}) ne remplacent jamais un champ déjà rempli ; rien n'est enregistré sans votre validation.`,
+    none: 'Aucune fiche à compléter.',
+    note: `Les sources (${Object.values(FIELD_LABELS).length} champs possibles : ${Object.values(FIELD_LABELS).join(', ')}) ne remplacent jamais un champ déjà rempli ; rien n'est enregistré sans votre validation. Un volume déjà relancé pendant cette visite n'est pas reproposé.`,
   },
   genre: {
     id: 'inventory-genre', title: 'Genres à trouver', search: GENRE_SEARCH,
     found: (count) => `${count.toLocaleString('fr')} ${count > 1 ? 'livres ou disques' : 'livre ou disque'} avec un ISBN ou un EAN mais sans genre. Livres : genre littéraire codé par la BnF (roman, essai, poésie…) ; disques : genre et styles Discogs${currentKeys().discogs ? '' : ' (jeton Discogs à saisir dans Réglages → Avancé)'}.`,
-    note: 'Seuls le genre (et les styles d\'un disque) sont proposés ; un genre déjà saisi n\'est jamais remplacé et rien n\'est enregistré sans votre validation. Les notices BnF anciennes (avant les années 2000 environ) ne codent souvent pas le genre : il se choisit alors dans « Modifier ».',
-    none: 'Aucun genre à chercher : chaque livre ou disque avec un code a un genre, ou a déjà été relancé pendant cette visite. Le genre d\'une BD, d\'un comics ou d\'un JdR se choisit dans « Modifier ».',
+    note: 'Seuls le genre (et les styles d\'un disque) sont proposés ; un genre déjà saisi n\'est jamais remplacé et rien n\'est enregistré sans votre validation. Les notices BnF anciennes (avant les années 2000 environ) ne codent souvent pas le genre : il se choisit alors dans « Modifier », comme celui d\'une BD, d\'un comics ou d\'un JdR. Un volume déjà relancé pendant cette visite n\'est pas reproposé.',
+    none: 'Aucun genre à chercher.',
   },
 };
 
@@ -198,7 +206,7 @@ function completionSection(items, editable, mode = 'champs') {
     pending.length && editable ? el('div', { className: 'actions' }, start) : '',
     progress,
     results,
-    el('p', { className: 'note' }, config.note));
+    explain(config.note, pending.length));
 }
 
 const QUOTE_BATCH = 20;
@@ -278,7 +286,7 @@ function duplicatesSection(items, editable, rerender) {
           rerender();
         },
       }, 'Ce sont des exemplaires voulus')) : ''))) : el('p', {}, 'Aucun doublon repéré.'),
-    el('p', { className: 'note' }, 'Repérés par ISBN ou EAN, ou par titre, tome et mention d\'édition identiques.'));
+    explain('Repérés par ISBN ou EAN, ou par titre, tome et mention d\'édition identiques.', groups.length));
 }
 
 export function renderInventory(root) {
@@ -303,7 +311,7 @@ function valueSection(items) {
     list.length
       ? el('ul', {}, ...list.map(({ item, raison }) => el('li', {}, el('strong', {}, titleOf(item)), el('span', { className: 'note' }, ` — ${raison}`))))
       : el('p', {}, 'Aucun volume de valeur sans estimation.'),
-    el('p', { className: 'note' }, 'Retenus : prix payé ou d\'origine d\'au moins 30 €, mention de rareté (collector, tirage limité, épuisé, dédicacé… ; l\'étiquette « valeur » suffit), BD, comics ou JdR d\'avant 1990. Dans la fiche : « Estimer la valeur », avec des annonces relevées.'));
+    explain('Retenus : prix payé ou d\'origine d\'au moins 30 €, mention de rareté (collector, tirage limité, épuisé, dédicacé… ; l\'étiquette « valeur » suffit), BD, comics ou JdR d\'avant 1990. Dans la fiche : « Estimer la valeur », avec des annonces relevées.', list.length));
 }
 
 /** Résumé en tête de l'Entretien : ce qui attend, avec un lien vers chaque section. */

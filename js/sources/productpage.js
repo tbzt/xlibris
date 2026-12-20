@@ -1,11 +1,14 @@
 // Page produit d'une boutique (adresse collée par l'utilisateur), lue par le relais de lecture (CLAUDE.md, S17).
 // Lit les données schema.org « Product » et « BreadcrumbList » (JSON-LD) que les boutiques publient pour les
-// moteurs de recherche. Échantillons : docs/samples/page-blackbook.html, page-philibert.html.
+// moteurs de recherche. Échantillons : docs/samples/page-blackbook.html, page-philibert.html, page-philibert-jdr.html.
+// Philibert (S34) : sa « Fiche technique » complète le JSON-LD, très court. Lignes relevées le 2026-12-20 sur cinq pages
+// de JdR (échantillons page-philibert-jdr*.html) : Création, Illustrations, Editeur, Genre, Langue(s), Nombre de pages,
+// Système de Jeu, Couverture, ISBN, EAN, Pays de Provenance. Aucune ne donne de date de sortie : pas d'année.
 // Une seule page, choisie par l'utilisateur : pas de recherche ni de parcours du site.
 
 import { parseCode } from '../isbn.js';
 import { normalize } from '../search.js';
-import { candidate, fetchFrom, yearFrom } from './common.js';
+import { candidate, fetchFrom, htmlToText, innerDiv, yearFrom } from './common.js';
 import { grogPageToFields } from './grog.js';
 
 export const name = 'page';
@@ -39,10 +42,40 @@ const firstImage = (image) => [image].flat().map((entry) => (typeof entry === 's
 const property = (product, label) => [product.additionalProperty ?? []].flat()
   .find((entry) => normalize(entry?.name ?? '') === normalize(label))?.value ?? null;
 
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const decode = (value) => String(value ?? '')
+  .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+  .replace(/&([a-z]+);/gi, (match, entity) => ENTITIES[entity.toLowerCase()] ?? match);
+const plain = (html) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+
+/**
+ * « Fiche technique » de Philibert : { libellé normalisé: [valeurs] }, première occurrence de chaque ligne
+ * (la fiche est répétée plus bas dans la page). Lignes vues le 2026-12-20 : Création, Langue(s), Couverture, ISBN, EAN, Editeur.
+ */
+export function featureRows(html) {
+  const rows = {};
+  for (const [, item] of html.matchAll(/<li class="product-features__item[^"]*">([\s\S]*?)<\/li>/g)) {
+    const label = item.match(/product-features__name[^>]*>([^<]*)</)?.[1];
+    if (!label) continue;
+    const key = normalize(plain(label)).replace(/\(s\)$/, '').trim();
+    const values = [...item.matchAll(/product-features__value[^>]*>([\s\S]*?)<\/(?:a|span)>/g)].map(([, value]) => plain(value)).filter(Boolean);
+    if (!(key in rows) && values.length) rows[key] = values;
+  }
+  return rows;
+}
+
+/** Description longue de Philibert (bloc « Description »), en texte ; à défaut, celle du JSON-LD. */
+function longDescription(html, product) {
+  const block = html.indexOf('product-description__content');
+  const start = block >= 0 ? html.indexOf('<div class="cms-content"', block) : -1;
+  return htmlToText(start >= 0 ? innerDiv(html, start) : null) ?? htmlToText(product.description);
+}
+
 /** Fil d'Ariane sans la page elle-même : [« Jeux de société », « Par éditeurs », …, « Iello »]. */
 const crumbs = (blocks) => [ofType(blocks, 'BreadcrumbList')?.itemListElement ?? []].flat()
   .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-  .map((entry) => text(entry.item) && typeof entry.item !== 'string' ? text(entry.item) : entry.name)
+  .map((entry) => decode(text(entry.item) && typeof entry.item !== 'string' ? text(entry.item) : entry.name))
   .slice(0, -1);
 
 /** « Blockbusters - Chroniques Oubliées Contemporain 2ème édition » avec la gamme « Chroniques Oubliées Contemporain 2e édition » → « Blockbusters ». */
@@ -54,6 +87,23 @@ export function titleWithoutRange(title, range) {
   return tail && (tail.startsWith(wanted) || wanted.startsWith(tail)) ? title.slice(0, cut).trim() : title;
 }
 
+/**
+ * « Les Chroniques de l’Étrange - Livre de base », rubrique « Les Chroniques de l'étrange » →
+ * { gamme: « Les Chroniques de l’Étrange », titre: idem, sousTitre: « Livre de base » } (convention des gammes : le dos
+ * montre le sous-titre). Sans gamme reconnue en tête du nom : la rubrique devient la gamme, le nom reste le titre.
+ */
+export function rangeAndTitle(name, crumb) {
+  // Article en tête ignoré : « L'Appel de Cthulhu - … » sous la rubrique « Appel de Cthulhu ».
+  const key = (text) => normalize(text ?? '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/^(?:l|la|le|les) /, '');
+  const same = (a, b) => key(a) === key(b);
+  const cut = name.indexOf(' - ');
+  if (cut > 0 && same(name.slice(0, cut), crumb)) {
+    const range = name.slice(0, cut).trim();
+    return { gamme: range, titre: range, sousTitre: name.slice(cut + 3).trim() || null };
+  }
+  return { gamme: crumb?.trim() || null, titre: name, sousTitre: null };
+}
+
 /** HTML d'une page produit → champs meta / ids, ou null sans bloc « Product ». */
 export function pageToFields(html, url) {
   const host = new URL(url).hostname;
@@ -63,7 +113,6 @@ export function pageToFields(html, url) {
   const product = ofType(blocks, 'Product') ?? ofType(blocks, 'Book');
   if (!product?.name) return null;
 
-  const code = parseCode(String(product.isbn ?? product.gtin13 ?? product.gtin ?? ''));
   const path = crumbs(blocks);
   // Black Book : le fil d'Ariane se termine par la gamme (« … › Chroniques Oubliées › CO Contemporain 2e édition »).
   const gamme = site.source === 'blackbook' && path.length > 2 ? path.at(-1) : null;
@@ -73,21 +122,34 @@ export function pageToFields(html, url) {
     ?? (byPublisher >= 0 ? path.at(-1) : null);
   const offer = [product.offers].flat()[0];
   const price = Number(offer?.price);
+  const rows = featureRows(html);
+  const row = (label) => rows[label]?.[0] ?? null;
+  // Philibert, jeux de rôle : le fil d'Ariane finit par la gamme ; le nom du produit est « Gamme - Titre ».
+  const roleplaying = site.source === 'philibert' && normalize(path[0] ?? '') === 'jeux de role';
+  const named = roleplaying ? rangeAndTitle(decode(product.name).trim(), path.at(-1)) : null;
+  const code = parseCode(String(product.isbn ?? product.gtin13 ?? product.gtin ?? row('isbn') ?? row('ean') ?? ''));
 
   return {
+    ...(roleplaying ? { type: 'jdr' } : {}),
     meta: {
-      titre: titleWithoutRange(product.name.trim(), gamme),
-      auteurs: [product.author].flat().map(text).filter(Boolean),
-      editeur,
-      gamme,
-      annee: yearFrom(property(product, 'Année de sortie') ?? product.datePublished ?? product.releaseDate),
-      pages: Number(product.numberOfPages) || null,
-      langue: LANGUAGES[normalize(property(product, 'Langue') ?? '')] ?? null,
+      titre: named?.titre ?? titleWithoutRange(decode(product.name).trim(), gamme),
+      sousTitre: named?.sousTitre ?? null,
+      auteurs: [product.author].flat().map(text).filter(Boolean).concat(rows.creation ?? []).filter((v, i, all) => all.indexOf(v) === i),
+      editeur: row('editeur') ?? editeur,
+      gamme: named?.gamme ?? gamme,
+      annee: yearFrom(property(product, 'Année de sortie') ?? row('annee de sortie') ?? row('date de sortie') ?? product.datePublished ?? product.releaseDate),
+      pages: Number(product.numberOfPages) || Number(String(row('nombre de pages') ?? '').match(/\d+/)?.[0]) || null,
+      genre: row('genre'),
+      systeme: row('systeme de jeu'),
+      langue: LANGUAGES[normalize(property(product, 'Langue') ?? row('langue') ?? '')] ?? null,
       couvertureUrl: firstImage(product.image),
-      // Prix public de l'éditeur seulement (sur sa propre boutique) ; le prix d'un revendeur n'est pas un prix d'origine.
-      prixInitial: site.publisherShop && Number.isFinite(price) && offer?.priceCurrency
+      // Prix : celui de la boutique de l'éditeur (Black Book) ; chez Philibert (S34, demandé par l'utilisateur), le prix
+      // de vente du jour, qui pour un livre neuf suit le prix public (loi du 10 août 1981 sur le prix du livre).
+      prixInitial: (site.publisherShop || site.source === 'philibert') && Number.isFinite(price) && price > 0 && offer?.priceCurrency
         ? { montant: price, devise: offer.priceCurrency, source: site.source } : null,
     },
+    // Description de l'ouvrage, gardée en note de la fiche (S34).
+    notes: site.source === 'philibert' ? longDescription(html, product) : htmlToText(product.description),
     ids: {
       isbn: code?.kind === 'isbn' ? code.isbn13 : null,
       ean: code && code.kind !== 'isbn' ? code.code : null,

@@ -47,7 +47,8 @@ export function validateItem(raw) {
     errors.push('auteurs invalides');
   }
 
-  for (const field of ['sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'langue', 'genre']) {
+  // systeme, typeOuvrage (S34) : jeux de rôle — système de jeu, type d'ouvrage (Livre de base, Supplément…).
+  for (const field of ['sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'langue', 'genre', 'systeme', 'typeOuvrage']) {
     if (item.meta?.[field] != null && typeof item.meta[field] !== 'string') errors.push(`${field} : texte attendu`);
   }
   for (const field of ['annee', 'pages']) {

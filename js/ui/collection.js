@@ -138,7 +138,8 @@ export function renderCollection(root) {
     el('button', { type: 'button', className: 'display-toggle', 'aria-expanded': 'false', 'aria-controls': 'view-bar' }, 'Affichage'),
     el('div', { className: 'view-bar', id: 'view-bar' },
       choiceGroup('Rangement', 'rangement', ARRANGEMENT_LABELS),
-      choiceGroup('Vue', 'vue', VIEW_LABELS)),
+      choiceGroup('Vue', 'vue', VIEW_LABELS),
+      choiceGroup('Tablettes', 'tablettes', { separees: 'Séparées', continues: 'Continues' })),
     el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
       el('span', { className: 'pinned-tags', style: 'display: contents' }), // étiquettes épinglées (S26)
@@ -287,7 +288,7 @@ export function renderCollection(root) {
   let selectedId = null;
   let recordItem = null; // volume affiché dans la fiche, pour ne la redessiner que s'il change
   let colorOf = () => '';
-  let shown = { items: null, vue: null, rangement: null };
+  let shown = { items: null, vue: null, rangement: null, tablettes: null };
   const expanded = new Set(); // piles du mur dépliées
   const sort = { column: 'titre', descending: false };
 
@@ -310,6 +311,17 @@ export function renderCollection(root) {
     renderRecord(record, item, { color: colorOf(item), onClose: close });
   }
 
+  /**
+   * S34 (revue n° 2, R13) : sur grand écran, la fiche ouverte resserre l'étagère et peut pousser le dos touché hors
+   * champ ; on le ramène en vue, au plus court, juste après l'ouverture.
+   */
+  function keepInView(id) {
+    if (!matchMedia('(min-width: 40rem)').matches) return;
+    // Appel direct : scrollIntoView refait la mise en page lui-même (la fiche vient d'être dessinée).
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    markerFor(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  }
+
   function close() {
     const previous = selectedId && markerFor(selectedId);
     select(null);
@@ -319,12 +331,13 @@ export function renderCollection(root) {
   function update() {
     const all = getItems();
     const { vue, rangement } = getSettings();
-    shown = { items: all, vue, rangement };
+    shown = { items: all, vue, rangement, tablettes: getSettings().tablettes };
 
     for (const button of form.querySelectorAll('[data-setting]')) {
       button.setAttribute('aria-pressed', String(getSettings()[button.dataset.setting] === button.dataset.value));
     }
     form.querySelector('[aria-label="Rangement"]').hidden = vue === 'liste'; // la liste se trie par colonne
+    form.querySelector('[aria-label="Tablettes"]').hidden = vue !== 'etagere'; // S34 : étagère seulement
     form.querySelector('.display-toggle').textContent = `Affichage : ${VIEW_LABELS[vue]}${vue === 'liste' ? '' : `, ${ARRANGEMENT_LABELS[rangement].toLowerCase()}`}`;
 
     form.hidden = !all.length;
@@ -362,12 +375,16 @@ export function renderCollection(root) {
       colorOf,
       selectedId,
       animate: found.length <= MAX_ANIMATED,
+      continuous: getSettings().tablettes === 'continues',
       expanded,
       sort,
       onPick: (id) => {
         if (!picking) {
           if (id === selectedId) close();
-          else select(id);
+          else {
+            select(id);
+            keepInView(id);
+          }
           return;
         }
         togglePick(id);
@@ -547,9 +564,9 @@ export function renderCollection(root) {
   update();
   computeMissingColors();
   return subscribe(() => {
-    const { vue, rangement } = getSettings();
+    const { vue, rangement, tablettes } = getSettings();
     const items = getItems();
-    if (vue !== shown.vue || rangement !== shown.rangement) {
+    if (vue !== shown.vue || rangement !== shown.rangement || tablettes !== shown.tablettes) {
       // Le bouton pressé disparaît parfois (rangement masqué en liste) : le focus reste dans la barre.
       const focused = document.activeElement?.dataset?.setting;
       withTransition(() => {

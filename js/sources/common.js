@@ -46,3 +46,46 @@ export const yearFrom = (text) => {
 
 const LANGUAGES = { fre: 'fr', eng: 'en', ger: 'de', spa: 'es', ita: 'it', por: 'pt', dut: 'nl', jpn: 'ja' };
 export const languageFrom = (code) => (code ? LANGUAGES[code] ?? code : null);
+
+// ——— Texte des pages produit (S34) : description gardée en note ———
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+export const decodeEntities = (text) => String(text ?? '')
+  .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+  .replace(/&([a-z]+);/gi, (match, name) => ENTITIES[name.toLowerCase()] ?? match);
+
+/**
+ * Contenu d'un élément <div> ouvert à la position start (index de « <div »), jusqu'à sa balise fermante,
+ * en comptant les <div> imbriqués ; null si la page est tronquée.
+ */
+export function innerDiv(html, start) {
+  const open = html.indexOf('>', start) + 1;
+  if (!open) return null;
+  const tags = /<div\b|<\/div>/gi;
+  tags.lastIndex = open;
+  let depth = 1;
+  for (let match = tags.exec(html); match; match = tags.exec(html)) {
+    depth += match[0].startsWith('</') ? -1 : 1;
+    if (depth === 0) return html.slice(open, match.index);
+  }
+  return null;
+}
+
+/** HTML d'une description → texte en paragraphes (lignes vides entre blocs, puces pour les listes). */
+export function htmlToText(html) {
+  if (!html) return null;
+  const text = decodeEntities(String(html)
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<li\b[^>]*>/gi, '\n• ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h[1-6]|ul|ol|li|section)>/gi, '\n\n')
+    .replace(/<[^>]+>/g, ''))
+    .split('\n').map((line) => line.replace(/[ \t ]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n(• )/g, '\n$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/(• [^\n]*)\n\n(?=• )/g, '$1\n')
+    .trim();
+  return text || null;
+}

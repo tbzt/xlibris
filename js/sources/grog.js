@@ -6,7 +6,7 @@
 
 import { parseCode } from '../isbn.js';
 import { normalize } from '../search.js';
-import { yearFrom } from './common.js';
+import { htmlToText, innerDiv, yearFrom } from './common.js';
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decode = (text) => text
@@ -73,7 +73,15 @@ export function grogPageToFields(html, url) {
     .flatMap(([, items]) => items.flatMap((item) => [...item.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map(([, name]) => withoutNickname(plain(name)))))
     .filter(Boolean);
 
+  // S34 : description (bloc « Description », même forme que « Matériel » ; texte retiré des échantillons, balisage vu)
+  // et matériel, gardés en note ; type d'ouvrage (Livre de base, Supplément, Scénario…), ligne régulière des fiches.
+  const heading = html.search(/<h3>Description<\/h3>/);
+  const descriptionStart = heading >= 0 ? html.indexOf('<div', heading) : -1;
+  const description = descriptionStart >= 0 ? htmlToText(innerDiv(html, descriptionStart)) : null;
+  const notes = [description, material && `Matériel : ${plain(material)}`].filter(Boolean).join('\n\n') || null;
+
   return {
+    notes,
     meta: {
       titre: frontArticle(meta['og:title'][0].trim()),
       auteurs: [...new Set(authors)],
@@ -83,6 +91,7 @@ export function grogPageToFields(html, url) {
       annee: yearFrom(meta['book:release_date']?.[0] ?? row('date de publication')),
       pages: singleVolumePages(material && plain(material)),
       langue: normalize(row('langue') ?? '') === 'francais' ? 'fr' : null,
+      typeOuvrage: row('type d ouvrage'),
       couvertureUrl: meta['og:image']?.[0] ?? null,
     },
     ids: {

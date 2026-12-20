@@ -39,10 +39,30 @@ const BOOKEND_WIDTH = 28; // px : plaque de 22 et marge de 6, comme .bookend dan
 const bookend = (name) => el('li', { className: 'bookend' }, el('span', { title: name }, name));
 
 /**
+ * Tablettes continues (S34, revue n° 2, R8) : les groupes se suivent sur une même étagère, chacun ouvert par une
+ * plaque à son nom (rayon › catégorie), plus haute que les serre-livres des séries.
+ */
+function continuousShelf(groups, ctx) {
+  const total = groups.reduce((sum, { items }) => sum + items.length, 0);
+  const divider = (name, rayon) => el('li', { className: 'shelf-divider' },
+    el('h2', { title: rayon ? `${rayon} › ${name}` : name }, rayon ? el('span', { className: 'kicker' }, rayon) : '', rayon ? ' ' : '', name));
+  return el('section', { className: 'shelf shelf-continuous', 'aria-label': 'Étagère' },
+    el('div', { className: 'shelf-head' }, el('span', {}, plural(total, 'volume'))),
+    el('ul', {}, ...groups.flatMap(({ name, rayon, items }) => [
+      divider(name, rayon),
+      ...shelfRuns(items).flatMap((run) => [run.name ? bookend(run.name) : '', ...run.items.map((item) => spine(item, ctx, { withArtist: !run.name }))]),
+    ])));
+}
+
+/**
  * Une tablette par groupe. Sur grand écran, les tablettes peu remplies se partagent une rangée (S21) :
  * --fill donne la largeur que réclament les dos du groupe, la mise en page fait le reste (css/shelf.css).
  */
 export function renderShelves(container, groups, ctx) {
+  if (ctx.continuous && groups.length > 1) {
+    container.replaceChildren(el('div', { className: 'groups groups-continuous' }, continuousShelf(groups, ctx)));
+    return;
+  }
   container.replaceChildren(el('div', { className: 'groups' }, ...groups.map(({ name, rayon, items }) => {
     const runs = shelfRuns(items);
     const bookends = runs.filter((run) => run.name).length;

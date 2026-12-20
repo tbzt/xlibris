@@ -16,13 +16,13 @@ import { hasCamera, detectCode, startCamera } from '../scanner.js';
 import { verdictAcross } from '../libraries.js';
 import { BORROW_DAYS, addDays, borrow, knownLenders, readOnSite } from '../borrow.js';
 import { formatNumbers } from '../series.js';
-import { verdictByTitle } from '../verify.js';
+import { sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
 import {
   addItem, canEditLibrary, getAllLibrariesItems, getBurst, getItems, getLibraries, getLibrary, getSettings, getSync, saveItem, saveSettings, subscribe,
 } from '../store.js';
 import { enqueueCode, mountBurstPanel, processBurst } from './burst-panel.js';
 import { el } from './dom.js';
-import { offerUndoAdd } from './undo.js';
+import { offerUndo, offerUndoAdd } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
 
 const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier', rafale: 'Rafale' };
@@ -56,6 +56,26 @@ function verdictFor(code) {
   const label = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13}` : `Code ${parsed.code}`;
   return { ...verdictAcross(verifyGroups(), (items) => findByCode(items, parsed.code)), label, code: parsed.code };
 }
+
+/** Code tel que l'attendent les sources : ISBN-13, EAN, UPC complété d'un zéro. */
+const lookupValue = (parsed) => (parsed.kind === 'isbn' ? parsed.isbn13 : (parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code));
+
+/**
+ * Même œuvre, autre édition (S34) : un livre lu à la médiathèque ou possédé en poche, retrouvé par son titre,
+ * son tome et son auteur, dans toutes les bibliothèques ; les volumes qui portent déjà le code sont écartés.
+ * Retour : phrase d'alerte, ou null.
+ */
+function sameWorkNote(type, meta, code = null) {
+  const items = verifyGroups().flatMap(({ items: members }) => members).filter((item) => !code || !findByCode([item], code).length);
+  return sameWorkText(sameWork(items, { type: resolveKind(type || 'livre').type, meta }, rayonOfType), formatDay);
+}
+/** Repère d'un résultat de recherche par titre (S34) : la même œuvre est-elle déjà possédée, lue, souhaitée ? */
+function resultBadge({ type, meta }) {
+  const matches = sameWork(verifyGroups().flatMap(({ items }) => items), { type: resolveKind(type || 'livre').type, meta }, rayonOfType);
+  const badge = workBadge(matches);
+  return badge ? el('span', { className: 'work-badge' }, badge) : '';
+}
+const sameWorkBox = (text) => text && el('div', { className: 'same-work', role: 'status' }, el('p', {}, text));
 
 /** Verdict par titre (S20), avec l'état des séries reconnues. */
 function verdictForTitle(text) {
@@ -115,6 +135,7 @@ export function renderScan(root) {
   if (getLibraries().length > 1) getAllLibrariesItems().then((groups) => { otherGroups = groups; }).catch(() => {});
   let stopCamera = null;
   let lookupToken = 0;
+  let borrowNext = false; // S34 : « Je l'emprunte… » depuis Vérifier ouvre d'emblée le formulaire d'emprunt
   const history = [];
 
   const video = el('video', { className: 'scan-video', hidden: true, 'aria-label': 'Image de la caméra' });
@@ -173,8 +194,23 @@ export function renderScan(root) {
   // ——— Mode Vérifier ———
   /** Verdict absent : préparer l'ajout sans quitter le mode Vérifier (rien n'est écrit avant le choix). */
   function addAction(verdict) {
-    if (verdict.kind !== 'absent' || !canEditLibrary()) return null;
-    const prepare = () => {
+    if (!canEditLibrary()) return null;
+    // S34 (revue n° 2, R16) : déjà lu et rendu, dans cette bibliothèque → l'emprunter de nouveau, sur la même fiche.
+    const returned = verdict.kind === 'emprunte'
+      && verdict.found.find(({ item, library }) => library.id === (getLibrary()?.id ?? '') && item.possession === 'emprunte' && item.emprunt?.rendu)?.item;
+    if (returned) {
+      const again = () => {
+        const next = borrow(returned, { lieu: returned.emprunt.lieu }, today());
+        saveItem(next);
+        offerUndo(`Emprunté de nouveau à « ${next.emprunt.lieu} ».`, () => saveItem(returned));
+        status.textContent = `Emprunté de nouveau à « ${next.emprunt.lieu} », à rendre le ${formatDay(next.emprunt.retour)}.`;
+        result.replaceChildren();
+      };
+      return el('div', { className: 'actions' }, el('button', { type: 'button', onclick: again }, 'Je l\'emprunte de nouveau'));
+    }
+    if (verdict.kind !== 'absent') return null;
+    const prepare = (borrowing) => () => {
+      borrowNext = borrowing;
       if (verdict.code) {
         query.value = verdict.code;
         addFromCode(verdict.code);
@@ -183,11 +219,13 @@ export function renderScan(root) {
         searchText(verdict.title);
       }
     };
-    return el('div', { className: 'actions' }, el('button', { type: 'button', onclick: prepare },
-      verdict.code ? 'Ajouter à la wishlist…' : `Chercher « ${verdict.title} » pour l'ajouter`));
+    return el('div', { className: 'actions' },
+      el('button', { type: 'button', onclick: prepare(false) }, verdict.code ? 'Ajouter…' : `Chercher « ${verdict.title} » pour l'ajouter`),
+      el('button', { type: 'button', onclick: prepare(true) }, 'Je l\'emprunte…'));
   }
 
   function verify(code, { byTitle = false } = {}) {
+    borrowNext = false;
     const verdict = byTitle ? verdictForTitle(code) : verdictFor(code);
     history.unshift(verdict);
     history.length = Math.min(history.length, HISTORY_SIZE);
@@ -195,7 +233,40 @@ export function renderScan(root) {
     status.textContent = `${verdict.text}${verdict.label ? ` — ${verdict.label}` : ''}`;
     const previous = history.length > 1 && el('details', { className: 'scan-history' }, el('summary', {}, 'Vérifications précédentes'),
       el('ul', {}, ...history.slice(1).map((entry) => el('li', {}, `${entry.label ?? entry.text} : ${entry.text}`))));
-    result.replaceChildren(...[verdictCard(verdict, addAction(verdict)), previous].filter(Boolean));
+    const card = verdictCard(verdict, addAction(verdict));
+    result.replaceChildren(...[card, previous].filter(Boolean));
+    checkOtherEdition(verdict, card);
+  }
+
+  /**
+   * Code absent de la copie locale (S34) : les sources donnent le titre de cette édition, qui peut être une autre
+   * édition d'un livre déjà lu ou possédé. Rien n'est enregistré ; hors ligne, rien n'est cherché.
+   */
+  let otherEditionToken = 0;
+  function checkOtherEdition(verdict, card) {
+    const token = ++otherEditionToken;
+    if (verdict.kind !== 'absent' || !verdict.code || !navigator.onLine) return;
+    const parsed = parseCode(verdict.code);
+    const keys = currentKeys();
+    const pending = el('p', { className: 'note' }, 'Recherche d\'une autre édition déjà lue ou possédée…');
+    card.append(pending);
+    Promise.allSettled(sourcesForCode(parsed.kind, keys).map((source) => source.lookupByCode(lookupValue(parsed), keys)))
+      .then((results) => {
+        if (token !== otherEditionToken) return;
+        pending.remove();
+        const fallback = parsed.kind === 'isbn' ? 'livre' : 'album';
+        for (const { fields } of results.flatMap((outcome) => (outcome.status === 'fulfilled' ? outcome.value : []))) {
+          const text = sameWorkNote(fields.type ?? fallback, fields.meta, verdict.code);
+          if (!text) continue;
+          const headline = card.querySelector('.verdict-text');
+          if (headline) headline.textContent = 'Cette édition est absente';
+          card.classList.replace('verdict-absent', 'verdict-emprunte');
+          headline?.after(sameWorkBox(text));
+          status.textContent = text;
+          navigator.vibrate?.([40, 60, 40]);
+          return;
+        }
+      });
   }
 
   // ——— Mode Ajouter ———
@@ -212,6 +283,7 @@ export function renderScan(root) {
   }
 
   function addDone(item, possession) {
+    borrowNext = false;
     if (!canEditLibrary()) {
       status.textContent = `« ${getLibrary()?.nom} » est en consultation : choisissez une de vos bibliothèques en haut de l'écran pour ajouter.`;
       return;
@@ -282,7 +354,7 @@ export function renderScan(root) {
     const lender = el('input', { id: 'borrow-place', autocomplete: 'off', list: 'borrow-places', value: lenders[0] });
     const due = el('input', { id: 'borrow-due', type: 'date', value: addDays(today(), BORROW_DAYS), min: today() });
     const place = () => lender.value.trim();
-    const borrowBox = el('div', { className: 'borrow-box', hidden: true },
+    const borrowBox = el('div', { className: 'borrow-box', hidden: !borrowNext },
       el('div', { className: 'field-row' }, el('label', { htmlFor: 'borrow-place' }, 'Emprunté à'), lender,
         el('datalist', { id: 'borrow-places' }, ...lenders.map((value) => el('option', { value })))),
       el('div', { className: 'field-row' }, el('label', { htmlFor: 'borrow-due' }, 'À rendre le'), due),
@@ -291,7 +363,7 @@ export function renderScan(root) {
         el('button', { type: 'button', onclick: add('emprunte', (item) => readOnSite(item, { lieu: place() }, today())) }, 'Lu sur place, déjà rendu')));
     const borrowToggle = el('button', {
       type: 'button',
-      'aria-expanded': 'false',
+      'aria-expanded': String(borrowNext),
       onclick: () => {
         borrowBox.hidden = !borrowBox.hidden;
         borrowToggle.setAttribute('aria-expanded', String(!borrowBox.hidden));
@@ -366,6 +438,7 @@ export function renderScan(root) {
       })));
 
     result.replaceChildren(el('article', { className: 'proposal' },
+      sameWorkBox(sameWorkNote(typeOf(state), meta, state.code)) || '',
       el('div', { className: 'proposal-summary' },
         meta.couvertureUrl ? el('img', { className: 'cover', src: meta.couvertureUrl, alt: '' }) : null,
         el('div', {},
@@ -486,7 +559,7 @@ export function renderScan(root) {
   function lookup(code, preferred = null, seed = null) {
     const parsed = parseCode(code);
     const kind = parsed.kind === 'isbn' ? 'isbn' : 'disque';
-    const value = kind === 'isbn' ? parsed.isbn13 : (parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code);
+    const value = lookupValue(parsed);
     const token = ++lookupToken;
     const keys = currentKeys();
     const sources = sourcesForCode(parsed.kind, keys);
@@ -629,7 +702,7 @@ export function renderScan(root) {
         return renderProposal(state);
       };
       return el('li', {},
-        el('div', {}, el('strong', {}, [meta.titre, meta.sousTitre].filter(Boolean).join(' — ')),
+        el('div', {}, el('strong', {}, [meta.titre, meta.sousTitre].filter(Boolean).join(' — ')), resultBadge(candidate.fields),
           el('span', { className: 'note' }, ` — ${candidate.fields.type ? `${kindLabel(candidate.fields.type)} · ` : ''}${factsOf(meta)} (${SOURCE_LABELS[candidate.source]})`)),
         el('button', { type: 'button', onclick: choose, 'aria-label': `Choisir ${meta.titre}${meta.annee ? `, ${meta.annee}` : ''}` }, 'Choisir'));
     })), candidates.length ? rpgPages : '');

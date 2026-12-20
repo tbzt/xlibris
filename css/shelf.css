@@ -129,6 +129,40 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
   box-sizing: border-box;
 }
 
+/* Tablettes continues (S34, R8) : plaque de groupe, plus haute que les serre-livres, au nom du rayon et de la catégorie */
+.shelf-continuous .shelf-head { justify-content: flex-end; }
+.shelf-divider { margin: 0 2px 0 10px; }
+.shelf-divider:first-child { margin-left: 0; }
+.shelf-divider h2 {
+  display: block;
+  width: 30px;
+  height: 180px;
+  margin: 0;
+  overflow: hidden;
+  padding: 10px 0;
+  border: 1px solid var(--accent);
+  border-radius: 3px 3px 0 0;
+  background: var(--card);
+  color: var(--ink);
+  font-size: .8125rem;
+  font-variant: small-caps;
+  letter-spacing: .06em;
+  line-height: 28px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  text-orientation: sideways;
+  transform: rotate(180deg);
+  box-sizing: border-box;
+}
+.shelf-divider .kicker { font-size: .625rem; }
+
+/* Écran tactile (S34, revue n° 2, R7) : un dos fait au moins 24 px de large, la cible minimale (WCAG 2.2, 2.5.8). */
+@media (pointer: coarse) {
+  .spine { min-width: 24px; }
+}
+
 /* Fiche */
 .record {
   position: sticky;
@@ -622,3 +656,13 @@ body:has(.bulk-bar:not([hidden])) .undo-bar { bottom: calc(var(--bulk-height, 3r
   body:has(.bulk-bar:not([hidden])) .undo-bar { bottom: calc(3.5rem + var(--bulk-height, 6rem) + .5rem + env(safe-area-inset-bottom)); }
 }
 @media print { .bulk-bar, .pick-toggle { display: none; } }
+
+/* S34 : page lue depuis Modifier — compte rendu et valeurs qui diffèrent de la fiche */
+.page-field { margin-bottom: 1rem; }
+.page-report p { margin: .25rem 0; }
+.page-differ { margin: .25rem 0; padding-left: 1.25rem; font-size: .875rem; }
+
+/* S34 : note longue (description d'une page produit) — premier paragraphe, suite repliée */
+.record dl div.long-text { display: block; } /* pas la ligne « libellé : valeur » de .record dl div */
+.record .long-head, .record .long-rest p { margin: 0; }
+.record .long-rest summary { padding: .25rem 0; }

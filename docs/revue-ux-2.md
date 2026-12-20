@@ -108,7 +108,7 @@ Priorité : **P1** = bloquant ou fréquent ; **P2** = gêne réelle ; **P3** = a
 | **Faible** | R1 emprunts visibles · R3 invites · R4 clés mortes | R5 Réglages · R10 raccourcis · R11 invite · R12 en-tête Films · R14 prêt d'un PDF |
 | **Moyen** | R6 artiste sur les dos · R7 dos de 24 px | R8 tablettes continues · R9 Entretien · R13 dos gardé en vue · R15 · R16 |
 
-**Session suggérée — S33 « Retours de la revue n° 2 »** : R1, R3, R4, R5, R6, R10, R11, R12, R14. Ce sont surtout des corrections de libellés et d'affichage, plus l'artiste sur les dos. **Faite le 2026-12-20 (1.17.0)** ; restent R7, R8, R9, R13, R15, R16.
+**Session suggérée — S33 « Retours de la revue n° 2 »** : R1, R3, R4, R5, R6, R10, R11, R12, R14. Ce sont surtout des corrections de libellés et d'affichage, plus l'artiste sur les dos. **Faite le 2026-12-20 (1.17.0)** ; R7, R8, R9, R13, R15, R16 faits en S34 (1.18.0).
 
 ---
 

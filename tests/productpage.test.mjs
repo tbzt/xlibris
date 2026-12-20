@@ -21,12 +21,12 @@ test('Page Black Book : titre sans la gamme, gamme du fil d\'Ariane, ISBN, prix 
   assert.equal(ids.pageUrl, BBE);
 });
 
-test('Page Philibert : éditeur d\'après « Par éditeurs », EAN, pas de prix d\'origine', async () => {
+test('Page Philibert : éditeur d\'après « Par éditeurs », EAN, prix du jour (S34)', async () => {
   const { meta, ids } = pageToFields(await page('page-philibert.html'), PHILIBERT);
   assert.equal(meta.titre, 'Le Dilemme de la Reine');
   assert.equal(meta.editeur, 'Iello');
   assert.equal(meta.gamme, null);
-  assert.equal(meta.prixInitial, null);
+  assert.deepEqual(meta.prixInitial, { montant: 149.95, devise: 'EUR', source: 'philibert' });
   assert.equal(ids.isbn, null);
   assert.equal(ids.ean, '3701551706799');
   assert.match(meta.couvertureUrl, /^https:\/\/cdn1\.philibertnet\.com\//);

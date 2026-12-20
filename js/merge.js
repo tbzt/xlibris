@@ -40,7 +40,7 @@ const FIELD_PRIORITY = { couvertureUrl: ['musicbrainz', 'openlibrary'] };
 
 const META_FIELDS = [
   'titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition',
-  'annee', 'pages', 'langue', 'couvertureUrl', 'prixInitial', 'genre', 'styles',
+  'annee', 'pages', 'langue', 'couvertureUrl', 'prixInitial', 'genre', 'styles', 'systeme', 'typeOuvrage',
 ];
 
 /** Regroupe des candidats par source, dans l'ordre reçu. */
@@ -70,7 +70,8 @@ export function consistentPicks(picks, type) {
 
 /**
  * picks : { [source]: candidat retenu }. Chaque champ vient de la première source, dans l'ordre
- * de priorité du type, qui le fournit. Retourne { meta, ids, sources }.
+ * de priorité du type, qui le fournit. Retourne { meta, ids, sources, notes } ; notes : description d'une page produit
+ * (S34), gardée en note de la fiche.
  */
 export function mergeCandidates(picks, type, date) {
   const order = [...new Set([...priorityOf(type), ...Object.keys(picks)])].filter((source) => picks[source]);
@@ -92,19 +93,22 @@ export function mergeCandidates(picks, type, date) {
       given.get(source).push(key);
     }
   }
+  const notesFrom = order.find((source) => picks[source].fields.notes);
+  if (notesFrom) given.get(notesFrom).push('notes');
   const sources = order
     .filter((source) => given.get(source).length)
     .map((nom) => ({ nom, date, champs: given.get(nom) }));
-  return { meta, ids, sources };
+  return { meta, ids, sources, ...(notesFrom ? { notes: picks[notesFrom].fields.notes } : {}) };
 }
 
 /** Item prêt pour store.addItem (sans id) ; lève une erreur si le modèle n'est pas respecté. */
-export function buildItem({ meta, ids, sources }, { type: kind, possession }) {
+export function buildItem({ meta, ids, sources, notes }, { type: kind, possession }) {
   // S27 : « cd », « vinyle » → album avec ce support ; « film:dvd » → film en DVD ; sinon le support par défaut du rayon.
   const { type, supports } = resolveKind(kind);
   const music = isMusicType(type);
   const item = { type, possession, supports, ids, meta, sources };
   if (!music) item.lecture = { statut: null }; // statuts de lecture masqués pour la musique (BRIEF.md § 3)
+  if (notes) item.manuel = { notes };
   const errors = validateItem({ ...item, id: 'nouveau' });
   if (errors.length) throw new Error(`Fiche incomplète : ${errors.join(', ')}.`);
   return item;
@@ -112,7 +116,7 @@ export function buildItem({ meta, ids, sources }, { type: kind, possession }) {
 
 // Champs qui décrivent l'œuvre plutôt que l'édition : seuls repris d'une autre édition.
 // La langue en est exclue : l'autre édition peut être l'original ou une traduction.
-const WORK_FIELDS = ['titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'genre'];
+const WORK_FIELDS = ['titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'genre', 'systeme', 'typeOuvrage'];
 
 /**
  * Candidat d'une autre édition (trouvé par titre) adapté au code scanné : on garde l'œuvre,

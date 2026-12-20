@@ -1,7 +1,7 @@
 // Formulaire de modification d'une fiche : champs, couverture (photo ou adresse), suppression.
 
 import { leatherFromCover } from '../cover-color.js';
-import { applyEdit, knownUniverses, seriesKey, seriesSiblings, withUniverse } from '../item-edit.js';
+import { PAGE_FIELDS, applyEdit, knownUniverses, pageFormPlan, seriesKey, seriesSiblings, withPageProvenance, withUniverse } from '../item-edit.js';
 import { genreSuggestions } from '../genre.js';
 import { knownPlaces, knownTags } from '../search.js';
 import { photoToDataUrl } from '../photo.js';
@@ -12,7 +12,7 @@ import { sharesLibrary } from '../family.js';
 import { BORROW_DAYS, DEFAULT_LENDER, addDays, knownLenders } from '../borrow.js';
 import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { getRelay } from '../keys.js';
-import { fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
+import { SITE_LABELS, fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
 import { el } from './dom.js';
 import { deleteWithUndo } from './undo.js';
 
@@ -138,6 +138,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   // Couvertures proposées : sources interrogées par l'ISBN, page déjà connue de la fiche (relue par le relais),
   // ou page dont l'utilisateur colle l'adresse (GRoG, Black Book, Philibert).
   const relay = getRelay();
+  let pageImport = null; // { source, fields } de la dernière page lue (S34)
   const found = el('div', { className: 'cover-choices' });
   const offerCovers = (covers) => found.replaceChildren(...covers.map(([src, { source, title }]) => el('button', {
     type: 'button',
@@ -179,21 +180,60 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     id: `${prefix}-page`, type: 'url', inputMode: 'url', autocomplete: 'off', placeholder: 'https://www.legrog.org/jeux/…',
   });
   const readPage = el('button', { type: 'button' }, 'Lire la page');
+  const pageReport = el('div', { className: 'page-report', role: 'status' });
+  const say = (...content) => pageReport.replaceChildren(...content.filter(Boolean));
+  const short = (text) => (text.length > 80 ? `${text.slice(0, 79)}…` : text);
+  const labelOf = (name) => (name === 'auteurs' ? peopleLabel(item) : PAGE_FIELDS[name]);
+  // S34 : la page remplit la fiche (champs vides d'office, autres valeurs sur demande) ; la couverture reste à choisir.
   readPage.addEventListener('click', async () => {
     const url = pageInput.value.trim();
     if (!url) return pageInput.focus();
     if (!isKnownPage(url)) {
-      coverStatus.textContent = 'Pages lisibles : fiches d\'ouvrage du GRoG, pages produit de Black Book Éditions et de Philibert.';
+      say(el('p', {}, 'Pages lisibles : fiches d\'ouvrage du GRoG, pages produit de Black Book Éditions et de Philibert.'));
       return;
     }
     readPage.disabled = true;
-    coverStatus.textContent = 'Lecture de la page…';
+    say(el('p', {}, 'Lecture de la page…'));
     try {
-      const covers = coversOf(await fromProductPage(url, relay));
-      coverStatus.textContent = covers.length ? 'Couverture trouvée sur la page : choisissez-la pour la retenir.' : 'Pas de couverture sur cette page.';
+      const candidates = await fromProductPage(url, relay);
+      const page = candidates[0];
+      if (!page) {
+        say(el('p', {}, 'Aucune fiche d\'ouvrage reconnue sur cette page.'));
+        return;
+      }
+      pageImport = page;
+      const site = SITE_LABELS[page.source] ?? 'la page';
+      const { fill, differ } = pageFormPlan(page.fields, (name) => form.elements[name]?.value);
+      for (const [name, value] of fill) form.elements[name].value = value;
+      // Catégorie (Philibert : rubrique « Jeux de rôle ») : proposée, jamais changée d'office.
+      const type = page.fields.type && page.fields.type !== form.elements.type.value ? page.fields.type : null;
+      const typeLabel = type ? CATEGORIES[resolveKind(type).type]?.label : null;
+      const covers = coversOf(candidates);
       offerCovers(covers);
+      const takeAll = differ.length || type ? el('button', { type: 'button', onclick: () => {
+        // Notes : la description s'ajoute à la suite des notes déjà écrites, sans les remplacer.
+        for (const [name, shown, value] of differ) form.elements[name].value = name === 'notes' ? `${shown}\n\n${value}` : value;
+        if (type) {
+          form.elements.type.value = resolveKind(type).type;
+          form.elements.type.dispatchEvent(new Event('change'));
+        }
+        takeAll.disabled = true;
+        takeAll.textContent = 'Valeurs de la page reprises : enregistrez pour les garder.';
+      } }, 'Reprendre les valeurs de la page') : null;
+      say(
+        el('p', {}, fill.length
+          ? `Repris de ${site} : ${fill.map(([name]) => (/^[A-Z]+$/.test(labelOf(name)) ? labelOf(name) : labelOf(name).toLowerCase())).join(', ')}.`
+          : `${site} n'apporte rien aux champs vides.`),
+        covers.length ? el('p', { className: 'note' }, 'Sa couverture est proposée plus bas : choisissez-la pour la retenir.') : null,
+        differ.length || type ? el('ul', { className: 'page-differ' },
+          ...(type ? [el('li', {}, `Catégorie : ${typeLabel}`)] : []),
+          ...differ.map(([name, shown, value]) => el('li', {}, name === 'notes'
+            ? `Notes : la description de la page (${value.length.toLocaleString('fr')} caractères) sera ajoutée après les vôtres`
+            : `${labelOf(name)} : « ${short(value)} » (fiche : « ${short(shown)} »)`))) : null,
+        takeAll,
+        el('p', { className: 'note' }, 'Rien n\'est enregistré avant « Enregistrer » ; la provenance garde le nom du site.'));
     } catch (error) {
-      coverStatus.textContent = error.message;
+      say(el('p', {}, error.message));
     } finally {
       readPage.disabled = false;
     }
@@ -204,11 +244,12 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     event.preventDefault();
     readPage.click();
   });
-  const pageField = el('div', { className: 'field' },
-    el('label', { htmlFor: pageInput.id }, 'Couverture d\'une page (GRoG, Black Book, Philibert)'),
+  const pageField = el('div', { className: 'field page-field' },
+    el('label', { htmlFor: pageInput.id }, 'Remplir depuis une page (GRoG, Black Book, Philibert)'),
     relay
       ? el('div', { className: 'field-row' }, pageInput, readPage)
-      : el('p', { className: 'note' }, 'Indiquez d\'abord l\'adresse du relais de lecture dans Réglages → Avancé.'));
+      : el('p', { className: 'note' }, 'Indiquez d\'abord l\'adresse du relais de lecture dans Réglages → Avancé.'),
+    pageReport);
 
   // Univers : saisie libre, avec les univers déjà utilisés en suggestion ; application à la série d'un geste.
   const universes = knownUniverses(getItems());
@@ -233,6 +274,10 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   const tagsHint = `Séparées par des virgules.${tags.length ? ` Déjà utilisées : ${tags.slice(0, 12).join(', ')}${tags.length > 12 ? '…' : ''}.` : ''}`;
   const status = el('p', { className: 'note', role: 'status' });
   const deleteButton = el('button', { type: 'button', className: 'danger' }, 'Supprimer ce volume');
+  // S34 : un emprunt rendu est la mémoire d'une lecture ; le Scanner s'en sert pour éviter un achat en double.
+  const deleteNote = item.possession === 'emprunte' && item.emprunt?.rendu
+    ? el('p', { className: 'note' }, 'Gardez plutôt cette fiche : rendue, elle rappelle au Scanner que vous avez déjà lu ce livre, même dans une autre édition.')
+    : '';
 
   const form = el('form', { className: 'edit-form', 'aria-label': `Modifier ${meta.titre}` },
     el('h2', {}, 'Modifier la fiche'),
@@ -254,6 +299,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       supportsField(prefix, item)),
     borrowFields(prefix, item),
     el('fieldset', {}, el('legend', {}, 'Ouvrage'),
+      pageField,
       el('div', { className: 'edit-grid' },
         textField(prefix, 'titre', 'Titre', meta.titre, { required: true }),
         textField(prefix, 'sousTitre', 'Sous-titre', meta.sousTitre),
@@ -261,6 +307,9 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         textField(prefix, 'serie', 'Série', meta.serie),
         textField(prefix, 'tome', 'Tome', meta.tome),
         textField(prefix, 'gamme', 'Gamme', meta.gamme),
+        // S34 : jeux de rôle ; champs présents (pour une page lue), montrés pour un JdR ou s'ils sont remplis.
+        textField(prefix, 'systeme', 'Système de jeu', meta.systeme, { placeholder: 'd20, Basic Role Playing, PbtA…' }),
+        textField(prefix, 'typeOuvrage', 'Type d\'ouvrage', meta.typeOuvrage, { placeholder: 'Livre de base, supplément, scénario…' }),
         textField(prefix, 'collection', 'Collection', meta.collection),
         textField(prefix, 'edition', 'Édition, pressage', meta.edition),
         textField(prefix, 'editeur', 'Éditeur', meta.editeur),
@@ -283,7 +332,6 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
             findCovers),
           coverStatus,
           found)),
-      pageField,
       textField(prefix, 'couvertureUrl', 'Ou adresse d\'une image', meta.couvertureUrl, {
         type: 'url', inputMode: 'url', placeholder: 'https://…', hint: 'Une photo, si elle existe, est affichée en priorité.',
       }),
@@ -308,7 +356,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       el('button', { className: 'primary' }, 'Enregistrer'),
       el('button', { type: 'button', onclick: () => onDone(item) }, 'Annuler')),
     status,
-    el('div', { className: 'danger-zone' }, deleteButton));
+    el('div', { className: 'danger-zone' }, deleteNote, deleteButton));
 
   // S29 : les champs de l'emprunt suivent la possession.
   form.elements.possession.addEventListener('change', () => {
@@ -316,7 +364,13 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   });
 
   // S27 : changer de catégorie propose les supports du nouveau rayon et les mots de son activité (vu, joué…).
+  const showRpgFields = () => {
+    const rpg = form.elements.type.value === 'jdr';
+    for (const name of ['systeme', 'typeOuvrage']) form.elements[name].closest('.field').hidden = !rpg && !form.elements[name].value;
+  };
+  showRpgFields();
   form.elements.type.addEventListener('change', () => {
+    showRpgFields();
     const type = form.elements.type.value;
     const fieldset = form.querySelector('fieldset.supports');
     const offered = SUPPORTS_BY_RAYON[rayonOfType(type)];
@@ -343,6 +397,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     try {
       const date = today();
       let next = applyEdit(item, values, date);
+      if (pageImport) next = withPageProvenance(next, pageImport, date);
       if (photoChange === 'remove') {
         next = { ...next, manuel: { ...next.manuel }, dos: { ...next.dos } };
         delete next.manuel.photoCouverture;

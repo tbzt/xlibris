@@ -19,7 +19,7 @@ import { el } from './dom.js';
 import { renderEditForm } from './record-edit.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { WISH_LABELS, siteOf, withWish } from '../wish.js';
-import { borrow, daysBetween, dueText, extendBorrow, giveBackBorrowed, isAtHome } from '../borrow.js';
+import { DUE_SOON_DAYS, borrow, daysBetween, dueText, extendBorrow, giveBackBorrowed, isAtHome } from '../borrow.js';
 import { formatDay } from './view-helpers.js';
 
 const wideScreen = window.matchMedia('(min-width: 64rem)');
@@ -50,6 +50,16 @@ function cover(item, color) {
   return plate;
 }
 
+/** Texte long (plus de 400 caractères) : son premier paragraphe, la suite repliée sous « Lire la suite ». */
+function longText(text) {
+  if (!text || text.length <= 400) return text;
+  const cut = text.indexOf('\n\n', 120);
+  const head = cut > 0 && cut <= 400 ? text.slice(0, cut) : `${text.slice(0, 300).replace(/\s+\S*$/, '')}…`;
+  const rest = cut > 0 && cut <= 400 ? text.slice(cut + 2) : text;
+  return el('div', { className: 'long-text' }, el('p', { className: 'long-head' }, head),
+    el('details', { className: 'long-rest' }, el('summary', {}, 'Lire la suite'), el('p', {}, rest)));
+}
+
 function details(item) {
   const { meta, univers, possession, lecture, jdr, ids, manuel, etiquettes, souhait, supports } = item;
   const music = isMusic(item);
@@ -74,6 +84,8 @@ function details(item) {
     Série: meta.serie,
     Tome: meta.tome,
     Gamme: meta.gamme,
+    'Système de jeu': meta.systeme, // S34
+    'Type d\'ouvrage': meta.typeOuvrage,
     Collection: meta.collection,
     Édition: meta.edition,
     Univers: univers?.valeur && `${univers.valeur}${univers.deduit ? ' (déduit)' : ''}`,
@@ -86,7 +98,7 @@ function details(item) {
     'Acheté le': manuel?.dateAchat && formatDay(manuel.dateAchat),
     Emplacement: manuel?.emplacement,
     Étiquettes: etiquettes?.join(', '),
-    Notes: manuel?.notes,
+    Notes: longText(manuel?.notes), // S34 : une description de page peut être longue
   };
   return el('dl', {}, ...Object.entries(rows)
     .filter(([, value]) => value)
@@ -362,7 +374,13 @@ function borrowBlock(item, rerender) {
     offerUndo(message, () => saveItem(item));
   };
   const buttons = atHome ? [
-    el('button', { type: 'button', className: 'primary', onclick: act(giveBackBorrowed(item, today()), `Rendu à « ${lieu} ».`) }, 'Rendu'),
+    // S34 (revue n° 2, R15) : « Rendu » accentué une fois le livre lu (ou un disque), ou à trois jours du retour ;
+    // avant, la suite probable est de le lire : bouton simple.
+    el('button', {
+      type: 'button',
+      className: item.lecture?.statut === 'lu' || !item.lecture || (retour && daysBetween(today(), retour) <= DUE_SOON_DAYS) ? 'primary' : '',
+      onclick: act(giveBackBorrowed(item, today()), `Rendu à « ${lieu} ».`),
+    }, 'Rendu'),
     el('button', { type: 'button', onclick: () => act(extendBorrow(item, today()), 'Emprunt prolongé de trois semaines.')() }, 'Prolonger'),
     el('button', { type: 'button', onclick: act(markBought(item, today()), 'Passé dans la bibliothèque.') }, 'Je l\'ai acheté'),
   ] : [

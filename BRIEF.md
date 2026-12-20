@@ -45,7 +45,8 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
     titre, sousTitre, auteurs: [], editeur, collection,
     serie, tome, gamme, edition, annee, pages, langue,
     couvertureUrl,
-    prixInitial: { montant, devise, source },  // ex. zone prix BnF
+    prixInitial: { montant, devise, source },  // ex. zone prix BnF ; prix du jour chez Philibert (S34)
+    systeme, typeOuvrage,                       // S34, JdR : « Basic Role Playing » (Philibert) ; « Livre de base », « Supplément » (GRoG)
     genre,                                      // S22 : « Roman », « Poésie », « Electronic »… (BnF 686/105, Discogs), corrigeable
     styles: [],                                 // S22, musique : styles Discogs
   },
@@ -103,7 +104,7 @@ Licence RPGGeek : usage non commercial uniquement.
 
 Ajouts de S17 (2026-12-20), hors interface commune :
 - **Wikidata** (`js/sources/wikidata.js`, sans clé) : à partir de la gamme ou de la série, liens directs vers le GRoG, RPGGeek et la Bédéthèque, univers proposé (accepté d'un geste, marqué `deduit: true`).
-- **Pages produit** (`js/sources/productpage.js`) : adresse collée dans le Scanner, lue par le relais de l'utilisateur (`worker/`, exception de `CLAUDE.md`) ; données schema.org de Black Book Éditions et de Philibert, fiches d'ouvrage du GRoG (`js/sources/grog.js`, usage non commercial).
+- **Pages produit** (`js/sources/productpage.js`) : adresse collée dans le Scanner, lue par le relais de l'utilisateur (`worker/`, exception de `CLAUDE.md`) ; données schema.org de Black Book Éditions et de Philibert (plus sa « Fiche technique » : création, éditeur, langue, ISBN ; gamme et catégorie Jeu de rôle d'après le fil d'Ariane, S34), fiches d'ouvrage du GRoG (`js/sources/grog.js`, usage non commercial). Dans « Modifier », la page remplit les champs vides et propose les autres valeurs ; la provenance garde le site (S34). Pour un JdR : genre, système de jeu, pages et prix (Philibert), type d'ouvrage et année (GRoG) ; la description (et le matériel du GRoG) devient la note de la fiche, ajoutée après une note existante.
 - **Éditeur probable** (`js/publisher.js`) : quand aucune source ne connaît un ISBN francophone, l'éditeur le plus fréquent de la collection au même préfixe (tranches officielles de l'Agence ISBN), signalé comme déduit.
 
 ## 5. Estimation et déductions par Claude
