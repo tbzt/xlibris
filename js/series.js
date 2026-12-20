@@ -53,6 +53,27 @@ export function missingTomes(items) {
   return result.sort((a, b) => a.serie.localeCompare(b.serie, 'fr'));
 }
 
+/**
+ * État des séries auxquelles appartiennent les volumes matches (mode Vérifier, S20), d'après tous les volumes items :
+ * [{ serie, type, possedes: [n], wishlist: [n], manquants: [n] }], par nom. Seuls les tomes numérotés comptent.
+ */
+export function seriesHoldings(items, matches) {
+  const keys = new Set(matches.map(seriesId).filter(Boolean));
+  const result = [];
+  for (const key of keys) {
+    const members = items.filter((item) => seriesId(item) === key && tomeNumber(item.meta.tome) != null);
+    if (!members.length) continue;
+    const numbers = (possession) => [...new Set(members.filter((item) => item.possession === possession)
+      .map(({ meta }) => tomeNumber(meta.tome)))].sort((a, b) => a - b);
+    const possedes = numbers('possede');
+    const wishlist = numbers('wishlist');
+    const known = new Set([...possedes, ...wishlist]);
+    const manquants = Array.from({ length: Math.max(...known) }, (_, index) => index + 1).filter((n) => !known.has(n));
+    result.push({ serie: commonName(members), type: members[0].type, possedes, wishlist, manquants });
+  }
+  return result.sort((a, b) => a.serie.localeCompare(b.serie, 'fr'));
+}
+
 /** « 1, 3 à 5, 8 » : suite de numéros lisible. */
 export function formatNumbers(numbers) {
   const parts = [];

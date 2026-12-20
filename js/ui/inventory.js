@@ -7,8 +7,9 @@ import { STALE_DAYS, quotesOverview, refreshQuote, staleQuotes } from '../market
 import { SOURCE_LABELS, currentKeys, sourcesForCode } from '../sources/index.js';
 import { formatNumbers, missingTomes, wishlistTome } from '../series.js';
 import { SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
-import { addItems, canEditLibrary, deleteItem, getItems, getLibrary, saveItem, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getItems, getLibrary, saveItem, subscribe } from '../store.js';
 import { el } from './dom.js';
+import { deleteWithUndo, offerUndoAdd } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -65,9 +66,10 @@ function inventoryTable(items) {
 function missingSection(items, editable) {
   const series = missingTomes(items);
   const add = (entry, numbers, button) => {
-    addItems(numbers.map((number) => wishlistTome(entry.modele, number, today())));
+    const ids = addItems(numbers.map((number) => wishlistTome(entry.modele, number, today())));
     button.disabled = true;
     button.textContent = numbers.length > 1 ? `${numbers.length} tomes ajoutés en wishlist` : 'Ajouté en wishlist';
+    offerUndoAdd(`${entry.serie} : ${button.textContent.toLowerCase()}.`, ids);
   };
   return el('section', { 'aria-labelledby': 'inventory-missing', className: 'no-print' },
     el('h2', { id: 'inventory-missing' }, 'Tomes manquants'),
@@ -224,13 +226,9 @@ function duplicatesSection(items, editable, rerender) {
   const groups = findDuplicates(items);
   const deleteButton = (item) => {
     const button = el('button', { type: 'button', className: 'danger' }, 'Supprimer celui-ci');
-    button.addEventListener('click', () => {
-      if (!button.dataset.confirm) {
-        button.dataset.confirm = 'true';
-        button.textContent = 'Confirmer la suppression définitive';
-        return;
-      }
-      deleteItem(item.id);
+    button.addEventListener('click', async () => { // annulable quelques secondes (S20)
+      button.disabled = true;
+      await deleteWithUndo(item);
       rerender();
     });
     return button;

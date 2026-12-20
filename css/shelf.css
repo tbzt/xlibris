@@ -108,6 +108,8 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
   background: var(--card);
   border-top: 1px solid var(--rule);
 }
+/* Au-dessus des onglets du bas (téléphone, S20). */
+@media (max-width: 40rem) { .record { bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom)); } }
 .record-summary { display: flex; gap: 1rem; align-items: flex-start; }
 .record-text { flex: 1; min-width: 0; }
 .record h2 { margin: 0 0 .125rem; font-size: 1.25rem; line-height: 1.15; overflow-wrap: anywhere; }
@@ -336,3 +338,11 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .completion-cover { float: right; width: 3.5rem; height: auto; margin: 0 0 .5rem .75rem; border: 1px solid var(--rule); }
 .completion-list > li::after { content: ''; display: block; clear: both; }
 .rpg-pages { margin: 1rem 0; }
+
+/* Fiche (S20) : intitulés visibles ; états JdR cumulables présentés en cases, distincts du statut. */
+.record .record-label { margin: .25rem 0 0; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.choices.states button::before { content: "☐"; margin-right: .375rem; }
+.choices.states button[aria-pressed="true"]::before { content: "☑"; color: var(--accent); }
+.choices.states button[aria-pressed="true"] { box-shadow: none; }
+details.record-review > summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; color: var(--accent); }
+.stars { align-items: center; flex-wrap: wrap; }

@@ -16,13 +16,13 @@ export function applyTheme() {
   if (meta && background) meta.content = background;
 }
 
+/** Choix du thème (Réglages, S20) : pastille de couleur et nom de chaque thème. */
 export function mountThemePicker(root) {
   root.append(...Object.entries(THEME_LABELS).map(([theme, label]) => el('button', {
     type: 'button',
-    className: 'theme-dot',
-    title: label,
-    'aria-label': `Thème ${label.toLowerCase()}`,
+    className: 'theme-option',
     'data-pick-theme': theme,
     onclick: () => saveSettings({ ...getSettings(), theme }), // le store appelle applyTheme via app.js
-  })));
+  }, label)));
+  applyTheme();
 }

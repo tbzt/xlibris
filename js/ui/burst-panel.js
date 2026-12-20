@@ -8,6 +8,7 @@ import {
   addItems, canEditLibrary, deleteBurstEntries, getBurst, getItems, getLibrary, getSettings, putBurstEntry, saveSettings,
 } from '../store.js';
 import { el } from './dom.js';
+import { offerUndoAdd } from './undo.js';
 import { plural } from './view-helpers.js';
 
 const PAUSE_MS = 1100; // MusicBrainz : une requête par seconde au plus
@@ -96,8 +97,10 @@ export function mountBurstPanel(root, { onManual }) {
       const chosen = entries.filter((entry) => entry.statut === 'trouve' && isChecked(entry));
       if (!chosen.length) return;
       const items = chosen.map((entry) => entryToItem(entry, { bookType: typeSelect.value, possession }));
-      addItems(items);
+      const ids = addItems(items);
       deleteBurstEntries(chosen.map(({ code }) => code));
+      // Annuler : volumes retirés, codes remis dans la rafale (S20).
+      offerUndoAdd(`${plural(items.length, 'volume')} ajouté${items.length > 1 ? 's' : ''}.`, ids, () => chosen.forEach((entry) => putBurstEntry(entry)));
       for (const { code } of chosen) checked.delete(code);
       progress.textContent = `${plural(items.length, 'volume')} ajouté${items.length > 1 ? 's' : ''} ${possession === 'wishlist' ? 'à la wishlist' : 'à la bibliothèque'}.`;
     };

@@ -1,4 +1,5 @@
-// Fiche d'un item : résumé, prêt, actions ; détails, prêts passés et provenance dépliables.
+// Fiche d'un item. Ordre (S20) : résumé, statut de lecture, actions (Modifier, Prêter), note et avis,
+// estimations ; détails, prêts passés et provenance dépliables.
 
 import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
 import { POSSESSION_LABELS, READING_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
@@ -14,6 +15,7 @@ import {
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
 import { renderEditForm } from './record-edit.js';
+import { offerUndo } from './undo.js';
 import { formatDay } from './view-helpers.js';
 
 const joinLabels = (values, labels) => (values ?? []).map((value) => labels[value]).join(', ');
@@ -137,33 +139,43 @@ function loanBlock(item, rerender) {
  * Lecture en un geste : un bouton par statut (appuyer de nouveau sur le statut actif l'efface),
  * dates tenues à jour ; états JdR cumulables. Rien pour la musique.
  */
+const FINISHED = ['lu', 'abandonne'];
+
 function readingBlock(item, rerender) {
   if (isMusic(item)) return null;
   // Statut et états JdR sont personnels : modifiables même dans une bibliothèque en consultation.
-  const save = (next) => {
+  // Annulable quelques secondes (S20) : les dates de début et de fin reviennent avec le statut.
+  const save = (next, text) => {
     saveReading(next);
-    rerender(next);
+    rerender(next, { justFinished: FINISHED.includes(next.lecture?.statut) && !FINISHED.includes(item.lecture?.statut) });
+    offerUndo(text, () => saveReading(item));
   };
+  const labelId = (name) => `${name}-${item.id}`;
   const current = item.lecture?.statut ?? null;
   const { debut, fin } = item.lecture ?? {};
   const dates = [debut && `commencé le ${formatDay(debut)}`, fin && `${current === 'abandonne' ? 'abandonné' : 'terminé'} le ${formatDay(fin)}`]
     .filter(Boolean).join(', ');
   const block = el('div', { className: 'record-reading' },
-    el('div', { className: 'choices', role: 'group', 'aria-label': 'Lecture' },
+    el('p', { className: 'record-label', id: labelId('reading') }, 'Lecture'),
+    el('div', { className: 'choices', role: 'group', 'aria-labelledby': labelId('reading') },
       ...Object.entries(READING_LABELS).map(([value, label]) => el('button', {
         type: 'button',
         'aria-pressed': String(current === value),
-        onclick: () => save(setReadingStatus(item, current === value ? null : value, today())),
+        onclick: () => save(setReadingStatus(item, current === value ? null : value, today()),
+          current === value ? `Statut « ${label} » retiré.` : `Lecture : ${label.toLowerCase()}.`),
       }, label))),
     dates ? el('p', { className: 'note' }, dates.charAt(0).toUpperCase() + dates.slice(1), '.') : '');
   if (item.type === 'jdr') {
     const etats = item.jdr?.etats ?? [];
-    block.append(el('div', { className: 'choices', role: 'group', 'aria-label': 'États JdR' },
-      ...Object.entries(RPG_STATE_LABELS).map(([value, label]) => el('button', {
-        type: 'button',
-        'aria-pressed': String(etats.includes(value)),
-        onclick: () => save(toggleRpgState(item, value)),
-      }, label))));
+    // États cumulables : présentés en cases à cocher, pour ne pas les confondre avec le statut (S20).
+    block.append(
+      el('p', { className: 'record-label', id: labelId('table') }, 'À la table'),
+      el('div', { className: 'choices states', role: 'group', 'aria-labelledby': labelId('table') },
+        ...Object.entries(RPG_STATE_LABELS).map(([value, label]) => el('button', {
+          type: 'button',
+          'aria-pressed': String(etats.includes(value)),
+          onclick: () => save(toggleRpgState(item, value), `${label} : ${etats.includes(value) ? 'retiré' : 'coché'}.`),
+        }, label))));
   }
   return block;
 }
@@ -194,9 +206,10 @@ function giftBlock(item, rerender) {
 
 /**
  * Note (1 à 5 étoiles) et avis personnels : comme le statut de lecture, modifiables même en consultation.
- * Appuyer de nouveau sur la note active l'efface.
+ * S20 : proposés en clair une fois le volume lu ou abandonné (et pour la musique), repliés avant ;
+ * juste après « Lu », une invitation et l'avis ouvert. La note s'efface par « Retirer la note », plus par l'étoile active.
  */
-function reviewBlock(item, rerender) {
+function reviewBlock(item, rerender, { justFinished = false } = {}) {
   const save = (next) => {
     saveReading(next);
     rerender(next);
@@ -208,8 +221,9 @@ function reviewBlock(item, rerender) {
       className: value <= note ? 'star on' : 'star',
       'aria-pressed': String(value === note),
       'aria-label': `${value} étoile${value > 1 ? 's' : ''}`,
-      onclick: () => save(withReview(item, { note: value === note ? null : value })),
-    }, value <= note ? '★' : '☆')));
+      onclick: () => { if (value !== note) save(withReview(item, { note: value })); },
+    }, value <= note ? '★' : '☆')),
+    note ? el('button', { type: 'button', className: 'link', onclick: () => save(withReview(item, { note: null })) }, 'Retirer la note') : '');
   const id = `review-${item.id}`;
   const text = el('textarea', { id, rows: 3, maxLength: REVIEW_MAX, value: item.avis?.texte ?? '' });
   const form = el('form', { className: 'review-form' },
@@ -219,9 +233,16 @@ function reviewBlock(item, rerender) {
     event.preventDefault();
     save(withReview(item, { texte: text.value }));
   });
+  const review = el('details', { open: Boolean(item.avis?.texte) || justFinished },
+    el('summary', {}, item.avis?.texte ? 'Mon avis' : 'Écrire un avis'), form);
+  const shown = justFinished || note || item.avis?.texte || isMusic(item) || FINISHED.includes(item.lecture?.statut);
+  if (!shown) {
+    return el('details', { className: 'record-review' }, el('summary', {}, 'Noter'), stars, review);
+  }
   return el('div', { className: 'record-review' },
+    justFinished ? el('p', { className: 'note' }, 'Terminé : une note, un mot pour s\'en souvenir ?') : '',
     stars,
-    el('details', { open: Boolean(item.avis?.texte) }, el('summary', {}, item.avis?.texte ? 'Mon avis' : 'Écrire un avis'), form));
+    review);
 }
 
 /** Wishlist : « Je l'ai acheté » passe le volume dans la bibliothèque, avec la date et le prix payé facultatif. */
@@ -243,6 +264,7 @@ function wishlistBlock(item, rerender) {
       const next = markBought(item, today(), text ? Number(text) : null);
       saveItem(next);
       rerender(next);
+      offerUndo('Passé de la wishlist à la bibliothèque.', () => saveItem(item));
     } catch (problem) {
       error.textContent = problem.message;
     }
@@ -414,7 +436,10 @@ function worksBlocks(item, rerender) {
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
   const { meta, supports, pdf } = item;
-  const rerender = (next) => renderRecord(root, next, options);
+  // Invitation à noter gardée quand la collection redessine la fiche (synchronisation), effacée au geste suivant.
+  const justFinished = options.justFinished ?? (root.dataset.finished === item.id && FINISHED.includes(item.lecture?.statut));
+  root.dataset.finished = justFinished ? item.id : '';
+  const rerender = (next, extra = {}) => renderRecord(root, next, { ...options, justFinished: false, ...extra });
   const title = [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ');
   const facts = [meta.auteurs?.join(', '), meta.editeur, meta.annee, meta.pages && `${meta.pages} p.`].filter(Boolean).join(' · ');
   const works = worksBlocks(item, rerender);
@@ -434,10 +459,6 @@ export function renderRecord(root, item, options) {
     editable && wishlistBlock(item, rerender) || (item.possession === 'wishlist' ? el('p', {}, el('strong', {}, 'En wishlist.')) : ''),
     giftBlock(item, rerender) ?? '',
     readingBlock(item, rerender) ?? '',
-    reviewBlock(item, rerender),
-    loanBlock(item, rerender) ?? '',
-    editable && estimationBlock(item, rerender) || '',
-    editable && manualEstimationBlock(item, rerender) || '',
     el('div', { className: 'record-actions' },
       editable ? el('button', {
         type: 'button',
@@ -447,7 +468,11 @@ export function renderRecord(root, item, options) {
         },
       }, 'Modifier') : '',
       works.links),
+    loanBlock(item, rerender) ?? '',
+    reviewBlock(item, rerender, { justFinished }),
     works.proposal,
+    editable && estimationBlock(item, rerender) || '',
+    editable && manualEstimationBlock(item, rerender) || '',
     el('details', {}, el('summary', {}, 'Détails'), details(item)),
     loanHistory(item) ?? '',
     provenance(item) ?? '',

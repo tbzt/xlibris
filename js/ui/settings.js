@@ -1,8 +1,9 @@
-// Écran Réglages : compte, clés API, sauvegarde, jeu fictif.
+// Écran Réglages : compte, apparence, clés API, sauvegarde, jeu fictif.
 
 import { APP_VERSION } from '../version.js';
 import { renderLibrariesSection } from './libraries-settings.js';
 import { renderSheetImport } from './sheet-import.js';
+import { mountThemePicker } from './theme-picker.js';
 import { createBackup, parseBackup } from '../backup.js';
 import { KEY_SERVICES, getKey, getRelay, setKey, setRelay } from '../keys.js';
 import {
@@ -27,6 +28,9 @@ const template = `
   <h2>Compte</h2>
   <div id="account"></div>
   <p id="account-status" role="status"></p>
+
+  <h2>Apparence</h2>
+  <div id="theme-choices" class="choices" role="group" aria-label="Thème"></div>
 
   <section id="libraries-section" aria-labelledby="libraries-title" hidden>
     <h2 id="libraries-title">Bibliothèques</h2>
@@ -180,6 +184,7 @@ export function renderSettings(root) {
     }
   }
 
+  mountThemePicker(find('#theme-choices'));
   renderAccount(find('#account'), report);
   const ready = getStatus() === 'ready';
   find('#libraries-section').hidden = !ready;

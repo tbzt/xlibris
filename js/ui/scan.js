@@ -13,11 +13,14 @@ import { findByCode } from '../search.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
 import { verdictAcross } from '../libraries.js';
+import { formatNumbers } from '../series.js';
+import { verdictByTitle } from '../verify.js';
 import {
-  addItem, canEditLibrary, getAllLibrariesItems, getBurst, getItems, getLibraries, getLibrary, getSettings, saveItem, saveSettings, subscribe,
+  addItem, canEditLibrary, getAllLibrariesItems, getBurst, getItems, getLibraries, getLibrary, getSettings, getSync, saveItem, saveSettings, subscribe,
 } from '../store.js';
 import { enqueueCode, mountBurstPanel, processBurst } from './burst-panel.js';
 import { el } from './dom.js';
+import { offerUndoAdd } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
 
 const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier', rafale: 'Rafale' };
@@ -35,23 +38,59 @@ const factsOf = (meta) => [meta.auteurs?.join(', '), meta.editeur, meta.collecti
 // Volumes des autres bibliothèques, chargés à l'ouverture du scanner (mode Vérifier).
 let otherGroups = [];
 
+/** Bibliothèque affichée d'abord, puis les autres (chargées à l'ouverture du Scanner). */
+function verifyGroups() {
+  const active = getLibrary();
+  return [{ library: active ?? { id: '', nom: '' }, items: getItems() }, ...otherGroups.filter(({ library }) => library.id !== active?.id)];
+}
+
 /** Verdict du mode Vérifier, sur toutes les bibliothèques : possédé l'emporte sur wishlist, ici sur ailleurs. */
 function verdictFor(code) {
   const parsed = parseCode(code);
   if (!parsed) return { kind: 'invalide', text: `Code non reconnu : ${code}`, found: [] };
-  const active = getLibrary();
-  const groups = [{ library: active ?? { id: '', nom: '' }, items: getItems() }, ...otherGroups.filter(({ library }) => library.id !== active?.id)];
   const label = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13}` : `Code ${parsed.code}`;
-  return { ...verdictAcross(groups, (items) => findByCode(items, parsed.code)), label };
+  return { ...verdictAcross(verifyGroups(), (items) => findByCode(items, parsed.code)), label, code: parsed.code };
 }
 
-function verdictCard({ kind, text, label, found }) {
+/** Verdict par titre (S20), avec l'état des séries reconnues. */
+function verdictForTitle(text) {
+  return { ...verdictByTitle(verifyGroups(), text), label: `Titre « ${text} »`, title: text };
+}
+
+/** Fraîcheur de la copie consultée (S20) : à jour si le serveur répond, sinon date de la dernière réception. */
+function freshness() {
+  const { fromCache, syncedAt } = getSync();
+  if (navigator.onLine && !fromCache) return 'Copie à jour.';
+  if (!syncedAt) return 'Copie locale : date de mise à jour inconnue sur cet appareil.';
+  const date = new Date(syncedAt);
+  const hour = date.toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+  return `${navigator.onLine ? 'Synchronisation en cours ; copie' : 'Hors ligne ; copie'} du ${formatDay(syncedAt.slice(0, 10))} à ${hour}.`;
+}
+
+const FOUND_SHOWN = 8;
+
+function seriesLine({ serie, possedes, wishlist, manquants }) {
+  return [
+    `${serie} : `,
+    possedes.length ? `tome${possedes.length > 1 ? 's' : ''} ${formatNumbers(possedes)} possédé${possedes.length > 1 ? 's' : ''}` : 'aucun tome possédé',
+    wishlist.length ? ` ; ${formatNumbers(wishlist)} en wishlist` : '',
+    manquants.length ? ` ; manque${manquants.length > 1 ? 'nt' : ''} ${formatNumbers(manquants)}` : '',
+    '.',
+  ].join('');
+}
+
+function verdictCard({ kind, text, label, found, series = [] }, action = null) {
   const several = getLibraries().length > 1;
+  const shown = found.slice(0, FOUND_SHOWN);
   return el('div', { className: `verdict verdict-${kind}` },
     el('p', { className: 'verdict-text' }, text),
     label && el('p', { className: 'note' }, label),
-    found.length ? el('ul', {}, ...found.map(({ item, library }) => el('li', {},
-      `${summaryOf(item)} — ${POSSESSION_LABELS[item.possession]}${several ? ` (« ${library.nom} »)` : ''}${loanText(item)}`))) : null);
+    shown.length ? el('ul', {}, ...shown.map(({ item, library }) => el('li', {},
+      `${summaryOf(item)} — ${POSSESSION_LABELS[item.possession]}${several ? ` (« ${library.nom} »)` : ''}${loanText(item)}`))) : null,
+    found.length > shown.length ? el('p', { className: 'note' }, `… et ${plural(found.length - shown.length, 'autre volume')} : précisez le titre.`) : null,
+    series.length ? el('ul', { className: 'verdict-series' }, ...series.map((entry) => el('li', {}, seriesLine(entry)))) : null,
+    kind === 'invalide' ? null : el('p', { className: 'note' }, freshness()),
+    action);
 }
 
 export function renderScan(root) {
@@ -105,25 +144,41 @@ export function renderScan(root) {
       return;
     }
     const adding = mode() === 'ajouter';
-    queryLabel.textContent = adding ? `ISBN ou code de disque, titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN ou code EAN';
-    query.placeholder = adding ? '978… ou « germinal zola »' : '978…';
+    queryLabel.textContent = adding ? `ISBN ou code de disque, titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code EAN ou titre (et numéro de tome)';
+    query.placeholder = adding ? '978… ou « germinal zola »' : '978… ou « cartographe 3 »';
     lookupToken += 1;
     result.replaceChildren();
     status.textContent = adding
       ? 'Scannez un code-barres ou cherchez un titre : la fiche est proposée avant tout enregistrement.'
-      : 'Scannez un code-barres : la réponse vient de la copie locale, sans rien enregistrer.';
+      : 'Scannez un code-barres ou tapez un titre : la réponse vient de la copie locale, sans rien enregistrer.';
   }
 
   // ——— Mode Vérifier ———
-  function verify(code) {
-    const verdict = verdictFor(code);
+  /** Verdict absent : préparer l'ajout sans quitter le mode Vérifier (rien n'est écrit avant le choix). */
+  function addAction(verdict) {
+    if (verdict.kind !== 'absent' || !canEditLibrary()) return null;
+    const prepare = () => {
+      if (verdict.code) {
+        query.value = verdict.code;
+        addFromCode(verdict.code);
+      } else {
+        query.value = verdict.title;
+        searchText(verdict.title);
+      }
+    };
+    return el('div', { className: 'actions' }, el('button', { type: 'button', onclick: prepare },
+      verdict.code ? 'Ajouter à la wishlist…' : `Chercher « ${verdict.title} » pour l'ajouter`));
+  }
+
+  function verify(code, { byTitle = false } = {}) {
+    const verdict = byTitle ? verdictForTitle(code) : verdictFor(code);
     history.unshift(verdict);
     history.length = Math.min(history.length, HISTORY_SIZE);
     navigator.vibrate?.(verdict.kind === 'absent' ? 40 : [40, 60, 40]);
     status.textContent = `${verdict.text}${verdict.label ? ` — ${verdict.label}` : ''}`;
     const previous = history.length > 1 && el('details', { className: 'scan-history' }, el('summary', {}, 'Vérifications précédentes'),
       el('ul', {}, ...history.slice(1).map((entry) => el('li', {}, `${entry.label ?? entry.text} : ${entry.text}`))));
-    result.replaceChildren(...[verdictCard(verdict), previous].filter(Boolean));
+    result.replaceChildren(...[verdictCard(verdict, addAction(verdict)), previous].filter(Boolean));
   }
 
   // ——— Mode Ajouter ———
@@ -145,8 +200,9 @@ export function renderScan(root) {
       return;
     }
     if (pdfContext) item = withPdf(item, pdfOptions());
-    addItem(item);
+    const id = addItem(item);
     closePdf();
+    offerUndoAdd(`Ajouté : ${summaryOf(item)}.`, [id]);
     const where = getLibraries().length > 1 ? ` « ${getLibrary()?.nom} »` : '';
     status.textContent = `${possession === 'wishlist' ? `Ajouté à la wishlist${where}` : `Ajouté à la bibliothèque${where}`} : ${summaryOf(item)}. Scannez le suivant.`;
     result.replaceChildren();
@@ -567,6 +623,7 @@ export function renderScan(root) {
     if (!text) return;
     const looksLikeCode = /^[\d\s-]+X?$/i.test(text);
     if (/^https?:\/\//i.test(text) && mode() === 'ajouter') readPage(text);
+    else if (!looksLikeCode && mode() === 'verifier') verify(text, { byTitle: true });
     else if (looksLikeCode || mode() !== 'ajouter') onCode(text);
     else searchText(text);
   });

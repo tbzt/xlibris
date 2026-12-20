@@ -5,11 +5,12 @@ import { applyEdit, knownUniverses, seriesKey, seriesSiblings, withUniverse } fr
 import { knownPlaces, knownTags } from '../search.js';
 import { photoToDataUrl } from '../photo.js';
 import { POSSESSION_LABELS, READING_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
-import { deleteItem, deletePhoto, getItems, getPhoto, saveItem, savePhoto } from '../store.js';
+import { deletePhoto, getItems, getPhoto, saveItem, savePhoto } from '../store.js';
 import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { getRelay } from '../keys.js';
 import { fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
 import { el } from './dom.js';
+import { deleteWithUndo } from './undo.js';
 
 let formCount = 0; // identifiants uniques si plusieurs formulaires coexistent
 
@@ -292,15 +293,11 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     }
   });
 
-  deleteButton.addEventListener('click', () => {
-    if (deleteButton.dataset.confirm) {
-      deleteItem(item.id);
-      onDeleted();
-      return;
-    }
-    deleteButton.dataset.confirm = 'true';
-    deleteButton.textContent = `Confirmer : supprimer définitivement « ${meta.titre} »`;
-    status.textContent = 'La suppression ne peut pas être annulée (une sauvegarde exportée permet de restaurer).';
+  // Suppression immédiate, annulable quelques secondes (S20) : plus de double confirmation.
+  deleteButton.addEventListener('click', async () => {
+    deleteButton.disabled = true;
+    await deleteWithUndo(item);
+    onDeleted();
   });
 
   root.replaceChildren(form);

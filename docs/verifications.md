@@ -12,7 +12,7 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 - [ ] **Inventaire → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
 - [ ] **Inventaire → Tomes manquants** : ajout en wishlist d'un tome manquant.
 - [ ] **Inventaire → Doublons** : « Ce sont des exemplaires voulus » fait disparaître le groupe.
-- [ ] **Fiche** : étoiles (appui sur la note active : effacée), avis enregistré, rechargé après actualisation.
+- [ ] **Fiche** : étoiles (S20 : l'étoile active ne fait plus rien, « Retirer la note » efface), avis enregistré, rechargé après actualisation.
 - [ ] **Modifier** : emplacement (valeurs proposées), étiquettes ; filtres Étiquette, Emplacement, Ma note.
 - [ ] **Réglages → Importer un tableur** : petit CSV, aperçu, ajout, volumes visibles dans la collection.
 - [ ] **Fiche d'un JdR** : univers proposé par Wikidata, accepté d'un geste (S17).
@@ -21,6 +21,13 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 
 - [ ] **Scanner → Rafale** (S19) : plusieurs codes à la suite, cochés puis ajoutés ; code déjà possédé écarté.
 - [ ] **Inventaire → Cotes des disques** (S19) : actualisation, puis « Historique de la cote » sur une fiche.
+
+- [ ] **Annuler** (S20) : après un ajout au Scanner, un ajout en rafale (codes revenus dans la file), « Supprimer ce volume » (photo de couverture revenue), un doublon supprimé, « Je l'ai acheté », un changement de statut ; Ctrl+Z sur l'ordinateur.
+- [ ] **Fiche** (S20) : « Lu » sur un volume en cours → invitation à noter, avis ouvert ; l'invitation reste après la synchronisation.
+- [ ] **Vérifier par titre** (S20) : « titre d'une série + numéro » possédé, en wishlist, absent ; ligne de la série (tomes possédés, manquants) ; « Chercher … pour l'ajouter ».
+- [ ] **Vérifier, absent** (S20) : « Ajouter à la wishlist… » → fiche proposée, ajout, le mode reste Vérifier.
+- [ ] **Vérifier, fraîcheur** (S20) : « Copie à jour. » en ligne ; en mode avion, « Hors ligne ; copie du … à … ».
+- [ ] **Collection vide** (S20) : bibliothèque neuve → « Scanner un premier livre ».
 
 ## Avec un second compte (membre d'une bibliothèque partagée)
 
@@ -33,4 +40,5 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 
 - [ ] Installation (« Installer l'application »), ouverture hors ligne.
 - [ ] Scanner à la caméra.
+- [ ] Onglets en bas (S20) : fiche ouverte au-dessus des onglets, bandeau « Annuler » au-dessus des deux ; encoche ou barre de gestes (marge du bas).
 - [ ] Rafale en mode avion : codes gardés ; au retour du réseau, cherchés seuls ; file visible aussi sur l'ordinateur (S19).

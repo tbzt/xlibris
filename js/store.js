@@ -40,6 +40,7 @@ import {
 import { newReservation, sharedReading, sharedReadingId } from './family.js';
 
 const SETTINGS_KEY = 'bibliotheque.ui'; // copie locale, pour afficher le bon thème avant la connexion
+const SYNCED_KEY = 'bibliotheque.synchro.'; // + id de bibliothèque : date de la copie locale (Vérifier, S20)
 const BATCH_SIZE = 450; // Firestore limite un lot à 500 écritures
 
 const SETTING_VALUES = {
@@ -86,6 +87,7 @@ const state = {
   settings: cleanSettings(readLocalSettings()),
   pendingWrites: false,
   fromCache: true,
+  syncedAt: null, // dernière réception du serveur pour la bibliothèque affichée (ISO), gardée sur l'appareil
   error: null,
 };
 const listeners = new Set();
@@ -132,7 +134,7 @@ export const getUser = () => state.user;
 export const getItems = () => state.items;
 export const getItem = (id) => state.items.find((item) => item.id === id);
 export const getSettings = () => state.settings;
-export const getSync = () => ({ pendingWrites: state.pendingWrites, fromCache: state.fromCache, error: state.error });
+export const getSync = () => ({ pendingWrites: state.pendingWrites, fromCache: state.fromCache, syncedAt: state.syncedAt, error: state.error });
 export const getLibraries = () => state.libraries;
 export const getLibrary = () => state.libraries.find(({ id }) => id === state.libraryId) ?? null;
 export const canEditLibrary = () => canEdit(getLibrary(), state.user?.uid);
@@ -239,13 +241,19 @@ function openLibrary(libraryId, attempt = 0) {
     update({ libraryId: null, rawItems: [], items: [] });
     return;
   }
-  update({ libraryId, rawItems: [], items: [] });
+  update({ libraryId, rawItems: [], items: [], syncedAt: localStorage.getItem(SYNCED_KEY + libraryId) });
   openReservations(libraryId);
   stopItems = onSnapshot(collection(db, 'libraries', libraryId, 'items'), { includeMetadataChanges: true }, (snapshot) => {
     if (state.libraryId !== libraryId) return;
     const changed = state.status !== 'ready' || snapshot.docChanges().length > 0;
     const rawItems = changed ? snapshot.docs.map((document) => ({ ...document.data(), id: document.id })) : state.rawItems;
+    let { syncedAt } = state;
+    if (!snapshot.metadata.fromCache) {
+      syncedAt = now();
+      localStorage.setItem(SYNCED_KEY + libraryId, syncedAt);
+    }
     update({
+      syncedAt,
       status: 'ready',
       rawItems,
       items: changed ? overlaid(rawItems) : state.items,
@@ -443,6 +451,15 @@ export function saveReading(item) {
   if (record) lectures.set(key, record);
   else lectures.delete(key);
   update({ lectures, items: overlaid(state.rawItems, lectures) }); // affichage immédiat, même hors ligne
+}
+
+/**
+ * Remet un volume supprimé (annulation, S20) : fiche commune, lecture personnelle et photo de couverture.
+ * Même identifiant : prêts, réservations et liens restent valables.
+ */
+export function restoreItem(item, photo = null) {
+  putItems([item]);
+  if (photo) savePhoto(item.id, photo);
 }
 
 export function deleteItem(id) {

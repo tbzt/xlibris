@@ -11,7 +11,7 @@ import { renderSignIn } from './ui/sign-in.js';
 import { renderSourcesTest } from './ui/sources-test.js';
 import { renderScan } from './ui/scan.js';
 import { renderStats } from './ui/stats.js';
-import { applyTheme, mountThemePicker } from './ui/theme-picker.js';
+import { applyTheme } from './ui/theme-picker.js';
 
 const loading = (root) => {
   root.innerHTML = '<p class="note">Ouverture de la bibliothèque…</p>';
@@ -75,7 +75,6 @@ subscribe(() => {
 window.addEventListener('hashchange', () => navigate());
 window.addEventListener('online', showSync);
 window.addEventListener('offline', showSync);
-mountThemePicker(document.getElementById('themes'));
 mountLibraryPicker(document.getElementById('library'));
 mountInvitationsBanner(document.getElementById('invitations'));
 applyTheme();
