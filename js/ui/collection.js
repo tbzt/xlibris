@@ -23,7 +23,8 @@ import { renderWall } from './wall-view.js';
 const FILTERS = [
   { name: 'rayon', label: 'Rayon', options: RAYON_LABELS, initial: '' }, // S27
   { name: 'type', label: 'Catégorie', options: {}, initial: '', dynamic: (items) => knownCategories(items) },
-  { name: 'possession', label: 'Possession', options: POSSESSION_LABELS, initial: 'possede' },
+  // S33 (R1) : par défaut, ce qui est à la maison — possédés et emprunts pas encore rendus.
+  { name: 'possession', label: 'Possession', options: { chez_moi: 'Chez moi', ...POSSESSION_LABELS }, initial: 'chez_moi' },
   { name: 'support', label: 'Support', options: SUPPORT_LABELS, initial: '' },
   { name: 'statut', label: 'Statut', options: READING_LABELS, initial: '' }, // à lire, en cours, lu (vu, joué : S27)
   { name: 'jdr', label: 'États JdR', options: RPG_STATE_LABELS, initial: '' },
@@ -55,12 +56,13 @@ function refreshDynamicFilters(form, items) {
 
 // Raccourcis : une combinaison de filtres en un geste ; appuyer de nouveau revient aux filtres par défaut.
 const SHORTCUTS = [
-  { label: 'Pile à lire', values: { possession: 'possede', statut: 'pile' } },
+  { label: 'Pile à lire', values: { possession: 'chez_moi', statut: 'pile' } },
   { label: 'En cours', values: { possession: '', statut: 'en_cours' } },
   { label: 'Wishlist', values: { possession: 'wishlist' } },
-  { label: 'Prêtés', values: { possession: '', pret: 'oui' } },
+  { label: 'Prêtés', values: { possession: '', pret: 'oui' }, onlyIfAny: true }, // S33 (R10) : caché à zéro, comme Médiathèque
   // S29 : emprunts à la médiathèque encore à la maison ; le raccourci n'apparaît qu'avec des emprunts.
-  { label: 'Empruntés', values: { possession: 'emprunte', emprunt: 'chez_moi' }, onlyIfAny: true },
+  // S33 (R1) : tous les emprunts, chez soi et rendus (lus sur place compris) ; ceux de la maison sont aussi sur l'étagère.
+  { label: 'Médiathèque', values: { possession: 'emprunte' }, onlyIfAny: true },
 ];
 
 // Au-delà, les volumes ne sont plus animés un à un (coût de la capture) : simple fondu.
@@ -125,7 +127,7 @@ function emptyCollection() {
 export function renderCollection(root) {
   // Champ de recherche hors du formulaire, rattaché par l'attribut form (S25) : seul lui reste collé en haut
   // de l'écran sur téléphone, sans emporter la barre d'outils.
-  const queryInput = el('input', { type: 'search', name: 'query', placeholder: 'Titre, auteur, ISBN, étiquette…', 'aria-label': 'Rechercher' });
+  const queryInput = el('input', { type: 'search', name: 'query', placeholder: 'Titre, auteur…', 'aria-label': 'Rechercher' });
   const countOutput = el('output', { name: 'count' });
   for (const control of [queryInput, countOutput]) control.setAttribute('form', 'collection-search'); // propriété en lecture seule
   // Sélection de plusieurs volumes pour une action groupée (S28).

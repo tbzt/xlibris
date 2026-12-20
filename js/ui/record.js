@@ -133,6 +133,8 @@ function loanBlock(item, rerender) {
     return block;
   }
   if (item.possession !== 'possede') return null;
+  // S33 (revue n° 2, R14) : un volume seulement numérique (PDF, fichier) ne se prête pas.
+  if (item.supports?.length && item.supports.every((support) => ['pdf', 'numerique'].includes(support))) return null;
 
   const openForm = () => {
     // Membres de la famille proposés : un prêt à l'un d'eux est relié à son compte (il le voit dans son Bilan).

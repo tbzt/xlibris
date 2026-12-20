@@ -227,6 +227,23 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Vérifié dans le navigateur (appels réels à la BnF ; store simulé) : lecture des trois échantillons et d'une notice de livre (inchangée) ; code 3475001013668 → « Kaamelott — Livre V », Série — DVD, Alexandre Astier, ajouté avec l'EAN ; recherche « intouchables » → DVD et Blu-ray parmi les livres, choix du DVD → fiche « Film — DVD ».
   - **Non vérifié** : un film absent du dépôt légal (import, film étranger) : aucune source, saisie à la main ; documentaires et spectacles : rangés en « Film » (la BnF n'a pas été étudiée pour les distinguer) ; pas de jaquette (la BnF n'en fournit pas : photo ou adresse, comme pour les livres).
 
+- [x] **S33 — Retours de la revue UX n° 2.** Choisi par l'utilisateur le 2026-12-20 (`docs/revue-ux-2.md` : R1, R3, R4, R5, R6, R10, R11, R12, R14 ; correctif du Bilan livré avec la revue, 1.16.1).
+  - Fait le 2026-12-20 :
+    - R1 : Collection par défaut sur « Chez moi » (possédés et emprunts pas encore rendus, en pointillés) ; raccourci « Médiathèque » (tous les emprunts, rendus et lus sur place compris) à la place de « Empruntés » ; « Pile à lire » compte les emprunts chez soi ; Bilan : « médiathèque » après la date dans la liste des titres terminés ;
+    - R3 : Scanner « ISBN ou code-barres (disque, film) » en Ajouter et en Rafale, « ISBN, code-barres ou titre » en Vérifier ;
+    - R4 : clés RPGGeek et Comic Vine retirées des Réglages (aucune source ne les utilisait) ;
+    - R5 : identifiant du compte replié (« Identifiant technique ») ; rubrique « Ancien emplacement » affichée seulement si la migration a laissé une ancienne copie (`hasLegacyCopy`, d'après `settings/migration`) ;
+    - R6 : disques sur l'étagère — plaque au nom de l'artiste pour ses disques à la suite (même seul dans le groupe), titre seul sur leurs dos ; un disque isolé porte « Artiste — Titre », artiste en plus petit ; nom accessible « Titre, de Artiste » ;
+    - R10 : « Prêtés » caché à zéro ; bord droit des raccourcis estompé sur téléphone ;
+    - R11 : invite de recherche « Titre, auteur… » (tient dans les 141 px du champ sur téléphone) ;
+    - R12 : surtitre de rayon sur toutes les tablettes (« FILMS › Films ») ;
+    - R14 : pas de « Prêter » pour un volume seulement en PDF ou numérique ;
+    - pointillé des emprunts affiné (1 px) : le titre d'un dos fin reste lisible ;
+    - version 1.17.0 ; `tests/s33.test.mjs` ; 161 tests.
+  - Vérifié dans le navigateur (application entière sur un store simulé, jeu fictif ; ordinateur et 375 px) : emprunt chez soi sur l'étagère des BD, raccourcis (Médiathèque (2), Prêtés caché), plaque « Artiste fictif » et titres des albums, en-tête Films, fiche d'un PDF sans « Prêter », Réglages (deux clés, identifiant replié, pas d'ancien emplacement), libellés du Scanner, invite et estompé sur téléphone.
+  - **Non vérifié** : un compte réel avec ancienne copie (rubrique affichée) ; titre des livres empruntés dans la liste du Bilan avec de vraies lectures (le store simulé ne fournit pas la fiche résumée de la lecture).
+  - Reste de la revue n° 2 : R7 (dos de 24 px au doigt), R8 (tablettes continues), R9 (Entretien replié), R13 (dos gardé en vue), R15, R16.
+
 - [ ] **S32 — Jeux de société par BoardGameGeek.** Choisi par l'utilisateur le 2026-12-20 (dépendance acceptée).
   - Constats du 2026-12-20 : l'API XML2 répond 401 « Unauthorized » sans jeton (appel réel) ; la documentation officielle (« Using the XML API », version du 2025-07-02, et « BGG XML API2 ») impose une application enregistrée sur `boardgamegeek.com/applications` (licence non commerciale gratuite, réponse « une semaine ou plus »), puis un jeton envoyé en `Authorization: Bearer …` ; appels depuis le navigateur admis mais déconseillés (requêtes à réduire au minimum, environ 5 s entre deux) ; logo « Powered by BGG » exigé pour une application publique ; recherche par nom seulement (`search?query=…&type=boardgame`, `thing?id=…`) : aucune recherche par code-barres décrite, le Scanner ne reconnaîtra donc pas une boîte à son code ; la documentation ne montre pas le format des réponses.
   - Préalable utilisateur : demander l'application (non commerciale, usage personnel), puis créer un jeton et le saisir dans Réglages → Avancé (`localStorage`, jamais dans Firestore ni le dépôt).

@@ -100,7 +100,7 @@ const template = `
   <p id="relay-status" role="status"></p>
 
   <h3>Outils</h3>
-  <p><a href="#/sources">Essai des sources</a> <span class="note">— ce que renvoient les sources pour un ISBN, un code de disque ou un titre.</span></p>
+  <p><a href="#/sources">Essai des sources</a> <span class="note">— ce que renvoient les sources pour un ISBN, un code-barres (disque, film) ou un titre.</span></p>
 
   </details>
   <p class="note">Bibliothèque, version ${APP_VERSION}.</p>`;
@@ -162,7 +162,7 @@ function renderAccount(root, report) {
   }
   root.innerHTML = `
     <p>Connecté : <span data-name></span></p>
-    <p class="note">Identifiant du compte : <code data-uid></code></p>
+    <details class="note"><summary>Identifiant technique</summary><code data-uid></code></details>
     <div class="actions"><button type="button">Se déconnecter</button></div>`;
   root.querySelector('[data-name]').textContent = [user.displayName, user.email && `(${user.email})`].filter(Boolean).join(' ');
   root.querySelector('[data-uid]').textContent = user.uid;

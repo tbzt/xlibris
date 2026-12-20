@@ -152,7 +152,7 @@ export function renderScan(root) {
       if (button.dataset.value === 'rafale') button.textContent = getBurst().length ? `Rafale (${getBurst().length})` : 'Rafale';
     }
     if (mode() === 'rafale') {
-      queryLabel.textContent = 'ISBN ou code de disque';
+      queryLabel.textContent = 'ISBN ou code-barres (disque, film)'; // S33 (R3) : les films passent depuis S31
       query.placeholder = '978…';
       lookupToken += 1;
       result.replaceChildren(burstBox);
@@ -161,7 +161,7 @@ export function renderScan(root) {
       return;
     }
     const adding = mode() === 'ajouter';
-    queryLabel.textContent = adding ? `ISBN ou code de disque, titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code EAN ou titre (et numéro de tome)';
+    queryLabel.textContent = adding ? `ISBN ou code-barres (disque, film), titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code-barres ou titre (et numéro de tome)';
     query.placeholder = adding ? '978… ou « germinal zola »' : '978… ou « cartographe 3 »';
     lookupToken += 1;
     result.replaceChildren();

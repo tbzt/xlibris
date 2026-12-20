@@ -79,6 +79,7 @@ const state = {
   user: null,
   libraries: [], // bibliothèques dont le compte est membre
   libraryId: null, // bibliothèque affichée
+  legacyCopy: false, // ancienne copie d'avant les bibliothèques encore présente (S33 : rubrique des Réglages)
   rawItems: [], // volumes tels que stockés dans la bibliothèque
   lectures: new Map(), // lectures personnelles, par clé readingKey
   invitationsRecues: [], // invitations adressées à ce compte
@@ -301,6 +302,7 @@ async function ensureMainLibrary(user) {
     if (!library.exists()) await setDoc(libraryRef, newLibrary(uid, defaultLibraryName(user.displayName), now()));
     if (migration.data()?.bibliotheques) {
       mainLibraryChecked = true;
+      update({ legacyCopy: migration.data().ancienneCopie === true });
       return;
     }
     const [oldItems, oldPhotos] = await Promise.all([
@@ -324,6 +326,7 @@ async function ensureMainLibrary(user) {
       bibliotheques: now(), volumes: oldItems.size, photos: oldPhotos.size, ancienneCopie: oldItems.size > 0 || oldPhotos.size > 0,
     });
     mainLibraryChecked = true;
+    update({ legacyCopy: oldItems.size > 0 || oldPhotos.size > 0 });
   } catch (error) {
     console.warn('Bibliothèque principale / migration :', error);
     update({ status: error.code === 'permission-denied' ? 'denied' : 'ready', error: describe(error) });
@@ -606,6 +609,9 @@ export async function deleteLibrary(id) {
 
 // --- Ancien emplacement (avant les bibliothèques) ---
 
+/** Ancienne copie signalée par la migration (users/{uid}/settings/migration, ancienneCopie). */
+export const hasLegacyCopy = () => state.legacyCopy;
+
 /** { volumes, photos } restant dans users/{uid}, lus sur le serveur. */
 export async function getLegacyCopy() {
   const { uid } = state.user;
@@ -621,6 +627,7 @@ export async function deleteLegacyCopy() {
   const { refs } = await getLegacyCopy();
   await commitInBatches(refs.map((ref) => (batch) => batch.delete(ref)));
   await track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'migration'), { ancienneCopie: false, ancienneCopieSupprimee: now() }, { merge: true }));
+  update({ legacyCopy: false });
   return refs.length;
 }
 

@@ -25,7 +25,8 @@ const matchers = {
   // S27 : rayon, et catégorie par clé (« bd ») ou par nom affiché (« Roman », forme d'un livre).
   rayon: (item, value) => rayonOf(item) === value,
   type: (item, value) => item.type === value || categoryOf(item).label === value,
-  possession: (item, value) => item.possession === value,
+  // « Chez moi » (S33, revue n° 2, R1) : possédés et emprunts encore à la maison ; vue par défaut de la Collection.
+  possession: (item, value) => (value === 'chez_moi' ? item.possession === 'possede' || (item.possession === 'emprunte' && Boolean(item.emprunt) && !item.emprunt.rendu) : item.possession === value),
   support: (item, value) => item.supports.includes(value),
   statut: (item, value) => item.lecture?.statut === value,
   jdr: (item, value) => item.jdr?.etats?.includes(value) ?? false,

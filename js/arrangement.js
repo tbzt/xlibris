@@ -2,7 +2,7 @@
 
 import { RAYON_LABELS, categoryOf } from './catalog.js';
 import { READING_LABELS } from './schema.js';
-import { compareItems, familyOf } from './spine.js';
+import { artistSortName, compareItems, familyOf, spineArtist } from './spine.js';
 import { compareWish } from './wish.js';
 
 export const VIEW_LABELS = { etagere: 'Étagère', mur: 'Mur', liste: 'Liste' };
@@ -73,7 +73,7 @@ function byCategory(items) {
   for (const item of items) {
     const { key, plural, rayon, rank } = categoryOf(item);
     // Surtitre omis quand il redirait le titre (« Films » > « Films »).
-    if (!groups.has(key)) groups.set(key, { name: plural, rayon: RAYON_LABELS[rayon] === plural ? null : RAYON_LABELS[rayon], rank, items: [] });
+    if (!groups.has(key)) groups.set(key, { name: plural, rayon: RAYON_LABELS[rayon], rank, items: [] }); // S33 (R12) : surtitre toujours, même « Films › Films »
     groups.get(key).items.push(item);
   }
   return [...groups.values()].sort((a, b) => a.rank - b.rank)
@@ -89,16 +89,21 @@ function byCategory(items) {
 export function shelfRuns(items) {
   const runs = [];
   for (const item of items) {
-    const family = familyOf(item);
+    // Disques (S33, revue n° 2, R6) : suites d'un même artiste ; les autres volumes, d'une même série ou gamme.
+    const artist = spineArtist(item);
+    const family = artist ? `artiste:${artistSortName(artist).toLocaleLowerCase('fr')}` : familyOf(item);
     const last = runs.at(-1);
     if (last && last.family === family) last.items.push(item);
     else runs.push({ family, items: [item] });
   }
-  if (runs.length < 2) return [{ name: null, items }];
-  return runs.map(({ family, items: members }) => ({
-    name: family.startsWith('famille:') && members.length > 1 ? (members[0].meta.serie || members[0].meta.gamme).trim() : null,
-    items: members,
-  }));
+  // Le titre d'un groupe dit la série, pas l'artiste (« Albums ») : un artiste garde sa plaque même seul dans le groupe.
+  if (runs.length < 2 && !runs[0]?.family.startsWith('artiste:')) return [{ name: null, items }];
+  return runs.map(({ family, items: members }) => {
+    let name = null;
+    if (members.length > 1 && family.startsWith('artiste:')) name = spineArtist(members[0]);
+    else if (members.length > 1 && family.startsWith('famille:') && runs.length > 1) name = (members[0].meta.serie || members[0].meta.gamme).trim();
+    return { name, items: members };
+  });
 }
 
 export function stackFamilies(items) {

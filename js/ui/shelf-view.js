@@ -1,11 +1,11 @@
 // Vue étagère : une tablette par groupe, des dos générés.
 
 import { shelfRuns } from '../arrangement.js';
-import { describeItem, spineSize, spineTitle } from '../spine.js';
+import { describeItem, spineArtist, spineSize, spineTitle } from '../spine.js';
 import { el } from './dom.js';
 import { groupTitle, plural, transitionName } from './view-helpers.js';
 
-function spine(item, ctx) {
+function spine(item, ctx, { withArtist = true } = {}) {
   const { width, height } = spineSize(item);
   const button = el('button', {
     type: 'button',
@@ -18,7 +18,9 @@ function spine(item, ctx) {
     'data-possession': item.possession,
     onclick: () => ctx.onPick(item.id),
   },
-  el('span', { className: 'spine-title' }, spineTitle(item)),
+  // Disque : l'artiste est sur la plaque de sa suite ; seul, il précède le titre, en plus petit (S33, R6).
+  el('span', { className: 'spine-title' },
+    ...(withArtist && spineArtist(item) ? [el('span', { className: 'spine-artist' }, spineArtist(item)), ' — '] : []), spineTitle(item)),
   el('span', { className: 'spine-volume' }, item.meta.tome));
   Object.assign(button.style, {
     width: `${width}px`,
@@ -47,7 +49,7 @@ export function renderShelves(container, groups, ctx) {
     const fill = items.reduce((sum, item) => sum + spineSize(item).width + SPINE_GAP, SHELF_PADDING + bookends * (BOOKEND_WIDTH + SPINE_GAP));
     const section = el('section', { className: 'shelf' },
       el('div', { className: 'shelf-head' }, groupTitle(name, rayon), el('span', {}, plural(items.length, 'volume'))),
-      el('ul', {}, ...runs.flatMap((run) => [run.name ? bookend(run.name) : '', ...run.items.map((item) => spine(item, ctx))])));
+      el('ul', {}, ...runs.flatMap((run) => [run.name ? bookend(run.name) : '', ...run.items.map((item) => spine(item, ctx, { withArtist: !run.name }))])));
     section.style.setProperty('--fill', `${fill}px`);
     return section;
   })));

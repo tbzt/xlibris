@@ -1,4 +1,6 @@
-// Clés API (Google Books, Discogs, RPGGeek, Comic Vine) : localStorage de l'appareil uniquement.
+// Clés API (Google Books, Discogs) : localStorage de l'appareil uniquement.
+// S33 (revue n° 2, R4) : RPGGeek et Comic Vine retirés, faute de source qui les utilise (S12 abandonnée) ;
+// le jeton BoardGameGeek viendra avec son adaptateur (S32).
 // Ne jamais les journaliser, les exporter ni les écrire dans Firestore.
 
 const PREFIX = 'bibliotheque.key.';
@@ -6,8 +8,6 @@ const PREFIX = 'bibliotheque.key.';
 export const KEY_SERVICES = [
   { id: 'googlebooks', label: 'Google Books', usage: 'couvertures et notices de livres' },
   { id: 'discogs', label: 'Discogs', usage: 'CD et vinyles' },
-  { id: 'rpggeek', label: 'RPGGeek', usage: 'JdR anglophones' },
-  { id: 'comicvine', label: 'Comic Vine', usage: 'comics' },
 ];
 
 export const getKey = (id) => localStorage.getItem(PREFIX + id) ?? '';

@@ -81,7 +81,7 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
   background: var(--ribbon);
 }
 .spine[data-possession="wishlist"] { outline: 1px dashed var(--spine-ink); outline-offset: -3px; }
-.spine[data-possession="emprunte"] { outline: 2px dotted var(--spine-ink); outline-offset: -4px; } /* S29 : médiathèque */
+.spine[data-possession="emprunte"] { outline: 1px dotted var(--spine-ink); outline-offset: -3px; } /* S29 : médiathèque ; trait fin (S33) pour garder le titre lisible */
 .spine:hover { transform: translateY(-5px); }
 .spine[aria-expanded="true"] { transform: translateY(-14px); box-shadow: 0 10px 14px -8px var(--shadow); }
 .spine[aria-expanded="true"], .spine:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 1; }
@@ -100,6 +100,7 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
   font-variant: small-caps;
   letter-spacing: .05em;
 }
+.spine-artist { font-size: .8em; font-weight: 600; } /* S33 : disque seul de son artiste */
 .spine-volume { min-height: 8px; padding-bottom: 6px; font-size: .75rem; line-height: 1; }
 
 /* Serre-livres (S23) : plaque au nom de la série, plus basse que les dos */
@@ -183,6 +184,8 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
   .display-toggle[aria-expanded="true"]::after { content: "▴"; }
   .view-bar:not(.open) { display: none; }
   .search .shortcuts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  /* S33 (R10) : bord droit estompé, indice qu'il reste des raccourcis ; la marge de fin laisse le dernier lisible. */
+  .search .shortcuts { mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); padding-right: 2rem; }
   .search .shortcuts::-webkit-scrollbar { display: none; }
   .search .shortcuts button { flex: none; }
 }

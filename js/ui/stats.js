@@ -149,8 +149,8 @@ export function renderStats(root) {
         monthTable(stats.lusParMois),
         topsBlock(tops),
         stats.titresLus.length ? el('details', {}, el('summary', {}, `Livres terminés en ${year}`),
-          el('ol', { className: 'record-list' }, ...stats.titresLus.map(({ meta, lecture }) => el('li', {},
-            `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}${meta.auteurs?.length ? ` — ${meta.auteurs[0]}` : ''} (${formatDay(lecture.fin)})`)))) : ''),
+          el('ol', { className: 'record-list' }, ...stats.titresLus.map(({ meta, lecture, possession }) => el('li', {},
+            `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}${meta.auteurs?.length ? ` — ${meta.auteurs[0]}` : ''} (${formatDay(lecture.fin)}${possession === 'emprunte' ? ', médiathèque' : ''})`)))) : ''), // S33 (R1)
       el('section', { 'aria-labelledby': 'stats-collection' },
         el('h2', { id: 'stats-collection' }, `Collection ${year}${libraryName}`),
         el('div', { className: 'stats-grid' },

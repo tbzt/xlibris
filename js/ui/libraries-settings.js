@@ -3,7 +3,7 @@
 import { INVITE_ROLES, ROLE_LABELS, cleanLibraryName, mainLibraryId, membersOf } from '../libraries.js';
 import {
   cancelInvitation, countLibraryItems, createLibrary, deleteLegacyCopy, deleteLibrary, getAllowedEmails, getLegacyCopy,
-  getLibraries, getLibrary, getSentInvitations, getUser, inviteMember, isAdmin, leaveLibrary, removeMember, renameLibrary,
+  getLibraries, getLibrary, getSentInvitations, getUser, hasLegacyCopy, inviteMember, isAdmin, leaveLibrary, removeMember, renameLibrary,
   saveAllowedEmails, selectLibrary, setMemberRole, subscribe,
 } from '../store.js';
 import { el } from './dom.js';
@@ -235,7 +235,7 @@ export function renderLibrariesSection(root) {
 
   root.replaceChildren(
     el('p', { className: 'note' }, 'Une bibliothèque par personne ou par usage (par exemple celle d\'un enfant). La bibliothèque affichée se choisit aussi en haut de l\'écran.'),
-    list, createForm(status), status, legacySection(), isAdmin() ? allowedSection() : '');
+    list, createForm(status), status, hasLegacyCopy() ? legacySection() : '', isAdmin() ? allowedSection() : '');
   render();
   return subscribe(render);
 }

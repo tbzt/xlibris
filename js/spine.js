@@ -48,6 +48,9 @@ export function spineTitle({ meta }) {
   return meta.sousTitre && meta.titre === meta.gamme ? meta.sousTitre : meta.titre;
 }
 
+/** Artiste d'un disque, à écrire sur son dos avant le titre (S33, revue n° 2, R6) ; null pour un autre volume. */
+export const spineArtist = ({ type, meta }) => (isMusicType(type) && meta.auteurs?.[0]?.trim()) || null;
+
 function hash(text) {
   let value = 0;
   for (const char of text) value = (value * 31 + char.codePointAt(0)) >>> 0;
@@ -96,6 +99,7 @@ export function describeItem(item) {
   const { meta, lecture, possession, prets } = item;
   return [
     meta.titre,
+    spineArtist(item) && `de ${spineArtist(item)}`, // S33 : disques
     meta.sousTitre,
     meta.tome && `tome ${meta.tome}`,
     statusLabelsFor(item)?.[lecture?.statut]?.toLowerCase(), // S27 : lu, vu, joué
