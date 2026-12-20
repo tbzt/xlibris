@@ -71,6 +71,15 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Vérifié dans le navigateur (hors connexion) : chargement des modules, import d'un vrai fichier CSV (colonnes devinées, aperçu, ligne écartée), rendu de l'Inventaire vide.
   - **Reste à vérifier connecté** : fiche (étoiles, avis), « Modifier » (emplacement, étiquettes), filtres, Inventaire sur la vraie collection et impression, ajout d'un import ; aucune règle Firestore à changer.
 
+- [x] **S18 — Recherche JdR, complétion, statistiques, vérifications.** Contenu choisi par l'utilisateur le 2026-12-20.
+  - Fait le 2026-12-20 :
+    - Scanner : jeu de rôle introuvable par titre, ou ISBN inconnu → liens « Chercher la page » (GRoG et Philibert par leur propre recherche, ouverte par l'utilisateur et jamais lue par l'application ; Black Book par une recherche web limitée au site). Format Philibert vérifié le 2026-12-20 dans le script du site : `/fr/recherche?search_query=` ; page d'accueil et script lus une fois, aucune page de résultats chargée (interdites aux robots) et champ d'adresse lu par le relais, ISBN scanné conservé ;
+    - Inventaire → **Fiches à compléter** : volumes avec code mais sans auteur, éditeur, année ou couverture ; sources relancées par lots de 10 (une seconde entre deux volumes) ; seuls les champs vides sont proposés, case par case, avec leur source ; titre de la source comparé à celui de la fiche (aucune proposition s'ils n'ont aucun mot commun) ; rien n'est enregistré sans validation (`js/completion.js`) ;
+    - Bilan : auteurs, univers et éditeurs les plus lus, dépenses par mois, collection d'année en année (`js/insights.js`) ; les lectures gardent désormais éditeur et univers, les plus anciennes sont complétées par le volume de la bibliothèque affichée ;
+    - version 1.3.0 ; `tests/completion.test.mjs` ; 104 tests.
+  - Vérifié dans le navigateur : chargement des modules, rendu de l'Inventaire et du Bilan (hors connexion), complétion réelle d'un volume réduit au titre et à l'ISBN (Dune, 9782221252055 : 9 champs proposés, BnF et Open Library).
+  - **Vérifications connectées** : liste à cocher dans `docs/verifications.md` (S14 à S18), à parcourir avec l'utilisateur.
+
 ## Sources JdR françaises (décidée le 2026-12-20)
 
 Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :

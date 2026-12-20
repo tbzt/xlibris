@@ -1,0 +1,85 @@
+// Statistiques enrichies du Bilan (S18) : lectures par auteur, univers, éditeur ; dépenses par mois ;
+// évolution de la collection d'année en année. Fonctions pures.
+
+import { normalize } from './search.js';
+
+const yearOf = (day) => (typeof day === 'string' && /^\d{4}/.test(day) ? Number(day.slice(0, 4)) : null);
+
+/**
+ * Lectures (volumes simplifiés de readingsAsItems) complétées par les volumes complets de la bibliothèque affichée :
+ * une lecture enregistrée avant S18 ne garde ni éditeur ni univers ; le volume, s'il est sous la main, les donne.
+ * byKey : Map clé de lecture (libId__itemId) → volume complet.
+ */
+export function enrichReadings(readings, byKey) {
+  return readings.map((reading) => {
+    const full = byKey.get(reading.id);
+    if (!full) return reading;
+    return {
+      ...reading,
+      meta: { ...full.meta, ...reading.meta, auteurs: reading.meta.auteurs?.length ? reading.meta.auteurs : full.meta.auteurs ?? [] },
+      univers: reading.univers ?? full.univers,
+    };
+  });
+}
+
+/** Les n valeurs les plus fréquentes (casse et accents ignorés) : [{ nom, nombre }]. values : une liste par volume. */
+export function topValues(lists, n = 5) {
+  const counts = new Map();
+  for (const values of lists) {
+    for (const value of new Set((values ?? []).map((v) => String(v ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean))) {
+      const key = normalize(value);
+      const entry = counts.get(key) ?? { nom: value, nombre: 0 };
+      entry.nombre += 1;
+      counts.set(key, entry);
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.nombre - a.nombre || a.nom.localeCompare(b.nom, 'fr')).slice(0, n);
+}
+
+/** Lectures terminées → auteurs, univers et éditeurs les plus lus. */
+export function readingTops(read, n = 5) {
+  return {
+    auteurs: topValues(read.map(({ meta }) => meta.auteurs ?? []), n),
+    univers: topValues(read.map(({ univers }) => [univers?.valeur]), n),
+    editeurs: topValues(read.map(({ meta }) => [meta.editeur]), n),
+  };
+}
+
+/** Prix payés par mois de l'année (date d'achat), en euros : 12 montants. */
+export function monthlySpending(items, year) {
+  const months = Array(12).fill(0);
+  for (const { manuel } of items) {
+    if (yearOf(manuel?.dateAchat) !== year || !Number.isFinite(manuel?.prixPaye)) continue;
+    months[Number(manuel.dateAchat.slice(5, 7)) - 1] += manuel.prixPaye;
+  }
+  return months.map((amount) => Math.round(amount * 100) / 100);
+}
+
+/**
+ * Collection d'année en année (volumes possédés) : entrée datée par l'achat, sinon par l'ajout dans l'application.
+ * [{ annee, entres, depense, volumes, depenseCumulee }], de la plus ancienne à la plus récente ; sansDate : volumes non datés.
+ */
+export function collectionHistory(items) {
+  const owned = items.filter(({ possession }) => possession === 'possede');
+  const byYear = new Map();
+  let sansDate = 0;
+  for (const { manuel, dates } of owned) {
+    const year = yearOf(manuel?.dateAchat) ?? yearOf(dates?.ajout);
+    if (!year) {
+      sansDate += 1;
+      continue;
+    }
+    const entry = byYear.get(year) ?? { annee: year, entres: 0, depense: 0 };
+    entry.entres += 1;
+    entry.depense += Number.isFinite(manuel?.prixPaye) ? manuel.prixPaye : 0;
+    byYear.set(year, entry);
+  }
+  let volumes = sansDate;
+  let depenseCumulee = 0;
+  const years = [...byYear.values()].sort((a, b) => a.annee - b.annee).map((entry) => {
+    volumes += entry.entres;
+    depenseCumulee += entry.depense;
+    return { ...entry, depense: Math.round(entry.depense * 100) / 100, volumes, depenseCumulee: Math.round(depenseCumulee * 100) / 100 };
+  });
+  return { years, sansDate };
+}

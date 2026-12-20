@@ -1,6 +1,9 @@
 // Écran Inventaire (S16) : inventaire imprimable des volumes possédés, tomes manquants des séries, doublons.
 
+import { FIELD_LABELS, applyCompletion, codeOf, completionFor, describeFields, toComplete } from '../completion.js';
 import { findDuplicates, markWanted } from '../duplicates.js';
+import { parseCode } from '../isbn.js';
+import { SOURCE_LABELS, currentKeys, sourcesForCode } from '../sources/index.js';
 import { formatNumbers, missingTomes, wishlistTome } from '../series.js';
 import { SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
 import { addItems, canEditLibrary, deleteItem, getItems, getLibrary, saveItem, subscribe } from '../store.js';
@@ -79,6 +82,96 @@ function missingSection(items, editable) {
     el('p', { className: 'note' }, 'D\'après les champs « Série » et « Tome » des fiches (tomes numérotés seulement). Les tomes parus après le dernier possédé ne sont pas connus de l\'application.'));
 }
 
+const BATCH = 10;
+const PAUSE_MS = 1100; // MusicBrainz demande au plus une requête par seconde
+const tried = new Set(); // volumes déjà relancés pendant cette visite (rien trouvé, ou complément refusé)
+
+/** Interroge les sources pour un code ; retourne { [source]: [candidats] } (une source en erreur est ignorée). */
+async function lookupGroups(code) {
+  const parsed = parseCode(code);
+  if (!parsed) return {};
+  const value = parsed.kind === 'isbn' ? parsed.isbn13 : (parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code);
+  const keys = currentKeys();
+  const sources = sourcesForCode(parsed.kind === 'isbn' ? 'isbn' : 'ean', keys);
+  const outcomes = await Promise.allSettled(sources.map((source) => source.lookupByCode(value, keys)));
+  return Object.fromEntries(sources.map(({ name }, index) => [name, outcomes[index].value ?? []]));
+}
+
+/** Fiches à compléter : relance des sources par lots, proposition champ par champ, application validée. */
+function completionSection(items, editable) {
+  const pending = toComplete(items).filter(({ item }) => !tried.has(item.id));
+  const results = el('div', { 'aria-live': 'polite' });
+  const progress = el('p', { className: 'note', role: 'status' });
+  const start = el('button', { type: 'button', className: 'primary' }, `Chercher pour les ${Math.min(BATCH, pending.length)} premières`);
+  let running = false;
+
+  start.addEventListener('click', async () => {
+    if (running) return;
+    running = true;
+    start.disabled = true;
+    const batch = pending.slice(0, BATCH);
+    const found = [];
+    for (const [index, { item }] of batch.entries()) {
+      progress.textContent = `Recherche ${index + 1} sur ${batch.length} : ${titleOf(item)}…`;
+      tried.add(item.id);
+      try {
+        const completion = completionFor(item, await lookupGroups(codeOf(item)), today());
+        found.push({ item, completion });
+      } catch (error) {
+        found.push({ item, completion: { status: 'error', message: error.message } });
+      }
+      if (index < batch.length - 1) await new Promise((resolve) => { setTimeout(resolve, PAUSE_MS); });
+    }
+    running = false;
+    const useful = found.filter(({ completion }) => completion.status === 'found');
+    progress.textContent = `${plural(useful.length, 'fiche')} sur ${batch.length} peu${useful.length > 1 ? 'vent' : 't'} être complétée${useful.length > 1 ? 's' : ''}.`;
+    showResults(found);
+  });
+
+  function showResults(found) {
+    const checks = [];
+    const list = el('ul', { className: 'completion-list' }, ...found.map(({ item, completion }, index) => {
+      if (completion.status !== 'found') {
+        const why = { none: 'aucune source n\'apporte de champ manquant', mismatch: `ignoré : la source donne un autre titre (« ${completion.titre} »)`, error: completion.message }[completion.status];
+        return el('li', { className: 'note' }, `${titleOf(item)} — ${why}.`);
+      }
+      const boxes = Object.keys(completion.fields).map((field) => {
+        const id = `complete-${index}-${field}`;
+        const box = el('input', { type: 'checkbox', id, checked: true });
+        checks.push({ item, completion, field, box });
+        return el('span', { className: 'check' }, box, el('label', { htmlFor: id }, describeFields({ [field]: completion.fields[field] })));
+      });
+      const from = completion.sources.map(({ nom }) => SOURCE_LABELS[nom] ?? nom).join(', ');
+      return el('li', {},
+        el('p', {}, el('strong', {}, titleOf(item)), el('span', { className: 'note' }, ` — ${codeOf(item)}, d'après ${from}`)),
+        completion.fields.couvertureUrl ? el('img', { src: completion.fields.couvertureUrl, alt: '', className: 'completion-cover', loading: 'lazy', referrerPolicy: 'no-referrer' }) : '',
+        el('div', { className: 'completion-fields' }, ...boxes));
+    }));
+    const apply = el('button', { type: 'button', className: 'primary' }, 'Enregistrer les champs cochés');
+    apply.addEventListener('click', () => {
+      let count = 0;
+      for (const { item, completion } of found.filter(({ completion: c }) => c.status === 'found')) {
+        const chosen = checks.filter((check) => check.item === item && check.box.checked).map(({ field }) => field);
+        if (!chosen.length) continue;
+        saveItem(applyCompletion(item, completion, chosen));
+        count += 1;
+      }
+      results.replaceChildren(el('p', { role: 'status' }, `${plural(count, 'fiche')} complétée${count > 1 ? 's' : ''}.`));
+    });
+    results.replaceChildren(list, checks.length ? el('div', { className: 'actions' }, apply) : '');
+  }
+
+  return el('section', { 'aria-labelledby': 'inventory-completion', className: 'no-print' },
+    el('h2', { id: 'inventory-completion' }, 'Fiches à compléter'),
+    pending.length
+      ? el('p', {}, `${plural(pending.length, 'volume')} avec un ISBN ou un EAN mais sans ${['auteur', 'éditeur', 'année', 'couverture'].join(', ')} (l'un au moins).`)
+      : el('p', {}, 'Aucune fiche à compléter : chaque volume avec un code a auteur, éditeur, année et couverture, ou a déjà été relancé pendant cette visite.'),
+    pending.length && editable ? el('div', { className: 'actions' }, start) : '',
+    progress,
+    results,
+    el('p', { className: 'note' }, `Les sources (${Object.values(FIELD_LABELS).length} champs possibles : ${Object.values(FIELD_LABELS).join(', ')}) ne remplacent jamais un champ déjà rempli ; rien n'est enregistré sans votre validation.`));
+}
+
 /** Volumes en double : garder chacun exprès, ou en supprimer un. */
 function duplicatesSection(items, editable, rerender) {
   const groups = findDuplicates(items);
@@ -118,6 +211,8 @@ function duplicatesSection(items, editable, rerender) {
 }
 
 export function renderInventory(root) {
+  // La section de complétion n'est pas redessinée à chaque changement : une recherche ou une validation peut être en cours.
+  let completion = completionSection(getItems(), canEditLibrary());
   function render() {
     const items = getItems();
     const editable = canEditLibrary();
@@ -127,6 +222,7 @@ export function renderInventory(root) {
         el('button', { type: 'button', className: 'primary', onclick: () => window.print() }, 'Imprimer ou enregistrer en PDF')),
       el('p', { className: 'note no-print' }, `${getLibrary()?.nom ?? ''} : volumes possédés, avec prix payés et estimations sourcées. Utile pour une assurance ; le PDF se choisit dans la fenêtre d'impression.`),
       inventoryTable(items),
+      completion,
       missingSection(items, editable),
       duplicatesSection(items, editable, render));
   }

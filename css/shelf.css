@@ -329,3 +329,10 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .stars button.star { min-width: 2.75rem; font-size: 1.25rem; line-height: 1; }
 .stars button.star.on { color: var(--accent); } /* --gild n'atteint pas 3:1 sur Vélin */
 .review-form textarea { width: 100%; }
+
+/* Complétion des fiches, pages JdR à lire (S18). */
+.completion-list > li { margin: 0 0 1rem; }
+.completion-fields { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.completion-cover { float: right; width: 3.5rem; height: auto; margin: 0 0 .5rem .75rem; border: 1px solid var(--rule); }
+.completion-list > li::after { content: ''; display: block; clear: both; }
+.rpg-pages { margin: 1rem 0; }

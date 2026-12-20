@@ -127,3 +127,25 @@ export async function fromUrl(url, relay) {
   const fields = pageToFields(html, url);
   return fields ? [candidate(source, 0.8, fields)] : [];
 }
+
+const webSearch = (query, site) => `https://www.google.com/search?q=${encodeURIComponent(`${query} site:${site}`)}`;
+
+/**
+ * Liens pour trouver soi-même la page à lire (nouvel onglet, aucune lecture automatique) :
+ * - GRoG : sa recherche `/recherche?q=` (format vérifié en S17) ;
+ * - Philibert : sa recherche `/fr/recherche?search_query=` (format lu le 2026-12-20 dans le script du site,
+ *   `main-*.js` : `data-url + "?search_query=" + encodeURIComponent(texte)`). Ces pages sont interdites aux robots
+ *   (`robots.txt`) : elles ne sont jamais lues par l'application ni par le relais, seulement ouvertes par l'utilisateur ;
+ * - Black Book : recherche web limitée au site (sa recherche passe par une API interne, non utilisée).
+ * query : titre, gamme ou ISBN.
+ */
+export function pageSearchLinks(query) {
+  const text = String(query ?? '').trim();
+  if (!text) return [];
+  const isCode = /^[\d-]{10,17}X?$/i.test(text);
+  return [
+    ...(isCode ? [] : [{ label: 'GRoG', url: `https://www.legrog.org/recherche?q=${encodeURIComponent(text)}` }]),
+    { label: 'Philibert', url: `https://www.philibertnet.com/fr/recherche?search_query=${encodeURIComponent(text)}` },
+    { label: 'Black Book', url: webSearch(text, 'shop.black-book-editions.fr') },
+  ];
+}

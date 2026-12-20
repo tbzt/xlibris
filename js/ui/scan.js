@@ -6,7 +6,7 @@ import { asOtherEdition, attachPdf, buildItem, consistentPicks, groupBySource, m
 import { cloudService, identifyPdf } from '../pdf.js';
 import { probablePublisher } from '../publisher.js';
 import { getRelay } from '../keys.js';
-import { fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
+import { fromUrl as fromProductPage, isKnownPage, pageSearchLinks } from '../sources/productpage.js';
 import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
@@ -263,9 +263,11 @@ export function renderScan(root) {
     } }, 'Chercher ce titre');
     // Éditeur probable : déduit des volumes de la collection au même préfixe ISBN, marqué comme tel dans la provenance.
     const publisher = state.kind === 'isbn' ? probablePublisher(getItems(), state.code) : null;
+    const manualPage = state.kind === 'isbn' ? pageField(state, () => title.value.trim()) : null;
+    title.addEventListener('input', () => manualPage?.refreshLinks?.());
     result.replaceChildren(el('article', { className: 'proposal' },
       el('p', {}, `Aucune source ne connaît ${state.label}. Cherchez le titre (une autre édition fournira l'œuvre, l'ISBN scanné est conservé), lisez la page du produit, ou saisissez-le simplement.`),
-      state.kind === 'isbn' ? pageField(state) : '',
+      state.kind === 'isbn' ? manualPage : '',
       publisher && el('p', { className: 'note' }, `Éditeur probable : ${publisher.editeur} (déduit : ${plural(publisher.volumes, 'volume')} de la collection au préfixe ISBN ${publisher.prefixe}). Il sera repris dans la fiche, modifiable.`),
       el('div', { className: 'field' }, el('label', { htmlFor: 'manual-title' }, 'Titre'),
         el('div', { className: 'field-row' }, title, search)),
@@ -285,19 +287,31 @@ export function renderScan(root) {
    * ISBN inconnu des sources : le relais ne cherche pas par ISBN (aucun des sites lus ne le permet), il lit la page
    * dont on colle l'adresse. Lien de recherche web de l'ISBN pour la trouver ; l'ISBN scanné est gardé.
    */
-  function pageField(state) {
+  function pageField(state, queryOf = () => '') {
+    const code = state?.code ?? null;
     const web = el('a', {
-      href: `https://www.google.com/search?q=${encodeURIComponent(state.code)}`, target: '_blank', rel: 'noopener noreferrer',
+      href: `https://www.google.com/search?q=${encodeURIComponent(code ?? '')}`, target: '_blank', rel: 'noopener noreferrer',
     }, 'Chercher cet ISBN sur le web');
+    // Liens par site : titre saisi s'il y en a un, sinon l'ISBN ; mis à jour à la frappe.
+    const siteLinks = el('span', { className: 'page-search-links' });
+    const refreshLinks = () => {
+      const links = pageSearchLinks(queryOf() || code);
+      siteLinks.replaceChildren(...(links.length ? ['Chercher la page : '] : []), ...links.flatMap(({ label, url }, index) => [
+        index ? ' · ' : '',
+        el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, label),
+      ]));
+    };
+    refreshLinks();
     if (!getRelay()) {
-      return el('p', { className: 'note' }, web, ' (nouvel onglet). Avec un relais de lecture (Réglages), la page GRoG, Black Book ou Philibert du produit pourrait être lue ici.');
+      return el('div', { className: 'field' },
+        el('p', { className: 'note' }, ...(code ? [web, ' (nouvel onglet). '] : []), 'Avec un relais de lecture (Réglages), la page GRoG, Black Book ou Philibert du produit pourrait être lue ici.'));
     }
     const url = el('input', {
       id: 'manual-page', type: 'url', inputMode: 'url', autocomplete: 'off', placeholder: 'https://www.legrog.org/jeux/…',
     });
     const read = () => {
       const value = url.value.trim();
-      if (value) readPage(value, state.code);
+      if (value) readPage(value, code);
       else url.focus();
     };
     url.addEventListener('keydown', (event) => {
@@ -305,10 +319,13 @@ export function renderScan(root) {
       event.preventDefault();
       read();
     });
-    return el('div', { className: 'field' },
+    const pageBlock = el('div', { className: 'field' },
       el('label', { htmlFor: 'manual-page' }, 'Adresse de la page du produit (fiche GRoG, Black Book Éditions, Philibert)'),
       el('div', { className: 'field-row' }, url, el('button', { type: 'button', onclick: read }, 'Lire la page')),
-      el('p', { className: 'note' }, web, ' (nouvel onglet), puis copiez ici l\'adresse de la fiche trouvée.'));
+      el('p', { className: 'note' }, siteLinks),
+      el('p', { className: 'note' }, ...(code ? [web, ', ou '] : []), 'ouvrez un de ces liens (nouvel onglet), puis copiez ici l\'adresse de la fiche trouvée.'));
+    pageBlock.refreshLinks = refreshLinks;
+    return pageBlock;
   }
 
   /** Interroge toutes les sources en parallèle ; la fiche s'affiche dès la première réponse. */
@@ -423,7 +440,12 @@ export function renderScan(root) {
     status.textContent = candidates.length
       ? `${plural(candidates.length, 'résultat')}${failures.length ? ` (${failures.join(' ; ')})` : ''}.`
       : `Aucun résultat${failures.length ? ` (${failures.join(' ; ')})` : ''}.`;
-    result.replaceChildren(el('ol', { className: 'search-results' }, ...candidates.map((candidate) => {
+    // Jeux de rôle : les sources ouvertes en connaissent peu ; liens vers les pages lisibles par le relais.
+    const rpg = (forState ? typeOf(forState) : getSettings().ajoutType) === 'jdr' && !pdfContext;
+    const rpgPages = rpg ? el('div', { className: 'rpg-pages' },
+      el('h3', {}, candidates.length ? 'Pas dans la liste ?' : 'Jeu de rôle introuvable dans les sources ouvertes'),
+      pageField(forState, () => text)) : '';
+    result.replaceChildren(rpgPages && !candidates.length ? rpgPages : '', el('ol', { className: 'search-results' }, ...candidates.map((candidate) => {
       const { meta, ids } = candidate.fields;
       const choose = () => {
         if (forState) {
@@ -444,7 +466,7 @@ export function renderScan(root) {
       return el('li', {},
         el('div', {}, el('strong', {}, meta.titre), el('span', { className: 'note' }, ` — ${factsOf(meta)} (${SOURCE_LABELS[candidate.source]})`)),
         el('button', { type: 'button', onclick: choose, 'aria-label': `Choisir ${meta.titre}${meta.annee ? `, ${meta.annee}` : ''}` }, 'Choisir'));
-    })));
+    })), candidates.length ? rpgPages : '');
   }
 
   /**

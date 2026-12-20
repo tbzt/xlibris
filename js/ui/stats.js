@@ -1,7 +1,8 @@
 // Bilan annuel : lectures, ajouts, achats ; état actuel de la pile et de la wishlist.
 
 import { statYears, yearStats } from '../reading.js';
-import { readingsAsItems } from '../libraries.js';
+import { readingKey, readingsAsItems } from '../libraries.js';
+import { collectionHistory, enrichReadings, monthlySpending, readingTops } from '../insights.js';
 import { borrowedBy, familyYearStats, familyYears, loanDuration } from '../family.js';
 import {
   getAllLibrariesItems, getFamilyReadings, getItems, getLibraries, getLibrary, getReadings, getSettings, getUser, subscribe,
@@ -23,17 +24,41 @@ function figure(value, label, note) {
     note ? el('span', { className: 'note' }, note) : '');
 }
 
-/** Lectures finies par mois : tableau accessible, barres dessinées en CSS. */
-function monthTable(counts) {
+/** Valeurs par mois : tableau accessible, barres dessinées en CSS. */
+function monthTable(counts, caption = 'Livres terminés par mois', format = String) {
   const max = Math.max(1, ...counts);
   return el('table', { className: 'month-bars' },
-    el('caption', {}, 'Livres terminés par mois'),
+    el('caption', {}, caption),
     el('thead', {}, el('tr', {}, ...MONTHS.map((month) => el('th', { scope: 'col' }, month)))),
     el('tbody', {}, el('tr', {}, ...counts.map((count) => {
       const bar = el('span', { className: 'bar', 'aria-hidden': 'true' });
       bar.style.height = `${(count / max) * 100}%`;
-      return el('td', {}, el('span', { className: 'bar-track' }, bar), el('span', { className: 'bar-value' }, String(count)));
+      return el('td', {}, el('span', { className: 'bar-track' }, bar), el('span', { className: 'bar-value' }, count ? format(count) : '0'));
     }))));
+}
+
+/** « Les plus lus » : trois listes courtes (auteurs, univers, éditeurs). */
+function topsBlock(tops) {
+  const column = (title, entries) => (entries.length ? el('div', {},
+    el('h3', {}, title),
+    el('ol', { className: 'record-list' }, ...entries.map(({ nom, nombre }) => el('li', {}, `${nom} (${nombre})`)))) : '');
+  if (!tops.auteurs.length && !tops.univers.length && !tops.editeurs.length) return '';
+  return el('div', { className: 'stats-tops' },
+    column('Auteurs', tops.auteurs), column('Univers', tops.univers), column('Éditeurs', tops.editeurs));
+}
+
+/** Collection d'année en année : volumes entrés, dépensé, totaux cumulés. */
+function historyTable({ years, sansDate }) {
+  if (!years.length) return '';
+  return el('details', {},
+    el('summary', {}, 'La collection d\'année en année'),
+    el('table', { className: 'family-table' },
+      el('caption', { className: 'visually-hidden' }, 'Volumes possédés et prix payés, par année d\'achat ou d\'ajout'),
+      el('thead', {}, el('tr', {}, ...['Année', 'Entrés', 'Dépensé', 'Volumes (cumul)', 'Dépensé (cumul)'].map((label) => el('th', { scope: 'col' }, label)))),
+      el('tbody', {}, ...years.toReversed().map(({ annee, entres, depense, volumes, depenseCumulee }) => el('tr', {},
+        el('th', { scope: 'row' }, String(annee)), el('td', {}, String(entres)), el('td', {}, euros(depense)),
+        el('td', {}, String(volumes)), el('td', {}, euros(depenseCumulee)))))),
+    el('p', { className: 'note' }, `Datés par l'achat, sinon par l'ajout dans l'application ; seuls les prix payés saisis comptent.${sansDate ? ` ${plural(sansDate, 'volume')} sans date, compté${sansDate > 1 ? 's' : ''} dès le départ.` : ''}`));
 }
 
 /**
@@ -91,7 +116,12 @@ export function renderStats(root) {
     const years = [...new Set([...statYears(items, currentYear, readings), ...(family ? familyYears(family.readings, currentYear) : [])])]
       .sort((a, b) => b - a);
     if (!years.includes(year)) year = currentYear;
-    const stats = yearStats(items, year, readings);
+    // Lectures de la bibliothèque affichée : complétées par le volume (éditeur, univers des lectures antérieures à S18).
+    const libraryId = getLibrary()?.id;
+    const byKey = new Map(items.map((item) => [readingKey(libraryId, item.id), item]));
+    const stats = yearStats(items, year, enrichReadings(readings, byKey));
+    const tops = readingTops(stats.titresLus);
+    const spending = monthlySpending(items, year);
     const several = getLibraries().length > 1;
     const libraryName = several ? ` — ${getLibrary()?.nom ?? ''}` : '';
     const byType = Object.entries(stats.lusParType).sort((a, b) => b[1] - a[1])
@@ -116,6 +146,7 @@ export function renderStats(root) {
           figure(String(stats.commences), stats.commences > 1 ? 'commencés' : 'commencé'),
           figure(String(stats.abandonnes), stats.abandonnes > 1 ? 'abandonnés' : 'abandonné')),
         monthTable(stats.lusParMois),
+        topsBlock(tops),
         stats.titresLus.length ? el('details', {}, el('summary', {}, `Livres terminés en ${year}`),
           el('ol', { className: 'record-list' }, ...stats.titresLus.map(({ meta, lecture }) => el('li', {},
             `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}${meta.auteurs?.length ? ` — ${meta.auteurs[0]}` : ''} (${formatDay(lecture.fin)})`)))) : ''),
@@ -124,7 +155,9 @@ export function renderStats(root) {
         el('div', { className: 'stats-grid' },
           figure(String(stats.ajoutes), stats.ajoutes > 1 ? 'volumes ajoutés' : 'volume ajouté'),
           figure(String(stats.achats), stats.achats > 1 ? 'achats datés' : 'achat daté', stats.achatsSansPrix ? `${stats.achatsSansPrix} sans prix payé` : ''),
-          figure(euros(stats.depense), 'dépensés', 'd\'après les prix payés saisis'))),
+          figure(euros(stats.depense), 'dépensés', 'd\'après les prix payés saisis')),
+        stats.depense ? monthTable(spending, 'Dépenses par mois (prix payés)', (amount) => `${Math.round(amount)} €`) : '',
+        historyTable(collectionHistory(items))),
       el('section', { 'aria-labelledby': 'stats-now' },
         el('h2', { id: 'stats-now' }, `Aujourd'hui${libraryName}`),
         el('div', { className: 'stats-grid' },

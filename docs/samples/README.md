@@ -33,3 +33,11 @@ Discogs : toute requête exige un jeton (même `/releases/{id}`). Avec un jeton 
 MusicBrainz répond 503 (« server is currently busy ») au-delà d'environ une requête par seconde : plusieurs essais du 2026-12-19 l'ont rencontré. Cover Art Archive : `coverartarchive.org/release/{mbid}/front-250` redirige (307) vers archive.org, en-têtes CORS présents ; 404 si pas de pochette.
 
 Point SRU : `catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=unimarcXchange`.
+
+## Recherche Philibert (format seul, S18)
+
+Relevé le 2026-12-20 sans charger de page de résultats (`/fr/recherche` et `search_query` sont interdits aux robots
+par `robots.txt`) : page d'accueil `https://www.philibertnet.com/fr/` → champ `<input name="s" id="search-input"
+data-url="/fr/recherche">`, sans formulaire ; script `/build/assets/main-MQSRo2gh.js` →
+`document.querySelector("#search-input")?.dataset?.url + "?search_query=" + encodeURIComponent(e)`.
+Adresse retenue pour un lien ouvert par l'utilisateur : `https://www.philibertnet.com/fr/recherche?search_query=…`.

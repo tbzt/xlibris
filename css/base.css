@@ -175,3 +175,7 @@ button.link {
   .inventory-table thead { display: table-header-group; }
   .stat { break-inside: avoid; }
 }
+
+/* Bilan enrichi (S18). */
+.stats-tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0 1.5rem; margin: 0 0 1rem; }
+.stats-tops h3 { font-size: 1rem; margin: .5rem 0 .25rem; }

@@ -2,7 +2,7 @@
 
 Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, comics, jeux de rôle (papier et PDF), CD et vinyles. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et trois rangements visuels (étagère, mur de couvertures, liste).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.2.0.
+Site : https://tbzt.github.io/xlibris/ — version 1.3.0.
 
 ## Fonctions
 
@@ -15,7 +15,8 @@ Site : https://tbzt.github.io/xlibris/ — version 1.2.0.
 - **Bibliothèques** : plusieurs par compte (par exemple celle d'un enfant), choisies en haut de l'écran ; statuts de lecture et états JdR personnels ; Bilan sur toutes les bibliothèques.
 - **Partage** : invitation par courriel Google, comme lecteur (consultation, statuts de lecture personnels) ou éditeur ; en boutique, Vérifier consulte toutes les bibliothèques accessibles.
 - **Rangement et avis** : emplacement, étiquettes, note (étoiles) et avis personnels, filtres correspondants.
-- **Inventaire** : liste imprimable (ou PDF) des volumes possédés avec prix payés et estimations, tomes manquants des séries (ajout en wishlist), doublons.
+- **Inventaire** : liste imprimable (ou PDF) des volumes possédés avec prix payés et estimations, fiches à compléter (sources relancées par ISBN, validation champ par champ), tomes manquants des séries (ajout en wishlist), doublons.
+- **Bilan** : lectures et achats de l'année, auteurs, univers et éditeurs les plus lus, dépenses par mois, collection d'année en année.
 - **Import d'un tableur** : CSV (tableur, Goodreads, Babelio), colonnes associées, aperçu avant ajout, depuis les Réglages.
 - **Famille** : wishlist cadeaux (« Je l'offre » : réservation vue des autres membres, jamais du destinataire), prêt relié au compte d'un membre, rappel des prêts de plus de trois mois, Bilan familial pour les membres qui partagent leurs lectures (Réglages → Famille).
 - **Installable** : « Installer l'application » dans Chrome (bureau et Android) ; démarrage hors ligne grâce au service worker `sw.js`.

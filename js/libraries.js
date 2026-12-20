@@ -103,13 +103,15 @@ export function overlayItem(item, personal) {
 
 /** Résumé du volume gardé avec la lecture : le Bilan compte les lectures de toutes les bibliothèques. */
 export function readingSnapshot(item) {
-  const { titre, tome, auteurs, pages } = item.meta ?? {};
+  const { titre, tome, auteurs, pages, editeur } = item.meta ?? {};
   return {
     type: item.type,
     titre: titre ?? '',
     ...(tome ? { tome: String(tome) } : {}),
     ...(auteurs?.length ? { auteur: auteurs[0] } : {}),
     ...(pages ? { pages } : {}),
+    ...(editeur ? { editeur } : {}), // S18 : statistiques par éditeur et par univers
+    ...(item.univers?.valeur ? { univers: item.univers.valeur } : {}),
   };
 }
 
@@ -125,7 +127,11 @@ export function readingsAsItems(records) {
   return records.map(({ key, bibliotheque, item, lecture, volume }) => ({
     id: key ?? readingKey(bibliotheque, item),
     type: volume?.type ?? 'livre',
-    meta: { titre: volume?.titre ?? '', ...(volume?.tome ? { tome: volume.tome } : {}), auteurs: volume?.auteur ? [volume.auteur] : [], ...(volume?.pages ? { pages: volume.pages } : {}) },
+    meta: {
+      titre: volume?.titre ?? '', ...(volume?.tome ? { tome: volume.tome } : {}), auteurs: volume?.auteur ? [volume.auteur] : [],
+      ...(volume?.pages ? { pages: volume.pages } : {}), ...(volume?.editeur ? { editeur: volume.editeur } : {}),
+    },
+    ...(volume?.univers ? { univers: { valeur: volume.univers } } : {}),
     lecture,
   }));
 }
