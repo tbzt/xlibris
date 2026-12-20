@@ -46,7 +46,7 @@ const BATCH_SIZE = 450; // Firestore limite un lot à 500 écritures
 const SETTING_VALUES = {
   theme: ['velin', 'acajou', 'nuit'],
   vue: ['etagere', 'mur', 'liste'],
-  rangement: ['type', 'univers', 'teinte'],
+  rangement: ['type', 'univers', 'genre', 'teinte'],
   scan: ['ajouter', 'verifier', 'rafale'],
   ajoutType: ['livre', 'bd', 'comics', 'jdr'],
 };

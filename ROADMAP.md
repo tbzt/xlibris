@@ -117,6 +117,17 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - **Non vérifié** : avec la vraie collection connectée (couvertures réelles, longues listes) ; tablette en portrait (en dessous de 64 rem, mise en page téléphone élargie).
   - Complément (1.6.1, 2026-12-20) : sur grand écran, les groupes de l'étagère et du mur se partagent les rangées, dans leur ordre ; chaque groupe réclame la largeur de ses dos ou de ses couvertures (`--fill`, calculée par la vue), plafonnée aux deux tiers pour qu'un petit groupe trouve place à côté d'un long, qui passe alors sur plusieurs tablettes. Vérifié avec 132 volumes fictifs (rangements Type et Univers, étagère et mur, fiche ouverte ou non, 1440 px ; téléphone inchangé).
 
+- [x] **S22 — Genres.** Demandé par l'utilisateur le 2026-12-20 : distinguer roman, essai, poésie… sans saisie fastidieuse ; pour la musique, récupérer le genre et le style Discogs pour trier.
+  - Fait le 2026-12-20 :
+    - champ `meta.genre` (texte libre) pour tous les types, `meta.styles` (liste) pour la musique ; proposés à l'ajout, avec provenance dans `sources[]`, corrigeables dans « Modifier » (genres déjà utilisés et liste courte en suggestion : Roman, Nouvelles, Poésie, Théâtre, Essai, Documentaire, Biographie, Jeunesse…) ;
+    - livres, BnF : d'abord la zone 686 (cadre de classement de la Bibliographie nationale française, liste officielle : 801 Poésie, 802 Théâtre, 803 Romans, 804 Essais, 809 Jeunesse, 920 Biographies, autres classes → Documentaire ; BD et jeux exclus), sinon la position 11 de la zone 105 (théâtre, essai, nouvelles, poésie…) ou la position 12 (biographie). Constaté sur le catalogue : la BnF code « a » (fiction) des recueils de poèmes (Les Fleurs du mal) ; ce code seul ne donne donc rien. Sources consignées dans `docs/samples/bnf-cadre-classement.txt` ;
+    - musique, Discogs : premier genre (Rock, Electronic…) et styles (Disco, Synth-pop…), tels que Discogs les écrit ;
+    - Collection : filtres « Genre » (avec « sans genre ») et « Éditeur ou label », rangement « Genre » (à côté de Type, Univers, Teinte) ; la recherche porte aussi sur le genre et les styles ; la fiche affiche Genre, Styles et Label ;
+    - Inventaire → « Genres à trouver » : livres et disques avec un code mais sans genre, relancés par lots de 10 ; seul le genre (et les styles) est proposé, case par case, rien n'est enregistré sans validation ;
+    - version 1.7.0 ; `tests/genre.test.mjs` ; 116 tests.
+  - Vérifié : sur le catalogue de la BnF (Les Fleurs du mal → Poésie, études sur Germinal → Critique littéraire, L'Égrégore → Roman) ; échantillon Discogs (Random Access Memories → Electronic ; Disco, Funk, Synth-pop…) ; dans le navigateur avec le jeu fictif : filtres, rangement Genre, fiche d'un vinyle, formulaire Modifier, section « Genres à trouver » (recherche lancée sur la BnF).
+  - **Non vérifié / limites** : les notices BnF anciennes (avant les années 2000 environ) portent un ancien cadre (83, 821, 823…) sans liste officielle trouvée, ou rien : pas de genre proposé, à choisir à la main ; le genre « Album » (jeunesse) n'est pas déduit (code d'audience de la zone 100 non vérifié) ; BD, comics et JdR n'ont pas de source de genre (saisie libre) ; Discogs sans jeton : pas de genre musical ; enregistrement réel connecté (voir `docs/verifications.md`).
+
 ## Sources JdR françaises (décidée le 2026-12-20)
 
 Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :

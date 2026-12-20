@@ -1,6 +1,6 @@
 // Écran Inventaire (S16) : inventaire imprimable des volumes possédés, tomes manquants des séries, doublons.
 
-import { FIELD_LABELS, applyCompletion, codeOf, completionFor, describeFields, toComplete } from '../completion.js';
+import { FIELD_LABELS, GENRE_SEARCH, applyCompletion, codeOf, completionFor, describeFields, toComplete } from '../completion.js';
 import { findDuplicates, markWanted } from '../duplicates.js';
 import { parseCode } from '../isbn.js';
 import { STALE_DAYS, quotesOverview, refreshQuote, staleQuotes } from '../market.js';
@@ -87,7 +87,8 @@ function missingSection(items, editable) {
 
 const BATCH = 10;
 const PAUSE_MS = 1100; // MusicBrainz demande au plus une requête par seconde
-const tried = new Set(); // volumes déjà relancés pendant cette visite (rien trouvé, ou complément refusé)
+// Volumes déjà relancés pendant cette visite (rien trouvé, ou complément refusé), par section.
+const triedBy = { champs: new Set(), genre: new Set() };
 
 /** Interroge les sources pour un code ; retourne { [source]: [candidats] } (une source en erreur est ignorée). */
 async function lookupGroups(code) {
@@ -101,11 +102,30 @@ async function lookupGroups(code) {
 }
 
 /** Fiches à compléter : relance des sources par lots, proposition champ par champ, application validée. */
-function completionSection(items, editable) {
-  const pending = toComplete(items).filter(({ item }) => !tried.has(item.id));
+// Deux usages du même déroulé : champs essentiels manquants, ou genre seul (S22).
+const COMPLETION_MODES = {
+  champs: {
+    id: 'inventory-completion', title: 'Fiches à compléter', search: {},
+    found: (count) => `${plural(count, 'volume')} avec un ISBN ou un EAN mais sans ${['auteur', 'éditeur', 'année', 'couverture'].join(', ')} (l'un au moins).`,
+    none: 'Aucune fiche à compléter : chaque volume avec un code a auteur, éditeur, année et couverture, ou a déjà été relancé pendant cette visite.',
+    note: `Les sources (${Object.values(FIELD_LABELS).length} champs possibles : ${Object.values(FIELD_LABELS).join(', ')}) ne remplacent jamais un champ déjà rempli ; rien n'est enregistré sans votre validation.`,
+  },
+  genre: {
+    id: 'inventory-genre', title: 'Genres à trouver', search: GENRE_SEARCH,
+    found: (count) => `${count.toLocaleString('fr')} ${count > 1 ? 'livres ou disques' : 'livre ou disque'} avec un ISBN ou un EAN mais sans genre. Livres : genre littéraire codé par la BnF (roman, essai, poésie…) ; disques : genre et styles Discogs${currentKeys().discogs ? '' : ' (jeton Discogs à saisir dans les Réglages)'}.`,
+    note: 'Seuls le genre (et les styles d\'un disque) sont proposés ; un genre déjà saisi n\'est jamais remplacé et rien n\'est enregistré sans votre validation. Les notices BnF anciennes (avant les années 2000 environ) ne codent souvent pas le genre : il se choisit alors dans « Modifier ».',
+    none: 'Aucun genre à chercher : chaque livre ou disque avec un code a un genre, ou a déjà été relancé pendant cette visite. Le genre d\'une BD, d\'un comics ou d\'un JdR se choisit dans « Modifier ».',
+  },
+};
+
+function completionSection(items, editable, mode = 'champs') {
+  const config = COMPLETION_MODES[mode];
+  const tried = triedBy[mode];
+  const pending = toComplete(items, config.search).filter(({ item }) => !tried.has(item.id));
   const results = el('div', { 'aria-live': 'polite' });
   const progress = el('p', { className: 'note', role: 'status' });
-  const start = el('button', { type: 'button', className: 'primary' }, `Chercher pour les ${Math.min(BATCH, pending.length)} premières`);
+  const count = Math.min(BATCH, pending.length);
+  const start = el('button', { type: 'button', className: 'primary' }, count > 1 ? `Chercher pour les ${count} premières` : 'Chercher');
   let running = false;
 
   start.addEventListener('click', async () => {
@@ -118,7 +138,7 @@ function completionSection(items, editable) {
       progress.textContent = `Recherche ${index + 1} sur ${batch.length} : ${titleOf(item)}…`;
       tried.add(item.id);
       try {
-        const completion = completionFor(item, await lookupGroups(codeOf(item)), today());
+        const completion = completionFor(item, await lookupGroups(codeOf(item)), today(), config.search);
         found.push({ item, completion });
       } catch (error) {
         found.push({ item, completion: { status: 'error', message: error.message } });
@@ -139,7 +159,7 @@ function completionSection(items, editable) {
         return el('li', { className: 'note' }, `${titleOf(item)} — ${why}.`);
       }
       const boxes = Object.keys(completion.fields).map((field) => {
-        const id = `complete-${index}-${field}`;
+        const id = `complete-${mode}-${index}-${field}`;
         const box = el('input', { type: 'checkbox', id, checked: true });
         checks.push({ item, completion, field, box });
         return el('span', { className: 'check' }, box, el('label', { htmlFor: id }, describeFields({ [field]: completion.fields[field] })));
@@ -164,15 +184,13 @@ function completionSection(items, editable) {
     results.replaceChildren(list, checks.length ? el('div', { className: 'actions' }, apply) : '');
   }
 
-  return el('section', { 'aria-labelledby': 'inventory-completion', className: 'no-print' },
-    el('h2', { id: 'inventory-completion' }, 'Fiches à compléter'),
-    pending.length
-      ? el('p', {}, `${plural(pending.length, 'volume')} avec un ISBN ou un EAN mais sans ${['auteur', 'éditeur', 'année', 'couverture'].join(', ')} (l'un au moins).`)
-      : el('p', {}, 'Aucune fiche à compléter : chaque volume avec un code a auteur, éditeur, année et couverture, ou a déjà été relancé pendant cette visite.'),
+  return el('section', { 'aria-labelledby': config.id, className: 'no-print' },
+    el('h2', { id: config.id }, config.title),
+    pending.length ? el('p', {}, config.found(pending.length)) : el('p', {}, config.none),
     pending.length && editable ? el('div', { className: 'actions' }, start) : '',
     progress,
     results,
-    el('p', { className: 'note' }, `Les sources (${Object.values(FIELD_LABELS).length} champs possibles : ${Object.values(FIELD_LABELS).join(', ')}) ne remplacent jamais un champ déjà rempli ; rien n'est enregistré sans votre validation.`));
+    el('p', { className: 'note' }, config.note));
 }
 
 const QUOTE_BATCH = 20;
@@ -258,6 +276,7 @@ function duplicatesSection(items, editable, rerender) {
 export function renderInventory(root) {
   // La section de complétion n'est pas redessinée à chaque changement : une recherche ou une validation peut être en cours.
   let completion = completionSection(getItems(), canEditLibrary());
+  const genres = completionSection(getItems(), canEditLibrary(), 'genre');
   const quotes = quotesSection(getItems(), canEditLibrary()) || el('span');
   function render() {
     const items = getItems();
@@ -269,6 +288,7 @@ export function renderInventory(root) {
       el('p', { className: 'note no-print' }, `${getLibrary()?.nom ?? ''} : volumes possédés, avec prix payés et estimations sourcées. Utile pour une assurance ; le PDF se choisit dans la fenêtre d'impression.`),
       inventoryTable(items),
       completion,
+      genres,
       quotes,
       missingSection(items, editable),
       duplicatesSection(items, editable, render));

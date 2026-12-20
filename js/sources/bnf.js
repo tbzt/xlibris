@@ -3,6 +3,7 @@
 
 import { parseCode } from '../isbn.js';
 import { normalize } from '../search.js';
+import { genreFromBnf } from '../genre.js';
 import { candidate, fetchFrom, languageFrom, yearFrom } from './common.js';
 
 export const name = 'bnf';
@@ -24,6 +25,12 @@ const fieldsOf = (record, tag) => [...record.getElementsByTagNameNS(MARC, 'dataf
   .filter((field) => field.getAttribute('tag') === tag)
   .map((field) => [...field.getElementsByTagNameNS(MARC, 'subfield')]
     .map((sub) => ({ code: sub.getAttribute('code'), text: clean(sub.textContent) })));
+/** Zone codée lue telle quelle : les positions comptent, les blancs aussi (105 $a). */
+const rawCoded = (record, tag) => {
+  const field = [...record.getElementsByTagNameNS(MARC, 'datafield')].find((node) => node.getAttribute('tag') === tag);
+  const sub = field && [...field.getElementsByTagNameNS(MARC, 'subfield')].find((node) => node.getAttribute('code') === 'a');
+  return sub?.textContent ?? null;
+};
 const valueOf = (subfields, code) => subfields.find((sub) => sub.code === code)?.text ?? null;
 const first = (record, tag, code) => fieldsOf(record, tag).map((subs) => valueOf(subs, code)).find(Boolean) ?? null;
 
@@ -83,6 +90,8 @@ export function recordToFields(record) {
       pages: pages(first(record, '215', 'a')),
       langue: languageFrom(first(record, '101', 'a')),
       prixInitial: price(first(record, '010', 'd')),
+      // S22 : roman, essai, poésie… (cadre de classement 686, sinon zone 105 ; voir js/genre.js)
+      genre: genreFromBnf({ classification: fieldsOf(record, '686').map((subs) => valueOf(subs, 'a')), coded: rawCoded(record, '105') }),
     },
     ids: {
       isbn: isbn?.isbn13 ?? null,

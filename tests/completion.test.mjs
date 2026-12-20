@@ -14,7 +14,7 @@ const candidate = (source, meta, ids = {}) => ({ source, confidence: 1, fields: 
 
 test('Complétion : champs vides seulement, provenance par source, titre vérifié', () => {
   const imported = book('a', { titre: 'Dune', auteurs: ['Frank Herbert'] }, { ids: { isbn: '9782221252055' }, sources: [{ nom: 'tableur', date: 'x', champs: ['titre'] }] });
-  assert.deepEqual(missingFields(imported), ['editeur', 'annee', 'pages', 'couvertureUrl', 'collection', 'serie', 'tome', 'langue']);
+  assert.deepEqual(missingFields(imported), ['editeur', 'annee', 'pages', 'couvertureUrl', 'collection', 'serie', 'tome', 'langue', 'genre']);
   assert.deepEqual(missingFields({ ...imported, manuel: { photoCouverture: 'd' } }).includes('couvertureUrl'), false);
   assert.deepEqual(toComplete([imported, book('b', { titre: 'Sans code' })]).map(({ item }) => item.id), ['a']);
 

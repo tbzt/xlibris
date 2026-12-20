@@ -117,6 +117,8 @@ test('Discogs : pressages officiels en CD ou vinyle, code exact, Europe avant le
     meta: {
       titre: 'Random Access Memories', auteurs: ['Daft Punk'], editeur: 'Columbia', annee: 2013,
       edition: 'UK, Europe & US · 2013 · Vinyl LP Album Stereo · 180 Gram · réf. 88883716861',
+      genre: 'Electronic',
+      styles: ['Disco', 'Funk', 'Synth-pop', 'Electro', 'French House'],
     },
     ids: { ean: '0888837168618', discogsReleaseId: '4570366' },
   });

@@ -3,6 +3,7 @@
 // Les pochettes s'affichent mais n'autorisent pas la lecture de leurs pixels.
 
 import { barcodeForms } from '../isbn.js';
+import { genreFromDiscogs } from '../genre.js';
 import { candidate, fetchFrom, yearFrom } from './common.js';
 
 export const name = 'discogs';
@@ -53,6 +54,7 @@ export function splitTitle(title = '') {
 export function resultToFields(result, forms) {
   const { titre, auteurs } = splitTitle(result.title);
   const format = result.formats?.[0];
+  const { genre, styles } = genreFromDiscogs(result); // S22 : genre et styles, pour filtrer et ranger
   return {
     type: formatType(result.formats),
     meta: {
@@ -63,6 +65,8 @@ export function resultToFields(result, forms) {
       edition: [result.country, result.year, format && [format.name, ...(format.descriptions ?? [])].join(' '), format?.text?.trim(), result.catno && `réf. ${result.catno}`]
         .filter(Boolean).join(' · '),
       couvertureUrl: result.cover_image,
+      genre,
+      styles,
     },
     ids: { ean: forms?.[0], discogsReleaseId: String(result.id) },
   };

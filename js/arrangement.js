@@ -4,7 +4,7 @@ import { READING_LABELS, TYPE_LABELS } from './schema.js';
 import { compareItems, familyOf } from './spine.js';
 
 export const VIEW_LABELS = { etagere: 'Étagère', mur: 'Mur', liste: 'Liste' };
-export const ARRANGEMENT_LABELS = { type: 'Type', univers: 'Univers', teinte: 'Teinte' };
+export const ARRANGEMENT_LABELS = { type: 'Type', univers: 'Univers', genre: 'Genre', teinte: 'Teinte' };
 
 const TYPE_GROUPS = [
   { name: 'Jeux de rôle', types: ['jdr'] },
@@ -14,6 +14,7 @@ const TYPE_GROUPS = [
   { name: 'Musique', types: ['cd', 'vinyle'] },
 ];
 const NO_UNIVERSE = 'Sans univers';
+const NO_GENRE = 'Sans genre';
 const GREY_SATURATION = 0.12;
 const HUE_STEP = 20; // degrés : deux teintes voisines sont rangées ensemble, puis du clair au foncé
 
@@ -37,6 +38,23 @@ export function hueKey(hex) {
 }
 
 /**
+ * Groupes par nom (univers, genre), casse et accents ignorés pour regrouper ; le volume sans nom va dans « none », à la fin.
+ * Le nom affiché est la première orthographe rencontrée.
+ */
+function byName(items, nameOf, none) {
+  const groups = new Map();
+  for (const item of items) {
+    const raw = nameOf(item)?.replace(/\s+/g, ' ').trim() || none;
+    const key = raw.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    if (!groups.has(key)) groups.set(key, { name: raw, items: [] });
+    groups.get(key).items.push(item);
+  }
+  return [...groups.values()]
+    .sort((a, b) => (a.name === none) - (b.name === none) || collator.compare(a.name, b.name))
+    .map(({ name, items: members }) => ({ name, items: members.sort(compareItems) }));
+}
+
+/**
  * Regroupe les items pour l'étagère et le mur.
  * hexOf(item) → couleur #rrggbb du dos, utilisée par le rangement Teinte.
  */
@@ -46,17 +64,8 @@ export function arrangeItems(items, arrangement, hexOf) {
     keyed.sort((a, b) => a.key - b.key || compareItems(a.item, b.item));
     return keyed.length ? [{ name: 'Par teinte', items: keyed.map(({ item }) => item) }] : [];
   }
-  if (arrangement === 'univers') {
-    const groups = new Map();
-    for (const item of items) {
-      const name = item.univers?.valeur?.trim() || NO_UNIVERSE;
-      if (!groups.has(name)) groups.set(name, []);
-      groups.get(name).push(item);
-    }
-    return [...groups.keys()]
-      .sort((a, b) => (a === NO_UNIVERSE) - (b === NO_UNIVERSE) || collator.compare(a, b))
-      .map((name) => ({ name, items: groups.get(name).sort(compareItems) }));
-  }
+  if (arrangement === 'univers') return byName(items, (item) => item.univers?.valeur, NO_UNIVERSE);
+  if (arrangement === 'genre') return byName(items, (item) => item.meta.genre, NO_GENRE);
   return TYPE_GROUPS
     .map(({ name, types }) => ({ name, items: items.filter((item) => types.includes(item.type)).sort(compareItems) }))
     .filter((group) => group.items.length);

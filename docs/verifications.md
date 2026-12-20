@@ -29,6 +29,10 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 - [ ] **Vérifier, fraîcheur** (S20) : « Copie à jour. » en ligne ; en mode avion, « Hors ligne ; copie du … à … ».
 - [ ] **Collection vide** (S20) : bibliothèque neuve → « Scanner un premier livre ».
 
+- [ ] **Genre à l'ajout** (S22) : scanner un roman récent → « Genre : Roman » dans la fiche ; un CD (jeton Discogs) → genre, styles, label.
+- [ ] **Inventaire → Genres à trouver** (S22) : « Chercher », décocher un genre, enregistrer ; le genre apparaît dans la fiche et la provenance nomme la source.
+- [ ] **Modifier → Genre** (S22) : genres déjà utilisés proposés ; rangement « Genre » et filtres « Genre », « Éditeur ou label » sur la vraie collection.
+
 ## Avec un second compte (membre d'une bibliothèque partagée)
 
 - [ ] Invitation acceptée, consultation en lecture seule, changement de rôle, départ (S14).

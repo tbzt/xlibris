@@ -42,7 +42,9 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
     titre, sousTitre, auteurs: [], editeur, collection,
     serie, tome, gamme, edition, annee, pages, langue,
     couvertureUrl,
-    prixInitial: { montant, devise, source }   // ex. zone prix BnF
+    prixInitial: { montant, devise, source },  // ex. zone prix BnF
+    genre,                                      // S22 : « Roman », « Poésie », « Electronic »… (BnF 686/105, Discogs), corrigeable
+    styles: [],                                 // S22, musique : styles Discogs
   },
   univers: { valeur, deduit: true },           // déduit par Claude, corrigeable
   dos: { couleur, largeur, hauteur },          // calculés (cf. § 6)

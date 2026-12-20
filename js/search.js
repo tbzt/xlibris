@@ -11,7 +11,7 @@ export const normalize = (text) => text
 
 function searchableText({ meta, univers, ids, etiquettes, manuel }) {
   return normalize([
-    meta.titre, meta.sousTitre, meta.serie, meta.gamme, meta.collection, meta.editeur,
+    meta.titre, meta.sousTitre, meta.serie, meta.gamme, meta.collection, meta.editeur, meta.genre, ...(meta.styles ?? []),
     ...(meta.auteurs ?? []), univers?.valeur, ids?.isbn, ids?.ean, ...(etiquettes ?? []), manuel?.emplacement,
   ].filter(Boolean).join(' '));
 }
@@ -27,11 +27,15 @@ const matchers = {
   etiquette: (item, value) => (item.etiquettes ?? []).some((tag) => normalize(tag) === normalize(value)),
   emplacement: (item, value) => (value === NO_PLACE ? !item.manuel?.emplacement?.trim()
     : normalize(item.manuel?.emplacement ?? '').trim() === normalize(value).trim()),
+  // Genre (S22) et éditeur ou label : comparés sans casse ni accents ; NO_GENRE : volumes sans genre.
+  genre: (item, value) => (value === NO_GENRE ? !item.meta.genre?.trim() : normalize(item.meta.genre ?? '').trim() === normalize(value).trim()),
+  editeur: (item, value) => normalize(item.meta.editeur ?? '').trim() === normalize(value).trim(),
   // Note : « au moins n étoiles », ou « sans » note.
   note: (item, value) => (value === 'sans' ? !item.avis?.note : (item.avis?.note ?? 0) >= Number(value)),
 };
 
 export const NO_PLACE = '(aucun)';
+export const NO_GENRE = '(sans genre)';
 
 /** Valeurs distinctes (casse et accents ignorés), triées : étiquettes ou emplacements utilisés. */
 export function distinctValues(values) {
@@ -44,6 +48,8 @@ export function distinctValues(values) {
 }
 export const knownTags = (items) => distinctValues(items.flatMap(({ etiquettes }) => etiquettes ?? []));
 export const knownPlaces = (items) => distinctValues(items.map(({ manuel }) => manuel?.emplacement));
+export const knownGenres = (items) => distinctValues(items.map(({ meta }) => meta?.genre));
+export const knownPublishers = (items) => distinctValues(items.map(({ meta }) => meta?.editeur));
 
 /** criteria : { query, type, possession, support, statut, jdr, pret ('oui' | 'non') } ; une valeur vide n'a pas d'effet. */
 export function filterItems(items, { query = '', ...filters }) {

@@ -1,0 +1,21 @@
+Cadre de classement de la Bibliographie nationale française - Livres (zone UNIMARC 686 $a des notices BnF).
+Source officielle : https://www.bnf.fr/sites/default/files/2018-11/intermarc_ref_cdc_livres.pdf
+Lu le 2026-12-20. Extrait (codes de la classe 8, et 920), tel que publié :
+
+800  Histoire et critique littéraires
+801  Poésie
+802  Théâtre
+803  Romans et fiction romanesque
+804  Essais littéraires et écrits divers
+805  Bandes dessinées
+809  Littérature pour la jeunesse
+920  Biographies et généalogie
+(Les autres codes de la liste, 000 à 690, 700 à 796, 900 à 944, sont des classes documentaires.)
+
+Valeurs réellement observées le 2026-12-20 dans le catalogue (requêtes SRU, notices de livres) :
+- « Les fleurs du mal » (Baudelaire), éditions 2019, 2021, 2022 : 686 = 801 ; 105 $a position 11 = « a » (fiction),
+  une édition 2025 : 801 et « g » (poésie). => la position 11 de la zone 105 met « a » sur des textes littéraires
+  en général ; elle ne suffit pas à dire « roman ».
+- « Cyrano de Bergerac » (Rostand), éditions 2018, 2019 : 686 = 802 ; 105 position 11 non codée (« | »).
+- Notices anciennes : 686 = 83, 823, 821, 822, 81, 84 (ancien cadre, absent de la liste officielle) : ignorées.
+- Échantillons du dépôt : bnf-titre.xml (803), bnf-isbn.xml (83, 823).

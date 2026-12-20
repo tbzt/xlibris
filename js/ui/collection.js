@@ -5,7 +5,7 @@ import { activeLoans, loanDuration } from '../family.js';
 import { ARRANGEMENT_LABELS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
 import { leatherFromCover } from '../cover-color.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
-import { NO_PLACE, filterItems, knownPlaces, knownTags } from '../search.js';
+import { NO_GENRE, NO_PLACE, filterItems, knownGenres, knownPlaces, knownPublishers, knownTags } from '../search.js';
 import { createColorLookup } from '../spine.js';
 import { canEditLibrary, getItems, getSettings, putItems, saveSettings, subscribe } from '../store.js';
 import { el } from './dom.js';
@@ -26,6 +26,8 @@ const FILTERS = [
   // Choix tirés des volumes (refreshDynamicFilters).
   { name: 'etiquette', label: 'Étiquette', options: {}, initial: '', dynamic: (items) => knownTags(items) },
   { name: 'emplacement', label: 'Emplacement', options: {}, initial: '', dynamic: (items) => [...knownPlaces(items), NO_PLACE] },
+  { name: 'genre', label: 'Genre', options: {}, initial: '', dynamic: (items) => [...knownGenres(items), NO_GENRE] },
+  { name: 'editeur', label: 'Éditeur ou label', options: {}, initial: '', dynamic: (items) => knownPublishers(items) },
 ];
 
 /** Remet les choix d'un filtre tiré des volumes, en gardant la valeur choisie si elle existe encore. */
@@ -39,7 +41,7 @@ function refreshDynamicFilters(form, items) {
     if ([...select.options].map(({ value }) => value).join('\u0000') === wanted.join('\u0000')) continue;
     select.replaceChildren(el('option', { value: '' }, 'Tous'), ...values.map((value) => el('option', { value }, value)));
     select.value = values.includes(current) ? current : '';
-    select.closest('label').hidden = values.length === (name === 'emplacement' ? 1 : 0);
+    select.closest('label').hidden = values.length === (name === 'emplacement' || name === 'genre' ? 1 : 0);
   }
 }
 

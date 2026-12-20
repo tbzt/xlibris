@@ -2,6 +2,7 @@
 
 import { leatherFromCover } from '../cover-color.js';
 import { applyEdit, knownUniverses, seriesKey, seriesSiblings, withUniverse } from '../item-edit.js';
+import { genreSuggestions } from '../genre.js';
 import { knownPlaces, knownTags } from '../search.js';
 import { photoToDataUrl } from '../photo.js';
 import { POSSESSION_LABELS, READING_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
@@ -24,6 +25,18 @@ function textField(prefix, name, label, value, props = {}) {
     el('label', { htmlFor: id }, label),
     el(tag, { id, name, value: value ?? '', autocomplete: 'off', ...rest }),
     hint && el('p', { className: 'note' }, hint));
+}
+
+/** Genre (S22) : saisie libre, genres déjà utilisés et propositions en liste ; styles pour la musique. */
+function genreField(prefix, item) {
+  const music = item.type === 'cd' || item.type === 'vinyle';
+  const listId = `${prefix}-genres`;
+  return el('div', { className: 'edit-grid' },
+    textField(prefix, 'genre', 'Genre', item.meta.genre, {
+      list: listId, hint: music ? 'Genre Discogs (Rock, Electronic…) ; sert au filtre et au rangement.' : 'Roman, essai, poésie… ; sert au filtre et au rangement.',
+    }),
+    el('datalist', { id: listId }, ...genreSuggestions(getItems(), item.type).map((value) => el('option', { value }))),
+    music ? textField(prefix, 'styles', 'Styles', item.meta.styles?.join(', '), { hint: 'Séparés par des virgules (Disco, Synth-pop…).' }) : '');
 }
 
 function selectField(prefix, name, label, labels, value, { empty } = {}) {
@@ -198,6 +211,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
           textField(prefix, 'fin', 'Terminé le', item.lecture?.fin, { type: 'date', max: today() }),
         ])),
       universeField,
+      genreField(prefix, item),
       supportsField(prefix, item)),
     el('fieldset', {}, el('legend', {}, 'Ouvrage'),
       el('div', { className: 'edit-grid' },

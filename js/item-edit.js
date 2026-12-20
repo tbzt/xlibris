@@ -6,7 +6,7 @@ import { normalize } from './search.js';
 
 export const MANUAL_SOURCE = 'manuel';
 
-const TEXT_FIELDS = ['titre', 'sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition', 'langue', 'couvertureUrl'];
+const TEXT_FIELDS = ['titre', 'sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition', 'langue', 'couvertureUrl', 'genre'];
 const NUMBER_FIELDS = ['annee', 'pages'];
 const ID_FIELDS = ['isbn', 'ean'];
 
@@ -34,6 +34,7 @@ export function applyEdit(item, values, date) {
   for (const field of TEXT_FIELDS) if (field in values) meta[field] = values[field].trim();
   for (const field of NUMBER_FIELDS) if (field in values) meta[field] = parseNumber(values[field]);
   if ('auteurs' in values) meta.auteurs = parseNames(values.auteurs);
+  if ('styles' in values) meta.styles = parseTags(values.styles); // musique (S22) : styles Discogs, corrigeables
 
   if ('prixInitial' in values) {
     const amount = parseNumber(values.prixInitial);

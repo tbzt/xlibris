@@ -48,3 +48,9 @@ Requêtes simples (`curl`, agent de navigateur) sur la page d'accueil et `robots
 anti-robots Akamai (fnac.com, « Maintenance ») ou Cloudflare (decitre.fr, cultura.com, « Just a moment... »).
 Aucun échantillon : pas d'adaptateur, pas de lecture par le relais. Liens ouverts par l'utilisateur seulement,
 par recherche web limitée au site (`site:decitre.fr` …).
+
+## Genre des livres, BnF (S22, 2026-12-20)
+
+`bnf-cadre-classement.txt` : liste officielle du cadre de classement de la Bibliographie nationale française
+(zone UNIMARC 686, PDF de la BnF, adresse dans le fichier) et valeurs réellement lues dans le catalogue
+(686 et 105 de Les Fleurs du mal, Cyrano de Bergerac, notices anciennes). Base de `js/genre.js`.

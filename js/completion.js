@@ -5,13 +5,17 @@
 import { consistentPicks, mergeCandidates } from './merge.js';
 import { normalize } from './search.js';
 
-const BOOK_FIELDS = ['auteurs', 'editeur', 'annee', 'pages', 'couvertureUrl', 'collection', 'serie', 'tome', 'langue'];
-const MUSIC_FIELDS = ['auteurs', 'editeur', 'annee', 'couvertureUrl'];
+const BOOK_FIELDS = ['auteurs', 'editeur', 'annee', 'pages', 'couvertureUrl', 'collection', 'serie', 'tome', 'langue', 'genre'];
+const MUSIC_FIELDS = ['auteurs', 'editeur', 'annee', 'couvertureUrl', 'genre', 'styles'];
+const ESSENTIAL = ['auteurs', 'editeur', 'annee', 'couvertureUrl'];
 
 export const FIELD_LABELS = {
   auteurs: 'auteur(s)', editeur: 'éditeur', annee: 'année', pages: 'pages', couvertureUrl: 'couverture',
-  collection: 'collection', serie: 'série', tome: 'tome', langue: 'langue',
+  collection: 'collection', serie: 'série', tome: 'tome', langue: 'langue', genre: 'genre', styles: 'styles',
 };
+
+/** Genres à trouver (S22) : livres (BnF, zone 105) et disques (Discogs) ; les autres types n'ont pas de source de genre. */
+export const GENRE_SEARCH = { essential: ['genre'], types: ['livre', 'cd', 'vinyle'], only: ['genre', 'styles'] };
 
 const isMusicType = (type) => type === 'cd' || type === 'vinyle';
 const isEmpty = (value) => value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
@@ -28,11 +32,11 @@ export function missingFields(item) {
 /**
  * Volumes à compléter : avec un code et au moins un champ essentiel vide (auteur, éditeur, année ou couverture),
  * les moins complets d'abord. Les champs secondaires (série, collection…) ne suffisent pas à signaler un volume.
+ * Options (S22) : autres champs essentiels, types retenus (GENRE_SEARCH).
  */
-export function toComplete(items) {
-  const essential = ['auteurs', 'editeur', 'annee', 'couvertureUrl'];
+export function toComplete(items, { essential = ESSENTIAL, types = null } = {}) {
   return items
-    .filter((item) => codeOf(item) && missingFields(item).some((field) => essential.includes(field)))
+    .filter((item) => (!types || types.includes(item.type)) && codeOf(item) && missingFields(item).some((field) => essential.includes(field)))
     .map((item) => ({ item, missing: missingFields(item) }))
     .sort((a, b) => b.missing.length - a.missing.length || a.item.meta.titre.localeCompare(b.item.meta.titre, 'fr'));
 }
@@ -41,10 +45,10 @@ const words = (title) => new Set(normalize(title ?? '').split(/[^\p{L}\p{N}]+/u)
 
 /**
  * Complément proposé pour un volume, d'après les candidats des sources ({ [source]: [candidat…] }, le premier retenu).
- * Retourne { status: 'found', fields, sources } | { status: 'none' } | { status: 'mismatch', titre }.
+ * Retourne { status: 'found', fields, sources } | { status: 'none' } | { status: 'mismatch', titre }. only : champs retenus (S22).
  * mismatch : le titre trouvé ne partage aucun mot avec celui de la fiche (code mal saisi, base erronée) : rien n'est proposé.
  */
-export function completionFor(item, groups, date) {
+export function completionFor(item, groups, date, { only = null } = {}) {
   const firstPicks = Object.fromEntries(Object.entries(groups).filter(([, list]) => list?.length).map(([source, list]) => [source, list[0]]));
   if (!Object.keys(firstPicks).length) return { status: 'none' };
   const { picks } = consistentPicks(firstPicks, item.type);
@@ -54,7 +58,7 @@ export function completionFor(item, groups, date) {
   if (mine.size && theirs.size && ![...theirs].some((word) => mine.has(word))) return { status: 'mismatch', titre: merged.meta.titre };
 
   const fields = {};
-  for (const field of missingFields(item)) if (!isEmpty(merged.meta[field])) fields[field] = merged.meta[field];
+  for (const field of missingFields(item)) if ((!only || only.includes(field)) && !isEmpty(merged.meta[field])) fields[field] = merged.meta[field];
   if (!Object.keys(fields).length) return { status: 'none' };
   // Provenance : chaque champ ajouté, rattaché à la source qui l'a fourni.
   const sources = merged.sources

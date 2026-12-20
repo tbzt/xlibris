@@ -48,11 +48,14 @@ export function validateItem(item) {
     errors.push('auteurs invalides');
   }
 
-  for (const field of ['sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'langue']) {
+  for (const field of ['sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'langue', 'genre']) {
     if (item.meta?.[field] != null && typeof item.meta[field] !== 'string') errors.push(`${field} : texte attendu`);
   }
   for (const field of ['annee', 'pages']) {
     if (item.meta?.[field] != null && !Number.isFinite(item.meta[field])) errors.push(`${field} : nombre attendu`);
+  }
+  if (item.meta?.styles != null && !(Array.isArray(item.meta.styles) && item.meta.styles.every((s) => typeof s === 'string' && s.trim()))) {
+    errors.push('styles invalides');
   }
 
   for (const section of ['ids', 'univers', 'dos', 'lecture', 'jdr', 'estimation', 'manuel', 'pdf', 'dates']) {

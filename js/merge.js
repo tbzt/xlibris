@@ -22,7 +22,7 @@ const FIELD_PRIORITY = { couvertureUrl: ['musicbrainz', 'openlibrary'] };
 
 const META_FIELDS = [
   'titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition',
-  'annee', 'pages', 'langue', 'couvertureUrl', 'prixInitial',
+  'annee', 'pages', 'langue', 'couvertureUrl', 'prixInitial', 'genre', 'styles',
 ];
 
 /** Regroupe des candidats par source, dans l'ordre reçu. */
@@ -92,7 +92,7 @@ export function buildItem({ meta, ids, sources }, { type, possession }) {
 
 // Champs qui décrivent l'œuvre plutôt que l'édition : seuls repris d'une autre édition.
 // La langue en est exclue : l'autre édition peut être l'original ou une traduction.
-const WORK_FIELDS = ['titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme'];
+const WORK_FIELDS = ['titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'genre'];
 
 /**
  * Candidat d'une autre édition (trouvé par titre) adapté au code scanné : on garde l'œuvre,
