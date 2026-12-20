@@ -2,6 +2,7 @@
 
 import { READING_LABELS, TYPE_LABELS } from './schema.js';
 import { compareItems, familyOf } from './spine.js';
+import { compareWish } from './wish.js';
 
 export const VIEW_LABELS = { etagere: 'Étagère', mur: 'Mur', liste: 'Liste' };
 export const ARRANGEMENT_LABELS = { type: 'Type', univers: 'Univers', genre: 'Genre', teinte: 'Teinte' };
@@ -120,6 +121,14 @@ export const LIST_COLUMNS = {
       return rank(a) - rank(b);
     },
   },
+  // S25 : seulement quand tout ce qui est listé est en wishlist (à la place de « Lecture »).
+  envie: { label: 'Envie', compare: compareWish },
+};
+
+/** Colonnes affichées : « Envie » remplace « Lecture » pour une liste faite de wishlist seulement. */
+export const listColumns = (items) => {
+  const wishOnly = items.length > 0 && items.every(({ possession }) => possession === 'wishlist');
+  return Object.keys(LIST_COLUMNS).filter((column) => (wishOnly ? column !== 'statut' : column !== 'envie'));
 };
 
 /** Tri de la liste ; à égalité, ordre de l'étagère. Les valeurs vides restent à la fin, même en ordre décroissant. */
@@ -130,6 +139,7 @@ export function sortForList(items, column, descending = false) {
     univers: (item) => !item.univers?.valeur,
     annee: (item) => item.meta.annee == null,
     statut: (item) => !item.lecture?.statut,
+    envie: (item) => item.souhait?.envie == null && item.souhait?.prixVise == null,
   }[column] ?? (() => false);
   return [...items].sort((a, b) => (isEmpty(a) - isEmpty(b))
     || (descending ? -compare(a, b) : compare(a, b))

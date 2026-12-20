@@ -40,7 +40,8 @@ export function markBought(item, date, prixPaye = null) {
   if (prixPaye != null && !(Number.isFinite(prixPaye) && prixPaye >= 0)) throw new Error('Prix payé illisible.');
   const manuel = { ...item.manuel, dateAchat: date };
   if (prixPaye != null) manuel.prixPaye = prixPaye;
-  return { ...item, possession: 'possede', manuel };
+  const { souhait, ...rest } = item; // envie et prix visé n'ont plus d'objet une fois le volume acheté (S25)
+  return { ...rest, possession: 'possede', manuel };
 }
 
 const yearOf = (day) => (typeof day === 'string' && /^\d{4}/.test(day) ? Number(day.slice(0, 4)) : null);

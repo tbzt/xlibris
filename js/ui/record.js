@@ -17,6 +17,7 @@ import { coverImage } from './cover.js';
 import { el } from './dom.js';
 import { renderEditForm } from './record-edit.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
+import { WISH_LABELS, siteOf, withWish } from '../wish.js';
 import { formatDay } from './view-helpers.js';
 
 const wideScreen = window.matchMedia('(min-width: 64rem)');
@@ -47,11 +48,15 @@ function cover(item, color) {
   return plate;
 }
 
-function details({ type, meta, univers, possession, lecture, jdr, ids, manuel, etiquettes }) {
+function details({ type, meta, univers, possession, lecture, jdr, ids, manuel, etiquettes, souhait }) {
   const music = type === 'cd' || type === 'vinyle';
   const rows = {
     Type: TYPE_LABELS[type],
     Possession: POSSESSION_LABELS[possession],
+    Envie: possession === 'wishlist' && WISH_LABELS[souhait?.envie],
+    'Prix visé': possession === 'wishlist' && souhait?.prixVise != null && `${souhait.prixVise.toLocaleString('fr')} €`,
+    'Vu chez': possession === 'wishlist' && souhait?.lien
+      && el('a', { href: souhait.lien, target: '_blank', rel: 'noopener noreferrer' }, siteOf(souhait.lien) ?? souhait.lien),
     Lecture: READING_LABELS[lecture?.statut],
     'Commencé le': lecture?.debut && formatDay(lecture.debut),
     'Terminé le': lecture?.fin && formatDay(lecture.fin),
@@ -298,11 +303,50 @@ function reviewBlock(item, rerender, { justFinished = false } = {}) {
 /** Wishlist : « Je l'ai acheté » passe le volume dans la bibliothèque, avec la date et le prix payé facultatif. */
 function wishlistBlock(item, rerender) {
   if (item.possession !== 'wishlist') return null;
+  const souhait = item.souhait ?? {};
+  const save = (changes, text) => {
+    const next = withWish(item, changes);
+    saveItem(next);
+    rerender(next);
+    offerUndo(text, () => saveItem(item));
+  };
+  const labelId = `wish-${item.id}`;
+  // Envie (S25) : un geste, annulable ; toucher l'envie active la retire.
+  const envie = el('div', { className: 'choices', role: 'group', 'aria-labelledby': labelId },
+    ...Object.entries(WISH_LABELS).map(([value, label]) => el('button', {
+      type: 'button',
+      'aria-pressed': String(souhait.envie === Number(value)),
+      onclick: () => save({ envie: souhait.envie === Number(value) ? null : value },
+        souhait.envie === Number(value) ? 'Envie retirée.' : `Envie : ${label.toLowerCase()}.`),
+    }, label)));
+
+  const targetId = `target-${item.id}`;
+  const linkId = `seen-${item.id}`;
+  const target = el('input', { id: targetId, inputMode: 'decimal', autocomplete: 'off', value: souhait.prixVise ?? '', placeholder: 'facultatif' });
+  const link = el('input', { id: linkId, type: 'url', inputMode: 'url', autocomplete: 'off', value: souhait.lien ?? '', placeholder: 'https://…' });
+  const wishError = el('p', { className: 'note', role: 'status' });
+  const wishForm = el('form', { className: 'wish-form' },
+    el('div', { className: 'field-row' }, el('label', { htmlFor: targetId }, 'Prix visé (€)'), target),
+    el('div', { className: 'field-row' }, el('label', { htmlFor: linkId }, 'Vu chez'), link),
+    el('div', { className: 'actions' }, el('button', {}, 'Enregistrer')),
+    wishError);
+  wishForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    try {
+      save({ prixVise: target.value, lien: link.value }, 'Prix visé et lien enregistrés.');
+    } catch (problem) {
+      wishError.textContent = problem.message;
+    }
+  });
+  const known = [souhait.prixVise != null && `prix visé ${souhait.prixVise.toLocaleString('fr')} €`].filter(Boolean);
+  const more = el('details', {},
+    el('summary', {}, known.length || souhait.lien ? 'Prix visé, vu chez…' : 'Ajouter un prix visé, un lien'),
+    wishForm);
+
   const id = `bought-${item.id}`;
   const price = el('input', { id, inputMode: 'decimal', autocomplete: 'off', placeholder: 'facultatif' });
   const error = el('p', { className: 'note', role: 'status' });
   const form = el('form', { className: 'record-bought' },
-    el('p', {}, el('strong', {}, 'En wishlist.')),
     el('div', { className: 'field-row' },
       el('label', { htmlFor: id }, 'Prix payé (€)'), price,
       el('button', { className: 'primary' }, 'Je l\'ai acheté')),
@@ -319,7 +363,14 @@ function wishlistBlock(item, rerender) {
       error.textContent = problem.message;
     }
   });
-  return form;
+  return el('div', { className: 'record-wish' },
+    el('p', { className: 'record-label', id: labelId }, 'En wishlist', scopeTag('commun')),
+    envie,
+    known.length || souhait.lien ? el('p', { className: 'note' },
+      known.join(''), known.length && souhait.lien ? ' · ' : '',
+      souhait.lien ? el('a', { href: souhait.lien, target: '_blank', rel: 'noopener noreferrer' }, `vu chez ${siteOf(souhait.lien) ?? 'ce site'}`) : '') : '',
+    more,
+    form);
 }
 
 const money = (amount, currency) => amount.toLocaleString('fr', { style: 'currency', currency });

@@ -1,5 +1,7 @@
 // Modèle d'un item (BRIEF.md § 3) : valeurs admises et validation.
 
+import { wishErrors } from './wish.js';
+
 export const TYPE_LABELS = {
   jdr: 'Jeux de rôle',
   bd: 'BD',
@@ -72,6 +74,7 @@ export function validateItem(item) {
   if (item.dos?.couleur != null && !/^#[0-9a-f]{6}$/i.test(item.dos.couleur)) errors.push('couleur de dos invalide');
   if (item.sources != null && !Array.isArray(item.sources)) errors.push('sources invalides');
   if (item.univers != null && !(typeof item.univers.valeur === 'string' && item.univers.valeur.trim())) errors.push('univers invalide');
+  errors.push(...wishErrors(item.souhait)); // S25 : envie, prix visé, lien
   const estimation = item.estimation;
   if (estimation != null && !(Array.isArray(estimation.comparables) && estimation.comparables.length
     && estimation.comparables.every((entry) => isObject(entry) && isWebUrl(entry.url) && Number.isFinite(entry.prix) && isDay(entry.date)))) {

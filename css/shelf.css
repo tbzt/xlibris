@@ -1,6 +1,11 @@
 /* Recherche et filtres */
-.search { margin: 1rem 0 1.5rem; }
-.search-line { display: flex; align-items: center; gap: .75rem; border-bottom: 1px solid var(--muted); }
+.search { margin: .25rem 0 1.5rem; }
+.search-line { display: flex; align-items: center; gap: .75rem; margin-top: 1rem; border-bottom: 1px solid var(--muted); }
+.search-line[hidden] { display: none; }
+/* Téléphone (S25) : la recherche reste en haut de l'écran pendant le défilement. */
+@media (max-width: 40rem) {
+  .search-line { position: sticky; top: 0; z-index: 1; background: var(--bg); }
+}
 .search-line input {
   flex: 1;
   min-width: 0;

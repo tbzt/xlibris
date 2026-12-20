@@ -1,6 +1,7 @@
 // Vue liste : tableau dense, triable par colonne.
 
-import { LIST_COLUMNS, sortForList } from '../arrangement.js';
+import { LIST_COLUMNS, listColumns, sortForList } from '../arrangement.js';
+import { wishSummary } from '../wish.js';
 import { READING_LABELS, TYPE_LABELS } from '../schema.js';
 import { describeItem } from '../spine.js';
 import { el } from './dom.js';
@@ -14,6 +15,7 @@ const cells = {
   annee: ({ meta }) => meta.annee,
   statut: ({ lecture, possession }) => [READING_LABELS[lecture?.statut], possession === 'wishlist' && 'wishlist']
     .filter(Boolean).join(' · '),
+  envie: ({ souhait }) => wishSummary(souhait),
 };
 
 function titleCell(item, ctx) {
@@ -44,14 +46,17 @@ function header(column, ctx) {
 }
 
 export function renderList(container, items, ctx) {
-  const sorted = sortForList(items, ctx.sort.column, ctx.sort.descending);
+  const columns = listColumns(items);
+  // Colonne de tri masquée (Lecture pour une wishlist, et inversement) : on trie par titre.
+  const column = columns.includes(ctx.sort.column) ? ctx.sort.column : 'titre';
+  const sorted = sortForList(items, column, ctx.sort.descending);
   const rows = sorted.map((item) => el('tr', {},
     titleCell(item, ctx),
-    ...Object.entries(cells).map(([column, value]) => el('td', {
-      className: SECONDARY.includes(column) ? 'secondary' : '',
-    }, String(value(item) ?? '')))));
+    ...columns.filter((name) => name !== 'titre').map((name) => el('td', {
+      className: SECONDARY.includes(name) ? 'secondary' : '',
+    }, String(cells[name](item) ?? '')))));
   container.replaceChildren(el('table', { className: 'list' },
     el('caption', { className: 'visually-hidden' }, 'Collection. Les en-têtes de colonne trient la liste.'),
-    el('thead', {}, el('tr', {}, ...Object.keys(LIST_COLUMNS).map((column) => header(column, ctx)))),
+    el('thead', {}, el('tr', {}, ...columns.map((name) => header(name, ctx)))),
     el('tbody', {}, ...rows)));
 }

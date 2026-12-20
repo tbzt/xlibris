@@ -148,6 +148,17 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Vérifié dans le navigateur (hors connexion ; jeu fictif, store simulé) : `#/verifier` ramené à `#/scanner` ; Réglages (Avancé replié, clés et relais dedans) ; à 375 px, Affichage, raccourcis défilants, Filtres (1), pas de défilement horizontal ; fiche d'une bibliothèque partagée (trois étiquettes, note de « Modifier ») ; ordinateur inchangé.
   - **Non vérifié** : les raccourcis depuis l'icône installée sur Android (le manifeste n'est relu qu'à la mise à jour de l'application installée, parfois au bout d'un jour) ; caméra démarrée sans geste (autorisation déjà accordée attendue) ; étiquettes avec de vrais membres. Non fait : la recherche collante et les « Pourquoi ? » du Scanner (revue UX, D3 et U6).
 
+- [x] **S25 — Wishlist et Entretien.** Choisi par l'utilisateur le 2026-12-20 (revue UX : wishlist enrichie, Inventaire scindé ; restes de S24 : recherche collante, « Pourquoi ? » du Scanner).
+  - Fait le 2026-12-20 :
+    - wishlist enrichie : section commune `souhait: { envie, prixVise, lien }` (envie : Très envie, Envie, Un jour) ; dans la fiche, l'envie en un geste (annulable), prix visé et lien « vu chez » repliés ; dans les Détails (visibles des membres, utiles aux cadeaux) ; validée par le schéma (lien http(s) seulement) ; retirée à l'achat ;
+    - vue Liste : quand tout ce qui est affiché est en wishlist (raccourci Wishlist), la colonne « Envie » remplace « Lecture » et trie par envie puis prix visé ;
+    - « Entretien » remplace « Inventaire » dans la navigation : résumé en tête (séries incomplètes, doublons, fiches et genres à compléter, avec liens), puis tomes manquants, doublons, fiches à compléter, genres, cotes des disques ; l'Inventaire (`#/inventaire`) ne garde que la liste imprimable, avec un lien de l'un à l'autre ;
+    - recherche collante sur téléphone : le champ, rattaché au formulaire par l'attribut `form`, reste en haut de l'écran sans emporter la barre d'outils ;
+    - Scanner : explications techniques (sources, autre édition, préfixe ISBN, relais) repliées sous « Pourquoi ? » ;
+    - version 1.10.0 ; `tests/s25.test.mjs` ; 123 tests.
+  - Vérifié dans le navigateur (hors connexion ; jeu fictif, store simulé) : navigation « Entretien », écrans Entretien (résumé, lien vers une section sous l'en-tête collant) et Inventaire ; fiche d'un volume en wishlist (envie, prix visé, lien, erreur lisible, Détails), colonne Envie ; à 375 px, recherche collée en haut pendant le défilement, saisie et « Réinitialiser » ; ordinateur inchangé.
+  - **Non vérifié** : les blocs « Pourquoi ? » du Scanner à l'écran (code inconnu et autre édition : parcours qui demandent la connexion) ; enregistrement réel du souhait.
+
 ## Sources JdR françaises (décidée le 2026-12-20)
 
 Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :

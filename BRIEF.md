@@ -47,6 +47,7 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
     styles: [],                                 // S22, musique : styles Discogs
   },
   univers: { valeur, deduit: true },           // déduit par Claude, corrigeable
+  souhait: { envie: 1 | 2 | 3, prixVise, lien }, // S25, wishlist : très envie, envie, un jour ; retiré à l'achat
   dos: { couleur, largeur, hauteur },          // calculés (cf. § 6)
   lecture: { statut: 'pile' | 'en_cours' | 'lu' | 'abandonne' | null, debut, fin },
   jdr: { etats: [] },                          // 'a_mener' | 'mene' | 'joue' | 'parcouru' (multiples)

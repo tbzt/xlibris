@@ -115,10 +115,13 @@ function emptyCollection() {
 
 /** Retourne la fonction qui détache la vue du store. */
 export function renderCollection(root) {
-  const form = el('form', { className: 'search', role: 'search' },
-    el('div', { className: 'search-line' },
-      el('input', { type: 'search', name: 'query', placeholder: 'Titre, auteur, ISBN, étiquette…', 'aria-label': 'Rechercher' }),
-      el('output', { name: 'count' })),
+  // Champ de recherche hors du formulaire, rattaché par l'attribut form (S25) : seul lui reste collé en haut
+  // de l'écran sur téléphone, sans emporter la barre d'outils.
+  const queryInput = el('input', { type: 'search', name: 'query', placeholder: 'Titre, auteur, ISBN, étiquette…', 'aria-label': 'Rechercher' });
+  const countOutput = el('output', { name: 'count' });
+  for (const control of [queryInput, countOutput]) control.setAttribute('form', 'collection-search'); // propriété en lecture seule
+  const searchLine = el('div', { className: 'search-line', role: 'search' }, queryInput, countOutput);
+  const form = el('form', { id: 'collection-search', className: 'search', 'aria-label': 'Affichage et filtres' },
     // Téléphone (S24, revue UX D3) : vue et rangement repliés derrière « Affichage », qui dit le choix en cours.
     el('button', { type: 'button', className: 'display-toggle', 'aria-expanded': 'false', 'aria-controls': 'view-bar' }, 'Affichage'),
     el('div', { className: 'view-bar', id: 'view-bar' },
@@ -134,7 +137,7 @@ export function renderCollection(root) {
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
   const content = el('div');
   const record = el('section', { id: 'record', className: 'record', hidden: true, 'aria-label': 'Fiche', 'aria-live': 'polite' });
-  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), form, reminder, nextRead, content, record);
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, reminder, nextRead, content, record);
 
   let selectedId = null;
   let recordItem = null; // volume affiché dans la fiche, pour ne la redessiner que s'il change
@@ -180,6 +183,7 @@ export function renderCollection(root) {
     form.querySelector('.display-toggle').textContent = `Affichage : ${VIEW_LABELS[vue]}${vue === 'liste' ? '' : `, ${ARRANGEMENT_LABELS[rangement].toLowerCase()}`}`;
 
     form.hidden = !all.length;
+    searchLine.hidden = !all.length;
     if (!all.length) {
       select(null);
       content.replaceChildren(emptyCollection());
@@ -312,13 +316,15 @@ export function renderCollection(root) {
   });
   // Frappe rapide dans une grande collection : une seule mise à jour par image affichée.
   let pendingFrame = 0;
-  form.addEventListener('input', () => {
+  const onInput = () => {
     if (pendingFrame) return;
     pendingFrame = requestAnimationFrame(() => {
       pendingFrame = 0;
       update();
     });
-  });
+  };
+  form.addEventListener('input', onInput);
+  searchLine.addEventListener('input', onInput); // hors du formulaire : l'événement ne remonte pas jusqu'à lui
   form.addEventListener('reset', () => setTimeout(update)); // après la remise à zéro des champs
   form.addEventListener('submit', (event) => event.preventDefault());
   root.onkeydown = (event) => {

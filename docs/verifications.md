@@ -9,9 +9,9 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 
 - [ ] **Bilan** : « Les plus lus » (auteurs, univers, éditeurs), dépenses par mois, « La collection d'année en année ».
 - [ ] **Inventaire** : totaux, tableau par type, impression (aperçu noir sur blanc, en-têtes répétés).
-- [ ] **Inventaire → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
-- [ ] **Inventaire → Tomes manquants** : ajout en wishlist d'un tome manquant.
-- [ ] **Inventaire → Doublons** : « Ce sont des exemplaires voulus » fait disparaître le groupe.
+- [ ] **Entretien → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
+- [ ] **Entretien → Tomes manquants** : ajout en wishlist d'un tome manquant.
+- [ ] **Entretien → Doublons** : « Ce sont des exemplaires voulus » fait disparaître le groupe.
 - [ ] **Fiche** : étoiles (S20 : l'étoile active ne fait plus rien, « Retirer la note » efface), avis enregistré, rechargé après actualisation.
 - [ ] **Modifier** : emplacement (valeurs proposées), étiquettes ; filtres Étiquette, Emplacement, Ma note.
 - [ ] **Réglages → Importer un tableur** : petit CSV, aperçu, ajout, volumes visibles dans la collection.
@@ -20,7 +20,7 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 - [ ] **Prêter** à un membre (liste proposée), rappel de prêt ancien (date « depuis » de plus de 3 mois).
 
 - [ ] **Scanner → Rafale** (S19) : plusieurs codes à la suite, cochés puis ajoutés ; code déjà possédé écarté.
-- [ ] **Inventaire → Cotes des disques** (S19) : actualisation, puis « Historique de la cote » sur une fiche.
+- [ ] **Entretien → Cotes des disques** (S19) : actualisation, puis « Historique de la cote » sur une fiche.
 
 - [ ] **Annuler** (S20) : après un ajout au Scanner, un ajout en rafale (codes revenus dans la file), « Supprimer ce volume » (photo de couverture revenue), un doublon supprimé, « Je l'ai acheté », un changement de statut ; Ctrl+Z sur l'ordinateur.
 - [ ] **Fiche** (S20) : « Lu » sur un volume en cours → invitation à noter, avis ouvert ; l'invitation reste après la synchronisation.
@@ -30,7 +30,10 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 - [ ] **Collection vide** (S20) : bibliothèque neuve → « Scanner un premier livre ».
 
 - [ ] **Genre à l'ajout** (S22) : scanner un roman récent → « Genre : Roman » dans la fiche ; un CD (jeton Discogs) → genre, styles, label.
-- [ ] **Inventaire → Genres à trouver** (S22) : « Chercher », décocher un genre, enregistrer ; le genre apparaît dans la fiche et la provenance nomme la source.
+- [ ] **Entretien → Genres à trouver** (S22) : « Chercher », décocher un genre, enregistrer ; le genre apparaît dans la fiche et la provenance nomme la source.
+- [ ] **Wishlist** (S25) : envie, prix visé, lien « vu chez » enregistrés et visibles d'un autre membre ; « Je l'ai acheté » les retire ; liste Wishlist triée par Envie.
+- [ ] **Entretien** (S25) : résumé et liens ; Inventaire imprimable inchangé.
+- [ ] **Scanner, « Pourquoi ? »** (S25) : code inconnu, autre édition, éditeur probable : explications repliées.
 - [ ] **Raccourcis d'application** (S24), téléphone : appui long sur l'icône installée → « Vérifier », « Ajouter » ; le Scanner s'ouvre dans le bon mode, caméra ouverte.
 - [ ] **Bibliothèque partagée** (S24) : étiquettes « personnel » et « commun » dans une fiche ; absentes dans une bibliothèque à soi seul.
 - [ ] **Appui long** (S23), sur le téléphone : appui long sur un dos → menu (statut, PDF, fiche) sans sélection de texte ni menu du navigateur ; statut changé puis « Annuler ».

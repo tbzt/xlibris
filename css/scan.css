@@ -51,3 +51,8 @@
 .burst-actions { display: flex; gap: .25rem; }
 .burst-actions button { min-width: 2.75rem; }
 .burst-controls { align-items: center; margin-bottom: .5rem; }
+
+/* Explications repliées (S25) */
+.why { margin: .25rem 0; }
+.why > summary { padding: .75rem 0; } /* cible tactile ; le marqueur de dépliage reste visible */
+.why > p { margin: .25rem 0 .5rem; }

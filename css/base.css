@@ -52,7 +52,7 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
   nav a[aria-current="page"] { border-top-color: var(--accent); }
   nav a[href="#/bilan"] { order: 1; }
   nav a[href="#/scanner"] { order: 2; color: var(--accent); font-weight: 600; }
-  nav a[href="#/inventaire"] { order: 3; }
+  nav a[href="#/entretien"] { order: 3; }
   nav a[href="#/reglages"] { order: 4; }
 }
 
@@ -231,3 +231,6 @@ a.button.primary { color: var(--bg); background: var(--accent); border-color: va
   .library-picker { order: 2; }
   .sync { order: 3; flex-basis: auto; max-width: 20rem; }
 }
+
+/* Ancres (Entretien, S25) : une section atteinte par lien ne passe pas sous l'en-tête collant du grand écran. */
+h2[id] { scroll-margin-top: calc(var(--head, 0px) + 1rem); }

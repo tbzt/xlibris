@@ -1,4 +1,5 @@
-// Écran Inventaire (S16) : inventaire imprimable des volumes possédés, tomes manquants des séries, doublons.
+// Écrans Inventaire (S16) et Entretien (S25). Inventaire : liste imprimable des volumes possédés (assurance).
+// Entretien : tomes manquants, doublons, fiches à compléter, genres à trouver, cotes des disques.
 
 import { FIELD_LABELS, GENRE_SEARCH, applyCompletion, codeOf, completionFor, describeFields, toComplete } from '../completion.js';
 import { findDuplicates, markWanted } from '../duplicates.js';
@@ -274,24 +275,52 @@ function duplicatesSection(items, editable, rerender) {
 }
 
 export function renderInventory(root) {
-  // La section de complétion n'est pas redessinée à chaque changement : une recherche ou une validation peut être en cours.
-  let completion = completionSection(getItems(), canEditLibrary());
+  function render() {
+    root.replaceChildren(
+      el('h1', {}, 'Inventaire'),
+      el('div', { className: 'actions no-print' },
+        el('button', { type: 'button', className: 'primary', onclick: () => window.print() }, 'Imprimer ou enregistrer en PDF')),
+      el('p', { className: 'note no-print' }, `${getLibrary()?.nom ?? ''} : volumes possédés, avec prix payés et estimations sourcées. Utile pour une assurance ; le PDF se choisit dans la fenêtre d'impression.`),
+      inventoryTable(getItems()),
+      el('p', { className: 'note no-print' }, 'Tomes manquants, doublons, fiches à compléter : ', el('a', { href: '#/entretien' }, 'Entretien'), '.'));
+  }
+  render();
+  return subscribe(render);
+}
+
+/** Résumé en tête de l'Entretien : ce qui attend, avec un lien vers chaque section. */
+function maintenanceSummary(items) {
+  const counts = [
+    ['inventory-missing', missingTomes(items).length, 'série incomplète', 'séries incomplètes'],
+    ['inventory-duplicates', findDuplicates(items).length, 'doublon possible', 'doublons possibles'],
+    ['inventory-completion', toComplete(items).length, 'fiche à compléter', 'fiches à compléter'],
+    ['inventory-genre', toComplete(items, GENRE_SEARCH).length, 'genre à trouver', 'genres à trouver'],
+  ].filter(([, count]) => count);
+  if (!counts.length) return el('p', {}, 'Rien n\'attend : pas de série incomplète, de doublon ni de fiche à compléter.');
+  return el('p', { className: 'maintenance-summary' }, ...counts.flatMap(([id, count, one, many], index) => [
+    index ? ' · ' : '',
+    el('a', { href: `#${id}`, onclick: (event) => { event.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+      `${count.toLocaleString('fr')} ${count > 1 ? many : one}`),
+  ]));
+}
+
+export function renderMaintenance(root) {
+  // Les sections de complétion et de cotes ne sont pas redessinées à chaque changement : une recherche peut être en cours.
+  const completion = completionSection(getItems(), canEditLibrary());
   const genres = completionSection(getItems(), canEditLibrary(), 'genre');
   const quotes = quotesSection(getItems(), canEditLibrary()) || el('span');
   function render() {
     const items = getItems();
     const editable = canEditLibrary();
     root.replaceChildren(
-      el('h1', {}, 'Inventaire'),
-      el('div', { className: 'actions no-print' },
-        el('button', { type: 'button', className: 'primary', onclick: () => window.print() }, 'Imprimer ou enregistrer en PDF')),
-      el('p', { className: 'note no-print' }, `${getLibrary()?.nom ?? ''} : volumes possédés, avec prix payés et estimations sourcées. Utile pour une assurance ; le PDF se choisit dans la fenêtre d'impression.`),
-      inventoryTable(items),
+      el('h1', {}, 'Entretien'),
+      maintenanceSummary(items),
+      missingSection(items, editable),
+      duplicatesSection(items, editable, render),
       completion,
       genres,
       quotes,
-      missingSection(items, editable),
-      duplicatesSection(items, editable, render));
+      el('p', { className: 'note' }, 'Liste imprimable des volumes possédés (assurance) : ', el('a', { href: '#/inventaire' }, 'Inventaire'), '.'));
   }
   render();
   return subscribe(() => {

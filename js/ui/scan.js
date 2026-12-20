@@ -93,6 +93,9 @@ function verdictCard({ kind, text, label, found, series = [] }, action = null) {
     action);
 }
 
+/** Explication technique repliée (S25, revue UX U6) : le geste reste visible, le « pourquoi » attend qu'on le demande. */
+const why = (...content) => el('details', { className: 'why' }, el('summary', {}, 'Pourquoi ?'), ...content.map((text) => el('p', { className: 'note' }, text)));
+
 // Mode demandé par un raccourci d'application (S24) : appliqué au prochain affichage du Scanner, une fois.
 let pendingLaunch = null;
 export function queueScanLaunch(mode) {
@@ -333,8 +336,9 @@ export function renderScan(root) {
           el('h2', {}, [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ')),
           el('p', {}, factsOf(meta)),
           meta.serie && el('p', { className: 'note' }, `Série : ${meta.serie}`),
-          el('p', { className: 'note' }, `Sources : ${merged.sources.map(({ nom }) => SOURCE_LABELS[nom] ?? nom).join(', ')}`),
-          borrowed && el('p', { className: 'note' }, `Repris d'une autre édition (${SOURCE_LABELS[borrowed.source]}) : ${Object.keys(borrowed.fields.meta).join(', ')}. Année, pages, langue et couverture restent à compléter ; l'ISBN scanné est conservé.`))),
+          borrowed && el('p', { className: 'note' }, 'Fiche reprise d\'une autre édition du même livre : année, pages et couverture restent à compléter.'),
+          why(`D'après : ${merged.sources.map(({ nom }) => SOURCE_LABELS[nom] ?? nom).join(', ')}.`,
+            ...(borrowed ? [`Aucune source ne connaît ce code ; ${SOURCE_LABELS[borrowed.source]} connaît une autre édition, dont on garde l'œuvre (${Object.keys(borrowed.fields.meta).join(', ')}). L'ISBN scanné est conservé, et la fiche garde la trace de chaque source.`] : [])))),
       ...editions,
       typeSelect(state, () => { state.musicChosen = true; }),
       price?.node ?? '',
@@ -355,9 +359,12 @@ export function renderScan(root) {
     const manualPage = state.kind === 'isbn' ? pageField(state, () => title.value.trim()) : null;
     title.addEventListener('input', () => manualPage?.refreshLinks?.());
     result.replaceChildren(el('article', { className: 'proposal' },
-      el('p', {}, `Aucune source ne connaît ${state.label}. Cherchez le titre (une autre édition fournira l'œuvre, l'ISBN scanné est conservé), lisez la page du produit, ou saisissez-le simplement.`),
+      el('p', {}, `Aucune source ne connaît ${state.label}. Cherchez le titre, ou saisissez-le simplement.`),
+      why('Les catalogues interrogés (BnF, Open Library, Google Books…) ignorent souvent les livres récents ou de petits éditeurs. Chercher par titre trouve une autre édition : on en reprend l\'œuvre (titre, auteurs, série) en gardant l\'ISBN scanné.'),
       state.kind === 'isbn' ? manualPage : '',
-      publisher && el('p', { className: 'note' }, `Éditeur probable : ${publisher.editeur} (déduit : ${plural(publisher.volumes, 'volume')} de la collection au préfixe ISBN ${publisher.prefixe}). Il sera repris dans la fiche, modifiable.`),
+      publisher && el('div', {},
+        el('p', { className: 'note' }, `Éditeur probable : ${publisher.editeur}. Il sera repris dans la fiche, modifiable.`),
+        why(`Déduit du début de l'ISBN (${publisher.prefixe}), attribué à cet éditeur : ${plural(publisher.volumes, 'volume')} de votre collection le portent aussi.`)),
       el('div', { className: 'field' }, el('label', { htmlFor: 'manual-title' }, 'Titre'),
         el('div', { className: 'field-row' }, title, search)),
       typeSelect(state),
@@ -405,13 +412,14 @@ export function renderScan(root) {
       shopLinks.replaceChildren(...(links.length ? ['En librairie : '] : []), ...links.flatMap(({ label, url }, index) => [
         index ? ' · ' : '',
         el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, label),
-      ]), ...(links.length ? [' (à recopier : ces sites ne se laissent pas lire)'] : []));
+      ]), ...(links.length ? [' (à recopier vous-même)'] : []));
     };
     refreshShops();
     if (!getRelay()) {
       const block = el('div', { className: 'field' },
-        el('p', { className: 'note' }, ...(code ? [web, ' (nouvel onglet). '] : []), 'Avec un relais de lecture (Réglages → Avancé), la page GRoG, Black Book ou Philibert du produit pourrait être lue ici.'),
-        el('p', { className: 'note' }, shopLinks));
+        code ? el('p', { className: 'note' }, web, ' (nouvel onglet).') : '',
+        el('p', { className: 'note' }, shopLinks),
+        why('Les sites des boutiques de jeux (GRoG, Black Book, Philibert) ne se laissent pas lire directement par le navigateur. Avec un relais de lecture (Réglages → Avancé), l\'adresse de leur page produit pourrait être collée ici pour remplir la fiche.'));
       block.refreshLinks = refreshShops;
       return block;
     }
