@@ -386,3 +386,11 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
   .record .record-text p { font-size: .875rem; margin-bottom: .25rem; }
   .record dl { grid-template-columns: 1fr; }
 }
+
+/* Grand écran (S21) : les groupes se partagent les rangées dans leur ordre. --fill (posé par la vue) = largeur que
+   réclament ses dos ou ses couvertures ; plafonnée aux deux tiers, pour qu'un petit groupe trouve toujours place à côté
+   d'un long (qui passe alors sur plusieurs tablettes). */
+@media (min-width: 64rem) {
+  .groups { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 2.5rem; }
+  .groups > section { flex: 1 1 min(var(--fill, 100%), 66%); min-width: 15rem; }
+}

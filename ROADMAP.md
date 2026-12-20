@@ -115,7 +115,7 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
     - version 1.6.0 ; 110 tests.
   - Vérifié dans le navigateur avec le jeu fictif (store simulé en mémoire, sans connexion ni écriture) : 1440 et 1920 px, 375 px ; Vélin, Acajou, Nuit ; étagère et mur ; fiche, modification, fermeture ; pas de défilement horizontal.
   - **Non vérifié** : avec la vraie collection connectée (couvertures réelles, longues listes) ; tablette en portrait (en dessous de 64 rem, mise en page téléphone élargie).
-  - Piste non faite : sur grand écran, mur et étagères laissent beaucoup de vide quand un type n'a que quelques volumes (rangées côte à côte à étudier).
+  - Complément (1.6.1, 2026-12-20) : sur grand écran, les groupes de l'étagère et du mur se partagent les rangées, dans leur ordre ; chaque groupe réclame la largeur de ses dos ou de ses couvertures (`--fill`, calculée par la vue), plafonnée aux deux tiers pour qu'un petit groupe trouve place à côté d'un long, qui passe alors sur plusieurs tablettes. Vérifié avec 132 volumes fictifs (rangements Type et Univers, étagère et mur, fiche ouverte ou non, 1440 px ; téléphone inchangé).
 
 ## Sources JdR françaises (décidée le 2026-12-20)
 

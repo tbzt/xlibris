@@ -67,11 +67,19 @@ function openStack({ family, items }, ctx) {
   return [fold, ...items.map((item) => tile(item, ctx))];
 }
 
+const TILE_SPAN = 110; // px : tuile minimale (96) et son écart, comme .wall ul
+
+/** Une rangée par groupe ; sur grand écran, les rangées courtes se partagent une ligne (S21, --fill). */
 export function renderWall(container, groups, ctx) {
-  container.replaceChildren(...groups.map(({ name, items }) => el('section', { className: 'wall' },
-    el('div', { className: 'shelf-head' }, el('h2', {}, name), el('span', {}, plural(items.length, 'volume'))),
-    el('ul', {}, ...stackFamilies(items).flatMap((group) => {
+  container.replaceChildren(el('div', { className: 'groups' }, ...groups.map(({ name, items }) => {
+    const tiles = stackFamilies(items).flatMap((group) => {
       if (group.items.length === 1) return [tile(group.items[0], ctx)];
       return ctx.expanded.has(group.family) ? openStack(group, ctx) : [stack(group, ctx)];
-    })))));
+    });
+    const section = el('section', { className: 'wall' },
+      el('div', { className: 'shelf-head' }, el('h2', {}, name), el('span', {}, plural(items.length, 'volume'))),
+      el('ul', {}, ...tiles));
+    section.style.setProperty('--fill', `${tiles.length * TILE_SPAN}px`);
+    return section;
+  })));
 }

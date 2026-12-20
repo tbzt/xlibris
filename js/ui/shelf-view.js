@@ -28,8 +28,20 @@ function spine(item, ctx) {
   return el('li', {}, button);
 }
 
+const SPINE_GAP = 3; // px, comme column-gap de .shelf ul
+const SHELF_PADDING = 8;
+
+/**
+ * Une tablette par groupe. Sur grand écran, les tablettes peu remplies se partagent une rangée (S21) :
+ * --fill donne la largeur que réclament les dos du groupe, la mise en page fait le reste (css/shelf.css).
+ */
 export function renderShelves(container, groups, ctx) {
-  container.replaceChildren(...groups.map(({ name, items }) => el('section', { className: 'shelf' },
-    el('div', { className: 'shelf-head' }, el('h2', {}, name), el('span', {}, plural(items.length, 'volume'))),
-    el('ul', {}, ...items.map((item) => spine(item, ctx))))));
+  container.replaceChildren(el('div', { className: 'groups' }, ...groups.map(({ name, items }) => {
+    const fill = items.reduce((sum, item) => sum + spineSize(item).width + SPINE_GAP, SHELF_PADDING);
+    const section = el('section', { className: 'shelf' },
+      el('div', { className: 'shelf-head' }, el('h2', {}, name), el('span', {}, plural(items.length, 'volume'))),
+      el('ul', {}, ...items.map((item) => spine(item, ctx))));
+    section.style.setProperty('--fill', `${fill}px`);
+    return section;
+  })));
 }
