@@ -6,10 +6,12 @@ import { ARRANGEMENT_LABELS, VIEW_LABELS, arrangeItems } from '../arrangement.js
 import { leatherFromCover } from '../cover-color.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
 import { NO_GENRE, NO_PLACE, filterItems, knownGenres, knownPlaces, knownPublishers, knownTags } from '../search.js';
+import { pileOf, suggestNext } from '../next-read.js';
 import { createColorLookup } from '../spine.js';
 import { canEditLibrary, getItems, getSettings, putItems, saveSettings, subscribe } from '../store.js';
 import { el } from './dom.js';
 import { renderList } from './list-view.js';
+import { openQuickMenu } from './quick-menu.js';
 import { renderRecord } from './record.js';
 import { renderShelves } from './shelf-view.js';
 import { plural, withTransition } from './view-helpers.js';
@@ -121,14 +123,16 @@ export function renderCollection(root) {
       choiceGroup('Rangement', 'rangement', ARRANGEMENT_LABELS),
       choiceGroup('Vue', 'vue', VIEW_LABELS)),
     el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
-      ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label))),
+      ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
+      el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?')),
     el('details', {}, el('summary', {}, 'Filtres'),
       el('div', { className: 'filters' }, ...FILTERS.map(filterField),
         el('button', { type: 'reset' }, 'Réinitialiser'))));
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
+  const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
   const content = el('div');
   const record = el('section', { id: 'record', className: 'record', hidden: true, 'aria-label': 'Fiche', 'aria-live': 'polite' });
-  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), form, reminder, content, record);
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), form, reminder, nextRead, content, record);
 
   let selectedId = null;
   let recordItem = null; // volume affiché dans la fiche, pour ne la redessiner que s'il change
@@ -186,6 +190,7 @@ export function renderCollection(root) {
       button.textContent = `${label} (${filterItems(all, values).length.toLocaleString('fr')})`;
     }
     showOldLoans(all);
+    showNextRead(all);
     const found = filterItems(all, criteria);
     colorOf = createColorLookup(all);
     form.elements.count.value = plural(found.length, 'volume');
@@ -224,6 +229,32 @@ export function renderCollection(root) {
     else if (selectedId) select(selectedId); // fiche redessinée seulement si le volume a changé
   }
 
+  // « Que lire ensuite ? » (S23) : trois volumes de la pile ; le tirage reste le même tant qu'on ne le relance pas.
+  let picks = null;
+  function showNextRead(all) {
+    const nextButton = form.querySelector('[data-next]');
+    const pile = pileOf(all);
+    nextButton.hidden = !pile.length;
+    if (picks) picks = picks.filter(({ item }) => pile.some(({ id }) => id === item.id)); // lus ou retirés entre-temps
+    if (picks && !picks.length) picks = pile.length ? suggestNext(all) : null;
+    nextButton.setAttribute('aria-expanded', String(Boolean(picks)));
+    nextRead.hidden = !picks;
+    if (!picks) return;
+    const byId = new Map(all.map((item) => [item.id, item]));
+    nextRead.replaceChildren(
+      el('h2', { id: 'next-read-title', tabIndex: -1 }, 'Que lire ensuite ?'),
+      el('ul', {}, ...picks.map(({ item, raison }) => {
+        const current = byId.get(item.id) ?? item;
+        return el('li', {},
+          el('button', { type: 'button', className: 'link', onclick: () => select(current.id) },
+            [current.meta.titre, current.meta.tome && `tome ${current.meta.tome}`].filter(Boolean).join(', ')),
+          el('span', { className: 'note' }, ` — ${raison}`));
+      })),
+      el('div', { className: 'actions' },
+        pile.length > picks.length ? el('button', { type: 'button', onclick: () => { picks = suggestNext(getItems()); update(); } }, 'Autre tirage') : '',
+        el('button', { type: 'button', onclick: () => { picks = null; update(); nextButton.focus(); } }, 'Fermer')));
+  }
+
   /** Rappel des prêts de plus de trois mois, avec un accès à chacun. */
   function showOldLoans(all) {
     const old = activeLoans(all, new Date().toISOString().slice(0, 10)).filter(({ ancien }) => ancien);
@@ -245,12 +276,26 @@ export function renderCollection(root) {
     return FILTERS.every(({ name, initial }) => form.elements[name].value === (values[name] ?? initial));
   }
   form.addEventListener('click', (event) => {
+    if (event.target.closest('[data-next]')) {
+      picks = picks ? null : suggestNext(getItems());
+      update();
+      if (picks) nextRead.querySelector('h2')?.focus();
+      return;
+    }
     const button = event.target.closest('[data-shortcut]');
     if (!button) return;
     const { values } = SHORTCUTS[Number(button.dataset.shortcut)];
     const active = shortcutActive(values);
     for (const { name, initial } of FILTERS) form.elements[name].value = active ? initial : (values[name] ?? initial);
     update();
+  });
+  // Appui long sur un dos ou une couverture, clic droit, touche Menu (S23) : statut, PDF, fiche.
+  content.addEventListener('contextmenu', (event) => {
+    const marker = event.target.closest('.spine[data-id], .tile[data-id]');
+    const item = marker && getItems().find(({ id }) => id === marker.dataset.id);
+    if (!item) return;
+    event.preventDefault();
+    openQuickMenu(marker, item, { onOpenRecord: (id) => select(id) });
   });
   // Frappe rapide dans une grande collection : une seule mise à jour par image affichée.
   let pendingFrame = 0;

@@ -72,6 +72,26 @@ export function arrangeItems(items, arrangement, hexOf) {
 }
 
 /** Pour le mur : volumes consécutifs d'une même série ou gamme réunis en une pile, dans l'ordre reçu. */
+/**
+ * Serre-livres de l'étagère (S23) : les volumes d'un groupe, déjà triés, découpés en suites d'une même série ou gamme.
+ * [{ name, items }] : name est le nom de la série pour une suite d'au moins deux volumes, null sinon.
+ * Un groupe fait d'une seule série n'a pas de serre-livres (son titre suffit) : une seule suite, sans nom.
+ */
+export function shelfRuns(items) {
+  const runs = [];
+  for (const item of items) {
+    const family = familyOf(item);
+    const last = runs.at(-1);
+    if (last && last.family === family) last.items.push(item);
+    else runs.push({ family, items: [item] });
+  }
+  if (runs.length < 2) return [{ name: null, items }];
+  return runs.map(({ family, items: members }) => ({
+    name: family.startsWith('famille:') && members.length > 1 ? (members[0].meta.serie || members[0].meta.gamme).trim() : null,
+    items: members,
+  }));
+}
+
 export function stackFamilies(items) {
   const stacks = new Map();
   for (const item of items) {

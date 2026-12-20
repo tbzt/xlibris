@@ -128,6 +128,16 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Vérifié : sur le catalogue de la BnF (Les Fleurs du mal → Poésie, études sur Germinal → Critique littéraire, L'Égrégore → Roman) ; échantillon Discogs (Random Access Memories → Electronic ; Disco, Funk, Synth-pop…) ; dans le navigateur avec le jeu fictif : filtres, rangement Genre, fiche d'un vinyle, formulaire Modifier, section « Genres à trouver » (recherche lancée sur la BnF).
   - **Non vérifié / limites** : les notices BnF anciennes (avant les années 2000 environ) portent un ancien cadre (83, 821, 823…) sans liste officielle trouvée, ou rien : pas de genre proposé, à choisir à la main ; le genre « Album » (jeunesse) n'est pas déduit (code d'audience de la zone 100 non vérifié) ; BD, comics et JdR n'ont pas de source de genre (saisie libre) ; Discogs sans jeton : pas de genre musical ; enregistrement réel connecté (voir `docs/verifications.md`).
 
+- [x] **S23 — Repères et invitations.** Choisi par l'utilisateur le 2026-12-20 parmi les recommandations de la revue UX (D4, U4, Q9, Q4).
+  - Fait le 2026-12-20 :
+    - serre-livres (D4) : dans l'étagère, une plaque au nom de la série ou de la gamme devant chacune de ses suites de deux volumes ou plus, quand le groupe en mêle plusieurs (rien pour un groupe d'une seule série) ;
+    - « Que lire ensuite ? » (U4) : bouton à côté des raccourcis, trois volumes de la pile à lire avec leur raison (suite d'une série entamée, le plus ancien de la pile, au hasard) ; « Autre tirage », « Fermer » ; un titre ouvre la fiche ;
+    - tomes manquants dans la fiche (Q9) : état de la série (possédés, en wishlist, « Il vous manque le tome 4 ») et ajout en wishlist d'un geste, annulable ;
+    - appui long sur un dos ou une couverture (Q4, promis par le BRIEF § 6) : menu rapide — statut de lecture (annulable), « Ouvrir le PDF », « Ouvrir la fiche » ; même menu au clic droit et à la touche Menu (Maj+F10) ; flèches, Échap, focus rendu au dos ;
+    - version 1.8.0 ; `tests/s23.test.mjs` ; 118 tests.
+  - Vérifié dans le navigateur avec le jeu fictif (store simulé, sans connexion) : serre-livres (Néon Fracture), panneau « Que lire ensuite ? », bloc série et ajout du tome manquant avec « Annuler », menu rapide (statut changé, Échap, focus) à 1024 et 375 px, sans défilement horizontal.
+  - **Non vérifié** : l'appui long au doigt sur Chrome Android (simulé par l'événement « contextmenu », que Chrome émet à l'appui long) ; avec la vraie collection connectée.
+
 ## Sources JdR françaises (décidée le 2026-12-20)
 
 Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :

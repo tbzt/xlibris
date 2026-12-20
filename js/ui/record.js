@@ -10,12 +10,13 @@ import { addComparable, removeComparable, searchLinks } from '../estimation.js';
 import { isMusic, markBought, setReadingStatus, toggleRpgState } from '../reading.js';
 import { familyMembers, loanDuration, memberNamed, reservationState } from '../family.js';
 import {
-  cancelGift, canEditLibrary, getLibraries, getLibrary, getReservation, getUser, reserveGift, saveItem, saveReading,
+  addItems, cancelGift, canEditLibrary, getItems, getLibraries, getLibrary, getReservation, getUser, reserveGift, saveItem, saveReading,
 } from '../store.js';
+import { formatNumbers, seriesHoldings, tomeNumber, wishlistTome } from '../series.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
 import { renderEditForm } from './record-edit.js';
-import { offerUndo } from './undo.js';
+import { offerUndo, offerUndoAdd } from './undo.js';
 import { formatDay } from './view-helpers.js';
 
 const wideScreen = window.matchMedia('(min-width: 64rem)');
@@ -180,6 +181,35 @@ function readingBlock(item, rerender) {
           'aria-pressed': String(etats.includes(value)),
           onclick: () => save(toggleRpgState(item, value), `${label} : ${etats.includes(value) ? 'retiré' : 'coché'}.`),
         }, label))));
+  }
+  return block;
+}
+
+/**
+ * État de la série (S23) : tomes possédés, en wishlist, manquants entre 1 et le plus grand connu ;
+ * ajout des manquants en wishlist d'un geste (annulable). Rien pour un volume hors série ou sans numéro.
+ */
+function seriesBlock(item) {
+  if (!item.meta.serie?.trim() || tomeNumber(item.meta.tome) == null) return null;
+  const [state] = seriesHoldings(getItems(), [item]);
+  if (!state || (state.possedes.length + state.wishlist.length < 2 && !state.manquants.length)) return null;
+  const parts = [
+    state.possedes.length && `${state.possedes.length > 1 ? 'tomes' : 'tome'} ${formatNumbers(state.possedes)} ${state.possedes.length > 1 ? 'possédés' : 'possédé'}`,
+    state.wishlist.length && `${formatNumbers(state.wishlist)} en wishlist`,
+  ].filter(Boolean).join(', ');
+  const block = el('div', { className: 'record-series' },
+    el('p', {}, el('span', { className: 'record-label' }, state.serie), ' : ', parts, state.manquants.length ? '' : '.'),
+    state.manquants.length ? el('p', {}, el('strong', {}, `Il vous manque ${state.manquants.length > 1 ? 'les tomes' : 'le tome'} ${formatNumbers(state.manquants)}.`)) : '');
+  if (state.manquants.length && canEditLibrary()) {
+    const label = state.manquants.length > 1 ? `Ajouter les ${state.manquants.length} en wishlist` : `Ajouter le tome ${state.manquants[0]} en wishlist`;
+    const button = el('button', { type: 'button' }, label);
+    button.addEventListener('click', () => {
+      const ids = addItems(state.manquants.map((number) => wishlistTome(item, number, today())));
+      button.disabled = true;
+      button.textContent = state.manquants.length > 1 ? `${state.manquants.length} tomes ajoutés en wishlist` : 'Ajouté en wishlist';
+      offerUndoAdd(`${state.serie} : ${button.textContent.toLowerCase()}.`, ids);
+    });
+    block.append(button);
   }
   return block;
 }
@@ -463,6 +493,7 @@ export function renderRecord(root, item, options) {
     editable && wishlistBlock(item, rerender) || (item.possession === 'wishlist' ? el('p', {}, el('strong', {}, 'En wishlist.')) : ''),
     giftBlock(item, rerender) ?? '',
     readingBlock(item, rerender) ?? '',
+    seriesBlock(item) ?? '',
     el('div', { className: 'record-actions' },
       editable ? el('button', {
         type: 'button',

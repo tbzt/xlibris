@@ -1,0 +1,114 @@
+// Menu rapide d'un dos ou d'une couverture (S23, BRIEF.md § 6 « appui long = changement de statut ») :
+// appui long sur téléphone, clic droit ou touche Menu (Maj+F10) sur ordinateur : tous émettent « contextmenu ».
+// Statut de lecture (annulable), PDF, fiche. Flèches pour se déplacer, Échap pour fermer.
+
+import { isMusic, setReadingStatus } from '../reading.js';
+import { READING_LABELS } from '../schema.js';
+import { saveReading } from '../store.js';
+import { el } from './dom.js';
+import { offerUndo } from './undo.js';
+
+const today = () => new Date().toISOString().slice(0, 10);
+const MARGIN = 8; // px, écart minimal au bord de l'écran
+
+let open = null; // { menu, anchor, cleanup }
+
+export function closeQuickMenu({ restoreFocus = false } = {}) {
+  if (!open) return;
+  const { menu, anchor, cleanup } = open;
+  open = null;
+  cleanup();
+  menu.remove();
+  if (restoreFocus) focusAnchor(anchor);
+}
+
+/** Rend le focus au dos ; l'étagère a pu être redessinée (statut changé) : on le retrouve par son identifiant. */
+function focusAnchor(anchor) {
+  const { id } = anchor.dataset;
+  const target = anchor.isConnected ? anchor : document.querySelector(`.spine[data-id="${CSS.escape(id)}"], .tile[data-id="${CSS.escape(id)}"]`);
+  target?.focus();
+}
+
+/** Ouvre le menu près de anchor. onOpenRecord(id) ouvre la fiche. */
+export function openQuickMenu(anchor, item, { onOpenRecord }) {
+  closeQuickMenu();
+  const { meta, pdf, lecture } = item;
+  const current = lecture?.statut ?? null;
+  const done = (action) => () => {
+    closeQuickMenu();
+    action();
+    focusAnchor(anchor);
+  };
+  const entries = [];
+  if (!isMusic(item)) {
+    for (const [value, label] of Object.entries(READING_LABELS)) {
+      entries.push(el('button', {
+        type: 'button',
+        role: 'menuitemradio',
+        'aria-checked': String(current === value),
+        onclick: done(() => {
+          saveReading(setReadingStatus(item, current === value ? null : value, today()));
+          offerUndo(current === value ? `${meta.titre} : statut « ${label} » retiré.` : `${meta.titre} : ${label.toLowerCase()}.`, () => saveReading(item));
+        }),
+      }, label));
+    }
+  }
+  if (pdf?.lien) {
+    entries.push(el('a', { role: 'menuitem', href: pdf.lien, target: '_blank', rel: 'noopener noreferrer', onclick: () => closeQuickMenu() }, 'Ouvrir le PDF'));
+  }
+  entries.push(el('button', { type: 'button', role: 'menuitem', onclick: done(() => onOpenRecord(item.id)) }, 'Ouvrir la fiche'));
+
+  const title = [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
+  const menu = el('div', { className: 'quick-menu', role: 'menu', 'aria-label': title },
+    el('p', { className: 'quick-menu-title', 'aria-hidden': 'true' }, title),
+    ...entries);
+  document.body.append(menu);
+  place(menu, anchor);
+
+  const onKey = (event) => {
+    const index = entries.indexOf(document.activeElement);
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeQuickMenu({ restoreFocus: true });
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      entries[(index + step + entries.length) % entries.length].focus();
+    } else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      entries[event.key === 'Home' ? 0 : entries.length - 1].focus();
+    } else if (event.key === 'Tab') {
+      closeQuickMenu();
+    }
+  };
+  const onOutside = (event) => {
+    if (!menu.contains(event.target)) closeQuickMenu();
+  };
+  const onScroll = () => closeQuickMenu();
+  menu.addEventListener('keydown', onKey);
+  // Différé : le geste qui ouvre le menu ne doit pas le refermer aussitôt.
+  const timer = setTimeout(() => document.addEventListener('pointerdown', onOutside, true));
+  window.addEventListener('scroll', onScroll, { passive: true, once: true });
+  window.addEventListener('resize', onScroll, { once: true });
+  open = {
+    menu,
+    anchor,
+    cleanup: () => {
+      clearTimeout(timer);
+      document.removeEventListener('pointerdown', onOutside, true);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    },
+  };
+  (entries.find((entry) => entry.getAttribute('aria-checked') === 'true') ?? entries[0]).focus();
+}
+
+/** Au-dessus du dos s'il y a la place, sinon en dessous ; toujours dans l'écran. */
+function place(menu, anchor) {
+  const rect = anchor.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = menu;
+  const left = Math.min(Math.max(MARGIN, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - MARGIN);
+  const above = rect.top - height - MARGIN;
+  const top = above >= MARGIN ? above : Math.min(rect.bottom + MARGIN, window.innerHeight - height - MARGIN);
+  Object.assign(menu.style, { left: `${Math.round(left)}px`, top: `${Math.round(Math.max(MARGIN, top))}px` });
+}

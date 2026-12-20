@@ -1,5 +1,6 @@
 // Vue étagère : une tablette par groupe, des dos générés.
 
+import { shelfRuns } from '../arrangement.js';
 import { describeItem, spineSize, spineTitle } from '../spine.js';
 import { el } from './dom.js';
 import { plural, transitionName } from './view-helpers.js';
@@ -30,6 +31,10 @@ function spine(item, ctx) {
 
 const SPINE_GAP = 3; // px, comme column-gap de .shelf ul
 const SHELF_PADDING = 8;
+const BOOKEND_WIDTH = 28; // px : plaque de 22 et marge de 6, comme .bookend dans css/shelf.css
+
+/** Serre-livres (S23) : plaque au nom de la série ou de la gamme, avant ses volumes. */
+const bookend = (name) => el('li', { className: 'bookend' }, el('span', { title: name }, name));
 
 /**
  * Une tablette par groupe. Sur grand écran, les tablettes peu remplies se partagent une rangée (S21) :
@@ -37,10 +42,12 @@ const SHELF_PADDING = 8;
  */
 export function renderShelves(container, groups, ctx) {
   container.replaceChildren(el('div', { className: 'groups' }, ...groups.map(({ name, items }) => {
-    const fill = items.reduce((sum, item) => sum + spineSize(item).width + SPINE_GAP, SHELF_PADDING);
+    const runs = shelfRuns(items);
+    const bookends = runs.filter((run) => run.name).length;
+    const fill = items.reduce((sum, item) => sum + spineSize(item).width + SPINE_GAP, SHELF_PADDING + bookends * (BOOKEND_WIDTH + SPINE_GAP));
     const section = el('section', { className: 'shelf' },
       el('div', { className: 'shelf-head' }, el('h2', {}, name), el('span', {}, plural(items.length, 'volume'))),
-      el('ul', {}, ...items.map((item) => spine(item, ctx))));
+      el('ul', {}, ...runs.flatMap((run) => [run.name ? bookend(run.name) : '', ...run.items.map((item) => spine(item, ctx))])));
     section.style.setProperty('--fill', `${fill}px`);
     return section;
   })));

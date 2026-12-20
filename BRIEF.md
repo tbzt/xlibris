@@ -134,7 +134,7 @@ Référence : maquette téléphone sur le canevas « Bibliothèque — cabinet d
 
 **Vues** : étagère (par défaut), mur de couvertures (séries empilées avec compteur), liste dense triable.
 **Rangements** : Type · Univers · Teinte.
-**Interactions** : toucher un dos le fait sortir du rang (≈ 14 px, ressort doux) et ouvre la fiche ; appui long = changement de statut ; recherche unique + filtres repliés.
+**Interactions** : toucher un dos le fait sortir du rang (≈ 14 px, ressort doux) et ouvre la fiche ; appui long = changement de statut (menu rapide, S23 : statut, PDF, fiche ; aussi au clic droit) ; recherche unique + filtres repliés. Serre-livres au nom de la série entre deux suites de volumes (S23).
 
 ## 7. Points ouverts (à trancher en session de prototypage)
 
