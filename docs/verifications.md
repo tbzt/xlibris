@@ -31,6 +31,8 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 
 - [ ] **Genre à l'ajout** (S22) : scanner un roman récent → « Genre : Roman » dans la fiche ; un CD (jeton Discogs) → genre, styles, label.
 - [ ] **Inventaire → Genres à trouver** (S22) : « Chercher », décocher un genre, enregistrer ; le genre apparaît dans la fiche et la provenance nomme la source.
+- [ ] **Raccourcis d'application** (S24), téléphone : appui long sur l'icône installée → « Vérifier », « Ajouter » ; le Scanner s'ouvre dans le bon mode, caméra ouverte.
+- [ ] **Bibliothèque partagée** (S24) : étiquettes « personnel » et « commun » dans une fiche ; absentes dans une bibliothèque à soi seul.
 - [ ] **Appui long** (S23), sur le téléphone : appui long sur un dos → menu (statut, PDF, fiche) sans sélection de texte ni menu du navigateur ; statut changé puis « Annuler ».
 - [ ] **Que lire ensuite ?** (S23) : trois propositions de la vraie pile, dont la suite d'une série entamée ; un titre ouvre la fiche.
 - [ ] **Fiche d'un tome de série** (S23) : « Il vous manque… », ajout en wishlist, « Annuler ».

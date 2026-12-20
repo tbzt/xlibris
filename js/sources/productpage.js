@@ -107,7 +107,7 @@ export const isKnownPage = (url) => {
 
 /** Lit la page par le relais (adresse saisie dans les Réglages) ; un candidat, ou [] sans fiche produit. */
 export async function fromUrl(url, relay) {
-  if (!relay) throw new Error('page : adresse du relais à indiquer dans les Réglages');
+  if (!relay) throw new Error('page : adresse du relais à indiquer dans Réglages → Avancé');
   const host = new URL(url).hostname;
   const source = SITES[host]?.source ?? name;
   const label = SITE_LABELS[source] ?? 'Page';

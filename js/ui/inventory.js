@@ -112,7 +112,7 @@ const COMPLETION_MODES = {
   },
   genre: {
     id: 'inventory-genre', title: 'Genres à trouver', search: GENRE_SEARCH,
-    found: (count) => `${count.toLocaleString('fr')} ${count > 1 ? 'livres ou disques' : 'livre ou disque'} avec un ISBN ou un EAN mais sans genre. Livres : genre littéraire codé par la BnF (roman, essai, poésie…) ; disques : genre et styles Discogs${currentKeys().discogs ? '' : ' (jeton Discogs à saisir dans les Réglages)'}.`,
+    found: (count) => `${count.toLocaleString('fr')} ${count > 1 ? 'livres ou disques' : 'livre ou disque'} avec un ISBN ou un EAN mais sans genre. Livres : genre littéraire codé par la BnF (roman, essai, poésie…) ; disques : genre et styles Discogs${currentKeys().discogs ? '' : ' (jeton Discogs à saisir dans Réglages → Avancé)'}.`,
     note: 'Seuls le genre (et les styles d\'un disque) sont proposés ; un genre déjà saisi n\'est jamais remplacé et rien n\'est enregistré sans votre validation. Les notices BnF anciennes (avant les années 2000 environ) ne codent souvent pas le genre : il se choisit alors dans « Modifier ».',
     none: 'Aucun genre à chercher : chaque livre ou disque avec un code a un genre, ou a déjà été relancé pendant cette visite. Le genre d\'une BD, d\'un comics ou d\'un JdR se choisit dans « Modifier ».',
   },
@@ -233,7 +233,7 @@ function quotesSection(items, editable) {
     moves.length ? el('div', {}, el('h3', {}, 'Plus fortes variations'),
       el('ul', { className: 'record-list' }, ...moves.map(({ item, trend }) => el('li', {},
         `${titleOf(item)} : ${money(trend.first.prix)} → ${money(trend.last.prix)} (${trend.ecart > 0 ? '+' : ''}${money(trend.ecart)}, depuis le ${formatDay(trend.first.date)})`)))) : '',
-    !keys.discogs ? el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans les Réglages pour relever les cotes.')
+    !keys.discogs ? el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans Réglages → Avancé pour relever les cotes.')
       : stale.length && editable ? el('div', { className: 'actions' }, start) : el('p', { className: 'note' }, `Toutes les cotes ont moins de ${STALE_DAYS} jours.`),
     progress,
     el('p', { className: 'note' }, 'Chaque relevé s\'ajoute à l\'historique du disque (fiche → Historique de la cote).'));

@@ -8,9 +8,9 @@ import { quoteTrend, refreshQuote } from '../market.js';
 import { findForItem, handles as wikidataHandles } from '../sources/wikidata.js';
 import { addComparable, removeComparable, searchLinks } from '../estimation.js';
 import { isMusic, markBought, setReadingStatus, toggleRpgState } from '../reading.js';
-import { familyMembers, loanDuration, memberNamed, reservationState } from '../family.js';
+import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
-  addItems, cancelGift, canEditLibrary, getItems, getLibraries, getLibrary, getReservation, getUser, reserveGift, saveItem, saveReading,
+  addItems, cancelGift, canEditLibrary, getItems, getLibraries, getLibrary, getReservation, getSettings, getUser, reserveGift, saveItem, saveReading,
 } from '../store.js';
 import { formatNumbers, seriesHoldings, tomeNumber, wishlistTome } from '../series.js';
 import { coverImage } from './cover.js';
@@ -22,6 +22,21 @@ import { formatDay } from './view-helpers.js';
 const wideScreen = window.matchMedia('(min-width: 64rem)');
 const joinLabels = (values, labels) => (values ?? []).map((value) => labels[value]).join(', ');
 const today = () => new Date().toISOString().slice(0, 10);
+/**
+ * Repères (S24, revue UX U5), seulement dans une bibliothèque partagée : « personnel » (statut, note, avis : à vous)
+ * ou « commun » (la fiche elle-même, visible et modifiable par les membres).
+ */
+const sharedLibrary = () => sharesLibrary(getLibrary(), getUser()?.uid);
+function scopeTag(kind) {
+  if (!sharedLibrary()) return '';
+  const help = kind === 'commun'
+    ? `Fiche commune : les membres de « ${getLibrary()?.nom ?? ''} » la voient et peuvent la modifier.`
+    : (getSettings().partageLectures
+      ? 'À vous : vos lectures terminées sont visibles des membres (Réglages → Famille) ; note et avis restent à vous.'
+      : 'À vous seul : les autres membres ne le voient pas.');
+  return el('span', { className: `scope-tag ${kind}`, title: help }, kind);
+}
+
 const sourceLabel = (name) => (name === 'manuel' ? 'Saisie manuelle' : SOURCE_LABELS[name] ?? name);
 
 function cover(item, color) {
@@ -161,7 +176,7 @@ function readingBlock(item, rerender) {
   const dates = [debut && `commencé le ${formatDay(debut)}`, fin && `${current === 'abandonne' ? 'abandonné' : 'terminé'} le ${formatDay(fin)}`]
     .filter(Boolean).join(', ');
   const block = el('div', { className: 'record-reading' },
-    el('p', { className: 'record-label', id: labelId('reading') }, 'Lecture'),
+    el('p', { className: 'record-label', id: labelId('reading') }, 'Lecture', scopeTag('personnel')),
     el('div', { className: 'choices', role: 'group', 'aria-labelledby': labelId('reading') },
       ...Object.entries(READING_LABELS).map(([value, label]) => el('button', {
         type: 'button',
@@ -271,9 +286,10 @@ function reviewBlock(item, rerender, { justFinished = false } = {}) {
     el('summary', {}, item.avis?.texte ? 'Mon avis' : 'Écrire un avis'), form);
   const shown = justFinished || note || item.avis?.texte || isMusic(item) || FINISHED.includes(item.lecture?.statut);
   if (!shown) {
-    return el('details', { className: 'record-review' }, el('summary', {}, 'Noter'), stars, review);
+    return el('details', { className: 'record-review' }, el('summary', {}, 'Noter', scopeTag('personnel')), stars, review);
   }
   return el('div', { className: 'record-review' },
+    sharedLibrary() ? el('p', { className: 'record-label' }, 'Ma note', scopeTag('personnel')) : '',
     justFinished ? el('p', { className: 'note' }, 'Terminé : une note, un mot pour s\'en souvenir ?') : '',
     stars,
     review);
@@ -341,7 +357,7 @@ function estimationBlock(item, rerender) {
     }
   }
   if (!keys.discogs) {
-    block.append(el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans Réglages pour relever la cote.'));
+    block.append(el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans Réglages → Avancé pour relever la cote.'));
     return block;
   }
   const button = el('button', { type: 'button' }, comparable ? 'Actualiser la cote' : 'Relever la cote Discogs');
@@ -509,7 +525,7 @@ export function renderRecord(root, item, options) {
     editable && estimationBlock(item, rerender) || '',
     editable && manualEstimationBlock(item, rerender) || '',
     // Grand écran : la fiche a la place de montrer les détails d'emblée.
-    el('details', { open: wideScreen.matches }, el('summary', {}, 'Détails'), details(item)),
+    el('details', { open: wideScreen.matches }, el('summary', {}, 'Détails', scopeTag('commun')), details(item)),
     loanHistory(item) ?? '',
     provenance(item) ?? '',
   );

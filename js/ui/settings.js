@@ -49,28 +49,6 @@ const template = `
     <p id="family-status" role="status"></p>
   </section>
 
-  <h2>Clés API</h2>
-  <p class="note">Enregistrées dans ce navigateur uniquement, donc à saisir sur chaque appareil.
-    Elles ne figurent pas dans les sauvegardes. Videz un champ pour supprimer la clé.</p>
-  <form id="keys-form">
-    ${KEY_SERVICES.map(keyField).join('')}
-    <div class="actions"><button class="primary">Enregistrer les clés</button></div>
-  </form>
-  <p id="keys-status" role="status"></p>
-
-  <h2>Relais de lecture</h2>
-  <p class="note">Facultatif. Votre propre relais Cloudflare Worker (voir <code>worker/README.md</code> dans le dépôt) :
-    il permet de lire une page produit (Black Book Éditions, Philibert) dont vous collez l'adresse dans le Scanner.
-    Enregistré dans ce navigateur uniquement.</p>
-  <form id="relay-form" class="field">
-    <label for="relay-url">Adresse du relais</label>
-    <div class="field-row">
-      <input id="relay-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://xlibris-relay.….workers.dev/">
-      <button class="primary">Enregistrer</button>
-    </div>
-  </form>
-  <p id="relay-status" role="status"></p>
-
   <h2>Sauvegarde</h2>
   <p class="note" data-needs-account>Connectez-vous pour exporter ou importer.</p>
   <p class="note">La sauvegarde porte sur la bibliothèque affichée, avec vos propres statuts de lecture.
@@ -88,17 +66,44 @@ const template = `
     Les volumes s'ajoutent à la bibliothèque affichée, après un aperçu.</p>
   <div id="sheet-import"></div>
 
-  <h2>Outils</h2>
-  <p><a href="#/sources">Essai des sources</a> <span class="note">— ce que renvoient les sources pour un ISBN, un code de disque ou un titre.</span></p>
-  <p class="note">Bibliothèque, version ${APP_VERSION}.</p>
-
   <h2>Jeu fictif</h2>
   <p class="note">Titres inventés, pour essayer l'application. Leur retrait ne touche pas au reste de la collection.</p>
   <div class="actions">
     <button type="button" id="demo-load">Charger</button>
     <button type="button" id="demo-remove">Retirer</button>
   </div>
-  <p id="data-status" role="status"></p>`;
+  <p id="data-status" role="status"></p>
+
+  <h2 id="advanced-title">Avancé</h2>
+  <details id="advanced">
+    <summary>Clés des sources, relais de lecture, outils de mise au point</summary>
+  <h3>Clés des sources</h3>
+  <p class="note">Enregistrées dans ce navigateur uniquement, donc à saisir sur chaque appareil.
+    Elles ne figurent pas dans les sauvegardes. Videz un champ pour supprimer la clé.</p>
+  <form id="keys-form">
+    ${KEY_SERVICES.map(keyField).join('')}
+    <div class="actions"><button class="primary">Enregistrer les clés</button></div>
+  </form>
+  <p id="keys-status" role="status"></p>
+
+  <h3>Relais de lecture</h3>
+  <p class="note">Facultatif. Votre propre relais Cloudflare Worker (voir <code>worker/README.md</code> dans le dépôt) :
+    il permet de lire une page produit (Black Book Éditions, Philibert) dont vous collez l'adresse dans le Scanner.
+    Enregistré dans ce navigateur uniquement.</p>
+  <form id="relay-form" class="field">
+    <label for="relay-url">Adresse du relais</label>
+    <div class="field-row">
+      <input id="relay-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://xlibris-relay.….workers.dev/">
+      <button class="primary">Enregistrer</button>
+    </div>
+  </form>
+  <p id="relay-status" role="status"></p>
+
+  <h3>Outils</h3>
+  <p><a href="#/sources">Essai des sources</a> <span class="note">— ce que renvoient les sources pour un ISBN, un code de disque ou un titre.</span></p>
+
+  </details>
+  <p class="note">Bibliothèque, version ${APP_VERSION}.</p>`;
 
 function download(text, filename) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));

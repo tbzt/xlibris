@@ -119,13 +119,15 @@ export function renderCollection(root) {
     el('div', { className: 'search-line' },
       el('input', { type: 'search', name: 'query', placeholder: 'Titre, auteur, ISBN, étiquette…', 'aria-label': 'Rechercher' }),
       el('output', { name: 'count' })),
-    el('div', { className: 'view-bar' },
+    // Téléphone (S24, revue UX D3) : vue et rangement repliés derrière « Affichage », qui dit le choix en cours.
+    el('button', { type: 'button', className: 'display-toggle', 'aria-expanded': 'false', 'aria-controls': 'view-bar' }, 'Affichage'),
+    el('div', { className: 'view-bar', id: 'view-bar' },
       choiceGroup('Rangement', 'rangement', ARRANGEMENT_LABELS),
       choiceGroup('Vue', 'vue', VIEW_LABELS)),
     el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
       el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?')),
-    el('details', {}, el('summary', {}, 'Filtres'),
+    el('details', { className: 'filters-box' }, el('summary', {}, 'Filtres'),
       el('div', { className: 'filters' }, ...FILTERS.map(filterField),
         el('button', { type: 'reset' }, 'Réinitialiser'))));
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
@@ -175,6 +177,7 @@ export function renderCollection(root) {
       button.setAttribute('aria-pressed', String(getSettings()[button.dataset.setting] === button.dataset.value));
     }
     form.querySelector('[aria-label="Rangement"]').hidden = vue === 'liste'; // la liste se trie par colonne
+    form.querySelector('.display-toggle').textContent = `Affichage : ${VIEW_LABELS[vue]}${vue === 'liste' ? '' : `, ${ARRANGEMENT_LABELS[rangement].toLowerCase()}`}`;
 
     form.hidden = !all.length;
     if (!all.length) {
@@ -184,6 +187,9 @@ export function renderCollection(root) {
     }
     refreshDynamicFilters(form, all);
     const criteria = Object.fromEntries(new FormData(form));
+    // Nombre de filtres posés (hors recherche), visible même repliés (S24).
+    const active = FILTERS.filter(({ name, initial }) => form.elements[name].value !== initial).length;
+    form.querySelector('.filters-box > summary').textContent = active ? `Filtres (${active})` : 'Filtres';
     for (const button of form.querySelectorAll('[data-shortcut]')) {
       const { label, values } = SHORTCUTS[Number(button.dataset.shortcut)];
       button.setAttribute('aria-pressed', String(shortcutActive(values)));
@@ -276,6 +282,13 @@ export function renderCollection(root) {
     return FILTERS.every(({ name, initial }) => form.elements[name].value === (values[name] ?? initial));
   }
   form.addEventListener('click', (event) => {
+    const toggle = event.target.closest('.display-toggle');
+    if (toggle) {
+      const open = toggle.getAttribute('aria-expanded') !== 'true';
+      toggle.setAttribute('aria-expanded', String(open));
+      form.querySelector('.view-bar').classList.toggle('open', open);
+      return;
+    }
     if (event.target.closest('[data-next]')) {
       picks = picks ? null : suggestNext(getItems());
       update();

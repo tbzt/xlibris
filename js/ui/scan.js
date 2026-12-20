@@ -93,7 +93,16 @@ function verdictCard({ kind, text, label, found, series = [] }, action = null) {
     action);
 }
 
+// Mode demandé par un raccourci d'application (S24) : appliqué au prochain affichage du Scanner, une fois.
+let pendingLaunch = null;
+export function queueScanLaunch(mode) {
+  pendingLaunch = mode;
+}
+
 export function renderScan(root) {
+  const launch = pendingLaunch;
+  pendingLaunch = null;
+  if (launch && getSettings().scan !== launch) saveSettings({ ...getSettings(), scan: launch });
   otherGroups = [];
   if (getLibraries().length > 1) getAllLibrariesItems().then((groups) => { otherGroups = groups; }).catch(() => {});
   let stopCamera = null;
@@ -401,7 +410,7 @@ export function renderScan(root) {
     refreshShops();
     if (!getRelay()) {
       const block = el('div', { className: 'field' },
-        el('p', { className: 'note' }, ...(code ? [web, ' (nouvel onglet). '] : []), 'Avec un relais de lecture (Réglages), la page GRoG, Black Book ou Philibert du produit pourrait être lue ici.'),
+        el('p', { className: 'note' }, ...(code ? [web, ' (nouvel onglet). '] : []), 'Avec un relais de lecture (Réglages → Avancé), la page GRoG, Black Book ou Philibert du produit pourrait être lue ici.'),
         el('p', { className: 'note' }, shopLinks));
       block.refreshLinks = refreshShops;
       return block;
@@ -720,6 +729,11 @@ export function renderScan(root) {
       pdfInput),
     video, form, status, pdfBox, result);
   showMode();
+  // Lancé depuis l'icône (appui long) : la caméra s'ouvre d'elle-même ; sans caméra, le champ de saisie prend le focus.
+  if (launch) {
+    if (hasCamera()) cameraButton.click();
+    else query.focus();
+  }
   // Codes gardés hors ligne (ici ou sur un autre appareil) : cherchés à l'ouverture et au retour du réseau.
   runBurst();
   window.addEventListener('online', runBurst);

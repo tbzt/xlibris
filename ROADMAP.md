@@ -138,6 +138,16 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Vérifié dans le navigateur avec le jeu fictif (store simulé, sans connexion) : serre-livres (Néon Fracture), panneau « Que lire ensuite ? », bloc série et ajout du tome manquant avec « Annuler », menu rapide (statut changé, Échap, focus) à 1024 et 375 px, sans défilement horizontal.
   - **Non vérifié** : l'appui long au doigt sur Chrome Android (simulé par l'événement « contextmenu », que Chrome émet à l'appui long) ; avec la vraie collection connectée.
 
+- [x] **S24 — Téléphone et famille.** Choisi par l'utilisateur le 2026-12-20 parmi les recommandations de la revue UX (Q3, U6, U5, D3).
+  - Fait le 2026-12-20 :
+    - raccourcis d'application (Q3) : appui long sur l'icône → « Vérifier » ou « Ajouter » (`#/verifier`, `#/ajouter`) ; le Scanner s'ouvre dans ce mode et la caméra démarre d'elle-même (sans caméra, le champ de saisie prend le focus) ; l'adresse redevient `#/scanner` ;
+    - Réglages à deux niveaux (U6) : Compte, Apparence, Bibliothèques, Famille, Sauvegarde, Tableur, Jeu fictif ; puis « Avancé », replié : clés des sources, relais de lecture, Essai des sources ; les renvois de l'application disent « Réglages → Avancé » ;
+    - « personnel » et « commun » (U5) : dans une bibliothèque qui a d'autres membres, petites étiquettes sur « Lecture » et « Ma note » (à vous) et sur « Détails » (commun) ; « Modifier » rappelle que la fiche est commune ;
+    - en-tête de la Collection sur téléphone (D3) : vue et rangement repliés derrière « Affichage : Étagère, type ▾ » ; raccourcis sur une ligne qui défile ; « Filtres (n) » compte les filtres posés (tous écrans) ;
+    - version 1.9.0 ; `tests/s24.test.mjs` ; 120 tests.
+  - Vérifié dans le navigateur (hors connexion ; jeu fictif, store simulé) : `#/verifier` ramené à `#/scanner` ; Réglages (Avancé replié, clés et relais dedans) ; à 375 px, Affichage, raccourcis défilants, Filtres (1), pas de défilement horizontal ; fiche d'une bibliothèque partagée (trois étiquettes, note de « Modifier ») ; ordinateur inchangé.
+  - **Non vérifié** : les raccourcis depuis l'icône installée sur Android (le manifeste n'est relu qu'à la mise à jour de l'application installée, parfois au bout d'un jour) ; caméra démarrée sans geste (autorisation déjà accordée attendue) ; étiquettes avec de vrais membres. Non fait : la recherche collante et les « Pourquoi ? » du Scanner (revue UX, D3 et U6).
+
 ## Sources JdR françaises (décidée le 2026-12-20)
 
 Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :

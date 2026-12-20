@@ -9,7 +9,7 @@ import { mountInvitationsBanner } from './ui/invitations-banner.js';
 import { mountLibraryPicker } from './ui/library-picker.js';
 import { renderSignIn } from './ui/sign-in.js';
 import { renderSourcesTest } from './ui/sources-test.js';
-import { renderScan } from './ui/scan.js';
+import { queueScanLaunch, renderScan } from './ui/scan.js';
 import { renderStats } from './ui/stats.js';
 import { applyTheme } from './ui/theme-picker.js';
 
@@ -28,11 +28,18 @@ const routes = {
   '#/sources': { title: 'Essai des sources', render: renderSourcesTest },
 };
 
+// Raccourcis d'application (S24, manifest.webmanifest) : ouvrent le Scanner dans un mode, caméra prête.
+const SCAN_LAUNCHES = { '#/verifier': 'verifier', '#/ajouter': 'ajouter' };
+
 const view = document.getElementById('view');
 const syncStatus = document.getElementById('sync');
 let cleanup = null;
 
 function navigate({ moveFocus = true } = {}) {
+  if (Object.hasOwn(SCAN_LAUNCHES, location.hash)) {
+    queueScanLaunch(SCAN_LAUNCHES[location.hash]); // consommé quand le Scanner s'affiche, compte ouvert
+    history.replaceState(null, '', '#/scanner');
+  }
   const hash = Object.hasOwn(routes, location.hash) ? location.hash : '#/';
   const route = routes[hash];
   document.title = `${route.title} — Bibliothèque`;

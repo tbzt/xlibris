@@ -105,6 +105,9 @@ export function borrowedBy(groups, uid) {
  * Membres de la famille (toutes les bibliothèques accessibles), sans le compte uid : [{ uid, nom, email }].
  * Nom : celui du profil de la bibliothèque ; à défaut le courriel.
  */
+/** La bibliothèque a-t-elle d'autres membres que uid ? (S24 : repères « personnel » et « commun » dans la fiche) */
+export const sharesLibrary = (library, uid) => Object.keys(library?.membres ?? {}).some((member) => member !== uid);
+
 export function familyMembers(libraries, uid) {
   const members = new Map();
   for (const library of libraries) {

@@ -163,7 +163,7 @@ Priorité : **P1** = bloquant ou fréquent ; **P2** = gêne réelle ; **P3** = a
 4. Fiche : intitulés, ordre, note à la complétion (D6, D7, U2).
 5. État vide orienté Scanner (D8).
 
-Viendraient ensuite : serre-livres (D4), « Que lire ensuite ? » (U4), raccourcis d'application (Q3), appui long (Q4). **D4, U4, Q4 et Q9 : faits en S23** (1.8.0).
+Viendraient ensuite : serre-livres (D4), « Que lire ensuite ? » (U4), raccourcis d'application (Q3), appui long (Q4). **D4, U4, Q4 et Q9 : faits en S23** (1.8.0). **Q3, U6, U5 et D3 : faits en S24** (1.9.0), sauf la recherche collante et les « Pourquoi ? » du Scanner.
 
 ---
 

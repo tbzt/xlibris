@@ -159,6 +159,27 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 
 /* Choix du rangement et de la vue */
 .view-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1.5rem; margin-top: .25rem; }
+.display-toggle { display: none; }
+/* Téléphone (S24) : vue et rangement repliés derrière « Affichage » ; raccourcis sur une ligne qui défile. */
+@media (max-width: 40rem) {
+  .display-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-top: .25rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-size: .875rem;
+  }
+  .display-toggle::after { content: "▾"; margin-left: .375rem; color: var(--muted); }
+  .display-toggle[aria-expanded="true"]::after { content: "▴"; }
+  .view-bar:not(.open) { display: none; }
+  .search .shortcuts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .search .shortcuts::-webkit-scrollbar { display: none; }
+  .search .shortcuts button { flex: none; }
+}
 .choices { display: flex; gap: 1rem; }
 .choices[hidden] { display: none; }
 .choices button {
@@ -350,6 +371,24 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 /* Famille (S15) : réservation de cadeau, rappel des prêts anciens. */
 .record-gift { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .75rem 0 0; }
 .record-gift .note { margin: 0; }
+/* Repères « personnel » / « commun » (S24) */
+.scope-tag {
+  display: inline-block;
+  margin-left: .5rem;
+  padding: 0 .375rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  font-size: .6875rem;
+  font-variant: normal;
+  font-weight: normal;
+  letter-spacing: .02em;
+  line-height: 1.5;
+  color: var(--muted);
+  vertical-align: middle;
+  text-transform: none;
+}
+.scope-tag.personnel { border-color: var(--accent); color: var(--accent); }
+
 /* Menu rapide d'un dos (S23) : appui long, clic droit */
 .spine, .tile { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .quick-menu {

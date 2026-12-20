@@ -6,7 +6,8 @@ import { genreSuggestions } from '../genre.js';
 import { knownPlaces, knownTags } from '../search.js';
 import { photoToDataUrl } from '../photo.js';
 import { POSSESSION_LABELS, READING_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
-import { deletePhoto, getItems, getPhoto, saveItem, savePhoto } from '../store.js';
+import { deletePhoto, getItems, getLibrary, getPhoto, getUser, saveItem, savePhoto } from '../store.js';
+import { sharesLibrary } from '../family.js';
 import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { getRelay } from '../keys.js';
 import { fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
@@ -133,7 +134,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     const outcomes = await Promise.allSettled(lookups);
     const covers = coversOf(outcomes.flatMap((outcome) => outcome.value ?? []));
     findCovers.disabled = false;
-    const keyHint = keys.googlebooks ? '' : ' Une clé Google Books (Réglages) élargit la recherche.';
+    const keyHint = keys.googlebooks ? '' : ' Une clé Google Books (Réglages → Avancé) élargit la recherche.';
     coverStatus.textContent = covers.length
       ? `${covers.length} couverture(s) trouvée(s) : choisissez-en une.`
       : `Aucune couverture trouvée : collez l'adresse d'une page, prenez une photo ou collez l'adresse d'une image.${keyHint}`;
@@ -173,7 +174,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     el('label', { htmlFor: pageInput.id }, 'Couverture d\'une page (GRoG, Black Book, Philibert)'),
     relay
       ? el('div', { className: 'field-row' }, pageInput, readPage)
-      : el('p', { className: 'note' }, 'Indiquez d\'abord l\'adresse du relais de lecture dans les Réglages.'));
+      : el('p', { className: 'note' }, 'Indiquez d\'abord l\'adresse du relais de lecture dans Réglages → Avancé.'));
 
   // Univers : saisie libre, avec les univers déjà utilisés en suggestion ; application à la série d'un geste.
   const universes = knownUniverses(getItems());
@@ -201,6 +202,10 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
 
   const form = el('form', { className: 'edit-form', 'aria-label': `Modifier ${meta.titre}` },
     el('h2', {}, 'Modifier la fiche'),
+    // S24 (U5) : dans une bibliothèque partagée, la fiche est commune ; statut, note et avis restent à part.
+    sharesLibrary(getLibrary(), getUser()?.uid)
+      ? el('p', { className: 'note' }, `Fiche commune : les modifications valent pour tous les membres de « ${getLibrary()?.nom ?? ''} ». Votre statut de lecture, votre note et votre avis restent à vous.`)
+      : '',
     el('fieldset', {}, el('legend', {}, 'Classement'),
       el('div', { className: 'edit-grid' },
         selectField(prefix, 'type', 'Type', TYPE_LABELS, item.type),
