@@ -149,3 +149,20 @@ export function pageSearchLinks(query) {
     { label: 'Black Book', url: webSearch(text, 'shop.black-book-editions.fr') },
   ];
 }
+
+/**
+ * Librairies (livres, BD) : liens pour trouver soi-même la fiche, ouverts dans un nouvel onglet.
+ * Recherche web limitée au site : le 2026-12-20, fnac.com (Akamai), decitre.fr et cultura.com (Cloudflare) ont refusé
+ * toute lecture automatique, robots.txt compris, par une page anti-robots ; le format de leurs propres pages de recherche
+ * n'a donc pas pu être vérifié. Pour la même raison, ces sites ne sont pas lus par le relais.
+ */
+export const BOOKSHOPS = [
+  { label: 'Fnac', site: 'fnac.com' },
+  { label: 'Decitre', site: 'decitre.fr' },
+  { label: 'Cultura', site: 'cultura.com' },
+];
+
+export function bookshopSearchLinks(query) {
+  const text = String(query ?? '').trim();
+  return text ? BOOKSHOPS.map(({ label, site }) => ({ label, url: webSearch(text, site) })) : [];
+}

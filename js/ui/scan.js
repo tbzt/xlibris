@@ -7,7 +7,7 @@ import { asOtherEdition, attachPdf, buildItem, consistentPicks, groupBySource, m
 import { cloudService, identifyPdf } from '../pdf.js';
 import { probablePublisher } from '../publisher.js';
 import { getRelay } from '../keys.js';
-import { fromUrl as fromProductPage, isKnownPage, pageSearchLinks } from '../sources/productpage.js';
+import { bookshopSearchLinks, fromUrl as fromProductPage, isKnownPage, pageSearchLinks } from '../sources/productpage.js';
 import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
@@ -389,9 +389,22 @@ export function renderScan(root) {
       ]));
     };
     refreshLinks();
+    // Librairies : pour vérifier soi-même titre, auteur, éditeur et couverture ; pages non lisibles par le relais.
+    const shopLinks = el('span', { className: 'page-search-links' });
+    const refreshShops = () => {
+      const links = bookshopSearchLinks(queryOf() || code);
+      shopLinks.replaceChildren(...(links.length ? ['En librairie : '] : []), ...links.flatMap(({ label, url }, index) => [
+        index ? ' · ' : '',
+        el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, label),
+      ]), ...(links.length ? [' (à recopier : ces sites ne se laissent pas lire)'] : []));
+    };
+    refreshShops();
     if (!getRelay()) {
-      return el('div', { className: 'field' },
-        el('p', { className: 'note' }, ...(code ? [web, ' (nouvel onglet). '] : []), 'Avec un relais de lecture (Réglages), la page GRoG, Black Book ou Philibert du produit pourrait être lue ici.'));
+      const block = el('div', { className: 'field' },
+        el('p', { className: 'note' }, ...(code ? [web, ' (nouvel onglet). '] : []), 'Avec un relais de lecture (Réglages), la page GRoG, Black Book ou Philibert du produit pourrait être lue ici.'),
+        el('p', { className: 'note' }, shopLinks));
+      block.refreshLinks = refreshShops;
+      return block;
     }
     const url = el('input', {
       id: 'manual-page', type: 'url', inputMode: 'url', autocomplete: 'off', placeholder: 'https://www.legrog.org/jeux/…',
@@ -410,8 +423,9 @@ export function renderScan(root) {
       el('label', { htmlFor: 'manual-page' }, 'Adresse de la page du produit (fiche GRoG, Black Book Éditions, Philibert)'),
       el('div', { className: 'field-row' }, url, el('button', { type: 'button', onclick: read }, 'Lire la page')),
       el('p', { className: 'note' }, siteLinks),
-      el('p', { className: 'note' }, ...(code ? [web, ', ou '] : []), 'ouvrez un de ces liens (nouvel onglet), puis copiez ici l\'adresse de la fiche trouvée.'));
-    pageBlock.refreshLinks = refreshLinks;
+      el('p', { className: 'note' }, ...(code ? [web, ', ou '] : []), 'ouvrez un de ces liens (nouvel onglet), puis copiez ici l\'adresse de la fiche trouvée.'),
+      el('p', { className: 'note' }, shopLinks));
+    pageBlock.refreshLinks = () => { refreshLinks(); refreshShops(); };
     return pageBlock;
   }
 

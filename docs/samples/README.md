@@ -41,3 +41,10 @@ par `robots.txt`) : page d'accueil `https://www.philibertnet.com/fr/` → champ 
 data-url="/fr/recherche">`, sans formulaire ; script `/build/assets/main-MQSRo2gh.js` →
 `document.querySelector("#search-input")?.dataset?.url + "?search_query=" + encodeURIComponent(e)`.
 Adresse retenue pour un lien ouvert par l'utilisateur : `https://www.philibertnet.com/fr/recherche?search_query=…`.
+
+## Fnac, Decitre, Cultura (2026-12-20)
+
+Requêtes simples (`curl`, agent de navigateur) sur la page d'accueil et `robots.txt` : réponse 403 partout, page
+anti-robots Akamai (fnac.com, « Maintenance ») ou Cloudflare (decitre.fr, cultura.com, « Just a moment... »).
+Aucun échantillon : pas d'adaptateur, pas de lecture par le relais. Liens ouverts par l'utilisateur seulement,
+par recherche web limitée au site (`site:decitre.fr` …).

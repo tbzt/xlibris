@@ -98,3 +98,11 @@ test('Pages JdR : liens de recherche (GRoG et Philibert par leur recherche, Blac
   assert.deepEqual(pageSearchLinks('9782487985179').map(({ label }) => label), ['Philibert', 'Black Book']);
   assert.deepEqual(pageSearchLinks('  '), []);
 });
+
+test('Librairies : Fnac, Decitre, Cultura par recherche web limitée au site', async () => {
+  const { bookshopSearchLinks } = await import('../js/sources/productpage.js');
+  const links = bookshopSearchLinks(' 9782487985179 ');
+  assert.deepEqual(links.map(({ label }) => label), ['Fnac', 'Decitre', 'Cultura']);
+  assert.equal(links[1].url, 'https://www.google.com/search?q=9782487985179%20site%3Adecitre.fr');
+  assert.deepEqual(bookshopSearchLinks(''), []);
+});
