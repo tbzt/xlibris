@@ -1,4 +1,5 @@
-// Scanner : mode Ajouter (sources → fiche) et mode Vérifier (anti-doublon, sans écriture).
+// Scanner : mode Ajouter (sources → fiche), mode Vérifier (anti-doublon, sans écriture),
+// mode Rafale (codes à la suite, gardés même hors ligne, ajoutés ensemble ; S19).
 
 import { parseCode } from '../isbn.js';
 import { currentLoan } from '../item-edit.js';
@@ -13,12 +14,13 @@ import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../so
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
 import { verdictAcross } from '../libraries.js';
 import {
-  addItem, canEditLibrary, getAllLibrariesItems, getItems, getLibraries, getLibrary, getSettings, saveItem, saveSettings,
+  addItem, canEditLibrary, getAllLibrariesItems, getBurst, getItems, getLibraries, getLibrary, getSettings, saveItem, saveSettings, subscribe,
 } from '../store.js';
+import { enqueueCode, mountBurstPanel, processBurst } from './burst-panel.js';
 import { el } from './dom.js';
 import { formatDay, plural } from './view-helpers.js';
 
-const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier' };
+const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier', rafale: 'Rafale' };
 const HISTORY_SIZE = 5;
 
 const loanText = (item) => {
@@ -78,8 +80,30 @@ export function renderScan(root) {
 
   const mode = () => getSettings().scan;
 
+  // Rafale : panneau monté à la demande, suivi du store (file partagée entre appareils).
+  let burst = null;
+  const burstBox = el('div', { className: 'burst' });
+  const showBurst = () => {
+    if (mode() !== 'rafale') return;
+    burst ??= mountBurstPanel(burstBox, { onManual: (code) => { saveSettings({ ...getSettings(), scan: 'ajouter' }); showMode(); query.value = code; addFromCode(code); } });
+    burst.render();
+  };
+  const runBurst = () => processBurst((text) => burst?.showProgress(text));
+
   function showMode() {
-    for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.value === mode()));
+    for (const button of modeButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.value === mode()));
+      if (button.dataset.value === 'rafale') button.textContent = getBurst().length ? `Rafale (${getBurst().length})` : 'Rafale';
+    }
+    if (mode() === 'rafale') {
+      queryLabel.textContent = 'ISBN ou code de disque';
+      query.placeholder = '978…';
+      lookupToken += 1;
+      result.replaceChildren(burstBox);
+      status.textContent = 'Rafale : scannez les codes à la suite, sans attendre ; cochez puis ajoutez en une fois.';
+      showBurst();
+      return;
+    }
     const adding = mode() === 'ajouter';
     queryLabel.textContent = adding ? `ISBN ou code de disque, titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN ou code EAN';
     query.placeholder = adding ? '978… ou « germinal zola »' : '978…';
@@ -280,6 +304,13 @@ export function renderScan(root) {
           sources: publisher ? [{ nom: 'prefixe-isbn', date: today(), champs: ['editeur'], deduit: true }] : [],
         },
         { type: typeOf(state), possession }), price),
+      state.code && canEditLibrary() ? el('p', {}, el('button', {
+        type: 'button',
+        onclick: () => {
+          status.textContent = `${enqueueCode(state.code).text} Il reste dans le mode Rafale : « Relancer » quand une source le connaîtra (dépôt légal, base mise à jour).`;
+          result.replaceChildren();
+        },
+      }, 'Garder ce code pour plus tard')) : '',
       progress));
   }
 
@@ -419,6 +450,14 @@ export function renderScan(root) {
       result.replaceChildren(verdictCard(verdictFor(parsed.code)), pdfContext ? attachButtons(existing) : '');
       return;
     }
+    // Hors ligne : le code est gardé dans la rafale et cherché au retour du réseau (S19).
+    if (!navigator.onLine && canEditLibrary()) {
+      const { text } = enqueueCode(parsed.code);
+      lookupToken += 1;
+      result.replaceChildren();
+      status.textContent = `Hors ligne : ${text} Retrouvez-le dans le mode Rafale.`;
+      return;
+    }
     status.textContent = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13} lu.` : `Code de disque ${parsed.code} lu.`;
     lookup(parsed.code);
   }
@@ -510,7 +549,16 @@ export function renderScan(root) {
   function onCode(code) {
     query.value = code;
     if (mode() === 'verifier') verify(code);
+    else if (mode() === 'rafale') burstCode(code);
     else addFromCode(code);
+  }
+
+  function burstCode(code) {
+    const { ok, text } = enqueueCode(code);
+    navigator.vibrate?.(ok ? 40 : [40, 60, 40]);
+    status.textContent = text;
+    query.value = '';
+    if (ok) runBurst();
   }
 
   form.addEventListener('submit', (event) => {
@@ -519,7 +567,7 @@ export function renderScan(root) {
     if (!text) return;
     const looksLikeCode = /^[\d\s-]+X?$/i.test(text);
     if (/^https?:\/\//i.test(text) && mode() === 'ajouter') readPage(text);
-    else if (looksLikeCode || mode() === 'verifier') onCode(text);
+    else if (looksLikeCode || mode() !== 'ajouter') onCode(text);
     else searchText(text);
   });
 
@@ -601,9 +649,24 @@ export function renderScan(root) {
       pdfInput),
     video, form, status, pdfBox, result);
   showMode();
+  // Codes gardés hors ligne (ici ou sur un autre appareil) : cherchés à l'ouverture et au retour du réseau.
+  runBurst();
+  window.addEventListener('online', runBurst);
+  window.addEventListener('offline', showBurst);
+  let burstCount = getBurst().length;
+  const stopBurstWatch = subscribe(() => {
+    showBurst();
+    if (getBurst().length !== burstCount) {
+      burstCount = getBurst().length;
+      for (const button of modeButtons) if (button.dataset.value === 'rafale') button.textContent = burstCount ? `Rafale (${burstCount})` : 'Rafale';
+    }
+  });
 
   return () => {
     lookupToken += 1;
     stopCamera?.();
+    stopBurstWatch();
+    window.removeEventListener('online', runBurst);
+    window.removeEventListener('offline', showBurst);
   };
 }

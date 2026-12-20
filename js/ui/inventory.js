@@ -3,6 +3,7 @@
 import { FIELD_LABELS, applyCompletion, codeOf, completionFor, describeFields, toComplete } from '../completion.js';
 import { findDuplicates, markWanted } from '../duplicates.js';
 import { parseCode } from '../isbn.js';
+import { STALE_DAYS, quotesOverview, refreshQuote, staleQuotes } from '../market.js';
 import { SOURCE_LABELS, currentKeys, sourcesForCode } from '../sources/index.js';
 import { formatNumbers, missingTomes, wishlistTome } from '../series.js';
 import { SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
@@ -172,6 +173,52 @@ function completionSection(items, editable) {
     el('p', { className: 'note' }, `Les sources (${Object.values(FIELD_LABELS).length} champs possibles : ${Object.values(FIELD_LABELS).join(', ')}) ne remplacent jamais un champ déjà rempli ; rien n'est enregistré sans votre validation.`));
 }
 
+const QUOTE_BATCH = 20;
+
+/** Cotes Discogs des disques : total, plus fortes variations, actualisation des cotes anciennes par lots. */
+function quotesSection(items, editable) {
+  const discs = items.filter(({ type }) => type === 'cd' || type === 'vinyle');
+  if (!discs.length) return '';
+  const { total, cotes, moves } = quotesOverview(items);
+  const stale = staleQuotes(items, today());
+  const keys = currentKeys();
+  const progress = el('p', { className: 'note', role: 'status' });
+  const start = el('button', { type: 'button' }, `Actualiser ${Math.min(QUOTE_BATCH, stale.length)} cote${stale.length > 1 ? 's' : ''} (relevés de plus de ${STALE_DAYS} jours ou absents)`);
+  start.addEventListener('click', async () => {
+    start.disabled = true;
+    const batch = stale.slice(0, QUOTE_BATCH);
+    let quoted = 0;
+    const problems = [];
+    for (const [index, item] of batch.entries()) {
+      progress.textContent = `Discogs ${index + 1} sur ${batch.length} : ${titleOf(item)}…`;
+      try {
+        const result = await refreshQuote(item, keys, today());
+        if (result.item !== item) saveItem(result.item);
+        if (result.quoted) quoted += 1;
+        else problems.push(`${titleOf(item)} : aucun exemplaire en vente`);
+      } catch (error) {
+        problems.push(`${titleOf(item)} : ${error.message}`);
+      }
+      if (index < batch.length - 1) await new Promise((resolve) => { setTimeout(resolve, PAUSE_MS); });
+    }
+    progress.replaceChildren(`${plural(quoted, 'cote')} relevée${quoted > 1 ? 's' : ''} sur ${batch.length}.`,
+      problems.length ? el('details', {}, el('summary', {}, `${plural(problems.length, 'disque')} sans cote`),
+        el('ul', { className: 'record-list' }, ...problems.map((text) => el('li', {}, text)))) : '');
+  });
+  return el('section', { 'aria-labelledby': 'inventory-quotes', className: 'no-print' },
+    el('h2', { id: 'inventory-quotes' }, 'Cotes des disques'),
+    el('p', {}, cotes
+      ? `${plural(cotes, 'disque')} coté${cotes > 1 ? 's' : ''} sur Discogs, ${money(total)} au total (prix les plus bas demandés).`
+      : 'Aucun disque coté pour le moment.'),
+    moves.length ? el('div', {}, el('h3', {}, 'Plus fortes variations'),
+      el('ul', { className: 'record-list' }, ...moves.map(({ item, trend }) => el('li', {},
+        `${titleOf(item)} : ${money(trend.first.prix)} → ${money(trend.last.prix)} (${trend.ecart > 0 ? '+' : ''}${money(trend.ecart)}, depuis le ${formatDay(trend.first.date)})`)))) : '',
+    !keys.discogs ? el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans les Réglages pour relever les cotes.')
+      : stale.length && editable ? el('div', { className: 'actions' }, start) : el('p', { className: 'note' }, `Toutes les cotes ont moins de ${STALE_DAYS} jours.`),
+    progress,
+    el('p', { className: 'note' }, 'Chaque relevé s\'ajoute à l\'historique du disque (fiche → Historique de la cote).'));
+}
+
 /** Volumes en double : garder chacun exprès, ou en supprimer un. */
 function duplicatesSection(items, editable, rerender) {
   const groups = findDuplicates(items);
@@ -213,6 +260,7 @@ function duplicatesSection(items, editable, rerender) {
 export function renderInventory(root) {
   // La section de complétion n'est pas redessinée à chaque changement : une recherche ou une validation peut être en cours.
   let completion = completionSection(getItems(), canEditLibrary());
+  const quotes = quotesSection(getItems(), canEditLibrary()) || el('span');
   function render() {
     const items = getItems();
     const editable = canEditLibrary();
@@ -223,6 +271,7 @@ export function renderInventory(root) {
       el('p', { className: 'note no-print' }, `${getLibrary()?.nom ?? ''} : volumes possédés, avec prix payés et estimations sourcées. Utile pour une assurance ; le PDF se choisit dans la fenêtre d'impression.`),
       inventoryTable(items),
       completion,
+      quotes,
       missingSection(items, editable),
       duplicatesSection(items, editable, render));
   }

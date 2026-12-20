@@ -42,3 +42,12 @@
 .scan-pdf input[type="url"] { width: 100%; box-sizing: border-box; }
 .pdf-clues { list-style: none; padding: 0; margin: .25rem 0 .75rem; }
 .pdf-clues li { padding: .125rem 0; }
+
+/* Rafale (S19). */
+.burst-list { list-style: none; padding: 0; margin: .5rem 0 1rem; }
+.burst-entry { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem; padding: .375rem 0; border-bottom: 1px solid var(--rule); }
+.burst-entry label { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.burst-cover { width: 2.25rem; height: auto; flex: none; }
+.burst-actions { display: flex; gap: .25rem; }
+.burst-actions button { min-width: 2.75rem; }
+.burst-controls { align-items: center; margin-bottom: .5rem; }

@@ -80,6 +80,15 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Vérifié dans le navigateur : chargement des modules, rendu de l'Inventaire et du Bilan (hors connexion), complétion réelle d'un volume réduit au titre et à l'ISBN (Dune, 9782221252055 : 9 champs proposés, BnF et Open Library).
   - **Vérifications connectées** : liste à cocher dans `docs/verifications.md` (S14 à S18), à parcourir avec l'utilisateur.
 
+- [x] **S19 — Rafale, Scanner hors ligne, suivi des cotes.** Contenu choisi par l'utilisateur le 2026-12-20.
+  - Fait le 2026-12-20 :
+    - Scanner → mode **Rafale** : codes scannés à la suite (caméra active, saisie, photo), gardés dans `users/{uid}/rafale/{code}` (Firestore : survit hors ligne, suit le compte d'un appareil à l'autre ; règles inchangées), cherchés dans les sources une seconde d'intervalle, cochés puis ajoutés en une fois (bibliothèque ou wishlist) ; codes déjà possédés ou déjà en file écartés ; inconnus : « Saisir » ou « Relancer » (`js/burst.js`, `js/ui/burst-panel.js`) ;
+    - Scanner hors ligne : en mode Ajouter sans réseau, le code est gardé dans la rafale ; la file est cherchée à l'ouverture du Scanner et au retour du réseau ; « Garder ce code pour plus tard » sur un ISBN inconnu des sources ;
+    - suivi des cotes Discogs : chaque relevé s'ajoute à `coteHistorique` (un par jour, 60 au plus ; la cote déjà enregistrée devient le premier point), évolution et historique sur la fiche ; Inventaire → **Cotes des disques** : total, plus fortes variations, actualisation par lots de 20 des cotes de plus de 30 jours (`js/market.js`) ;
+    - version 1.4.0 ; `tests/burst.test.mjs` ; 107 tests.
+  - Vérifié dans le navigateur (hors connexion) : chargement des modules, Scanner en mode Rafale, panneau vide ; interrogation réelle d'une entrée (ISBN 9782205046731 : BnF et Open Library, fiche valide).
+  - **Reste à vérifier connecté** (ajouté à `docs/verifications.md`) : rafale à la caméra sur le téléphone, mode avion puis retour du réseau, ajout groupé, cotes actualisées et historique.
+
 ## Sources JdR françaises (décidée le 2026-12-20)
 
 Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :

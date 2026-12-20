@@ -19,6 +19,9 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 - [ ] **Scanner, JdR** : titre inconnu → liens GRoG, Philibert, Black Book ; adresse collée, page lue.
 - [ ] **Prêter** à un membre (liste proposée), rappel de prêt ancien (date « depuis » de plus de 3 mois).
 
+- [ ] **Scanner → Rafale** (S19) : plusieurs codes à la suite, cochés puis ajoutés ; code déjà possédé écarté.
+- [ ] **Inventaire → Cotes des disques** (S19) : actualisation, puis « Historique de la cote » sur une fiche.
+
 ## Avec un second compte (membre d'une bibliothèque partagée)
 
 - [ ] Invitation acceptée, consultation en lecture seule, changement de rôle, départ (S14).
@@ -30,3 +33,4 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 
 - [ ] Installation (« Installer l'application »), ouverture hors ligne.
 - [ ] Scanner à la caméra.
+- [ ] Rafale en mode avion : codes gardés ; au retour du réseau, cherchés seuls ; file visible aussi sur l'ordinateur (S19).

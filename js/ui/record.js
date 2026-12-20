@@ -3,7 +3,7 @@
 import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
 import { POSSESSION_LABELS, READING_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
 import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
-import { lookupByCode as discogsLookup, marketStats } from '../sources/discogs.js';
+import { quoteTrend, refreshQuote } from '../market.js';
 import { findForItem, handles as wikidataHandles } from '../sources/wikidata.js';
 import { addComparable, removeComparable, searchLinks } from '../estimation.js';
 import { isMusic, markBought, setReadingStatus, toggleRpgState } from '../reading.js';
@@ -271,6 +271,18 @@ function estimationBlock(item, rerender) {
       el('a', { href: comparable.url, target: '_blank', rel: 'noopener noreferrer' }, 'Discogs'),
       `, relevé le ${formatDay(comparable.date)}).`),
     el('p', { className: 'note' }, 'Prix le plus bas demandé par les vendeurs, pas un prix de vente constaté.'));
+    // Suivi des cotes (S19) : évolution depuis le premier relevé, historique dépliable.
+    const history = item.coteHistorique ?? [];
+    const trend = quoteTrend(history);
+    if (trend) {
+      const sign = trend.ecart > 0 ? '+' : '';
+      block.append(el('p', {}, `Depuis le ${formatDay(trend.first.date)} : ${sign}${money(trend.ecart, trend.last.devise)}${trend.pourcent != null ? ` (${sign}${trend.pourcent.toLocaleString('fr')} %)` : ''}.`));
+    }
+    if (history.length > 1) {
+      block.append(el('details', {}, el('summary', {}, `Historique de la cote (${history.length} relevés)`),
+        el('ol', { className: 'record-list' }, ...history.toReversed().map(({ date, prix, devise, enVente }) => el('li', {},
+          `${formatDay(date)} : ${money(prix, devise)}${enVente != null ? `, ${enVente} en vente` : ''}`)))));
+    }
   }
   if (!keys.discogs) {
     block.append(el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans Réglages pour relever la cote.'));
@@ -281,25 +293,13 @@ function estimationBlock(item, rerender) {
     button.disabled = true;
     status.textContent = 'Interrogation de Discogs…';
     try {
-      const day = today();
-      let next = item;
-      let releaseId = item.ids?.discogsReleaseId;
-      if (!releaseId) {
-        const code = item.ids?.ean;
-        const [found] = code ? await discogsLookup(code, keys) : [];
-        if (!found) throw new Error(code ? 'Discogs ne connaît pas ce code-barres.' : 'Pas de code-barres (EAN) sur cette fiche : ajoutez-le dans « Modifier ».');
-        releaseId = found.fields.ids.discogsReleaseId;
-        const sources = (item.sources ?? []).filter(({ nom }) => nom !== 'discogs');
-        next = { ...next, ids: { ...next.ids, discogsReleaseId: releaseId }, sources: [...sources, { nom: 'discogs', date: day, champs: ['discogsReleaseId'] }] };
-      }
-      const value = await marketStats(releaseId, keys, day);
-      if (!value) {
+      const { item: next, quoted } = await refreshQuote(item, keys, today());
+      if (!quoted) {
         status.textContent = 'Aucun exemplaire de ce pressage n\'est en vente sur Discogs : pas de cote.';
         if (next !== item) saveItem(next);
         button.disabled = false;
         return;
       }
-      next = { ...next, estimation: value };
       saveItem(next);
       rerender(next);
     } catch (error) {
