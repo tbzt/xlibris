@@ -49,6 +49,23 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
 
 - [x] **S13 — Bibliothèques.** Modèle `libraries/{id}` (membres et rôles), migration des volumes avec copie conservée, sélecteur, création et gestion des bibliothèques, statuts de lecture et états JdR personnels, Bilan sur toutes les bibliothèques, règles Firestore, comptes autorisés.
   - Fait le 2026-12-20 : règles v2 publiées par l'utilisateur ; migration des 10 volumes vérifiée champ par champ, ancienne copie conservée (suppression depuis les Réglages) ; bibliothèque d'essai créée, renommée, supprimée.
-- [ ] **S14 — Partage.** Invitations par courriel et rôles (lecteur, éditeur), vues en lecture seule, Vérifier sur toutes les bibliothèques, gestion des membres.
+- [x] **S14 — Partage.** Invitations par courriel et rôles (lecteur, éditeur), vues en lecture seule, Vérifier sur toutes les bibliothèques, gestion des membres.
+  - Fait le 2026-12-20 : règles v3 publiées ; invitation et annulation vérifiées en réel, Vérifier sur deux bibliothèques vérifié. **Reste à vérifier avec un second compte** : acceptation, consultation en lecture seule, changement de rôle, départ.
 - [ ] **S15 — Installable et famille.** Application installable (manifeste, démarrage hors ligne), wishlist cadeaux (réservation discrète), prêts entre membres et rappel des prêts anciens, Bilan familial.
 - [ ] **S16 — Confort.** Au choix : tomes manquants, emplacement, note et avis, étiquettes, doublons, import d'un tableur, inventaire imprimable.
+
+## Sources JdR françaises (décidée le 2026-12-20)
+
+Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :
+- BnF : environ 25 notices « jeux de rôle » par an (17 en 2025) ; 21 des 25 notices JdR de 2024 sont des « [Recueil. …] », dont 7 avec ISBN, écartées par `js/sources/bnf.js`. Un ISBN Black Book récent (9782386781421) est absent de la BnF, du Sudoc et d'Open Library.
+- Sans CORS ni API : GRoG, Black Book Éditions, Philibert (recherche interdite par `robots.txt`, fiches produit admises), leslibraires.fr, Place des libraires, Decitre, Bédéthèque. Le `robots.txt` du GRoG et de Black Book exclut les robots d'IA mais admet les autres (`User-agent: *`).
+- CORS ouvert, sans clé : Wikidata (identifiants GRoG P14656 sur 1 513 jeux, BD Gest' série P8619, RPGGeek P7226 ; quasiment pas d'ISBN de JdR), Sudoc (`isbn2ppn` en JSON, notice en MARCXML ; apport faible, notices reprises de la BnF).
+- Écartés : relais publics (confidentialité, fiabilité), extension Chrome (absente de Chrome Android), robot planifié (file d'attente, compte robot, dépôt privé : trop lourd).
+
+- [ ] **S17 — Sources JdR françaises.**
+  - Préalables utilisateur : compte Cloudflare gratuit ; lecture des conditions d'utilisation du GRoG et essai d'une recherche par ISBN (Claude ne consulte pas le GRoG, qui exclut les assistants d'IA).
+  - Exception à consigner dans `CLAUDE.md` au début de la session : un relais Cloudflare Worker en lecture seule, limité à une liste fixe de sites (`legrog.org`, `shop.black-book-editions.fr`, `philibertnet.com`) et à l'origine `tbzt.github.io`, cache, une requête par recherche, agent identifiable, aucune clé transmise.
+  - BnF : garder les notices « [Recueil. …] » qui portent l'ISBN demandé (titre nettoyé, volumes du coffret d'après 464).
+  - Wikidata : à partir de la gamme, lien direct vers la page du jeu sur le GRoG (au lieu de la recherche), univers proposé (`deduit: true`), identifiants BD Gest' et RPGGeek.
+  - Adaptateurs `grog.js` et `blackbook.js` via le relais, interface commune (BRIEF.md § 4), échantillons réels dans `docs/samples/` avant l'écriture ; analyse des pages dans le navigateur.
+  - Éditeur déduit du préfixe ISBN d'après la collection (`deduit: true`) quand aucune source ne répond, avec lien vers la boutique de l'éditeur.
