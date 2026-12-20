@@ -102,11 +102,12 @@ export function markManual(sources, fields, date) {
 /** Prêt en cours (sans date de retour), ou null. */
 export const currentLoan = (item) => item.prets?.find(({ rendu }) => !rendu) ?? null;
 
-export function lend(item, to, date) {
+/** Prête le volume ; member ({ uid }) relie le prêt au compte d'un membre de la famille (S15). */
+export function lend(item, to, date, member = null) {
   const a = String(to ?? '').trim();
   if (!a) throw new Error('Indiquez à qui le volume est prêté.');
   if (currentLoan(item)) throw new Error('Ce volume est déjà prêté.');
-  return { ...item, prets: [...(item.prets ?? []), { a, depuis: date, rendu: null }] };
+  return { ...item, prets: [...(item.prets ?? []), { a, depuis: date, rendu: null, ...(member?.uid ? { uid: member.uid } : {}) }] };
 }
 
 export function giveBack(item, date) {

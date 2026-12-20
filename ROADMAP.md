@@ -51,7 +51,15 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Fait le 2026-12-20 : règles v2 publiées par l'utilisateur ; migration des 10 volumes vérifiée champ par champ, ancienne copie conservée (suppression depuis les Réglages) ; bibliothèque d'essai créée, renommée, supprimée.
 - [x] **S14 — Partage.** Invitations par courriel et rôles (lecteur, éditeur), vues en lecture seule, Vérifier sur toutes les bibliothèques, gestion des membres.
   - Fait le 2026-12-20 : règles v3 publiées ; invitation et annulation vérifiées en réel, Vérifier sur deux bibliothèques vérifié. **Reste à vérifier avec un second compte** : acceptation, consultation en lecture seule, changement de rôle, départ.
-- [ ] **S15 — Installable et famille.** Application installable (manifeste, démarrage hors ligne), wishlist cadeaux (réservation discrète), prêts entre membres et rappel des prêts anciens, Bilan familial.
+- [x] **S15 — Installable et famille.** Application installable (manifeste, démarrage hors ligne), wishlist cadeaux (réservation discrète), prêts entre membres et rappel des prêts anciens, Bilan familial.
+  - Fait le 2026-12-20 :
+    - installable : `manifest.webmanifest`, icônes (`icons/`), couleur de barre suivant le thème, service worker `sw.js` (fichiers de l'application en réseau d'abord avec revalidation, copie locale hors ligne ; Firebase et bibliothèques épinglées en copie locale d'abord ; sources, Firestore, connexion et relais jamais gardés) ; `tests/sw.test.mjs` vérifie que la liste suit le dépôt et que la version du cache suit `APP_VERSION` (1.1.0) ;
+    - wishlist cadeaux : « Je l'offre » sur la fiche d'un volume en wishlist d'une bibliothèque dont on n'est pas propriétaire (`libraries/{id}/reservations/{volume}`), visible des autres membres (« Déjà réservé par … »), jamais du propriétaire (règles) ;
+    - prêts : un prêt peut être relié au compte d'un membre (`prets[].uid`, liste des membres proposée) ; durée affichée ; rappel des prêts de plus de trois mois en tête de la collection ; « On vous a prêté » dans le Bilan ;
+    - Bilan familial (si une bibliothèque a d'autres membres) : lectures terminées de l'année par membre, pour ceux qui partagent leurs lectures (Réglages → Famille, désactivé par défaut ; copies dans `libraries/{id}/lectures/{uid}__{volume}`) ;
+    - règles v4 dans `firestore.rules` ; fonctions pures dans `js/family.js` (`tests/family.test.mjs`) ; 94 tests.
+  - Vérifié : démarrage hors ligne (serveur arrêté, page, styles et modules servis par le service worker), chargement des modules modifiés, tests.
+  - **Reste** : publier les règles v4 dans la console Firebase ; vérifier connecté et avec un second compte (réservation cachée au propriétaire, prêt relié, Bilan familial, partage puis retrait) ; installation sur Chrome Android. Limite connue : les copies de lectures partagées d'un membre retiré d'une bibliothèque y restent tant qu'il ne retire pas le partage.
 - [ ] **S16 — Confort.** Au choix : tomes manquants, emplacement, note et avis, étiquettes, doublons, import d'un tableur, inventaire imprimable.
 
 ## Sources JdR françaises (décidée le 2026-12-20)

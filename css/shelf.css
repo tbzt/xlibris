@@ -318,3 +318,8 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .record-reading .choices { flex-wrap: wrap; gap: .25rem 1rem; }
 .shortcuts { flex-wrap: wrap; gap: .25rem 1rem; margin: .25rem 0; }
 .search-links a { display: inline-flex; align-items: center; min-height: 2.75rem; } /* cible tactile (WCAG 2.5.8) */
+
+/* Famille (S15) : réservation de cadeau, rappel des prêts anciens. */
+.record-gift { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .75rem 0 0; }
+.record-gift .note { margin: 0; }
+.loan-reminder { margin: 0 0 1rem; padding-left: .5rem; border-left: 3px solid var(--gild); font-size: .9375rem; }

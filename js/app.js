@@ -79,3 +79,8 @@ mountInvitationsBanner(document.getElementById('invitations'));
 applyTheme();
 shown = `${getStatus()}::`;
 navigate({ moveFocus: false });
+
+// Application installable et démarrage hors ligne (sw.js). Échec sans conséquence : le site reste utilisable en ligne.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch((error) => console.warn('Service worker non installé :', error));
+}

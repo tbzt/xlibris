@@ -1,6 +1,7 @@
 rules_version = '2';
 // Copie des règles publiées dans la console Firebase (Firestore Database → Règles).
 // Version 3 (S14, 2026-12-20) : bibliothèques, lectures personnelles, comptes autorisés, invitations et rôles.
+// Version 4 (S15, 2026-12-20) : réservations de cadeaux (cachées au propriétaire), lectures partagées (Bilan familial).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -121,6 +122,25 @@ service cloud.firestore {
       match /photos/{id} {
         allow read: if isMember(lib);
         allow write: if canWrite(lib);
+      }
+      // Réservation d'un cadeau de la wishlist : lue par les membres sauf le propriétaire (le destinataire),
+      // posée et retirée par le membre qui réserve, en son nom.
+      match /reservations/{id} {
+        allow read: if isMember(lib) && !isOwner(lib);
+        allow create: if isMember(lib) && !isOwner(lib)
+          && request.resource.data.par == request.auth.uid
+          && request.resource.data.keys().hasOnly(['par', 'nom', 'date'])
+          && request.resource.data.nom is string && request.resource.data.nom.size() <= 100;
+        allow delete: if isMember(lib) && resource.data.par == request.auth.uid;
+      }
+      // Lecture partagée par un membre (sur accord, Réglages → Famille) : document {uid}__{volume}, lu par les membres,
+      // écrit et effacé par ce membre seul.
+      match /lectures/{id} {
+        allow read: if isMember(lib);
+        allow create, update: if isMember(lib)
+          && request.resource.data.uid == request.auth.uid
+          && id.matches(request.auth.uid + '__.+');
+        allow delete: if isMember(lib) && id.matches(request.auth.uid + '__.+');
       }
     }
   }

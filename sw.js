@@ -1,0 +1,147 @@
+// Service worker : démarrage hors ligne de l'application installée (S15).
+// Fichiers de l'application : réseau d'abord (toujours la dernière version en ligne), copie locale hors ligne.
+// Bibliothèques externes à version épinglée (Firebase, pdf.js, lecteur de codes-barres) : copie locale d'abord.
+// Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
+// La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
+
+const VERSION = '1.1.0';
+const CACHE = `bibliotheque-${VERSION}`;
+const NETWORK_TIMEOUT_MS = 4000;
+
+const APP_FILES = [
+  './',
+  'css/base.css',
+  'css/fonts.css',
+  'css/scan.css',
+  'css/shelf.css',
+  'css/themes.css',
+  'fonts/cormorant-garamond-italic-latin-ext.woff2',
+  'fonts/cormorant-garamond-italic-latin.woff2',
+  'fonts/cormorant-garamond-latin-ext.woff2',
+  'fonts/cormorant-garamond-latin.woff2',
+  'fonts/inter-latin-ext.woff2',
+  'fonts/inter-latin.woff2',
+  'icons/apple-touch-icon.png',
+  'icons/favicon-48.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'index.html',
+  'js/app.js',
+  'js/arrangement.js',
+  'js/backup.js',
+  'js/cover-color.js',
+  'js/estimation.js',
+  'js/family.js',
+  'js/firebase-config.js',
+  'js/isbn.js',
+  'js/item-edit.js',
+  'js/keys.js',
+  'js/libraries.js',
+  'js/merge.js',
+  'js/pdf.js',
+  'js/photo.js',
+  'js/publisher.js',
+  'js/reading.js',
+  'js/scanner.js',
+  'js/schema.js',
+  'js/search.js',
+  'js/sources/bnf.js',
+  'js/sources/common.js',
+  'js/sources/discogs.js',
+  'js/sources/googlebooks.js',
+  'js/sources/grog.js',
+  'js/sources/index.js',
+  'js/sources/musicbrainz.js',
+  'js/sources/openlibrary.js',
+  'js/sources/productpage.js',
+  'js/sources/wikidata.js',
+  'js/spine.js',
+  'js/store.js',
+  'js/ui/collection.js',
+  'js/ui/cover.js',
+  'js/ui/denied.js',
+  'js/ui/dom.js',
+  'js/ui/invitations-banner.js',
+  'js/ui/libraries-settings.js',
+  'js/ui/library-picker.js',
+  'js/ui/list-view.js',
+  'js/ui/record-edit.js',
+  'js/ui/record.js',
+  'js/ui/scan.js',
+  'js/ui/settings.js',
+  'js/ui/shelf-view.js',
+  'js/ui/sign-in.js',
+  'js/ui/sources-test.js',
+  'js/ui/stats.js',
+  'js/ui/theme-picker.js',
+  'js/ui/view-helpers.js',
+  'js/ui/wall-view.js',
+  'js/version.js',
+  'manifest.webmanifest',
+];
+
+const PINNED = [
+  'https://www.gstatic.com/firebasejs/13.5.1/',
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/',
+  'https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/',
+  'https://cdn.jsdelivr.net/npm/zxing-wasm@',
+];
+const FIREBASE_SDK = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js']
+  .map((file) => `https://www.gstatic.com/firebasejs/13.5.1/${file}`);
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    // Chaque fichier à part : un échec isolé n'empêche pas l'installation (il sera pris au passage suivant).
+    await Promise.allSettled([...APP_FILES, ...FIREBASE_SDK].map((url) => cache.add(new Request(url, { cache: 'reload' }))));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) if (key.startsWith('bibliotheque-') && key !== CACHE) await caches.delete(key);
+    await self.clients.claim();
+  })());
+});
+
+const scopePath = () => new URL(self.registration.scope).pathname;
+const isAppFile = (url) => url.origin === self.location.origin
+  && url.pathname.startsWith(scopePath())
+  && !/\/(docs|tests|worker)\//.test(url.pathname.slice(scopePath().length - 1));
+
+async function networkFirst(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const response = await Promise.race([
+      // no-cache : revalidation auprès du serveur (réponse 304 légère), pour ne jamais mêler deux versions des modules.
+      fetch(request, { cache: 'no-cache' }),
+      new Promise((_, reject) => { setTimeout(() => reject(new Error('délai')), NETWORK_TIMEOUT_MS); }),
+    ]);
+    if (response.ok) await cache.put(request, response.clone());
+    return response;
+  } catch (error) {
+    const cached = await cache.match(request, { ignoreSearch: true })
+      ?? (request.mode === 'navigate' ? await cache.match('./') ?? await cache.match('index.html') : undefined);
+    if (cached) return cached;
+    throw error;
+  }
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok) await cache.put(request, response.clone());
+  return response;
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (PINNED.some((prefix) => request.url.startsWith(prefix))) event.respondWith(cacheFirst(request));
+  else if (isAppFile(url)) event.respondWith(networkFirst(request));
+});

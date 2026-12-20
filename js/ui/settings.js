@@ -5,7 +5,8 @@ import { renderLibrariesSection } from './libraries-settings.js';
 import { createBackup, parseBackup } from '../backup.js';
 import { KEY_SERVICES, getKey, getRelay, setKey, setRelay } from '../keys.js';
 import {
-  canEditLibrary, getAllPhotos, getItems, getLibrary, getSettings, getStatus, getUser, putItems, putPhotos, replaceItems, saveSettings, signIn, signOut,
+  canEditLibrary, getAllPhotos, getItems, getLibrary, getSettings, getStatus, getUser, putItems, putPhotos, replaceItems, saveSettings, setReadingSharing, signIn,
+  signOut,
 } from '../store.js';
 
 const DEMO_PREFIX = 'demo-';
@@ -29,6 +30,18 @@ const template = `
   <section id="libraries-section" aria-labelledby="libraries-title" hidden>
     <h2 id="libraries-title">Bibliothèques</h2>
     <div id="libraries"></div>
+  </section>
+
+  <section id="family-section" aria-labelledby="family-title" hidden>
+    <h2 id="family-title">Famille</h2>
+    <p class="note">Vos statuts de lecture restent personnels. Si vous les partagez, les membres de vos bibliothèques
+      voient vos lectures terminées dans leur Bilan, et vous voyez les leurs s'ils font de même.
+      Les réservations de cadeaux ne sont jamais visibles du destinataire.</p>
+    <div class="field-row">
+      <input id="share-readings" type="checkbox">
+      <label for="share-readings">Partager mes lectures avec les membres de mes bibliothèques</label>
+    </div>
+    <p id="family-status" role="status"></p>
   </section>
 
   <h2>Clés API</h2>
@@ -164,6 +177,18 @@ export function renderSettings(root) {
   renderAccount(find('#account'), report);
   const ready = getStatus() === 'ready';
   find('#libraries-section').hidden = !ready;
+  find('#family-section').hidden = !ready;
+  const share = find('#share-readings');
+  share.checked = getSettings().partageLectures;
+  share.addEventListener('change', () => report('#family-status', async () => {
+    share.disabled = true;
+    try {
+      const count = await setReadingSharing(share.checked);
+      return share.checked ? `Lectures partagées (${count} copiées).` : `Partage retiré (${count} copies effacées).`;
+    } finally {
+      share.disabled = false;
+    }
+  }));
   const detach = ready ? renderLibrariesSection(find('#libraries')) : () => {};
   find('[data-needs-account]').hidden = ready;
   for (const button of root.querySelectorAll('#export, [data-import], #demo-load, #demo-remove')) button.disabled = !ready;

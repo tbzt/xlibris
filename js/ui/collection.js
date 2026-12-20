@@ -1,6 +1,7 @@
 // Collection : recherche, filtres, choix de la vue et du rangement, fiche.
 // Le rendu est confié à l'une des trois vues (étagère, mur, liste).
 
+import { activeLoans, loanDuration } from '../family.js';
 import { ARRANGEMENT_LABELS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
 import { leatherFromCover } from '../cover-color.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
@@ -97,9 +98,10 @@ export function renderCollection(root) {
     el('details', {}, el('summary', {}, 'Filtres'),
       el('div', { className: 'filters' }, ...FILTERS.map(filterField),
         el('button', { type: 'reset' }, 'Réinitialiser'))));
+  const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
   const content = el('div');
   const record = el('section', { id: 'record', className: 'record', hidden: true, 'aria-label': 'Fiche', 'aria-live': 'polite' });
-  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), form, content, record);
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), form, reminder, content, record);
 
   let selectedId = null;
   let recordItem = null; // volume affiché dans la fiche, pour ne la redessiner que s'il change
@@ -155,6 +157,7 @@ export function renderCollection(root) {
       button.setAttribute('aria-pressed', String(shortcutActive(values)));
       button.textContent = `${label} (${filterItems(all, values).length.toLocaleString('fr')})`;
     }
+    showOldLoans(all);
     const found = filterItems(all, criteria);
     colorOf = createColorLookup(all);
     form.elements.count.value = plural(found.length, 'volume');
@@ -191,6 +194,22 @@ export function renderCollection(root) {
 
     if (selectedId && !found.some(({ id }) => id === selectedId)) select(null);
     else if (selectedId) select(selectedId); // fiche redessinée seulement si le volume a changé
+  }
+
+  /** Rappel des prêts de plus de trois mois, avec un accès à chacun. */
+  function showOldLoans(all) {
+    const old = activeLoans(all, new Date().toISOString().slice(0, 10)).filter(({ ancien }) => ancien);
+    reminder.hidden = !old.length;
+    if (!old.length) return;
+    const today = new Date().toISOString().slice(0, 10);
+    reminder.replaceChildren(
+      old.length > 1 ? `${old.length} prêts de plus de trois mois : ` : 'Prêt de plus de trois mois : ',
+      ...old.flatMap(({ item, pret }, index) => [
+        index ? ', ' : '',
+        el('button', { type: 'button', className: 'link', onclick: () => select(item.id) }, item.meta.titre),
+        ` (${pret.a}, ${loanDuration(pret.depuis, today)})`,
+      ]),
+      '.');
   }
 
   /** Raccourci actif : ses valeurs sont posées et les autres filtres sont à leur valeur par défaut. */

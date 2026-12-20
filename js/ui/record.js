@@ -7,7 +7,10 @@ import { lookupByCode as discogsLookup, marketStats } from '../sources/discogs.j
 import { findForItem, handles as wikidataHandles } from '../sources/wikidata.js';
 import { addComparable, removeComparable, searchLinks } from '../estimation.js';
 import { isMusic, markBought, setReadingStatus, toggleRpgState } from '../reading.js';
-import { canEditLibrary, getLibrary, saveItem, saveReading } from '../store.js';
+import { familyMembers, loanDuration, memberNamed, reservationState } from '../family.js';
+import {
+  cancelGift, canEditLibrary, getLibraries, getLibrary, getReservation, getUser, reserveGift, saveItem, saveReading,
+} from '../store.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
 import { renderEditForm } from './record-edit.js';
@@ -71,6 +74,13 @@ function loanHistory({ prets }) {
       `${a} : du ${formatDay(depuis)} au ${formatDay(rendu)}`))));
 }
 
+/** « Prêté à Camille depuis le 3 mars (4 mois) » ; le nom est celui d'un membre si le prêt lui est relié. */
+function loanText(loan) {
+  const member = loan.uid ? familyMembers(getLibraries(), getUser()?.uid).find(({ uid }) => uid === loan.uid) : null;
+  const who = loan.uid === getUser()?.uid ? 'vous' : member?.nom || loan.a;
+  return `Prêté à ${who} depuis le ${formatDay(loan.depuis)} (${loanDuration(loan.depuis, today())})`;
+}
+
 /** Ligne de prêt : état courant et action (prêter, marquer comme rendu). */
 function loanBlock(item, rerender) {
   const loan = currentLoan(item);
@@ -80,22 +90,27 @@ function loanBlock(item, rerender) {
     rerender(next);
   };
 
-  if (loan && !canEditLibrary()) return el('p', { className: 'loan-current' }, `Prêté à ${loan.a} depuis le ${formatDay(loan.depuis)}`);
+  if (loan && !canEditLibrary()) return el('p', { className: 'loan-current' }, loanText(loan));
   if (!canEditLibrary()) return null;
   if (loan) {
     block.append(
-      el('p', { className: 'loan-current' }, `Prêté à ${loan.a} depuis le ${formatDay(loan.depuis)}`),
+      el('p', { className: 'loan-current' }, loanText(loan)),
       el('button', { type: 'button', onclick: () => save(giveBack(item, today())) }, 'Marquer comme rendu'));
     return block;
   }
   if (item.possession !== 'possede') return null;
 
   const openForm = () => {
-    const who = el('input', { id: 'loan-to', autocomplete: 'off', required: true });
+    // Membres de la famille proposés : un prêt à l'un d'eux est relié à son compte (il le voit dans son Bilan).
+    const members = familyMembers(getLibraries(), getUser()?.uid);
+    const who = el('input', { id: 'loan-to', autocomplete: 'off', required: true, list: 'loan-members' });
+    const memberList = el('datalist', { id: 'loan-members' },
+      ...members.map(({ nom, email }) => el('option', { value: nom || email })));
     const since = el('input', { id: 'loan-since', type: 'date', value: today(), max: today(), required: true });
     const error = el('p', { className: 'note', role: 'status' });
     const form = el('form', { className: 'loan-form' },
-      el('div', { className: 'field' }, el('label', { htmlFor: 'loan-to' }, 'Prêté à'), who),
+      el('div', { className: 'field' }, el('label', { htmlFor: 'loan-to' }, 'Prêté à'), who, memberList,
+        members.length ? el('p', { className: 'note' }, 'Un membre de vos bibliothèques choisi dans la liste verra ce prêt dans son Bilan.') : ''),
       el('div', { className: 'field' }, el('label', { htmlFor: 'loan-since' }, 'Depuis le'), since),
       el('div', { className: 'actions' },
         el('button', { className: 'primary' }, 'Enregistrer le prêt'),
@@ -104,7 +119,7 @@ function loanBlock(item, rerender) {
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       try {
-        save(lend(item, who.value, since.value || today()));
+        save(lend(item, who.value, since.value || today(), memberNamed(members, who.value)));
       } catch (problem) {
         error.textContent = problem.message;
       }
@@ -149,6 +164,30 @@ function readingBlock(item, rerender) {
       }, label))));
   }
   return block;
+}
+
+/**
+ * Wishlist d'un autre membre : réserver discrètement le volume pour l'offrir. Le propriétaire de la bibliothèque
+ * ne voit jamais les réservations (règles Firestore) ; les autres membres voient qu'il est déjà pris.
+ */
+function giftBlock(item, rerender) {
+  if (item.possession !== 'wishlist') return null;
+  const state = reservationState(getLibrary(), getUser()?.uid, getReservation(item.id));
+  if (state === 'owner') return null;
+  const act = (action) => () => {
+    action(item.id);
+    rerender(item);
+  };
+  const reservation = getReservation(item.id);
+  const texts = {
+    free: [`Envie de l'offrir ? Réservez-le : les autres membres le verront, pas ${getLibrary()?.profils?.[getLibrary()?.proprietaire]?.nom || 'le propriétaire'}.`, 'Je l\'offre', reserveGift],
+    mine: [`Vous l'offrez (réservé le ${formatDay(reservation?.date)}).`, 'Annuler la réservation', cancelGift],
+    taken: [`Déjà réservé par ${reservation?.nom} pour être offert.`, null, null],
+  };
+  const [text, label, action] = texts[state];
+  return el('div', { className: 'record-gift' },
+    el('p', { className: 'note' }, text),
+    label ? el('button', { type: 'button', onclick: act(action) }, label) : '');
 }
 
 /** Wishlist : « Je l'ai acheté » passe le volume dans la bibliothèque, avec la date et le prix payé facultatif. */
@@ -359,6 +398,7 @@ export function renderRecord(root, item, options) {
       el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, '×')),
     editable ? '' : el('p', { className: 'note' }, `En consultation (« ${getLibrary()?.nom ?? ''} ») : seuls vos statuts de lecture sont modifiables.`),
     editable && wishlistBlock(item, rerender) || (item.possession === 'wishlist' ? el('p', {}, el('strong', {}, 'En wishlist.')) : ''),
+    giftBlock(item, rerender) ?? '',
     readingBlock(item, rerender) ?? '',
     loanBlock(item, rerender) ?? '',
     editable && estimationBlock(item, rerender) || '',

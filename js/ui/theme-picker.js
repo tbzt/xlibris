@@ -10,6 +10,10 @@ export function applyTheme() {
   for (const button of document.querySelectorAll('[data-pick-theme]')) {
     button.setAttribute('aria-pressed', String(button.dataset.pickTheme === theme));
   }
+  // Barre d'état du téléphone (application installée) : couleur de fond du thème, lue dans css/themes.css.
+  const background = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && background) meta.content = background;
 }
 
 export function mountThemePicker(root) {

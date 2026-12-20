@@ -146,3 +146,9 @@ button.link {
 .share-panel summary { cursor: pointer; padding: .375rem 0; }
 .share-panel li { margin: .25rem 0; }
 .share-panel select { min-height: 2.75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: 2px; padding: 0 .5rem; }
+
+/* Bilan familial (S15). */
+.family-table { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; }
+.family-table th, .family-table td { text-align: left; padding: .375rem .5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.family-table td { font-variant-numeric: tabular-nums; width: 6rem; }
+.family-table th[scope="row"] { font-weight: normal; }

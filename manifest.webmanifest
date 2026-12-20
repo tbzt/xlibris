@@ -1,0 +1,20 @@
+{
+  "name": "Bibliothèque — cabinet de bibliophile",
+  "short_name": "Bibliothèque",
+  "description": "Livres, BD, comics, jeux de rôle et disques : étagères, wishlist, lectures et prêts.",
+  "lang": "fr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#2A1D18",
+  "theme_color": "#2A1D18",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Scanner", "url": "./#/scanner", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

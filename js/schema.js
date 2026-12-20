@@ -25,7 +25,7 @@ function isWebUrl(value) {
   }
 }
 
-const isDay = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+export const isDay = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 /** Contraintes de Firestore sur un identifiant de document. */
 const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 700
@@ -75,7 +75,8 @@ export function validateItem(item) {
   const price = item.meta?.prixInitial;
   if (price != null && !(Number.isFinite(price.montant) && price.montant >= 0 && typeof price.devise === 'string')) errors.push('prix d\'origine invalide');
   if (item.prets != null && !(Array.isArray(item.prets) && item.prets.every((pret) => (
-    isObject(pret) && typeof pret.a === 'string' && pret.a.trim() && isDay(pret.depuis) && (pret.rendu == null || isDay(pret.rendu)))))) {
+    isObject(pret) && typeof pret.a === 'string' && pret.a.trim() && isDay(pret.depuis) && (pret.rendu == null || isDay(pret.rendu))
+    && (pret.uid == null || (typeof pret.uid === 'string' && pret.uid.length > 0)))))) {
     errors.push('prêts invalides');
   }
   if (item.manuel?.photoCouverture != null && typeof item.manuel.photoCouverture !== 'string') errors.push('photo de couverture invalide');

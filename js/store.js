@@ -37,6 +37,7 @@ import {
   INVITE_ROLES, canEdit, cleanLibraryName, defaultLibraryName, invitationId, mainLibraryId, newLibrary, normalizeEmail,
   overlayItem, pickActiveLibrary, readingKey, readingRecord, sortLibraries, splitItem,
 } from './libraries.js';
+import { newReservation, sharedReading, sharedReadingId } from './family.js';
 
 const SETTINGS_KEY = 'bibliotheque.ui'; // copie locale, pour afficher le bon thème avant la connexion
 const BATCH_SIZE = 450; // Firestore limite un lot à 500 écritures
@@ -79,6 +80,7 @@ const state = {
   lectures: new Map(), // lectures personnelles, par clé readingKey
   invitationsRecues: [], // invitations adressées à ce compte
   invitationsEnvoyees: [], // invitations envoyées par ce compte (bibliothèques possédées)
+  reservations: new Map(), // réservations de cadeaux de la bibliothèque affichée (jamais lues par son propriétaire)
   items: [], // volumes affichés : rawItems + lectures personnelles
   settings: cleanSettings(readLocalSettings()),
   pendingWrites: false,
@@ -106,6 +108,7 @@ function cleanSettings(raw) {
       ]),
     ),
     bibliotheque: typeof raw?.bibliotheque === 'string' ? raw.bibliotheque : '',
+    partageLectures: raw?.partageLectures === true, // lectures visibles des membres (Bilan familial), sur accord
   };
 }
 
@@ -136,6 +139,7 @@ export const canEditLibrary = () => canEdit(getLibrary(), state.user?.uid);
 export const getReadings = () => [...state.lectures].map(([key, record]) => ({ ...record, key }));
 export const getReceivedInvitations = () => state.invitationsRecues;
 export const getSentInvitations = () => state.invitationsEnvoyees;
+export const getReservation = (itemId) => state.reservations.get(itemId) ?? null;
 
 function libraryPath(...segments) {
   if (!state.user) throw new Error('Connectez-vous pour modifier la bibliothèque.');
@@ -145,6 +149,8 @@ function libraryPath(...segments) {
 const itemRef = (id) => doc(db, ...libraryPath('items', id));
 const photoRef = (id) => doc(db, ...libraryPath('photos', id));
 const readingRef = (key) => doc(db, 'users', state.user.uid, 'lectures', key);
+const sharedReadingRef = (libId, itemId) => doc(db, 'libraries', libId, 'lectures', sharedReadingId(state.user.uid, itemId));
+const reservationRef = (itemId) => doc(db, ...libraryPath('reservations', itemId));
 
 /** Les écritures ne sont pas attendues : hors ligne, leur confirmation n'arrive qu'au retour du réseau. */
 function track(promise) {
@@ -170,13 +176,23 @@ function overlaid(rawItems = state.rawItems, lectures = state.lectures, libraryI
   return rawItems.map((item) => overlayItem(item, lectures.get(readingKey(libraryId, item.id))));
 }
 
-/** Écriture (ou effacement) de la lecture personnelle d'un volume, à ajouter à un lot. */
-function readingOperation(item) {
+/**
+ * Écriture (ou effacement) de la lecture personnelle d'un volume, à ajouter à un lot ; avec le partage des
+ * lectures (Réglages), sa copie dans la bibliothèque, lisible par les membres (Bilan familial).
+ */
+function readingOperations(item) {
   const key = readingKey(state.libraryId, item.id);
   const record = readingRecord(state.libraryId, item, now());
-  if (record) return (batch) => batch.set(readingRef(key), record);
-  if (state.lectures.has(key)) return (batch) => batch.delete(readingRef(key));
-  return null;
+  const operations = [];
+  if (record) operations.push((batch) => batch.set(readingRef(key), record));
+  else if (state.lectures.has(key)) operations.push((batch) => batch.delete(readingRef(key)));
+  if (state.settings.partageLectures) {
+    const shared = sharedReading(state.user.uid, state.user.displayName, record);
+    const ref = sharedReadingRef(state.libraryId, item.id);
+    if (shared) operations.push((batch) => batch.set(ref, shared));
+    else if (state.lectures.has(key)) operations.push((batch) => batch.delete(ref));
+  }
+  return operations;
 }
 
 /** Volume commun + lecture personnelle : deux documents, un seul lot. */
@@ -184,14 +200,31 @@ function itemOperations(item, dates = item.dates) {
   const { shared } = splitItem(item);
   return [
     (batch) => batch.set(itemRef(item.id), { ...toRecord(shared), ...(dates ? { dates } : {}) }),
-    readingOperation(item),
-  ].filter(Boolean);
+    ...readingOperations(item),
+  ];
 }
 
 // --- Synchronisation ---
 
 let stopItems = () => {};
+let stopReservations = () => {};
 let openedLibraryId = null; // bibliothèque dont les volumes sont écoutés
+
+/**
+ * Réservations de cadeaux de la bibliothèque affichée, pour un membre qui n'en est pas le propriétaire
+ * (les règles les refusent au propriétaire : il ne doit pas voir ce qu'on lui offre).
+ */
+function openReservations(libraryId) {
+  stopReservations();
+  stopReservations = () => {};
+  const library = state.libraries.find(({ id }) => id === libraryId);
+  update({ reservations: new Map() });
+  if (!library || library.proprietaire === state.user?.uid) return;
+  stopReservations = onSnapshot(collection(db, 'libraries', libraryId, 'reservations'), (snapshot) => {
+    if (state.libraryId !== libraryId) return;
+    update({ reservations: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
+  }, () => update({ reservations: new Map() })); // règles pas encore publiées : pas de réservations
+}
 let creatingMainLibrary = false;
 let mainLibraryChecked = false; // bibliothèque principale et migration vérifiées pour ce compte
 
@@ -205,6 +238,7 @@ function openLibrary(libraryId, attempt = 0) {
     return;
   }
   update({ libraryId, rawItems: [], items: [] });
+  openReservations(libraryId);
   stopItems = onSnapshot(collection(db, 'libraries', libraryId, 'items'), { includeMetadataChanges: true }, (snapshot) => {
     if (state.libraryId !== libraryId) return;
     const changed = state.status !== 'ready' || snapshot.docChanges().length > 0;
@@ -332,6 +366,8 @@ function startSync(user) {
     stopLibraries();
     stopItems();
     stopItems = () => {};
+    stopReservations();
+    stopReservations = () => {};
     openedLibraryId = null;
   };
 }
@@ -343,6 +379,7 @@ onAuthStateChanged(auth, (user) => {
   mainLibraryChecked = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), items: [], invitationsRecues: [], invitationsEnvoyees: [],
+    reservations: new Map(),
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -383,8 +420,8 @@ export function saveItem(item) {
 
 /** Lecture personnelle seule (statut, dates, états JdR) : possible aussi dans une bibliothèque en consultation. */
 export function saveReading(item) {
-  const operation = readingOperation(item);
-  if (operation) commitInBatches([operation]);
+  const operations = readingOperations(item);
+  if (operations.length) commitInBatches(operations);
   const key = readingKey(state.libraryId, item.id);
   const record = readingRecord(state.libraryId, item, now());
   const lectures = new Map(state.lectures);
@@ -398,6 +435,7 @@ export function deleteItem(id) {
   track(deleteDoc(itemRef(id)));
   track(deleteDoc(photoRef(id)));
   if (state.lectures.has(key)) track(deleteDoc(readingRef(key)));
+  if (state.settings.partageLectures) track(deleteDoc(sharedReadingRef(state.libraryId, id)));
 }
 
 // Photos de couverture : une vignette JPEG (data URL) par item, dans libraries/{libId}/photos/{id}.
@@ -631,4 +669,58 @@ export async function getAllLibrariesItems() {
     }
   }));
   return [...(active ? [{ library: active, items: state.items }] : []), ...loaded];
+}
+
+// --- Famille (S15) : réservations de cadeaux, lectures partagées ---
+
+/** Réserve un volume de la wishlist d'un autre membre ; le propriétaire de la bibliothèque n'en saura rien. */
+export function reserveGift(itemId) {
+  const reservation = newReservation(state.user.uid, state.user.displayName, now().slice(0, 10));
+  const reservations = new Map(state.reservations).set(itemId, reservation);
+  update({ reservations }); // affichage immédiat, même hors ligne
+  return track(setDoc(reservationRef(itemId), reservation));
+}
+
+export function cancelGift(itemId) {
+  const reservations = new Map(state.reservations);
+  reservations.delete(itemId);
+  update({ reservations });
+  return track(deleteDoc(reservationRef(itemId)));
+}
+
+/**
+ * Active ou retire le partage des lectures avec les membres de mes bibliothèques (Bilan familial).
+ * Activé : copie de mes lectures existantes dans chaque bibliothèque concernée. Retiré : copies effacées.
+ */
+export async function setReadingSharing(enabled) {
+  const { uid, displayName } = state.user;
+  const memberOf = new Set(state.libraries.filter(({ pending }) => !pending).map(({ id }) => id));
+  const records = [...state.lectures.values()].filter(({ bibliotheque }) => memberOf.has(bibliotheque));
+  saveSettings({ ...state.settings, partageLectures: enabled });
+  await commitInBatches(records.map((record) => {
+    const ref = doc(db, 'libraries', record.bibliotheque, 'lectures', sharedReadingId(uid, record.item));
+    const shared = enabled ? sharedReading(uid, displayName, record) : null;
+    return shared ? (batch) => batch.set(ref, shared) : (batch) => batch.delete(ref);
+  }));
+  return records.length;
+}
+
+/**
+ * Lectures partagées par les membres de toutes mes bibliothèques, plus les miennes :
+ * [{ uid, nom, item, bibliotheque, lecture, volume }]. Lues une fois à l'ouverture du Bilan.
+ */
+export async function getFamilyReadings() {
+  const libraries = state.libraries.filter(({ pending }) => !pending);
+  const lists = await Promise.all(libraries.map(async (library) => {
+    try {
+      const snapshot = await getDocs(collection(db, 'libraries', library.id, 'lectures'));
+      return snapshot.docs.map((document) => ({ ...document.data(), bibliotheque: library.id }));
+    } catch {
+      return []; // règles pas encore publiées
+    }
+  }));
+  const { uid, displayName } = state.user;
+  const others = lists.flat().filter((record) => record.uid !== uid);
+  const mine = [...state.lectures.values()].map((record) => ({ uid, nom: displayName ?? 'Moi', ...record }));
+  return [...mine, ...others];
 }

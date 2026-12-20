@@ -2,7 +2,7 @@
 
 Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, comics, jeux de rôle (papier et PDF), CD et vinyles. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et trois rangements visuels (étagère, mur de couvertures, liste).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.0.0.
+Site : https://tbzt.github.io/xlibris/ — version 1.1.0.
 
 ## Fonctions
 
@@ -14,6 +14,8 @@ Site : https://tbzt.github.io/xlibris/ — version 1.0.0.
 - **Vues** : étagère (dos générés), mur de couvertures (séries empilées), liste triable ; rangement par type, univers ou teinte ; trois thèmes (Vélin, Acajou, Nuit).
 - **Bibliothèques** : plusieurs par compte (par exemple celle d'un enfant), choisies en haut de l'écran ; statuts de lecture et états JdR personnels ; Bilan sur toutes les bibliothèques.
 - **Partage** : invitation par courriel Google, comme lecteur (consultation, statuts de lecture personnels) ou éditeur ; en boutique, Vérifier consulte toutes les bibliothèques accessibles.
+- **Famille** : wishlist cadeaux (« Je l'offre » : réservation vue des autres membres, jamais du destinataire), prêt relié au compte d'un membre, rappel des prêts de plus de trois mois, Bilan familial pour les membres qui partagent leurs lectures (Réglages → Famille).
+- **Installable** : « Installer l'application » dans Chrome (bureau et Android) ; démarrage hors ligne grâce au service worker `sw.js`.
 - **Comptes autorisés** : seuls l'administrateur et les courriels Google qu'il inscrit (Réglages) peuvent se connecter.
 - **Sauvegarde** : export et import JSON de la bibliothèque affichée (photos comprises), depuis les Réglages.
 
@@ -50,6 +52,8 @@ node --test tests/*.test.mjs
 ```
 
 Les tests du navigateur (analyse des notices BnF) s'ouvrent sur `http://127.0.0.1:8000/tests/navigateur.html`.
+
+Service worker : tout nouveau fichier de `js/`, `css/` ou `icons/` s'ajoute à `APP_FILES` dans `sw.js` (le test `tests/sw.test.mjs` le signale), et `VERSION` y suit `APP_VERSION` (`js/version.js`).
 
 Arborescence : `js/` (données, fusion, schéma, lecture, estimation…), `js/sources/` (un adaptateur par source, interface commune), `js/ui/` (écrans), `css/` (couleurs uniquement dans `themes.css`), `docs/samples/` (réponses réelles des API), `docs/analyse.md` (constats et décisions de chaque session).
 
