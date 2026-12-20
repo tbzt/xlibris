@@ -13,6 +13,8 @@ export const POSSESSION_LABELS = { possede: 'Possédé', wishlist: 'En wishlist'
 export const SUPPORT_LABELS = { papier: 'Papier', pdf: 'PDF', cd: 'CD', vinyle: 'Vinyle' };
 export const READING_LABELS = { pile: 'À lire', en_cours: 'En cours', lu: 'Lu', abandonne: 'Abandonné' };
 export const RPG_STATE_LABELS = { a_mener: 'À mener', mene: 'Mené', joue: 'Joué', parcouru: 'Parcouru' };
+export const TAG_MAX = 40; // longueur d'une étiquette
+export const REVIEW_MAX = 2000; // longueur d'un avis
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isListOf = (value, labels) => Array.isArray(value) && value.every((v) => Object.hasOwn(labels, v));
@@ -79,6 +81,12 @@ export function validateItem(item) {
     && (pret.uid == null || (typeof pret.uid === 'string' && pret.uid.length > 0)))))) {
     errors.push('prêts invalides');
   }
+  if (item.etiquettes != null && !(Array.isArray(item.etiquettes)
+    && item.etiquettes.every((tag) => typeof tag === 'string' && tag.trim() && tag.length <= TAG_MAX))) errors.push('étiquettes invalides');
+  if (item.manuel?.emplacement != null && typeof item.manuel.emplacement !== 'string') errors.push('emplacement : texte attendu');
+  if (item.avis != null && !(isObject(item.avis)
+    && (item.avis.note == null || (Number.isInteger(item.avis.note) && item.avis.note >= 1 && item.avis.note <= 5))
+    && (item.avis.texte == null || (typeof item.avis.texte === 'string' && item.avis.texte.length <= REVIEW_MAX)))) errors.push('avis invalide');
   if (item.manuel?.photoCouverture != null && typeof item.manuel.photoCouverture !== 'string') errors.push('photo de couverture invalide');
 
   const urls = {

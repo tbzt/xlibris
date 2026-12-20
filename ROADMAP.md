@@ -60,7 +60,16 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
     - règles v4 dans `firestore.rules` ; fonctions pures dans `js/family.js` (`tests/family.test.mjs`) ; 94 tests.
   - Vérifié : démarrage hors ligne (serveur arrêté, page, styles et modules servis par le service worker), chargement des modules modifiés, tests.
   - **Reste** : publier les règles v4 dans la console Firebase ; vérifier connecté et avec un second compte (réservation cachée au propriétaire, prêt relié, Bilan familial, partage puis retrait) ; installation sur Chrome Android. Limite connue : les copies de lectures partagées d'un membre retiré d'une bibliothèque y restent tant qu'il ne retire pas le partage.
-- [ ] **S16 — Confort.** Au choix : tomes manquants, emplacement, note et avis, étiquettes, doublons, import d'un tableur, inventaire imprimable.
+- [x] **S16 — Confort.** Au choix : tomes manquants, emplacement, note et avis, étiquettes, doublons, import d'un tableur, inventaire imprimable.
+  - Fait le 2026-12-20 (les sept, choisies par l'utilisateur) :
+    - emplacement (`manuel.emplacement`) et étiquettes (`etiquettes[]`), communs aux membres : saisie dans « Modifier » (valeurs déjà utilisées proposées), filtres Emplacement (dont « (aucun) ») et Étiquette, recherche ;
+    - note (1 à 5 étoiles) et avis, personnels comme le statut de lecture (`avis` dans `users/{uid}/lectures`, non partagé avec la famille), sur la fiche même en consultation, musique comprise ; filtre « Ma note » ;
+    - écran **Inventaire** (`#/inventaire`) : inventaire imprimable des volumes possédés par type (prix payés, estimations sourcées, totaux ; impression en noir sur blanc), tomes manquants des séries numérotées avec ajout en wishlist, doublons (même ISBN/EAN, ou même titre, tome et édition) avec suppression confirmée ou « exemplaires voulus » (`manuel.doublonVu`) ;
+    - import d'un tableur CSV (Réglages) : lu sur l'appareil, séparateur et colonnes devinés (exports Goodreads et Babelio compris), association modifiable, aperçu, lignes écartées expliquées, ISBN déjà présents écartés, provenance « tableur » ;
+    - correctif S15 : le formulaire « Prêter » levait une erreur (attribut `list` posé comme propriété en lecture seule) ; `el()` le pose désormais en attribut ;
+    - version 1.2.0 ; `tests/confort.test.mjs` ; 100 tests.
+  - Vérifié dans le navigateur (hors connexion) : chargement des modules, import d'un vrai fichier CSV (colonnes devinées, aperçu, ligne écartée), rendu de l'Inventaire vide.
+  - **Reste à vérifier connecté** : fiche (étoiles, avis), « Modifier » (emplacement, étiquettes), filtres, Inventaire sur la vraie collection et impression, ajout d'un import ; aucune règle Firestore à changer.
 
 ## Sources JdR françaises (décidée le 2026-12-20)
 

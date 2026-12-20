@@ -2,6 +2,7 @@
 
 import { getLibrary, getStatus, getSync, getUser, subscribe } from './store.js';
 import { renderSettings } from './ui/settings.js';
+import { renderInventory } from './ui/inventory.js';
 import { renderCollection } from './ui/collection.js';
 import { renderDenied } from './ui/denied.js';
 import { mountInvitationsBanner } from './ui/invitations-banner.js';
@@ -22,6 +23,7 @@ const routes = {
   '#/': { title: 'Collection', render: withAccount(renderCollection) },
   '#/scanner': { title: 'Scanner', render: withAccount(renderScan) },
   '#/bilan': { title: 'Bilan', render: withAccount(renderStats) },
+  '#/inventaire': { title: 'Inventaire', render: withAccount(renderInventory) },
   '#/reglages': { title: 'Réglages', render: renderSettings },
   '#/sources': { title: 'Essai des sources', render: renderSourcesTest },
 };

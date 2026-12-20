@@ -9,10 +9,10 @@ export const normalize = (text) => text
   .replace(/[’']/g, ' ')
   .toLowerCase();
 
-function searchableText({ meta, univers, ids }) {
+function searchableText({ meta, univers, ids, etiquettes, manuel }) {
   return normalize([
     meta.titre, meta.sousTitre, meta.serie, meta.gamme, meta.collection, meta.editeur,
-    ...(meta.auteurs ?? []), univers?.valeur, ids?.isbn, ids?.ean,
+    ...(meta.auteurs ?? []), univers?.valeur, ids?.isbn, ids?.ean, ...(etiquettes ?? []), manuel?.emplacement,
   ].filter(Boolean).join(' '));
 }
 
@@ -23,7 +23,27 @@ const matchers = {
   statut: (item, value) => item.lecture?.statut === value,
   jdr: (item, value) => item.jdr?.etats?.includes(value) ?? false,
   pret: (item, value) => (item.prets?.some(({ rendu }) => !rendu) ?? false) === (value === 'oui'),
+  // Étiquette et emplacement comparés sans casse ni accents ; « (aucun) » : volumes sans emplacement.
+  etiquette: (item, value) => (item.etiquettes ?? []).some((tag) => normalize(tag) === normalize(value)),
+  emplacement: (item, value) => (value === NO_PLACE ? !item.manuel?.emplacement?.trim()
+    : normalize(item.manuel?.emplacement ?? '').trim() === normalize(value).trim()),
+  // Note : « au moins n étoiles », ou « sans » note.
+  note: (item, value) => (value === 'sans' ? !item.avis?.note : (item.avis?.note ?? 0) >= Number(value)),
 };
+
+export const NO_PLACE = '(aucun)';
+
+/** Valeurs distinctes (casse et accents ignorés), triées : étiquettes ou emplacements utilisés. */
+export function distinctValues(values) {
+  const names = new Map();
+  for (const value of values) {
+    const clean = String(value ?? '').replace(/\s+/g, ' ').trim();
+    if (clean && !names.has(normalize(clean))) names.set(normalize(clean), clean);
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+export const knownTags = (items) => distinctValues(items.flatMap(({ etiquettes }) => etiquettes ?? []));
+export const knownPlaces = (items) => distinctValues(items.map(({ manuel }) => manuel?.emplacement));
 
 /** criteria : { query, type, possession, support, statut, jdr, pret ('oui' | 'non') } ; une valeur vide n'a pas d'effet. */
 export function filterItems(items, { query = '', ...filters }) {

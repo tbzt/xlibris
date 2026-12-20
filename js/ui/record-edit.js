@@ -2,6 +2,7 @@
 
 import { leatherFromCover } from '../cover-color.js';
 import { applyEdit, knownUniverses, seriesKey, seriesSiblings, withUniverse } from '../item-edit.js';
+import { knownPlaces, knownTags } from '../search.js';
 import { photoToDataUrl } from '../photo.js';
 import { POSSESSION_LABELS, READING_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
 import { deleteItem, deletePhoto, getItems, getPhoto, saveItem, savePhoto } from '../store.js';
@@ -179,6 +180,8 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         ? `Appliquer aussi à l'autre volume de « ${seriesName} »`
         : `Appliquer aussi aux ${siblings.length} autres volumes de « ${seriesName} »`)) : '');
 
+  const tags = knownTags(getItems());
+  const tagsHint = `Séparées par des virgules.${tags.length ? ` Déjà utilisées : ${tags.slice(0, 12).join(', ')}${tags.length > 12 ? '…' : ''}.` : ''}`;
   const status = el('p', { className: 'note', role: 'status' });
   const deleteButton = el('button', { type: 'button', className: 'danger' }, 'Supprimer ce volume');
 
@@ -237,7 +240,14 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         textField(prefix, 'etat', 'État', manuel?.etat, { placeholder: 'Très bon, bon, usé…' }),
         textField(prefix, 'prixPaye', 'Prix payé (€)', manuel?.prixPaye, { inputMode: 'decimal' }),
         textField(prefix, 'dateAchat', 'Date d\'achat', manuel?.dateAchat, { type: 'date', max: today() }),
-        textField(prefix, 'pdf', 'Lien du PDF (cloud)', item.pdf?.lien, { type: 'url', inputMode: 'url', placeholder: 'https://…' })),
+        textField(prefix, 'pdf', 'Lien du PDF (cloud)', item.pdf?.lien, { type: 'url', inputMode: 'url', placeholder: 'https://…' }),
+        textField(prefix, 'emplacement', 'Emplacement', manuel?.emplacement, {
+          placeholder: 'Salon, bibliothèque 2, étagère haute…', list: `${prefix}-places`,
+        }),
+        textField(prefix, 'etiquettes', 'Étiquettes', item.etiquettes?.join(', '), {
+          placeholder: 'à vendre, Noël…', hint: tagsHint,
+        })),
+      el('datalist', { id: `${prefix}-places` }, ...knownPlaces(getItems()).map((value) => el('option', { value }))),
       textField(prefix, 'notes', 'Notes', manuel?.notes, { multiline: true, rows: 3 })),
     el('div', { className: 'actions' },
       el('button', { className: 'primary' }, 'Enregistrer'),

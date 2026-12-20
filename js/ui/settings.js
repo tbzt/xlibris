@@ -2,6 +2,7 @@
 
 import { APP_VERSION } from '../version.js';
 import { renderLibrariesSection } from './libraries-settings.js';
+import { renderSheetImport } from './sheet-import.js';
 import { createBackup, parseBackup } from '../backup.js';
 import { KEY_SERVICES, getKey, getRelay, setKey, setRelay } from '../keys.js';
 import {
@@ -77,6 +78,11 @@ const template = `
     <button type="button" data-import="replace">Importer et remplacer</button>
   </div>
   <input id="backup-file" type="file" accept=".json,application/json" aria-label="Fichier de sauvegarde" hidden>
+
+  <h2>Importer un tableur</h2>
+  <p class="note">Fichier CSV (exporté d'un tableur, de Goodreads, de Babelio…), lu sur cet appareil et jamais envoyé.
+    Les volumes s'ajoutent à la bibliothèque affichée, après un aperçu.</p>
+  <div id="sheet-import"></div>
 
   <h2>Outils</h2>
   <p><a href="#/sources">Essai des sources</a> <span class="note">— ce que renvoient les sources pour un ISBN, un code de disque ou un titre.</span></p>
@@ -196,6 +202,8 @@ export function renderSettings(root) {
   if (ready && !canEditLibrary()) {
     for (const button of root.querySelectorAll('[data-import], #demo-load, #demo-remove')) button.disabled = true;
   }
+
+  renderSheetImport(find('#sheet-import'), { enabled: ready && canEditLibrary() });
 
   for (const { id } of KEY_SERVICES) find(`#key-${id}`).value = getKey(id);
 

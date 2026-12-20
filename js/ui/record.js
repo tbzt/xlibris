@@ -1,7 +1,7 @@
 // Fiche d'un item : résumé, prêt, actions ; détails, prêts passés et provenance dépliables.
 
-import { currentLoan, giveBack, lend, withDeducedUniverse } from '../item-edit.js';
-import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
+import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
+import { POSSESSION_LABELS, READING_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
 import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
 import { lookupByCode as discogsLookup, marketStats } from '../sources/discogs.js';
 import { findForItem, handles as wikidataHandles } from '../sources/wikidata.js';
@@ -28,7 +28,7 @@ function cover(item, color) {
   return plate;
 }
 
-function details({ type, meta, univers, possession, lecture, jdr, ids, manuel }) {
+function details({ type, meta, univers, possession, lecture, jdr, ids, manuel, etiquettes }) {
   const music = type === 'cd' || type === 'vinyle';
   const rows = {
     Type: TYPE_LABELS[type],
@@ -52,6 +52,8 @@ function details({ type, meta, univers, possession, lecture, jdr, ids, manuel })
     État: manuel?.etat,
     'Prix payé': manuel?.prixPaye != null && `${manuel.prixPaye.toLocaleString('fr')} €`,
     'Acheté le': manuel?.dateAchat && formatDay(manuel.dateAchat),
+    Emplacement: manuel?.emplacement,
+    Étiquettes: etiquettes?.join(', '),
     Notes: manuel?.notes,
   };
   return el('dl', {}, ...Object.entries(rows)
@@ -188,6 +190,38 @@ function giftBlock(item, rerender) {
   return el('div', { className: 'record-gift' },
     el('p', { className: 'note' }, text),
     label ? el('button', { type: 'button', onclick: act(action) }, label) : '');
+}
+
+/**
+ * Note (1 à 5 étoiles) et avis personnels : comme le statut de lecture, modifiables même en consultation.
+ * Appuyer de nouveau sur la note active l'efface.
+ */
+function reviewBlock(item, rerender) {
+  const save = (next) => {
+    saveReading(next);
+    rerender(next);
+  };
+  const note = item.avis?.note ?? 0;
+  const stars = el('div', { className: 'choices stars', role: 'group', 'aria-label': 'Ma note' },
+    ...[1, 2, 3, 4, 5].map((value) => el('button', {
+      type: 'button',
+      className: value <= note ? 'star on' : 'star',
+      'aria-pressed': String(value === note),
+      'aria-label': `${value} étoile${value > 1 ? 's' : ''}`,
+      onclick: () => save(withReview(item, { note: value === note ? null : value })),
+    }, value <= note ? '★' : '☆')));
+  const id = `review-${item.id}`;
+  const text = el('textarea', { id, rows: 3, maxLength: REVIEW_MAX, value: item.avis?.texte ?? '' });
+  const form = el('form', { className: 'review-form' },
+    el('label', { htmlFor: id }, 'Mon avis (personnel)'), text,
+    el('div', { className: 'actions' }, el('button', {}, 'Enregistrer l\'avis')));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    save(withReview(item, { texte: text.value }));
+  });
+  return el('div', { className: 'record-review' },
+    stars,
+    el('details', { open: Boolean(item.avis?.texte) }, el('summary', {}, item.avis?.texte ? 'Mon avis' : 'Écrire un avis'), form));
 }
 
 /** Wishlist : « Je l'ai acheté » passe le volume dans la bibliothèque, avec la date et le prix payé facultatif. */
@@ -400,6 +434,7 @@ export function renderRecord(root, item, options) {
     editable && wishlistBlock(item, rerender) || (item.possession === 'wishlist' ? el('p', {}, el('strong', {}, 'En wishlist.')) : ''),
     giftBlock(item, rerender) ?? '',
     readingBlock(item, rerender) ?? '',
+    reviewBlock(item, rerender),
     loanBlock(item, rerender) ?? '',
     editable && estimationBlock(item, rerender) || '',
     editable && manualEstimationBlock(item, rerender) || '',

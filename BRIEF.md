@@ -60,6 +60,7 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
 }
 ```
 
+Confort (S16) : `etiquettes: []` et `manuel.emplacement` (communs) ; `avis: { note: 1-5 | null, texte }` (personnel, gardé dans `users/{uid}/lectures`) ; `manuel.doublonVu` (exemplaire voulu, n'est plus signalé comme doublon).
 Prêts : `prets: [{ a, depuis, rendu, uid? }]` ; `uid` relie le prêt au compte d'un membre de la famille (S15).
 Famille (S15) : `libraries/{id}/reservations/{volume}` = `{ par, nom, date }` (cadeau réservé, caché au propriétaire) ;
 `libraries/{id}/lectures/{uid}__{volume}` = copie d'une lecture personnelle, si le membre partage ses lectures.

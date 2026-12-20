@@ -63,13 +63,14 @@ export function pickActiveLibrary(libraries, wanted, uid) {
 }
 
 const hasReading = (lecture) => Boolean(lecture && (lecture.statut || lecture.debut || lecture.fin));
+const hasReview = (avis) => Boolean(avis && (avis.note || avis.texte));
 
 /**
  * Sépare un volume en partie commune (stockée dans la bibliothèque) et partie personnelle.
  * personal vaut null quand il n'y a rien de personnel à garder.
  */
 export function splitItem(item) {
-  const { lecture, jdr, ...rest } = item;
+  const { lecture, jdr, avis, ...rest } = item;
   const shared = { ...rest };
   if (jdr) {
     const { etats, ...otherRpg } = jdr;
@@ -77,19 +78,25 @@ export function splitItem(item) {
   }
   if (!isMusic(item)) shared.lecture = { statut: null }; // forme commune attendue par le schéma
   const etats = jdr?.etats?.length ? [...jdr.etats] : [];
-  const personal = hasReading(lecture) || etats.length
-    ? { lecture: { statut: lecture?.statut ?? null, debut: lecture?.debut ?? null, fin: lecture?.fin ?? null }, etats }
+  const personal = hasReading(lecture) || etats.length || hasReview(avis)
+    ? {
+      lecture: { statut: lecture?.statut ?? null, debut: lecture?.debut ?? null, fin: lecture?.fin ?? null },
+      etats,
+      ...(hasReview(avis) ? { avis: { note: avis.note ?? null, texte: avis.texte ?? '' } } : {}),
+    }
     : null;
   return { shared, personal };
 }
 
 /** Replace la partie personnelle dans un volume lu depuis la bibliothèque. */
 export function overlayItem(item, personal) {
+  const avis = personal?.avis ? { avis: { ...personal.avis } } : {};
   if (isMusic(item)) {
-    const { lecture, ...rest } = item;
-    return rest;
+    const { lecture, avis: ignored, ...rest } = item;
+    return { ...rest, ...avis };
   }
-  const result = { ...item, lecture: personal?.lecture ? { ...personal.lecture } : { statut: null } };
+  const { avis: ignored, ...shared } = item;
+  const result = { ...shared, ...avis, lecture: personal?.lecture ? { ...personal.lecture } : { statut: null } };
   if (item.type === 'jdr' || personal?.etats?.length) result.jdr = { ...item.jdr, etats: [...(personal?.etats ?? [])] };
   return result;
 }

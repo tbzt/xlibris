@@ -4,7 +4,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -31,6 +31,7 @@ const APP_FILES = [
   'js/arrangement.js',
   'js/backup.js',
   'js/cover-color.js',
+  'js/duplicates.js',
   'js/estimation.js',
   'js/family.js',
   'js/firebase-config.js',
@@ -46,6 +47,7 @@ const APP_FILES = [
   'js/scanner.js',
   'js/schema.js',
   'js/search.js',
+  'js/series.js',
   'js/sources/bnf.js',
   'js/sources/common.js',
   'js/sources/discogs.js',
@@ -57,11 +59,13 @@ const APP_FILES = [
   'js/sources/productpage.js',
   'js/sources/wikidata.js',
   'js/spine.js',
+  'js/spreadsheet.js',
   'js/store.js',
   'js/ui/collection.js',
   'js/ui/cover.js',
   'js/ui/denied.js',
   'js/ui/dom.js',
+  'js/ui/inventory.js',
   'js/ui/invitations-banner.js',
   'js/ui/libraries-settings.js',
   'js/ui/library-picker.js',
@@ -70,6 +74,7 @@ const APP_FILES = [
   'js/ui/record.js',
   'js/ui/scan.js',
   'js/ui/settings.js',
+  'js/ui/sheet-import.js',
   'js/ui/shelf-view.js',
   'js/ui/sign-in.js',
   'js/ui/sources-test.js',

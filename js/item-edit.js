@@ -45,7 +45,7 @@ export function applyEdit(item, values, date) {
   for (const field of ID_FIELDS) if (field in values) ids[field] = values[field].replace(/[\s-]/g, '');
 
   const manuel = { ...item.manuel };
-  for (const field of ['etat', 'notes', 'dateAchat']) if (field in values) manuel[field] = values[field].trim();
+  for (const field of ['etat', 'notes', 'dateAchat', 'emplacement']) if (field in values) manuel[field] = values[field].replace(/[ \t]+/g, ' ').trim();
   if ('prixPaye' in values) manuel.prixPaye = parseNumber(values.prixPaye);
 
   const next = {
@@ -66,6 +66,11 @@ export function applyEdit(item, values, date) {
   if ('pdf' in values) {
     const lien = values.pdf.trim();
     next.pdf = withoutEmpty({ ...item.pdf, lien, service: lien ? (lien === item.pdf?.lien ? item.pdf.service : cloudService(lien)) : undefined });
+  }
+  if ('etiquettes' in values) {
+    const tags = parseTags(values.etiquettes);
+    if (tags.length) next.etiquettes = tags;
+    else delete next.etiquettes;
   }
   if ('univers' in values) {
     const valeur = values.univers.replace(/\s+/g, ' ').trim();
@@ -88,6 +93,25 @@ export function applyEdit(item, values, date) {
   const errors = validateItem(next);
   if (errors.length) throw new Error(`Modification refusée : ${errors.join(', ')}.`);
   return next;
+}
+
+/** Étiquettes saisies « à vendre, Noël » → sans doublon (casse et accents ignorés), dans l'ordre saisi. */
+export function parseTags(text) {
+  const seen = new Set();
+  return String(text ?? '').split(/[,;\n]/).map((tag) => tag.replace(/\s+/g, ' ').trim()).filter((tag) => {
+    const key = normalize(tag);
+    if (!tag || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Note (1 à 5, ou null) et avis personnels ; l'avis disparaît quand les deux sont vides. */
+export function withReview(item, { note = item.avis?.note ?? null, texte = item.avis?.texte ?? '' } = {}) {
+  const clean = String(texte ?? '').trim();
+  if (note != null && !(Number.isInteger(note) && note >= 1 && note <= 5)) throw new Error('Note de 1 à 5 étoiles.');
+  const { avis, ...rest } = item;
+  return note || clean ? { ...rest, avis: { note: note || null, texte: clean } } : rest;
 }
 
 /** Ajoute des champs à l'entrée « manuel » de la provenance (créée au besoin). */

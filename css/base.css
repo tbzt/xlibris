@@ -152,3 +152,26 @@ button.link {
 .family-table th, .family-table td { text-align: left; padding: .375rem .5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
 .family-table td { font-variant-numeric: tabular-nums; width: 6rem; }
 .family-table th[scope="row"] { font-weight: normal; }
+
+/* Inventaire, import d'un tableur (S16). */
+.inventory-table, .sheet-columns { width: 100%; border-collapse: collapse; margin: .5rem 0 1.25rem; font-size: .875rem; }
+.inventory-table caption, .sheet-columns caption { text-align: left; font-weight: 600; padding-bottom: .25rem; }
+.inventory-table th, .inventory-table td, .sheet-columns th, .sheet-columns td {
+  text-align: left; vertical-align: top; padding: .25rem .375rem; border-bottom: 1px solid var(--rule);
+}
+.inventory-table th[scope="row"] { font-weight: normal; }
+.inventory-table .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inventory { overflow-x: auto; }
+.sheet-columns select { max-width: 12rem; }
+.missing-list > li, .duplicate-list > li { margin: 0 0 1rem; }
+.print-only { display: none; }
+
+@media print {
+  .masthead, .invitations, .no-print, .sync { display: none !important; }
+  .print-only { display: block; }
+  .inventory { overflow: visible; }
+  .inventory-table { font-size: 9pt; page-break-inside: auto; }
+  .inventory-table tr { page-break-inside: avoid; }
+  .inventory-table thead { display: table-header-group; }
+  .stat { break-inside: avoid; }
+}

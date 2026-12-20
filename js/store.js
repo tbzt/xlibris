@@ -413,6 +413,14 @@ export function addItem(item) {
   return id;
 }
 
+/** Crée plusieurs items (import d'un tableur), par lots ; retourne leurs identifiants. */
+export function addItems(items) {
+  const date = now();
+  const created = items.map((item) => ({ ...item, id: doc(collection(db, ...libraryPath('items'))).id }));
+  commitInBatches(created.flatMap((item) => itemOperations(item, { ajout: date, maj: date })));
+  return created.map(({ id }) => id);
+}
+
 /** Remplace l'item entier (un champ vidé disparaît) et date la modification. */
 export function saveItem(item) {
   commitInBatches(itemOperations(item, { ...item.dates, maj: now() }));

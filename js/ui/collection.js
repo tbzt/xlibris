@@ -5,7 +5,7 @@ import { activeLoans, loanDuration } from '../family.js';
 import { ARRANGEMENT_LABELS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
 import { leatherFromCover } from '../cover-color.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
-import { filterItems } from '../search.js';
+import { NO_PLACE, filterItems, knownPlaces, knownTags } from '../search.js';
 import { createColorLookup } from '../spine.js';
 import { canEditLibrary, getItems, getSettings, putItems, saveSettings, subscribe } from '../store.js';
 import { el } from './dom.js';
@@ -22,7 +22,26 @@ const FILTERS = [
   { name: 'statut', label: 'Lecture', options: READING_LABELS, initial: '' },
   { name: 'jdr', label: 'États JdR', options: RPG_STATE_LABELS, initial: '' },
   { name: 'pret', label: 'Prêt', options: { oui: 'Prêtés', non: 'Non prêtés' }, initial: '' },
+  { name: 'note', label: 'Ma note', options: { 5: '5 étoiles', 4: '4 et plus', 3: '3 et plus', sans: 'Sans note' }, initial: '' },
+  // Choix tirés des volumes (refreshDynamicFilters).
+  { name: 'etiquette', label: 'Étiquette', options: {}, initial: '', dynamic: (items) => knownTags(items) },
+  { name: 'emplacement', label: 'Emplacement', options: {}, initial: '', dynamic: (items) => [...knownPlaces(items), NO_PLACE] },
 ];
+
+/** Remet les choix d'un filtre tiré des volumes, en gardant la valeur choisie si elle existe encore. */
+function refreshDynamicFilters(form, items) {
+  for (const { name, dynamic } of FILTERS) {
+    if (!dynamic) continue;
+    const select = form.elements[name];
+    const values = dynamic(items);
+    const current = select.value;
+    const wanted = ['', ...values];
+    if ([...select.options].map(({ value }) => value).join('\u0000') === wanted.join('\u0000')) continue;
+    select.replaceChildren(el('option', { value: '' }, 'Tous'), ...values.map((value) => el('option', { value }, value)));
+    select.value = values.includes(current) ? current : '';
+    select.closest('label').hidden = values.length === (name === 'emplacement' ? 1 : 0);
+  }
+}
 
 // Raccourcis : une combinaison de filtres en un geste ; appuyer de nouveau revient aux filtres par défaut.
 const SHORTCUTS = [
@@ -151,6 +170,7 @@ export function renderCollection(root) {
       content.replaceChildren(emptyCollection());
       return;
     }
+    refreshDynamicFilters(form, all);
     const criteria = Object.fromEntries(new FormData(form));
     for (const button of form.querySelectorAll('[data-shortcut]')) {
       const { label, values } = SHORTCUTS[Number(button.dataset.shortcut)];

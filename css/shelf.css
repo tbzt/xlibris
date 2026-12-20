@@ -323,3 +323,9 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .record-gift { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .75rem 0 0; }
 .record-gift .note { margin: 0; }
 .loan-reminder { margin: 0 0 1rem; padding-left: .5rem; border-left: 3px solid var(--gild); font-size: .9375rem; }
+
+/* Note, avis (S16). */
+.record-review { margin: .75rem 0 0; }
+.stars button.star { min-width: 2.75rem; font-size: 1.25rem; line-height: 1; }
+.stars button.star.on { color: var(--accent); } /* --gild n'atteint pas 3:1 sur Vélin */
+.review-form textarea { width: 100%; }

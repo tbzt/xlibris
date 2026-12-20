@@ -1,0 +1,40 @@
+// Doublons (S16) : volumes enregistrés deux fois dans une bibliothèque. Fonctions pures.
+//
+// Certain : même ISBN ou EAN. Probable : même type, titre, tome, sous-titre et mention d'édition, sans code
+// différent. Un groupe marqué « exemplaires voulus » (manuel.doublonVu sur chacun de ses volumes) n'est plus
+// signalé ; un nouvel exemplaire, non marqué, le fait réapparaître.
+
+import { findByCode, normalize } from './search.js';
+
+const codeOf = ({ ids }) => ids?.isbn || ids?.ean || null;
+const textKey = ({ type, meta }) => [type, meta.titre, meta.tome, meta.sousTitre, meta.edition]
+  .map((value) => normalize(String(value ?? '')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()).join('\u0000');
+
+/** Groupes de doublons : [{ raison: 'code' | 'titre', items }], les plus nombreux d'abord. */
+export function findDuplicates(items) {
+  const grouped = new Set();
+  const groups = [];
+  for (const item of items) {
+    if (grouped.has(item.id) || !codeOf(item)) continue;
+    const same = findByCode(items, codeOf(item)).filter(({ id }) => !grouped.has(id));
+    if (same.length < 2) continue;
+    for (const { id } of same) grouped.add(id);
+    groups.push({ raison: 'code', items: same });
+  }
+  const byText = new Map();
+  for (const item of items) {
+    if (grouped.has(item.id)) continue;
+    const key = textKey(item);
+    byText.set(key, [...(byText.get(key) ?? []), item]);
+  }
+  for (const same of byText.values()) {
+    const codes = new Set(same.map(codeOf).filter(Boolean));
+    if (same.length >= 2 && codes.size <= 1) groups.push({ raison: 'titre', items: same });
+  }
+  return groups
+    .filter(({ items: members }) => !members.every(({ manuel }) => manuel?.doublonVu))
+    .sort((a, b) => b.items.length - a.items.length || a.items[0].meta.titre.localeCompare(b.items[0].meta.titre, 'fr'));
+}
+
+/** Marque un volume comme exemplaire voulu (plusieurs exemplaires gardés exprès). */
+export const markWanted = (item) => ({ ...item, manuel: { ...item.manuel, doublonVu: true } });
