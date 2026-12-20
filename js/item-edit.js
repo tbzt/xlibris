@@ -78,6 +78,16 @@ export function applyEdit(item, values, date) {
     if (!valeur) delete next.univers;
     else if (valeur !== item.univers?.valeur) next.univers = { valeur, deduit: false };
   }
+  // Emprunt (S29) : gardé seulement pour un volume emprunté ; dates vides → null.
+  if (next.possession !== 'emprunte') delete next.emprunt;
+  else if ('empruntLieu' in values) {
+    next.emprunt = {
+      lieu: values.empruntLieu.replace(/\s+/g, ' ').trim(),
+      depuis: values.empruntDepuis || null,
+      retour: values.empruntRetour || null,
+      rendu: values.empruntRendu || null,
+    };
+  }
   for (const section of ['ids', 'manuel', 'pdf']) if (next[section] && !Object.keys(next[section]).length) delete next[section];
   // Une nouvelle adresse de couverture invalide l'ancienne teinte, recalculée ensuite.
   if (!sameValue(item.meta.couvertureUrl, next.meta.couvertureUrl) && next.dos?.couleur) {

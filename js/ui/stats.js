@@ -142,7 +142,7 @@ export function renderStats(root) {
       el('section', { 'aria-labelledby': 'stats-reading' },
         el('h2', { id: 'stats-reading' }, `Lectures ${year}`),
         el('div', { className: 'stats-grid' },
-          figure(String(stats.lus), stats.lus > 1 ? 'terminés' : 'terminé', byType),
+          figure(String(stats.lus), stats.lus > 1 ? 'terminés' : 'terminé', [byType, stats.lusEmpruntes ? `dont ${stats.lusEmpruntes} emprunté${stats.lusEmpruntes > 1 ? 's' : ''} à la médiathèque` : ''].filter(Boolean).join(' ; ')),
           figure(stats.pages.toLocaleString('fr'), 'pages lues', stats.sansPages ? `${plural(stats.sansPages, 'livre')} sans nombre de pages` : ''),
           figure(String(stats.commences), stats.commences > 1 ? 'commencés' : 'commencé'),
           figure(String(stats.abandonnes), stats.abandonnes > 1 ? 'abandonnés' : 'abandonné')),

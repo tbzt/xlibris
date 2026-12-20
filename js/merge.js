@@ -17,7 +17,17 @@ export const SOURCE_PRIORITY = {
   livrejeu: ['bnf', 'openlibrary', 'googlebooks'],
 };
 // S27 : catégories de musique (album, single…) → même ordre que les disques.
-const priorityOf = (type) => SOURCE_PRIORITY[type] ?? (isMusicType(type) ? SOURCE_PRIORITY.cd : []);
+// Le type peut porter un support (« single:cd ») : la priorité suit la catégorie.
+const priorityOf = (kind) => {
+  const { type } = resolveKind(kind);
+  return SOURCE_PRIORITY[kind] ?? SOURCE_PRIORITY[type] ?? (isMusicType(type) ? SOURCE_PRIORITY.cd : []);
+};
+
+/** Choix d'ajout proposé par les sources : celui qui précise la catégorie (« single:cd ») l'emporte sur le support seul. */
+export function detectedKind(picks) {
+  const kinds = Object.values(picks).map(({ fields }) => fields?.type).filter(Boolean);
+  return kinds.find((kind) => kind.includes(':')) ?? kinds[0] ?? null;
+}
 
 /**
  * Exceptions par champ. Couverture : les images de Cover Art Archive et d'Open Library autorisent la lecture

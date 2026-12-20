@@ -23,6 +23,7 @@ La BnF répond en XML (UNIMARC) : ses échantillons gardent ce format.
 | `googlebooks-vide.json` | `volumes?q=isbn:9782374414836&key=…` : aucun résultat (JdR Égrégore) |
 | `musicbrainz-barcode-cd.json` | `ws/2/release?query=barcode:0888837168625 OR barcode:888837168625&fmt=json` : 5 pressages CD (FR, BR, AU, US, CA), codes en 13 ou 12 chiffres |
 | `musicbrainz-barcode-vinyle.json` | même requête pour 0888837168618 : 2 pressages vinyle |
+| `musicbrainz-types.json` | groupes de parutions : `primary-type` (Single, EP, Album) et `secondary-types` (Compilation, Soundtrack), un exemple réel par catégorie (S29) |
 | `musicbrainz-release.json` | `ws/2/release/f6758afb-…?inc=artist-credits+labels+release-groups&fmt=json` (champ `cover-art-archive`) |
 | `discogs-search-cd.json` | `database/search?barcode=0888837168625&type=release&per_page=10` (jeton personnel en en-tête `Authorization`, retiré) : 27 pressages ; extrait des 3 premiers, champ `user_data` retiré |
 | `discogs-search-vinyle.json` | même requête pour 0888837168618 ; extrait de 2 résultats (second résultat : liste `label` raccourcie, images retirées) |

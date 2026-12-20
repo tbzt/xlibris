@@ -3,6 +3,7 @@
 // Chaque changement est annulable (bandeau « Annuler », Ctrl+Z).
 
 import { BULK_ACTIONS, applyBulk, sharedValue, statusWordsFor, tagCoverage } from '../bulk.js';
+import { isAtHome } from '../borrow.js';
 import { CATEGORIES, RAYON_LABELS, isMusicType } from '../catalog.js';
 import { genreSuggestions } from '../genre.js';
 import { POSSESSION_LABELS } from '../schema.js';
@@ -223,10 +224,12 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
       }
       case 'possession': {
         const shared = sharedValue(selected, (item) => item.possession);
+        const atHome = selected.filter(isAtHome).length; // S29 : emprunts rendus d'un geste
         return [
           el('div', { className: 'bulk-options' }, ...Object.entries(POSSESSION_LABELS)
-            .map(([value, text]) => option(text, { pressed: shared === value, onclick: () => run('possession', value) }))),
-          el('p', { className: 'note' }, 'Passer en « Possédé » note l\'achat à la date du jour.'),
+            .map(([value, text]) => option(text, { pressed: shared === value, onclick: () => run('possession', value) })),
+            atHome ? option(`Rendus aujourd'hui (${atHome})`, { className: 'quiet', onclick: () => run('giveBack', '') }) : ''),
+          el('p', { className: 'note' }, 'Passer en « Possédé » note l\'achat du jour ; « Emprunté » : à la médiathèque, à rendre dans trois semaines.'),
         ];
       }
       case 'delete':

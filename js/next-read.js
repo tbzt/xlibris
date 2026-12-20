@@ -1,17 +1,27 @@
 // « Que lire ensuite ? » (S23) : trois volumes tirés de la pile à lire, chacun avec sa raison. Fonctions pures.
 //
 // Une invitation plutôt qu'une dette (revue UX, U4) : la suite d'une série entamée, le plus ancien de la pile,
-// et un volume au hasard. Seuls les volumes possédés, hors musique, au statut « À lire » sont proposés.
+// et un volume au hasard. Seuls les volumes possédés, hors musique, au statut « À lire » sont proposés ;
+// un emprunt de médiathèque encore chez soi et pas encore lu passe en tête (S29).
 
 import { activityOfType } from './catalog.js';
 import { seriesKey } from './item-edit.js';
 import { tomeNumber } from './series.js';
+import { daysBetween, dueText, isAtHome } from './borrow.js';
 
 const isMusic = ({ type }) => activityOfType(type) !== 'lecture'; // S27 : à lire seulement (ni disques, ni films, ni jeux)
 const STARTED = ['lu', 'en_cours'];
 
-/** Volumes de la pile à lire. */
-export const pileOf = (items) => items.filter((item) => item.possession === 'possede' && !isMusic(item) && item.lecture?.statut === 'pile');
+/** Volumes de la pile à lire : possédés, ou empruntés et encore chez soi (S29). */
+export const pileOf = (items) => items.filter((item) => (item.possession === 'possede' || isAtHome(item)) && !isMusic(item) && item.lecture?.statut === 'pile');
+
+/** Emprunts chez soi, ni lus ni commencés, le plus tôt à rendre d'abord (S29). */
+const borrowedUnread = (items) => items
+  .filter((item) => isAtHome(item) && !isMusic(item) && !['lu', 'abandonne', 'en_cours'].includes(item.lecture?.statut))
+  .sort((a, b) => (a.emprunt.retour ?? '9999').localeCompare(b.emprunt.retour ?? '9999'));
+
+/** Volumes qu'on peut proposer : la pile et les emprunts pas encore lus. */
+export const suggestible = (items) => [...pileOf(items), ...borrowedUnread(items).filter((item) => item.lecture?.statut !== 'pile')];
 
 /**
  * Suites de séries entamées : pour chaque série dont un tome est lu ou en cours, le plus petit tome de la pile
@@ -42,7 +52,7 @@ export function seriesFollowUps(items) {
  * Trois propositions au plus, sans doublon : suite de série, plus ancien de la pile (date d'ajout), hasard.
  * random() → [0, 1[ : injecté pour les tests ; « Autre tirage » ne change que la part du hasard.
  */
-export function suggestNext(items, random = Math.random) {
+export function suggestNext(items, random = Math.random, today = new Date().toISOString().slice(0, 10)) {
   const pile = pileOf(items);
   const picks = [];
   const taken = new Set();
@@ -51,6 +61,9 @@ export function suggestNext(items, random = Math.random) {
     taken.add(item.id);
     picks.push({ item, raison });
   };
+  // Un emprunt se rend : il passe en premier, avec sa date de retour (S29).
+  const [borrowed] = borrowedUnread(items);
+  if (borrowed) take(borrowed, `Emprunté à « ${borrowed.emprunt.lieu} », ${borrowed.emprunt.retour ? dueText(daysBetween(today, borrowed.emprunt.retour)) : 'à rendre'}`);
   const [followUp] = seriesFollowUps(items);
   if (followUp) take(followUp.item, followUp.raison);
   const oldest = pile.filter((item) => item.dates?.ajout && !taken.has(item.id))

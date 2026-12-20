@@ -5,7 +5,7 @@
 // au retour du réseau ; l'utilisateur coche puis ajoute. Rien n'entre dans la bibliothèque sans son geste.
 
 import { parseCode } from './isbn.js';
-import { buildItem, consistentPicks, mergeCandidates } from './merge.js';
+import { buildItem, consistentPicks, detectedKind, mergeCandidates } from './merge.js';
 
 export const BURST_STATES = { attente: 'en attente', trouve: 'trouvé', inconnu: 'inconnu des sources', erreur: 'erreur' };
 
@@ -38,7 +38,7 @@ export function resolveEntry(entry, groups, { type, date, failures = 0, total = 
   const { picks } = consistentPicks(firstPicks, type);
   const merged = mergeCandidates(picks, type, date);
   const key = entry.kind === 'disque' ? 'ean' : 'isbn';
-  const musicType = Object.values(picks).find(({ fields }) => fields.type)?.fields.type;
+  const musicType = detectedKind(picks); // S28 : « single:cd » l'emporte sur « cd »
   return {
     ...entry,
     essais,

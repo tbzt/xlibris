@@ -5,6 +5,7 @@ import { isMusicType, resolveKind } from './catalog.js';
 import { parseTags, parseNames } from './item-edit.js';
 import { parseCode } from './isbn.js';
 import { validateItem } from './schema.js';
+import { DEFAULT_LENDER } from './borrow.js';
 import { findByCode, normalize } from './search.js';
 
 export const SHEET_SOURCE = 'tableur';
@@ -87,6 +88,8 @@ const STATUS_WORDS = {
   abandonne: ['abandonne', 'abandon', 'did not finish', 'dnf'],
 };
 const WISH_WORDS = ['wishlist', 'souhait', 'envie', 'a acheter', 'liste d envies', 'non', 'wish', 'souhaite'];
+// S29 : emprunts à une médiathèque, importés comme déjà rendus (historique de lectures).
+const BORROW_WORDS = ['emprunte', 'emprunt', 'mediatheque', 'bibliotheque municipale', 'pret mediatheque'];
 
 const key = (text) => normalize(String(text ?? '')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const lookup = (table, value) => {
@@ -213,6 +216,7 @@ export function rowsToItems(rows, mapping, { type = 'livre', possession = 'posse
     if (code) seenCodes.add(code);
     const possessionCell = key(cell('possession'));
     const wish = possessionCell && WISH_WORDS.includes(possessionCell);
+    const borrowed = possessionCell && BORROW_WORDS.includes(possessionCell);
     const statut = music ? null : lookup(STATUS_WORDS, cell('statut'));
     const annee = Number.parseInt(cell('annee').match(/\d{4}/)?.[0] ?? '', 10);
     const pages = Number.parseInt(cell('pages'), 10);
@@ -238,7 +242,7 @@ export function rowsToItems(rows, mapping, { type = 'livre', possession = 'posse
     }).filter(([, value]) => value !== undefined && value !== ''));
     const item = {
       type: itemType,
-      possession: wish ? 'wishlist' : possession,
+      possession: wish ? 'wishlist' : borrowed ? 'emprunte' : possession,
       supports,
       meta,
       ...(parsedCode ? { ids: parsedCode.kind === 'isbn' ? { isbn: parsedCode.isbn13 } : { ean: code } } : {}),
@@ -249,6 +253,8 @@ export function rowsToItems(rows, mapping, { type = 'livre', possession = 'posse
       ...(music ? {} : { lecture: { statut, debut: null, fin: null } }),
       sources: [{ nom: SHEET_SOURCE, date, champs: mapping.filter(Boolean) }],
     };
+    // Emprunt importé : rendu (dates d'emprunt inconnues), à la médiathèque par défaut, corrigeable dans Modifier.
+    if (item.possession === 'emprunte') item.emprunt = { lieu: DEFAULT_LENDER, depuis: null, retour: null, rendu: date };
     const errors = validateItem({ ...item, id: 'essai' });
     if (errors.length) skipped.push({ line, reason: errors.join(', ') });
     else items.push(item);

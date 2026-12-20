@@ -1,0 +1,326 @@
+{
+ "single": {
+  "requete": "ws/2/release?query=primarytype:single AND format:CD AND country:FR&limit=2&fmt=json",
+  "releases": [
+   {
+    "id": "42bd943b-4b56-4c52-bcb5-64a41943bd51",
+    "title": "Love Shack",
+    "status": "Official",
+    "country": "FR",
+    "date": "1989",
+    "release-group": {
+     "id": "13810781-fe0d-4263-b372-5cd4cdaed92c",
+     "type-id": "d6038452-8ee0-3f68-affc-2de9a1ede0b9",
+     "primary-type-id": "d6038452-8ee0-3f68-affc-2de9a1ede0b9",
+     "title": "Love Shack",
+     "primary-type": "Single"
+    },
+    "media": [
+     {
+      "id": "31695a7f-b73e-305e-af21-749cfa119a85",
+      "format": "CD",
+      "disc-count": 1,
+      "track-count": 3
+     }
+    ],
+    "artist-credit": [
+     {
+      "name": "The B‐52’s",
+      "artist": {
+       "id": "127f591a-7e27-4435-92db-0780f219f3a1",
+       "name": "The B‐52s",
+       "sort-name": "B‐52s, The"
+      }
+     }
+    ]
+   },
+   {
+    "id": "e7f8f01e-0698-43af-9bb3-6e723fead51b",
+    "title": "Aerology",
+    "status": "Promotion",
+    "country": "FR",
+    "date": "2003",
+    "release-group": {
+     "id": "d2b4c1b6-7e28-3894-b123-3adbfbf01de7",
+     "type-id": "d6038452-8ee0-3f68-affc-2de9a1ede0b9",
+     "primary-type-id": "d6038452-8ee0-3f68-affc-2de9a1ede0b9",
+     "title": "Aerology",
+     "primary-type": "Single"
+    },
+    "media": [
+     {
+      "id": "ecfd0cce-b5fb-3b44-b704-09acde1d5216",
+      "format": "CD",
+      "disc-count": 0,
+      "track-count": 1
+     }
+    ],
+    "artist-credit": [
+     {
+      "name": "Jean Michel Jarre",
+      "artist": {
+       "id": "86e2e2ad-6d1b-44fd-9463-b6683718a1cc",
+       "name": "Jean‐Michel Jarre",
+       "sort-name": "Jarre, Jean‐Michel"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "ep": {
+  "requete": "ws/2/release?query=primarytype:ep AND format:CD AND country:FR&limit=2&fmt=json",
+  "releases": [
+   {
+    "id": "aa3c276b-2b6e-4d37-8eb2-93532680342b",
+    "title": "Zenzile meets Sir Jean",
+    "status": "Official",
+    "country": "FR",
+    "date": "2002-03",
+    "barcode": "5413356173925",
+    "release-group": {
+     "id": "f825cb71-6fc9-319b-9b57-747b4c8bd191",
+     "type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+     "primary-type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+     "title": "Zenzile meets Sir Jean",
+     "primary-type": "EP"
+    },
+    "media": [
+     {
+      "id": "fc10a840-e5e4-3c89-8376-54851db428cf",
+      "format": "CD",
+      "disc-count": 0,
+      "track-count": 6
+     }
+    ],
+    "artist-credit": [
+     {
+      "joinphrase": " meets ",
+      "name": "Zenzile",
+      "artist": {
+       "id": "813d273f-a945-4c09-8318-49dba4fd13a4",
+       "name": "Zenzile",
+       "sort-name": "Zenzile",
+       "disambiguation": "French dub"
+      }
+     },
+     {
+      "name": "Sir Jean",
+      "artist": {
+       "id": "14d48e9a-6cd1-4187-8a4d-3e11043259ca",
+       "name": "Sir Jean",
+       "sort-name": "Jean, Sir"
+      }
+     }
+    ]
+   },
+   {
+    "id": "e681fc31-77e6-467f-b383-879c6be55e61",
+    "title": "Motörpenis",
+    "status": "Official",
+    "country": "FR",
+    "date": "1996",
+    "barcode": "4001617206225",
+    "release-group": {
+     "id": "e5ed52b9-90a1-3638-9211-daf066caf1b5",
+     "type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+     "primary-type-id": "6d0c5bf6-7a33-3420-a519-44fc63eedebf",
+     "title": "Motörpenis",
+     "primary-type": "EP"
+    },
+    "media": [
+     {
+      "id": "1cf91ce7-f87d-37a8-ae82-97d11a12bbce",
+      "format": "CD",
+      "disc-count": 1,
+      "track-count": 5
+     }
+    ],
+    "artist-credit": [
+     {
+      "name": "Impaled Nazarene",
+      "artist": {
+       "id": "2228019e-67b4-4d2e-a101-f2d5dcaf892f",
+       "name": "Impaled Nazarene",
+       "sort-name": "Impaled Nazarene"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "compilation": {
+  "requete": "ws/2/release?query=secondarytype:compilation AND format:CD AND country:FR&limit=2&fmt=json",
+  "releases": [
+   {
+    "id": "eb0b5149-bcfc-44c5-a942-d01db8617ebc",
+    "title": "Les Grandes Chansons",
+    "status": "Official",
+    "country": "FR",
+    "date": "1999",
+    "barcode": "3296637103154",
+    "release-group": {
+     "id": "07d036c5-8843-30f2-97c2-f73bb54036f1",
+     "type-id": "dd2a21e1-0c00-3729-a7a0-de60b84eb5d1",
+     "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+     "title": "Les Grandes Chansons",
+     "primary-type": "Album",
+     "secondary-types": [
+      "Compilation"
+     ],
+     "secondary-type-ids": [
+      "dd2a21e1-0c00-3729-a7a0-de60b84eb5d1"
+     ]
+    },
+    "media": [
+     {
+      "id": "9072f973-a59e-382c-9b68-4d137be7afc2",
+      "format": "CD",
+      "disc-count": 3,
+      "track-count": 20
+     }
+    ],
+    "artist-credit": [
+     {
+      "name": "Michel Sardou",
+      "artist": {
+       "id": "dee1a19a-1145-4a47-b009-4bef3c1f445d",
+       "name": "Michel Sardou",
+       "sort-name": "Sardou, Michel"
+      }
+     }
+    ]
+   },
+   {
+    "id": "956caede-aadf-4994-b0b9-6cc4edb417bd",
+    "title": "Zoom 70/95",
+    "status": "Official",
+    "country": "FR",
+    "date": "1997-03-14",
+    "barcode": "3460503618923",
+    "release-group": {
+     "id": "b8f2b54a-84e1-3fc3-9e47-7c6eb6e7d22d",
+     "type-id": "dd2a21e1-0c00-3729-a7a0-de60b84eb5d1",
+     "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+     "title": "70/95 Zoom",
+     "primary-type": "Album",
+     "secondary-types": [
+      "Compilation"
+     ],
+     "secondary-type-ids": [
+      "dd2a21e1-0c00-3729-a7a0-de60b84eb5d1"
+     ]
+    },
+    "media": [
+     {
+      "id": "f8bb6569-1f23-38c7-a453-fb67d514c36b",
+      "format": "CD",
+      "disc-count": 1,
+      "track-count": 17
+     },
+     {
+      "id": "edb1a27b-cb02-339e-aff2-8c8dbbf1306c",
+      "format": "CD",
+      "disc-count": 2,
+      "track-count": 18
+     }
+    ],
+    "artist-credit": [
+     {
+      "name": "Alan Stivell",
+      "artist": {
+       "id": "abc61045-7ae3-48d9-91f2-d44689d53c9a",
+       "name": "Alan Stivell",
+       "sort-name": "Stivell, Alan"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "soundtrack": {
+  "requete": "ws/2/release?query=secondarytype:soundtrack AND format:CD AND country:FR&limit=2&fmt=json",
+  "releases": [
+   {
+    "id": "cf59c2ab-d093-490e-bf43-ce5af17bc218",
+    "title": "Subway",
+    "status": "Official",
+    "country": "FR",
+    "date": "1985",
+    "barcode": "035620970228",
+    "release-group": {
+     "id": "acc2db9d-12c7-38d6-b222-bc56fd725bfb",
+     "type-id": "22a628ad-c082-3c4f-b1b6-d41665107b88",
+     "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+     "title": "Subway",
+     "primary-type": "Album",
+     "secondary-types": [
+      "Soundtrack"
+     ],
+     "secondary-type-ids": [
+      "22a628ad-c082-3c4f-b1b6-d41665107b88"
+     ]
+    },
+    "media": [
+     {
+      "id": "dfbe28f2-96ed-3be3-8a4e-42258180a742",
+      "format": "CD",
+      "disc-count": 4,
+      "track-count": 15
+     }
+    ],
+    "artist-credit": [
+     {
+      "name": "Éric Serra",
+      "artist": {
+       "id": "974fa09f-8761-4fbb-b156-390417d125ae",
+       "name": "Éric Serra",
+       "sort-name": "Serra, Éric",
+       "disambiguation": "French bassist and score composer"
+      }
+     }
+    ]
+   },
+   {
+    "id": "49a81692-770d-42b0-b4ee-aeb7ddf85df9",
+    "title": "Le Petit Poucet",
+    "status": "Official",
+    "country": "FR",
+    "date": "2001-10-15",
+    "barcode": "044001493423",
+    "release-group": {
+     "id": "b13f8663-df1b-32e6-a4d3-cbd9625d694d",
+     "type-id": "22a628ad-c082-3c4f-b1b6-d41665107b88",
+     "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+     "title": "Le Petit Poucet",
+     "primary-type": "Album",
+     "secondary-types": [
+      "Soundtrack"
+     ],
+     "secondary-type-ids": [
+      "22a628ad-c082-3c4f-b1b6-d41665107b88"
+     ]
+    },
+    "media": [
+     {
+      "id": "7c49b5b9-bdc2-328c-88b7-292b6e4b9b14",
+      "format": "CD",
+      "disc-count": 1,
+      "track-count": 17
+     }
+    ],
+    "artist-credit": [
+     {
+      "name": "久石譲",
+      "artist": {
+       "id": "44c64a30-1d58-49c5-b314-6e02fba49526",
+       "name": "久石譲",
+       "sort-name": "Hisaishi, Joe",
+       "disambiguation": "composer & musical director"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

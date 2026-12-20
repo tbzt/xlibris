@@ -15,7 +15,7 @@ function searchableText(item) {
   const { meta, univers, ids, etiquettes, manuel, supports } = item;
   return normalize([
     meta.titre, meta.sousTitre, meta.serie, meta.gamme, meta.collection, meta.editeur, meta.genre, ...(meta.styles ?? []),
-    ...(meta.auteurs ?? []), univers?.valeur, ids?.isbn, ids?.ean, ...(etiquettes ?? []), manuel?.emplacement,
+    ...(meta.auteurs ?? []), univers?.valeur, ids?.isbn, ids?.ean, ...(etiquettes ?? []), manuel?.emplacement, item.emprunt?.lieu,
     // S27 : « manga », « vinyle », « blu-ray » trouvent la catégorie et le support.
     categoryOf(item).label, ...(supports ?? []).map((support) => SUPPORT_LABELS[support]),
   ].filter(Boolean).join(' '));
@@ -29,6 +29,8 @@ const matchers = {
   support: (item, value) => item.supports.includes(value),
   statut: (item, value) => item.lecture?.statut === value,
   jdr: (item, value) => item.jdr?.etats?.includes(value) ?? false,
+  // Emprunts à la médiathèque (S29) : chez moi (pas encore rendus) ou rendus.
+  emprunt: (item, value) => item.possession === 'emprunte' && Boolean(item.emprunt) && (value === 'rendu') === Boolean(item.emprunt.rendu),
   pret: (item, value) => (item.prets?.some(({ rendu }) => !rendu) ?? false) === (value === 'oui'),
   // Étiquette et emplacement comparés sans casse ni accents ; « (aucun) » : volumes sans emplacement.
   etiquette: (item, value) => (item.etiquettes ?? []).some((tag) => normalize(tag) === normalize(value)),

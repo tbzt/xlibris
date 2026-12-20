@@ -19,6 +19,7 @@ import { el } from './dom.js';
 import { renderEditForm } from './record-edit.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { WISH_LABELS, siteOf, withWish } from '../wish.js';
+import { borrow, daysBetween, dueText, extendBorrow, giveBackBorrowed, isAtHome } from '../borrow.js';
 import { formatDay } from './view-helpers.js';
 
 const wideScreen = window.matchMedia('(min-width: 64rem)');
@@ -339,6 +340,36 @@ function reviewBlock(item, rerender, { justFinished = false } = {}) {
     review);
 }
 
+/**
+ * Emprunt à une médiathèque (S29) : chez moi → rendu, prolongé, acheté ; rendu → emprunté de nouveau.
+ * En consultation, la ligne d'état seule.
+ */
+function borrowBlock(item, rerender) {
+  if (item.possession !== 'emprunte' || !item.emprunt) return null;
+  const { lieu, depuis, retour, rendu } = item.emprunt;
+  const atHome = isAtHome(item);
+  const late = atHome && retour && daysBetween(today(), retour) < 0;
+  const text = atHome
+    ? `Emprunté à « ${lieu} » le ${formatDay(depuis)}${retour ? `, ${dueText(daysBetween(today(), retour))} (${formatDay(retour)})` : ''}.`
+    : `Emprunté à « ${lieu} »${depuis && depuis !== rendu ? ` du ${formatDay(depuis)}` : ''}, rendu le ${formatDay(rendu)}.`;
+  const line = el('p', { className: `record-borrow-text${late ? ' late' : ''}` }, text);
+  if (!canEditLibrary()) return el('div', { className: 'record-borrow' }, line);
+  const act = (next, message) => () => {
+    saveItem(next);
+    rerender(next);
+    offerUndo(message, () => saveItem(item));
+  };
+  const buttons = atHome ? [
+    el('button', { type: 'button', className: 'primary', onclick: act(giveBackBorrowed(item, today()), `Rendu à « ${lieu} ».`) }, 'Rendu'),
+    el('button', { type: 'button', onclick: () => act(extendBorrow(item, today()), 'Emprunt prolongé de trois semaines.')() }, 'Prolonger'),
+    el('button', { type: 'button', onclick: act(markBought(item, today()), 'Passé dans la bibliothèque.') }, 'Je l\'ai acheté'),
+  ] : [
+    el('button', { type: 'button', onclick: () => act(borrow(item, { lieu }, today()), `Emprunté de nouveau à « ${lieu} ».`)() }, 'Emprunté de nouveau'),
+    el('button', { type: 'button', onclick: act(markBought(item, today()), 'Passé dans la bibliothèque.') }, 'Je l\'ai acheté'),
+  ];
+  return el('div', { className: 'record-borrow' }, line, el('div', { className: 'actions' }, ...buttons));
+}
+
 /** Wishlist : « Je l'ai acheté » passe le volume dans la bibliothèque, avec la date et le prix payé facultatif. */
 function wishlistBlock(item, rerender) {
   if (item.possession !== 'wishlist') return null;
@@ -600,6 +631,7 @@ export function renderRecord(root, item, options) {
     editable ? '' : el('p', { className: 'note' }, `En consultation (« ${getLibrary()?.nom ?? ''} ») : seuls vos statuts de lecture sont modifiables.`),
     editable && wishlistBlock(item, rerender) || (item.possession === 'wishlist' ? el('p', {}, el('strong', {}, 'En wishlist.')) : ''),
     giftBlock(item, rerender) ?? '',
+    borrowBlock(item, rerender) ?? '',
     readingBlock(item, rerender) ?? '',
     listenBlock(item, rerender) ?? '',
     seriesBlock(item) ?? '',

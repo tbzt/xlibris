@@ -16,6 +16,7 @@
 .verdict ul { margin: .5rem 0 0; padding-left: 1.25rem; }
 .verdict-possede { border-left-color: var(--ribbon); }
 .verdict-wishlist { border-left-color: var(--gild); }
+.verdict-emprunte { border-left-color: var(--muted); }
 .verdict-absent { border-left-color: var(--to-read); }
 .scan-history { margin-top: 1rem; font-size: .875rem; }
 
@@ -56,3 +57,10 @@
 .why { margin: .25rem 0; }
 .why > summary { padding: .75rem 0; } /* cible tactile ; le marqueur de dépliage reste visible */
 .why > p { margin: .25rem 0 .5rem; }
+
+/* Emprunt à la médiathèque (S29) : lieu, date de retour, chez moi ou lu sur place. */
+.borrow-box { margin: 0 0 1rem; padding: .5rem .75rem; border-left: 3px solid var(--rule); background: var(--card); }
+.borrow-box[hidden] { display: none; }
+.borrow-box .field-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: .5rem 0; }
+.borrow-box label { min-width: 7rem; }
+.borrow-box input { min-height: 2.75rem; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: 2px; }

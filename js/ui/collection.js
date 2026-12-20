@@ -2,12 +2,13 @@
 // Le rendu est confié à l'une des trois vues (étagère, mur, liste).
 
 import { activeLoans, loanDuration } from '../family.js';
+import { dueBorrows, dueText } from '../borrow.js';
 import { ARRANGEMENT_LABELS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
 import { leatherFromCover } from '../cover-color.js';
 import { RAYON_LABELS, isMusicType, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { NO_GENRE, NO_PLACE, filterItems, knownGenres, knownPlaces, knownPublishers, knownTags } from '../search.js';
-import { pileOf, suggestNext } from '../next-read.js';
+import { suggestNext, suggestible } from '../next-read.js';
 import { createColorLookup } from '../spine.js';
 import { canEditLibrary, getItems, getSettings, putItems, saveSettings, subscribe } from '../store.js';
 import { createBulkBar } from './bulk-bar.js';
@@ -27,6 +28,7 @@ const FILTERS = [
   { name: 'statut', label: 'Statut', options: READING_LABELS, initial: '' }, // à lire, en cours, lu (vu, joué : S27)
   { name: 'jdr', label: 'États JdR', options: RPG_STATE_LABELS, initial: '' },
   { name: 'pret', label: 'Prêt', options: { oui: 'Prêtés', non: 'Non prêtés' }, initial: '' },
+  { name: 'emprunt', label: 'Emprunts', options: { chez_moi: 'Chez moi', rendu: 'Rendus' }, initial: '' }, // S29, médiathèque
   { name: 'ecoute', label: 'Écoute', options: { prefere: 'Préférés', recent: 'Écoutés depuis 30 jours' }, initial: '' }, // S26, disques
   { name: 'note', label: 'Ma note', options: { 5: '5 étoiles', 4: '4 et plus', 3: '3 et plus', sans: 'Sans note' }, initial: '' },
   // Choix tirés des volumes (refreshDynamicFilters).
@@ -57,6 +59,8 @@ const SHORTCUTS = [
   { label: 'En cours', values: { possession: '', statut: 'en_cours' } },
   { label: 'Wishlist', values: { possession: 'wishlist' } },
   { label: 'Prêtés', values: { possession: '', pret: 'oui' } },
+  // S29 : emprunts à la médiathèque encore à la maison ; le raccourci n'apparaît qu'avec des emprunts.
+  { label: 'Empruntés', values: { possession: 'emprunte', emprunt: 'chez_moi' }, onlyIfAny: true },
 ];
 
 // Au-delà, les volumes ne sont plus animés un à un (coût de la capture) : simple fondu.
@@ -336,13 +340,16 @@ export function renderCollection(root) {
     for (const button of form.querySelectorAll('[data-shortcut]')) {
       const { label, values } = SHORTCUTS[Number(button.dataset.shortcut)];
       button.setAttribute('aria-pressed', String(shortcutActive(values)));
-      button.textContent = `${label} (${filterItems(all, values).length.toLocaleString('fr')})`;
+      const total = filterItems(all, values).length;
+      button.textContent = `${label} (${total.toLocaleString('fr')})`;
+      if (SHORTCUTS[Number(button.dataset.shortcut)].onlyIfAny) button.hidden = !total && !shortcutActive(values);
     }
     showPinnedTags(all);
     // Les disques seuls ont une écoute : le filtre n'apparaît qu'avec eux.
     form.elements.ecoute.closest('label').hidden = !all.some(({ type }) => isMusicType(type));
     // États JdR : seulement avec des jeux de rôle.
     form.elements.jdr.closest('label').hidden = !all.some(({ type }) => type === 'jdr');
+    form.elements.emprunt.closest('label').hidden = !all.some(({ possession }) => possession === 'emprunte');
     showOldLoans(all);
     showNextRead(all);
     found = filterItems(all, criteria);
@@ -400,7 +407,7 @@ export function renderCollection(root) {
   let picks = null;
   function showNextRead(all) {
     const nextButton = form.querySelector('[data-next]');
-    const pile = pileOf(all);
+    const pile = suggestible(all); // pile à lire et emprunts pas encore lus (S29)
     nextButton.hidden = !pile.length;
     if (picks) picks = picks.filter(({ item }) => pile.some(({ id }) => id === item.id)); // lus ou retirés entre-temps
     if (picks && !picks.length) picks = pile.length ? suggestNext(all) : null;
@@ -423,19 +430,28 @@ export function renderCollection(root) {
   }
 
   /** Rappel des prêts de plus de trois mois, avec un accès à chacun. */
+  /** Rappels : prêts de plus de trois mois ; emprunts à rendre dans les trois jours ou en retard (S29). */
   function showOldLoans(all) {
-    const old = activeLoans(all, new Date().toISOString().slice(0, 10)).filter(({ ancien }) => ancien);
-    reminder.hidden = !old.length;
-    if (!old.length) return;
     const today = new Date().toISOString().slice(0, 10);
-    reminder.replaceChildren(
-      old.length > 1 ? `${old.length} prêts de plus de trois mois : ` : 'Prêt de plus de trois mois : ',
-      ...old.flatMap(({ item, pret }, index) => [
-        index ? ', ' : '',
-        el('button', { type: 'button', className: 'link', onclick: () => select(item.id) }, item.meta.titre),
-        ` (${pret.a}, ${loanDuration(pret.depuis, today)})`,
-      ]),
-      '.');
+    const old = activeLoans(all, today).filter(({ ancien }) => ancien);
+    const due = dueBorrows(all, today);
+    reminder.hidden = !old.length && !due.length;
+    if (reminder.hidden) return;
+    const link = (item) => el('button', { type: 'button', className: 'link', onclick: () => select(item.id) }, item.meta.titre);
+    const sentences = [];
+    if (due.length) {
+      sentences.push(el('span', {},
+        due.length > 1 ? 'Emprunts à rendre : ' : 'Emprunt à rendre : ',
+        ...due.flatMap(({ item, jours }, index) => [index ? ', ' : '', link(item), ` (${dueText(jours)})`]),
+        '.'));
+    }
+    if (old.length) {
+      sentences.push(el('span', {},
+        old.length > 1 ? `${old.length} prêts de plus de trois mois : ` : 'Prêt de plus de trois mois : ',
+        ...old.flatMap(({ item, pret }, index) => [index ? ', ' : '', link(item), ` (${pret.a}, ${loanDuration(pret.depuis, today)})`]),
+        '.'));
+    }
+    reminder.replaceChildren(...sentences.flatMap((sentence, index) => (index ? [' ', sentence] : [sentence])));
   }
 
   // Étiquettes épinglées (S26) : un raccourci par étiquette encore utilisée ; épinglées depuis le filtre Étiquette.

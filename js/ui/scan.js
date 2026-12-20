@@ -3,17 +3,18 @@
 
 import { parseCode } from '../isbn.js';
 import { currentLoan } from '../item-edit.js';
-import { asOtherEdition, attachPdf, buildItem, consistentPicks, groupBySource, mergeCandidates, withPdf, withPrintedPrice } from '../merge.js';
+import { asOtherEdition, attachPdf, buildItem, consistentPicks, detectedKind, groupBySource, mergeCandidates, withPdf, withPrintedPrice } from '../merge.js';
 import { cloudService, identifyPdf } from '../pdf.js';
 import { probablePublisher } from '../publisher.js';
 import { getRelay } from '../keys.js';
 import { bookshopSearchLinks, fromUrl as fromProductPage, isKnownPage, pageSearchLinks } from '../sources/productpage.js';
-import { ADD_CHOICES } from '../catalog.js';
+import { ADD_CHOICES, kindLabel } from '../catalog.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
 import { verdictAcross } from '../libraries.js';
+import { BORROW_DAYS, addDays, borrow, knownLenders, readOnSite } from '../borrow.js';
 import { formatNumbers } from '../series.js';
 import { verdictByTitle } from '../verify.js';
 import {
@@ -29,7 +30,10 @@ const HISTORY_SIZE = 5;
 
 const loanText = (item) => {
   const loan = currentLoan(item);
-  return loan ? `, prêté à ${loan.a} depuis le ${formatDay(loan.depuis)}` : '';
+  if (loan) return `, prêté à ${loan.a} depuis le ${formatDay(loan.depuis)}`;
+  const { emprunt } = item; // S29 : médiathèque
+  if (item.possession !== 'emprunte' || !emprunt) return '';
+  return emprunt.rendu ? ` à « ${emprunt.lieu} », rendu le ${formatDay(emprunt.rendu)}` : ` à « ${emprunt.lieu} », à rendre le ${formatDay(emprunt.retour)}`;
 };
 const today = () => new Date().toISOString().slice(0, 10);
 const summaryOf = ({ meta }) => [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
@@ -217,7 +221,11 @@ export function renderScan(root) {
     closePdf();
     offerUndoAdd(`Ajouté : ${summaryOf(item)}.`, [id]);
     const where = getLibraries().length > 1 ? ` « ${getLibrary()?.nom} »` : '';
-    status.textContent = `${possession === 'wishlist' ? `Ajouté à la wishlist${where}` : `Ajouté à la bibliothèque${where}`} : ${summaryOf(item)}. Scannez le suivant.`;
+    const done = {
+      wishlist: `Ajouté à la wishlist${where}`,
+      emprunte: item.emprunt?.rendu ? `Noté comme lu à « ${item.emprunt.lieu} »` : `Noté comme emprunté à « ${item.emprunt?.lieu} »`,
+    }[possession] ?? `Ajouté à la bibliothèque${where}`;
+    status.textContent = `${done} : ${summaryOf(item)}. Scannez le suivant.`;
     result.replaceChildren();
     query.value = '';
   }
@@ -229,8 +237,11 @@ export function renderScan(root) {
   function typeSelect(state, onChange) {
     const music = state.kind === 'disque';
     // S27 : un code EAN peut être un disque, un film ou un jeu ; un ISBN, un livre, une BD, un JdR…
+    const choices = [...ADD_CHOICES[music ? 'code' : 'livre']];
+    // Catégorie reconnue par la source (« single:cd », S28) : ajoutée à la liste si elle n'y est pas.
+    if (music && typeOf(state) && !choices.some(([value]) => value === typeOf(state))) choices.unshift([typeOf(state), kindLabel(typeOf(state))]);
     const select = el('select', { id: 'scan-type' },
-      ...ADD_CHOICES[music ? 'code' : 'livre'].map(([value, text]) => el('option', { value, selected: typeOf(state) === value }, text)));
+      ...choices.map(([value, text]) => el('option', { value, selected: typeOf(state) === value }, text)));
     select.addEventListener('change', () => {
       if (music) state.musicType = select.value;
       else saveSettings({ ...getSettings(), ajoutType: select.value });
@@ -257,17 +268,42 @@ export function renderScan(root) {
   }
 
   function addButtons(makeItem, price = null) {
-    const add = (possession) => () => {
+    // then : transformation après construction (emprunt, S29) ; la fiche est d'abord bâtie comme possédée.
+    const add = (possession, then = (item) => item) => () => {
       try {
-        const item = makeItem(possession);
+        const item = then(makeItem(possession === 'emprunte' ? 'possede' : possession));
         addDone(price ? withPrintedPrice(item, price.read(), today()) : item, possession);
       } catch (error) {
         status.textContent = error.message;
       }
     };
-    return el('div', { className: 'scan-actions' },
-      el('button', { type: 'button', className: 'primary', onclick: add('possede') }, 'Ajouter à la bibliothèque'),
-      el('button', { type: 'button', onclick: add('wishlist') }, 'Ajouter à la wishlist'));
+    // Médiathèque (S29) : emprunté et chez moi, ou lu sur place ; le lieu et la date de retour se corrigent ici.
+    const lenders = knownLenders(getItems());
+    const lender = el('input', { id: 'borrow-place', autocomplete: 'off', list: 'borrow-places', value: lenders[0] });
+    const due = el('input', { id: 'borrow-due', type: 'date', value: addDays(today(), BORROW_DAYS), min: today() });
+    const place = () => lender.value.trim();
+    const borrowBox = el('div', { className: 'borrow-box', hidden: true },
+      el('div', { className: 'field-row' }, el('label', { htmlFor: 'borrow-place' }, 'Emprunté à'), lender,
+        el('datalist', { id: 'borrow-places' }, ...lenders.map((value) => el('option', { value })))),
+      el('div', { className: 'field-row' }, el('label', { htmlFor: 'borrow-due' }, 'À rendre le'), due),
+      el('div', { className: 'scan-actions' },
+        el('button', { type: 'button', className: 'primary', onclick: add('emprunte', (item) => borrow(item, { lieu: place(), retour: due.value }, today())) }, 'Je l\'ai chez moi'),
+        el('button', { type: 'button', onclick: add('emprunte', (item) => readOnSite(item, { lieu: place() }, today())) }, 'Lu sur place, déjà rendu')));
+    const borrowToggle = el('button', {
+      type: 'button',
+      'aria-expanded': 'false',
+      onclick: () => {
+        borrowBox.hidden = !borrowBox.hidden;
+        borrowToggle.setAttribute('aria-expanded', String(!borrowBox.hidden));
+        if (!borrowBox.hidden) borrowBox.querySelector('.primary').focus();
+      },
+    }, 'Emprunté…');
+    return el('div', {},
+      el('div', { className: 'scan-actions' },
+        el('button', { type: 'button', className: 'primary', onclick: add('possede') }, 'Ajouter à la bibliothèque'),
+        el('button', { type: 'button', onclick: add('wishlist') }, 'Ajouter à la wishlist'),
+        borrowToggle),
+      borrowBox);
   }
 
   function editionLabel({ fields: { meta } }) {
@@ -294,7 +330,7 @@ export function renderScan(root) {
     const allPicks = Object.fromEntries(Object.entries(state.groups).map(([source, list]) => [source, list[state.choice[source] ?? 0]]));
     if (state.kind === 'disque' && !state.musicChosen) {
       // Support proposé d'après le pressage retenu, tant que l'utilisateur ne l'a pas changé.
-      state.musicType = Object.values(allPicks).find(({ fields }) => fields.type)?.fields.type ?? state.musicType;
+      state.musicType = detectedKind(allPicks) ?? state.musicType;
     }
     const { picks, rejected } = consistentPicks(allPicks, typeOf(state));
     const progress = el('ul', { className: 'scan-sources note' }, ...state.sources.map(({ name }) => {

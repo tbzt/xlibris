@@ -150,6 +150,12 @@ export const publisherLabel = (item) => (rayonOf(item) === 'musique' ? 'Label' :
  * Choix proposés à l'ajout : par ISBN ou titre (livres et JdR, mémorisé dans les réglages), par code EAN
  * (disque, film, jeu : la valeur porte le support, résolue par resolveKind).
  */
+/** Libellé d'un choix d'ajout : « Single, EP — CD » pour « single:cd », « Album — CD » pour « cd ». */
+export function kindLabel(kind) {
+  const { type, supports } = resolveKind(kind);
+  return [CATEGORIES[type]?.label ?? type, SUPPORT_LABELS[supports[0]]].filter(Boolean).join(' — ');
+}
+
 export const ADD_CHOICES = {
   livre: [['livre', 'Livre'], ['bd', 'Bande dessinée'], ['comics', 'Comics'], ['manga', 'Manga'], ['jdr', 'Jeu de rôle'], ['livrejeu', 'Livre-jeu']],
   code: [['cd', 'Album — CD'], ['vinyle', 'Album — vinyle'], ['film:dvd', 'Film — DVD'], ['film:bluray', 'Film — Blu-ray'],

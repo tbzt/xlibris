@@ -765,6 +765,97 @@
         "ajout": "2026-12-16T00:00:00.000Z",
         "maj": "2026-12-16T00:00:00.000Z"
       }
+    },
+    {
+      "id": "demo-me1",
+      "type": "bd",
+      "possession": "emprunte",
+      "supports": [
+        "papier"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Le Phare des brumes",
+        "auteurs": [
+          "Autrice fictive"
+        ],
+        "editeur": "Éditions fictives",
+        "annee": 2025,
+        "pages": 64,
+        "langue": "fr",
+        "couvertureUrl": null
+      },
+      "emprunt": {
+        "lieu": "Médiathèque fictive",
+        "depuis": "2026-12-01",
+        "retour": "2026-12-22",
+        "rendu": null
+      },
+      "lecture": {
+        "statut": null,
+        "debut": null,
+        "fin": null
+      },
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "demo-me2",
+      "type": "livre",
+      "possession": "emprunte",
+      "supports": [
+        "papier"
+      ],
+      "ids": {},
+      "meta": {
+        "titre": "Les Jardins suspendus",
+        "auteurs": [
+          "Auteur fictif"
+        ],
+        "editeur": "Éditions fictives",
+        "annee": 2023,
+        "pages": 240,
+        "langue": "fr",
+        "genre": "Roman",
+        "couvertureUrl": null
+      },
+      "emprunt": {
+        "lieu": "Médiathèque fictive",
+        "depuis": "2026-11-02",
+        "retour": "2026-11-23",
+        "rendu": "2026-11-20"
+      },
+      "lecture": {
+        "statut": "lu",
+        "debut": "2026-11-03",
+        "fin": "2026-11-19"
+      },
+      "estimation": null,
+      "sources": [
+        {
+          "nom": "jeu fictif",
+          "date": "2026-12-16T00:00:00.000Z",
+          "champs": [
+            "meta"
+          ]
+        }
+      ],
+      "dates": {
+        "ajout": "2026-12-16T00:00:00.000Z",
+        "maj": "2026-12-16T00:00:00.000Z"
+      }
     }
   ]
 }

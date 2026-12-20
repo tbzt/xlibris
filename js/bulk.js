@@ -4,6 +4,7 @@
 import { CATEGORIES, SUPPORTS_BY_RAYON, isMusicType, resolveKind, statusLabelsFor } from './catalog.js';
 import { applyEdit, parseTags } from './item-edit.js';
 import { markBought, setReadingStatus } from './reading.js';
+import { borrow, giveBackBorrowed, isAtHome } from './borrow.js';
 import { normalize } from './search.js';
 
 /** Libellés des actions (journal, bandeau « Annuler »). */
@@ -15,6 +16,7 @@ export const BULK_ACTIONS = {
   type: 'Catégorie',
   statut: 'Statut',
   possession: 'Possession',
+  giveBack: 'Rendu',
   delete: 'Supprimer',
 };
 
@@ -104,9 +106,15 @@ function applyOne(item, action, value, date) {
     case 'possession': {
       if (item.possession === value) return item;
       if (value === 'possede') return markBought(item, date);
-      if (value === 'wishlist') return { ...item, possession: 'wishlist' };
+      if (value === 'wishlist') {
+        const { emprunt, ...rest } = item;
+        return { ...rest, possession: 'wishlist' };
+      }
+      if (value === 'emprunte') return borrow(item, {}, date); // médiathèque par défaut, à rendre dans trois semaines
       throw new Error('Possession inconnue.');
     }
+    case 'giveBack':
+      return isAtHome(item) ? giveBackBorrowed(item, date) : item; // emprunts rendus ensemble (S29)
     default:
       throw new Error(`Action inconnue : ${action}.`);
   }

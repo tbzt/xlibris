@@ -5,7 +5,8 @@
 
 import { statusLabelsFor } from '../catalog.js';
 import { setReadingStatus } from '../reading.js';
-import { saveReading } from '../store.js';
+import { canEditLibrary, saveItem, saveReading } from '../store.js';
+import { giveBackBorrowed, isAtHome } from '../borrow.js';
 import { el } from './dom.js';
 import { offerUndo } from './undo.js';
 
@@ -58,6 +59,17 @@ export function openQuickMenu(anchor, item, { onOpenRecord, onChoose = () => {},
         }),
       }, label));
     }
+  }
+  // Emprunt chez soi (S29) : rendu d'un geste, annulable.
+  if (isAtHome(item) && canEditLibrary()) {
+    entries.push(el('button', {
+      type: 'button',
+      role: 'menuitem',
+      onclick: done(() => {
+        saveItem(giveBackBorrowed(item, today()));
+        offerUndo(`${meta.titre} : rendu à « ${item.emprunt.lieu} ».`, () => saveItem(item));
+      }),
+    }, 'Rendu à la médiathèque'));
   }
   if (pdf?.lien) {
     entries.push(el('a', { role: 'menuitem', href: pdf.lien, target: '_blank', rel: 'noopener noreferrer', onclick: () => { closeQuickMenu(); onChoose(); } }, 'Ouvrir le PDF'));

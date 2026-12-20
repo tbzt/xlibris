@@ -14,7 +14,8 @@ const cells = {
   type: (item) => categoryOf(item).label, // S27 : Roman, Bande dessinée, Album, Film…
   univers: ({ univers }) => univers?.valeur,
   annee: ({ meta }) => meta.annee,
-  statut: (item) => [statusLabelsFor(item)?.[item.lecture?.statut], item.possession === 'wishlist' && 'wishlist']
+  statut: (item) => [statusLabelsFor(item)?.[item.lecture?.statut], item.possession === 'wishlist' && 'wishlist',
+    item.possession === 'emprunte' && (item.emprunt?.rendu ? 'emprunté, rendu' : 'emprunté')] // S29
     .filter(Boolean).join(' · '),
   envie: ({ souhait }) => wishSummary(souhait),
 };

@@ -47,6 +47,26 @@ export function formatType(media = []) {
   return null;
 }
 
+/**
+ * Catégorie d'après le groupe de parutions (docs/samples/musicbrainz-types.json) : secondary-types Soundtrack → bande
+ * originale, Compilation → compilation ; primary-type Single ou EP → single ; Album → album ; sinon null.
+ */
+export function releaseCategory(group = {}) {
+  const secondary = group['secondary-types'] ?? [];
+  if (secondary.includes('Soundtrack')) return 'bo';
+  if (secondary.includes('Compilation')) return 'compilation';
+  if (group['primary-type'] === 'Single' || group['primary-type'] === 'EP') return 'single';
+  if (group['primary-type'] === 'Album') return 'album';
+  return null;
+}
+
+/** Choix d'ajout : « cd », « vinyle », ou la catégorie suivie du support (« single:cd ») quand ce n'est pas un album. */
+export function releaseKind(release) {
+  const support = formatType(release.media);
+  const category = releaseCategory(release['release-group']);
+  return support && category && category !== 'album' ? `${category}:${support}` : support;
+}
+
 const credits = (artistCredit = []) => artistCredit.map(({ name: artist }) => artist).filter(Boolean);
 
 export function releaseToFields(release) {
@@ -54,7 +74,7 @@ export function releaseToFields(release) {
   const label = release['label-info']?.find(({ label: info }) => info?.name);
   const formats = [...new Set((release.media ?? []).map(({ format }) => format).filter(Boolean))].join(' + ');
   return {
-    type: formatType(release.media),
+    type: releaseKind(release), // S28 : single, compilation, bande originale d'après MusicBrainz
     meta: {
       titre: release.title,
       auteurs: credits(release['artist-credit']),

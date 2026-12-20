@@ -9,6 +9,7 @@ import { ACTIVITY_LABELS, CATEGORIES, RAYON_LABELS, SUPPORTS_BY_RAYON, activityO
 import { POSSESSION_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { deletePhoto, getItems, getLibrary, getPhoto, getUser, saveItem, savePhoto } from '../store.js';
 import { sharesLibrary } from '../family.js';
+import { BORROW_DAYS, DEFAULT_LENDER, addDays, knownLenders } from '../borrow.js';
 import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { getRelay } from '../keys.js';
 import { fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
@@ -27,6 +28,20 @@ function textField(prefix, name, label, value, props = {}) {
     el('label', { htmlFor: id }, label),
     el(tag, { id, name, value: value ?? '', autocomplete: 'off', ...rest }),
     hint && el('p', { className: 'note' }, hint));
+}
+
+/** Emprunt à une médiathèque (S29) : lieu et dates ; visible quand la possession est « Emprunté ». */
+function borrowFields(prefix, item) {
+  const borrowed = item.emprunt ?? {};
+  const today = new Date().toISOString().slice(0, 10);
+  const start = borrowed.depuis ?? today;
+  return el('fieldset', { className: 'borrow', hidden: item.possession !== 'emprunte' }, el('legend', {}, 'Emprunt'),
+    el('div', { className: 'edit-grid' },
+      textField(prefix, 'empruntLieu', 'Emprunté à', borrowed.lieu ?? knownLenders(getItems())[0] ?? DEFAULT_LENDER, { list: `${prefix}-lenders` }),
+      textField(prefix, 'empruntDepuis', 'Le', start, { type: 'date', max: today }),
+      textField(prefix, 'empruntRetour', 'À rendre le', borrowed.retour ?? addDays(start, BORROW_DAYS), { type: 'date' }),
+      textField(prefix, 'empruntRendu', 'Rendu le', borrowed.rendu, { type: 'date', max: today, hint: 'Vide : encore chez vous.' })),
+    el('datalist', { id: `${prefix}-lenders` }, ...knownLenders(getItems()).map((value) => el('option', { value }))));
 }
 
 /** Genre (S22) : saisie libre, genres déjà utilisés et propositions en liste ; styles pour la musique. */
@@ -237,6 +252,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       universeField,
       genreField(prefix, item),
       supportsField(prefix, item)),
+    borrowFields(prefix, item),
     el('fieldset', {}, el('legend', {}, 'Ouvrage'),
       el('div', { className: 'edit-grid' },
         textField(prefix, 'titre', 'Titre', meta.titre, { required: true }),
@@ -293,6 +309,11 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       el('button', { type: 'button', onclick: () => onDone(item) }, 'Annuler')),
     status,
     el('div', { className: 'danger-zone' }, deleteButton));
+
+  // S29 : les champs de l'emprunt suivent la possession.
+  form.elements.possession.addEventListener('change', () => {
+    form.querySelector('fieldset.borrow').hidden = form.elements.possession.value !== 'emprunte';
+  });
 
   // S27 : changer de catégorie propose les supports du nouveau rayon et les mots de son activité (vu, joué…).
   form.elements.type.addEventListener('change', () => {

@@ -65,7 +65,7 @@ export function markBought(item, date, prixPaye = null) {
   if (prixPaye != null && !(Number.isFinite(prixPaye) && prixPaye >= 0)) throw new Error('Prix payé illisible.');
   const manuel = { ...item.manuel, dateAchat: date };
   if (prixPaye != null) manuel.prixPaye = prixPaye;
-  const { souhait, ...rest } = item; // envie et prix visé n'ont plus d'objet une fois le volume acheté (S25)
+  const { souhait, emprunt, ...rest } = item; // envie, prix visé (S25) et emprunt (S29) n'ont plus d'objet une fois le volume acheté
   return { ...rest, possession: 'possede', manuel };
 }
 
@@ -109,6 +109,7 @@ export function yearStats(items, year, readings = items) {
     year,
     lus: read.length,
     lusParType: countBy(read, ({ type }) => type),
+    lusEmpruntes: read.filter(({ possession }) => possession === 'emprunte').length, // S29 : médiathèque
     lusParMois: months,
     pages: read.reduce((sum, { meta }) => sum + (meta.pages ?? 0), 0),
     sansPages: read.filter(({ meta }) => !meta.pages).length,

@@ -84,6 +84,7 @@ export function describeItem(item) {
     meta.tome && `tome ${meta.tome}`,
     statusLabelsFor(item)?.[lecture?.statut]?.toLowerCase(), // S27 : lu, vu, joué
     possession === 'wishlist' && 'en wishlist',
+    possession === 'emprunte' && (item.emprunt?.rendu ? 'emprunté, rendu' : 'emprunté'), // S29
     prets?.some(({ rendu }) => !rendu) && 'prêté',
   ].filter(Boolean).join(', ');
 }
