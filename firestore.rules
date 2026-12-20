@@ -1,10 +1,71 @@
 rules_version = '2';
 // Copie des règles publiées dans la console Firebase (Firestore Database → Règles).
-// Chaque compte ne lit et n'écrit que ses propres données.
+// Version 2 (S13, 2026-12-20) : bibliothèques partageables, lectures personnelles, comptes autorisés.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Administrateur du projet : même identifiant que ADMIN_UID dans js/firebase-config.js.
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == 'nmSexk9XjVaFTSERdA13oHBVw333';
+    }
+
+    // Comptes autorisés : l'administrateur, et les courriels Google vérifiés inscrits dans config/acces.
+    function allowed() {
+      return isAdmin() || (
+        request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in get(/databases/$(database)/documents/config/acces).data.emails
+      );
+    }
+
+    match /config/acces {
+      allow read: if allowed();
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['emails', 'maj'])
+        && request.resource.data.emails is list;
+    }
+
+    // Espace personnel : réglages, lectures personnelles, ancienne copie des volumes (avant S13).
     match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if allowed() && request.auth.uid == uid;
+    }
+
+    function libraryData(lib) {
+      return get(/databases/$(database)/documents/libraries/$(lib)).data;
+    }
+    function isMember(lib) {
+      return allowed() && request.auth.uid in libraryData(lib).membresIds;
+    }
+    function canWrite(lib) {
+      return allowed() && libraryData(lib).membres.get(request.auth.uid, '') in ['proprietaire', 'editeur'];
+    }
+
+    match /libraries/{lib} {
+      // resource == null : savoir si la bibliothèque principale existe déjà (première ouverture).
+      allow read: if allowed() && (resource == null || request.auth.uid in resource.data.membresIds);
+      allow create: if allowed()
+        && request.resource.data.proprietaire == request.auth.uid
+        && request.resource.data.membres.keys().hasOnly([request.auth.uid])
+        && request.resource.data.membres[request.auth.uid] == 'proprietaire'
+        && request.resource.data.membresIds == [request.auth.uid]
+        && request.resource.data.nom is string
+        && request.resource.data.nom.size() > 0 && request.resource.data.nom.size() <= 60;
+      // S13 : le propriétaire renomme ; les membres et la propriété ne changent pas encore (S14).
+      allow update: if allowed()
+        && resource.data.proprietaire == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nom'])
+        && request.resource.data.nom is string
+        && request.resource.data.nom.size() > 0 && request.resource.data.nom.size() <= 60;
+      allow delete: if allowed() && resource.data.proprietaire == request.auth.uid;
+
+      match /items/{id} {
+        allow read: if isMember(lib);
+        allow write: if canWrite(lib);
+      }
+      match /photos/{id} {
+        allow read: if isMember(lib);
+        allow write: if canWrite(lib);
+      }
     }
   }
 }

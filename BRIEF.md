@@ -131,4 +131,6 @@ Référence : maquette téléphone sur le canevas « Bibliothèque — cabinet d
 
 ## 8. Hors périmètre
 
-Valeur probante pour l'assurance ; API eBay des ventes conclues ; stockage des PDF ; multi-utilisateur partagé ; usage commercial.
+Valeur probante pour l'assurance ; API eBay des ventes conclues ; stockage des PDF ; usage commercial.
+
+*2026-12-20 : le « multi-utilisateur partagé » sort du hors-périmètre, limité au cercle familial (comptes autorisés) : plusieurs bibliothèques par compte, partage en lecture ou en édition, statuts de lecture personnels. Voir `docs/proposition-famille.md` et ROADMAP, version 2.*

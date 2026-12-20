@@ -130,3 +130,12 @@ button.link {
 .bar-track { display: flex; align-items: flex-end; justify-content: center; height: 5rem; }
 .bar { display: block; width: 70%; min-height: 1px; background: var(--accent); border-radius: 2px 2px 0 0; }
 .bar-value { display: block; font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Bibliothèques */
+.library-picker select { min-height: 2.75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: 2px; padding: 0 .5rem; max-width: 16rem; }
+.library-list { list-style: none; padding: 0; margin: .5rem 0 1rem; }
+.library-row { padding: .5rem 0; border-bottom: 1px solid var(--rule); }
+.library-row p { margin: 0 0 .25rem; }
+.library-name { font-family: var(--serif); font-size: 1.125rem; }
+.library-row .field-row { margin-top: .5rem; }
+#allowed-emails { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: 2px; padding: .5rem; }

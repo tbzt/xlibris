@@ -205,6 +205,32 @@ Reste : Google Books (clé de l'utilisateur ou API activée sur le projet Google
 - Mobile (375 px) : pas de défilement horizontal ; fiche lisible.
 - **Non vérifié** : lecteur d'écran réel (NVDA, TalkBack), navigation complète au clavier sur chaque écran (vérifiée en S2–S3 pour la collection).
 
+## S13 — bibliothèques (2026-12-20)
+
+Décisions (voir `docs/proposition-famille.md`) : D1 a, D2 a, D3 a, D4 a.
+
+### Données
+
+- `libraries/{libId}` : `nom`, `proprietaire`, `membres { uid: rôle }`, `membresIds [uid]` (pour la requête `array-contains`), `creeLe`. Volumes et photos en sous-collections.
+- Bibliothèque principale : identifiant = identifiant du compte ; sa création est idempotente.
+- Lectures personnelles : `users/{uid}/lectures/{libId}__{itemId}` = `{ lecture, etats, volume, bibliotheque, item, maj }`. Le store retire `lecture` et `jdr.etats` du volume à l'écriture (`splitItem`) et les replace à la lecture (`overlayItem`) : les écrans n'ont pas changé. `volume` (titre, tome, auteur, type, pages) permet au Bilan de compter les lectures de toutes les bibliothèques sans les ouvrir.
+- Réglage `bibliotheque` : bibliothèque affichée (sinon la principale).
+- Migration : au premier lancement, copie de `users/{uid}/items` et `photos` vers `libraries/{uid}/…`, statuts vers `lectures` ; marqueur `users/{uid}/settings/migration`. L'ancienne copie reste jusqu'à sa suppression par l'utilisateur (Réglages → Bibliothèques → Ancien emplacement).
+- Sauvegarde : format inchangé (version 1) + champ `bibliotheque { nom }` ; les items portent les statuts de qui exporte.
+
+### Règles (firestore.rules, version 2)
+
+- `allowed()` : administrateur (uid inscrit dans les règles et dans `js/firebase-config.js`) ou courriel Google vérifié présent dans `config/acces.emails`. La liste est dans Firestore, pas dans le dépôt public.
+- Bibliothèque : lecture par les membres (et lecture d'un document absent, pour savoir si la principale existe) ; création avec soi-même seul propriétaire ; mise à jour limitée au nom (S13) ; suppression par le propriétaire. Volumes et photos : lecture par les membres, écriture par propriétaire et éditeurs.
+
+### Constats
+
+- **Lots d'écritures** : un lot de 25 volumes dont chaque règle lit la bibliothèque (`get()`) passe ; la lecture d'un même document n'est comptée qu'une fois par requête. Lots gardés à 450 opérations (non vérifié au-delà de 25).
+- **Course à la création** : la compensation de latence montre une bibliothèque créée avant que le serveur l'ait enregistrée ; écouter ses volumes à ce moment est refusé par les règles, et une écoute refusée s'arrête définitivement. Correctif : une bibliothèque `pending` ne s'ouvre qu'à l'instantané suivant, et une écoute refusée est relancée trois fois.
+- **Migration** : déclenchée par l'absence du marqueur (et non de la bibliothèque), pour reprendre une migration interrompue.
+- Vérifié en réel : 10 volumes identiques à l'ancienne copie (comparaison champ par champ), 5 statuts devenus personnels, bibliothèque d'essai créée, affichée, renommée, supprimée (volume et lecture compris), Bilan sur deux bibliothèques.
+- **Non vérifié** : un compte non autorisé (pas de second compte Google disponible pendant la session) ; hors ligne lors de la première ouverture (la migration demande le réseau) ; suppression de l'ancienne copie (laissée à l'utilisateur).
+
 ## À prévoir
 
 - **Application hors ligne.** Firestore garde les données, mais sans service worker la page elle-même (HTML, JS, SDK) ne se charge pas sans réseau. Nécessaire pour la vérification en boutique (S5).

@@ -8,7 +8,7 @@ import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
-import { addItem, getItems, getSettings, saveItem, saveSettings } from '../store.js';
+import { addItem, getItems, getLibraries, getLibrary, getSettings, saveItem, saveSettings } from '../store.js';
 import { el } from './dom.js';
 import { formatDay, plural } from './view-helpers.js';
 
@@ -107,7 +107,8 @@ export function renderScan(root) {
     if (pdfContext) item = withPdf(item, pdfOptions());
     addItem(item);
     closePdf();
-    status.textContent = `${possession === 'wishlist' ? 'Ajouté à la wishlist' : 'Ajouté à la bibliothèque'} : ${summaryOf(item)}. Scannez le suivant.`;
+    const where = getLibraries().length > 1 ? ` « ${getLibrary()?.nom} »` : '';
+    status.textContent = `${possession === 'wishlist' ? `Ajouté à la wishlist${where}` : `Ajouté à la bibliothèque${where}`} : ${summaryOf(item)}. Scannez le suivant.`;
     result.replaceChildren();
     query.value = '';
   }
@@ -470,6 +471,7 @@ export function renderScan(root) {
 
   root.replaceChildren(
     el('h1', {}, 'Scanner'),
+    getLibraries().length > 1 ? el('p', { className: 'note' }, `Bibliothèque : ${getLibrary()?.nom ?? ''} (à changer en haut de l'écran).`) : '',
     el('div', { className: 'choices scan-modes', role: 'group', 'aria-label': 'Mode' }, ...modeButtons),
     el('div', { className: 'scan-inputs' },
       hasCamera() ? cameraButton : null,

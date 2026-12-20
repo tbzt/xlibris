@@ -1,7 +1,8 @@
 // Bilan annuel : lectures, ajouts, achats ; état actuel de la pile et de la wishlist.
 
 import { statYears, yearStats } from '../reading.js';
-import { getItems, subscribe } from '../store.js';
+import { readingsAsItems } from '../libraries.js';
+import { getItems, getLibraries, getLibrary, getReadings, subscribe } from '../store.js';
 import { el } from './dom.js';
 import { formatDay, plural } from './view-helpers.js';
 
@@ -38,9 +39,12 @@ export function renderStats(root) {
 
   function render() {
     const items = getItems();
-    const years = statYears(items, currentYear);
+    const readings = readingsAsItems(getReadings()); // mes lectures, toutes bibliothèques
+    const years = statYears(items, currentYear, readings);
     if (!years.includes(year)) year = currentYear;
-    const stats = yearStats(items, year);
+    const stats = yearStats(items, year, readings);
+    const several = getLibraries().length > 1;
+    const libraryName = several ? ` — ${getLibrary()?.nom ?? ''}` : '';
     const byType = Object.entries(stats.lusParType).sort((a, b) => b[1] - a[1])
       .map(([type, count]) => `${count} ${TYPE_WORDS[type]?.[count > 1 ? 1 : 0] ?? type}`).join(', ');
 
@@ -67,16 +71,16 @@ export function renderStats(root) {
           el('ol', { className: 'record-list' }, ...stats.titresLus.map(({ meta, lecture }) => el('li', {},
             `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}${meta.auteurs?.length ? ` — ${meta.auteurs[0]}` : ''} (${formatDay(lecture.fin)})`)))) : ''),
       el('section', { 'aria-labelledby': 'stats-collection' },
-        el('h2', { id: 'stats-collection' }, `Collection ${year}`),
+        el('h2', { id: 'stats-collection' }, `Collection ${year}${libraryName}`),
         el('div', { className: 'stats-grid' },
           figure(String(stats.ajoutes), stats.ajoutes > 1 ? 'volumes ajoutés' : 'volume ajouté'),
           figure(String(stats.achats), stats.achats > 1 ? 'achats datés' : 'achat daté', stats.achatsSansPrix ? `${stats.achatsSansPrix} sans prix payé` : ''),
           figure(euros(stats.depense), 'dépensés', 'd\'après les prix payés saisis'))),
       el('section', { 'aria-labelledby': 'stats-now' },
-        el('h2', { id: 'stats-now' }, 'Aujourd\'hui'),
+        el('h2', { id: 'stats-now' }, `Aujourd'hui${libraryName}`),
         el('div', { className: 'stats-grid' },
           figure(String(stats.pile), 'à lire', 'possédés, sur la pile'),
-          figure(String(stats.enCours), 'en cours'),
+          figure(String(stats.enCours), 'en cours', several ? 'toutes bibliothèques' : ''),
           figure(String(stats.wishlist), 'en wishlist'))),
       el('p', { className: 'note' }, 'Les dates de lecture se mettent à jour quand vous changez le statut d\'un volume ; elles restent modifiables dans « Modifier ».'));
   }

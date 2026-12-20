@@ -1,0 +1,161 @@
+// Réglages : bibliothèques (créer, afficher, renommer, supprimer), ancienne copie, comptes autorisés.
+
+import { ROLE_LABELS, cleanLibraryName, mainLibraryId } from '../libraries.js';
+import {
+  countLibraryItems, createLibrary, deleteLegacyCopy, deleteLibrary, getAllowedEmails, getLegacyCopy, getLibraries,
+  getLibrary, getUser, isAdmin, renameLibrary, saveAllowedEmails, selectLibrary, subscribe,
+} from '../store.js';
+import { el } from './dom.js';
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Exécute action ; affiche son message (ou son erreur) dans status. */
+async function run(status, action) {
+  status.textContent = '';
+  try {
+    status.textContent = (await action()) ?? '';
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+function libraryRow(library, uid, status) {
+  const owner = library.proprietaire === uid;
+  const main = library.id === mainLibraryId(uid);
+  const shown = getLibrary()?.id === library.id;
+  const name = el('span', { className: 'library-name' }, library.nom);
+  const role = el('span', { className: 'note' }, main ? 'principale' : ROLE_LABELS[library.membres?.[uid]] ?? '');
+
+  const renameForm = el('form', { className: 'field-row', hidden: true },
+    el('label', { className: 'visually-hidden', htmlFor: `rename-${library.id}` }, `Nouveau nom pour « ${library.nom} »`),
+    el('input', { id: `rename-${library.id}`, name: 'nom', value: library.nom, maxLength: 60, required: true }),
+    el('button', { type: 'submit' }, 'Enregistrer'),
+    el('button', { type: 'button', onclick: () => { renameForm.hidden = true; } }, 'Annuler'));
+  renameForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(status, () => {
+      renameLibrary(library.id, renameForm.elements.nom.value);
+      return 'Bibliothèque renommée.';
+    });
+  });
+
+  const actions = el('div', { className: 'actions' },
+    shown ? el('span', { className: 'note' }, 'affichée')
+      : el('button', { type: 'button', onclick: () => selectLibrary(library.id) }, 'Afficher'),
+    owner ? el('button', {
+      type: 'button',
+      onclick: () => {
+        renameForm.hidden = false;
+        renameForm.elements.nom.focus();
+      },
+    }, 'Renommer') : '',
+    owner && !main ? el('button', {
+      type: 'button',
+      onclick: () => run(status, async () => {
+        const count = await countLibraryItems(library.id);
+        const what = count ? `ses ${count} volume(s), leurs photos et vos lectures` : 'cette bibliothèque vide';
+        if (!confirm(`Supprimer définitivement « ${library.nom} » et ${what} ? C'est irréversible ; exportez-la d'abord si besoin.`)) return 'Suppression annulée.';
+        await deleteLibrary(library.id);
+        return `« ${library.nom} » supprimée.`;
+      }),
+    }, 'Supprimer') : '');
+
+  return el('li', { className: 'library-row' }, el('p', {}, name, ' ', role), actions, renameForm);
+}
+
+function createForm(status) {
+  const form = el('form', { className: 'field-row' },
+    el('label', { htmlFor: 'library-new' }, 'Nouvelle bibliothèque'),
+    el('input', { id: 'library-new', name: 'nom', maxLength: 60, placeholder: 'Bibliothèque de…', required: true }),
+    el('button', { type: 'submit' }, 'Créer'));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(status, () => {
+      const name = cleanLibraryName(form.elements.nom.value);
+      selectLibrary(createLibrary(name));
+      form.reset();
+      return `« ${name} » créée et affichée.`;
+    });
+  });
+  return form;
+}
+
+function legacySection() {
+  const status = el('p', { role: 'status' });
+  const result = el('div');
+  const check = el('button', {
+    type: 'button',
+    onclick: () => run(status, async () => {
+      const { volumes, photos } = await getLegacyCopy();
+      if (!volumes && !photos) {
+        result.replaceChildren();
+        return 'Aucune ancienne copie.';
+      }
+      result.replaceChildren(el('div', { className: 'actions' }, el('button', {
+        type: 'button',
+        onclick: () => run(status, async () => {
+          if (!confirm(`Supprimer définitivement l'ancienne copie (${volumes} volume(s), ${photos} photo(s)) ? Vérifiez d'abord que votre bibliothèque principale est complète.`)) return 'Suppression annulée.';
+          const count = await deleteLegacyCopy();
+          result.replaceChildren();
+          return `Ancienne copie supprimée (${count} document(s)).`;
+        }),
+      }, 'Supprimer l\'ancienne copie')));
+      return `${volumes} volume(s) et ${photos} photo(s) restent à l'ancien emplacement (copie d'avant les bibliothèques).`;
+    }),
+  }, 'Vérifier l\'ancienne copie');
+  return el('div', {},
+    el('h3', {}, 'Ancien emplacement'),
+    el('p', { className: 'note' }, 'Lors du passage aux bibliothèques, vos volumes ont été copiés dans votre bibliothèque principale ; l\'ancienne copie est gardée jusqu\'à ce que vous la supprimiez.'),
+    el('div', { className: 'actions' }, check), result, status);
+}
+
+function allowedSection() {
+  const status = el('p', { role: 'status' });
+  const area = el('textarea', { id: 'allowed-emails', rows: 4, spellcheck: false, autocapitalize: 'off' });
+  const form = el('form', {},
+    el('div', { className: 'field' },
+      el('label', { htmlFor: 'allowed-emails' }, 'Courriels Google autorisés (un par ligne)'),
+      area),
+    el('div', { className: 'actions' }, el('button', { type: 'submit' }, 'Enregistrer la liste')));
+  run(status, async () => {
+    area.value = (await getAllowedEmails()).join('\n');
+    return '';
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(status, async () => {
+      const emails = [...new Set(area.value.split(/[\s,;]+/).map((value) => value.trim().toLowerCase()).filter(Boolean))];
+      const wrong = emails.filter((value) => !EMAIL.test(value));
+      if (wrong.length) throw new Error(`Courriel illisible : ${wrong.join(', ')}.`);
+      await saveAllowedEmails(emails);
+      area.value = emails.join('\n');
+      return `${emails.length} compte(s) autorisé(s), en plus du vôtre.`;
+    });
+  });
+  return el('div', {},
+    el('h3', {}, 'Comptes autorisés'),
+    el('p', { className: 'note' }, 'Seuls ces comptes peuvent se connecter et avoir leurs bibliothèques. Votre compte (administrateur) est toujours autorisé. Retirer un compte bloque son accès sans effacer ses données.'),
+    form, status);
+}
+
+/** Section des Réglages ; retourne la fonction qui la détache du store. */
+export function renderLibrariesSection(root) {
+  const status = el('p', { role: 'status' });
+  const list = el('ul', { className: 'library-list' });
+  let shownKey = '';
+
+  function render() {
+    const uid = getUser()?.uid;
+    const libraries = getLibraries();
+    const key = JSON.stringify([uid, getLibrary()?.id, libraries.map(({ id, nom, membres }) => [id, nom, membres])]);
+    if (key === shownKey) return;
+    shownKey = key;
+    list.replaceChildren(...libraries.map((library) => libraryRow(library, uid, status)));
+  }
+
+  root.replaceChildren(
+    el('p', { className: 'note' }, 'Une bibliothèque par personne ou par usage (par exemple celle d\'un enfant). La bibliothèque affichée se choisit aussi en haut de l\'écran.'),
+    list, createForm(status), status, legacySection(), isAdmin() ? allowedSection() : '');
+  render();
+  return subscribe(render);
+}

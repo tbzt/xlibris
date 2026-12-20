@@ -12,7 +12,9 @@ Site : https://tbzt.github.io/xlibris/ — version 1.0.0.
 - **Lecture** : statut en un geste (à lire, en cours, lu, abandonné) avec dates, états des JdR, signets sur les dos, raccourcis, écran **Bilan** par année.
 - **Valeur** : disques, cote Discogs (prix le plus bas demandé, lien et date) ; autres types, annonces relevées à la main (adresse, prix, date) et fourchette. Aucune estimation sans annonce sourcée.
 - **Vues** : étagère (dos générés), mur de couvertures (séries empilées), liste triable ; rangement par type, univers ou teinte ; trois thèmes (Vélin, Acajou, Nuit).
-- **Sauvegarde** : export et import JSON (photos comprises), depuis les Réglages.
+- **Bibliothèques** : plusieurs par compte (par exemple celle d'un enfant), choisies en haut de l'écran ; statuts de lecture et états JdR personnels ; Bilan sur toutes les bibliothèques. Partage entre comptes : S14.
+- **Comptes autorisés** : seuls l'administrateur et les courriels Google qu'il inscrit (Réglages) peuvent se connecter.
+- **Sauvegarde** : export et import JSON de la bibliothèque affichée (photos comprises), depuis les Réglages.
 
 ## Sources de données
 
@@ -30,8 +32,8 @@ Les clés se saisissent dans **Réglages** et restent dans le `localStorage` de 
 
 1. Forker le dépôt et activer GitHub Pages (branche `main`, racine).
 2. Créer un projet Firebase : Authentication (fournisseur Google, domaine `<compte>.github.io` autorisé) et Cloud Firestore.
-3. Publier les règles de `firestore.rules` (chaque compte ne lit et n'écrit que `users/{uid}`).
-4. Remplacer la configuration web dans `js/firebase-config.js` (elle identifie le projet ; ce sont les règles qui protègent les données).
+3. Remplacer la configuration web dans `js/firebase-config.js` (elle identifie le projet ; ce sont les règles qui protègent les données), et y mettre votre identifiant de compte Firebase dans `ADMIN_UID` (visible dans Réglages après une première connexion).
+4. Reporter ce même identifiant dans `firestore.rules` (fonction `isAdmin`), puis publier ces règles dans la console Firebase. Les autres comptes s'autorisent ensuite depuis les Réglages (liste stockée dans `config/acces`, jamais dans le dépôt).
 5. Facultatif : clé Google Books (API Books activée dans le projet Google Cloud) et jeton personnel Discogs, saisis dans les Réglages.
 
 ## Développer

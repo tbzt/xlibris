@@ -7,10 +7,14 @@ const VERSION = 1;
 
 const PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
-/** photos : { idItem: dataUrl } (vignettes de couverture), facultatif. */
-export function createBackup(items, settings, photos = {}) {
+/**
+ * photos : { idItem: dataUrl } (vignettes de couverture), facultatif.
+ * library : { nom } de la bibliothèque sauvegardée, facultatif (champ ajouté en S13, ignoré à la lecture).
+ * Les items portent les statuts de lecture de la personne qui exporte ; à l'import, ils deviennent ceux de qui importe.
+ */
+export function createBackup(items, settings, photos = {}, library = null) {
   return JSON.stringify(
-    { format: FORMAT, version: VERSION, date: new Date().toISOString(), settings, items, photos },
+    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos },
     null,
     2,
   );

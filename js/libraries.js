@@ -1,0 +1,112 @@
+// Bibliothèques et lectures personnelles : fonctions pures, sans Firestore.
+//
+// Un volume vit dans une bibliothèque (libraries/{libId}/items/{id}), partagée entre ses membres.
+// Le statut de lecture et les états JdR sont personnels (users/{uid}/lectures/{clé}) :
+// le store les retire du volume à l'écriture et les y replace à la lecture.
+
+import { isMusic } from './reading.js';
+
+export const ROLE_LABELS = { proprietaire: 'Propriétaire', editeur: 'Éditeur', lecteur: 'Lecteur' };
+export const EDIT_ROLES = ['proprietaire', 'editeur'];
+const NAME_MAX = 60;
+
+/** Clé du document de lecture personnelle. Les identifiants Firestore ne contiennent pas « __ ». */
+export const readingKey = (libId, itemId) => `${libId}__${itemId}`;
+
+/** La bibliothèque principale d'un compte porte l'identifiant du compte : sa création est idempotente. */
+export const mainLibraryId = (uid) => uid;
+
+export function cleanLibraryName(name) {
+  const clean = String(name ?? '').replace(/\s+/g, ' ').trim();
+  if (!clean) throw new Error('Donnez un nom à la bibliothèque.');
+  if (clean.length > NAME_MAX) throw new Error(`Nom trop long (${NAME_MAX} caractères au plus).`);
+  return clean;
+}
+
+/** Nom proposé pour la bibliothèque principale : « Bibliothèque de Prénom ». */
+export function defaultLibraryName(displayName) {
+  const first = String(displayName ?? '').trim().split(/\s+/)[0];
+  return first ? `Bibliothèque de ${first}` : 'Ma bibliothèque';
+}
+
+export function newLibrary(uid, name, date) {
+  return { nom: cleanLibraryName(name), proprietaire: uid, membres: { [uid]: 'proprietaire' }, membresIds: [uid], creeLe: date };
+}
+
+export const roleOf = (library, uid) => library?.membres?.[uid] ?? null;
+export const canEdit = (library, uid) => EDIT_ROLES.includes(roleOf(library, uid));
+
+/** Bibliothèques triées : la principale, puis celles que l'on possède, puis les autres, par nom. */
+export function sortLibraries(libraries, uid) {
+  const rank = (library) => (library.id === mainLibraryId(uid) ? 0 : library.proprietaire === uid ? 1 : 2);
+  return [...libraries].sort((a, b) => rank(a) - rank(b) || a.nom.localeCompare(b.nom, 'fr'));
+}
+
+/** Bibliothèque à afficher : celle des réglages si elle est accessible, sinon la principale, sinon la première. */
+export function pickActiveLibrary(libraries, wanted, uid) {
+  const ids = libraries.map(({ id }) => id);
+  if (ids.includes(wanted)) return wanted;
+  if (ids.includes(mainLibraryId(uid))) return mainLibraryId(uid);
+  return ids[0] ?? null;
+}
+
+const hasReading = (lecture) => Boolean(lecture && (lecture.statut || lecture.debut || lecture.fin));
+
+/**
+ * Sépare un volume en partie commune (stockée dans la bibliothèque) et partie personnelle.
+ * personal vaut null quand il n'y a rien de personnel à garder.
+ */
+export function splitItem(item) {
+  const { lecture, jdr, ...rest } = item;
+  const shared = { ...rest };
+  if (jdr) {
+    const { etats, ...otherRpg } = jdr;
+    if (Object.keys(otherRpg).length) shared.jdr = otherRpg;
+  }
+  if (!isMusic(item)) shared.lecture = { statut: null }; // forme commune attendue par le schéma
+  const etats = jdr?.etats?.length ? [...jdr.etats] : [];
+  const personal = hasReading(lecture) || etats.length
+    ? { lecture: { statut: lecture?.statut ?? null, debut: lecture?.debut ?? null, fin: lecture?.fin ?? null }, etats }
+    : null;
+  return { shared, personal };
+}
+
+/** Replace la partie personnelle dans un volume lu depuis la bibliothèque. */
+export function overlayItem(item, personal) {
+  if (isMusic(item)) {
+    const { lecture, ...rest } = item;
+    return rest;
+  }
+  const result = { ...item, lecture: personal?.lecture ? { ...personal.lecture } : { statut: null } };
+  if (item.type === 'jdr' || personal?.etats?.length) result.jdr = { ...item.jdr, etats: [...(personal?.etats ?? [])] };
+  return result;
+}
+
+/** Résumé du volume gardé avec la lecture : le Bilan compte les lectures de toutes les bibliothèques. */
+export function readingSnapshot(item) {
+  const { titre, tome, auteurs, pages } = item.meta ?? {};
+  return {
+    type: item.type,
+    titre: titre ?? '',
+    ...(tome ? { tome: String(tome) } : {}),
+    ...(auteurs?.length ? { auteur: auteurs[0] } : {}),
+    ...(pages ? { pages } : {}),
+  };
+}
+
+/** Document de lecture personnelle, ou null s'il n'y a rien à garder. */
+export function readingRecord(libId, item, date) {
+  const { personal } = splitItem(item);
+  if (!personal) return null;
+  return { bibliotheque: libId, item: item.id, ...personal, volume: readingSnapshot(item), maj: date };
+}
+
+/** Lectures personnelles → volumes simplifiés pour yearStats (titre, type, pages, lecture). */
+export function readingsAsItems(records) {
+  return records.map(({ key, bibliotheque, item, lecture, volume }) => ({
+    id: key ?? readingKey(bibliotheque, item),
+    type: volume?.type ?? 'livre',
+    meta: { titre: volume?.titre ?? '', ...(volume?.tome ? { tome: volume.tome } : {}), auteurs: volume?.auteur ? [volume.auteur] : [], ...(volume?.pages ? { pages: volume.pages } : {}) },
+    lecture,
+  }));
+}

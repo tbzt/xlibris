@@ -6,9 +6,9 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 - [x] Projet Firebase : Authentication (Google) + Firestore, règles limitant `users/{uid}` à son propriétaire
 - [x] Clé Google Books (API Books activée dans le projet Google Cloud de Firebase), saisie le 2026-12-19
-- [ ] Jeton RPGGeek (enregistrement de l'application), seulement pour S12
+- ~~Jeton RPGGeek~~ — sans objet (S12 abandonnée)
 - [x] Jeton personnel Discogs (saisi le 2026-12-19, sur l'ordinateur)
-- [ ] Clé Comic Vine, seulement pour S12
+- ~~Clé Comic Vine~~ — sans objet (S12 abandonnée)
 - ~~Clé API Anthropic~~ — abandonnée le 2026-12-19 : pas d'API Claude dans l'application (décision de l'utilisateur)
 - [x] Dépôt GitHub + Pages activé : `tbzt/xlibris`, https://tbzt.github.io/xlibris/
 
@@ -40,4 +40,15 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
   - Fait le 2026-12-19 : statut en un geste sur la fiche (dates de début et de fin tenues à jour, modifiables dans « Modifier »), états JdR cumulables, raccourcis Pile à lire / En cours / Wishlist / Prêtés avec compteurs, filtre États JdR, « Je l'ai acheté » (date et prix payé), écran Bilan (`#/bilan`) par année. Signets et filets sur les dos : déjà en place depuis S2.
 - [x] **S11 — Audit.** UX, performances (bibliothèque de 1 000+ items), accessibilité dans les 3 thèmes, README, version 1.0.
   - Fait le 2026-12-19 : contrastes calculés dans les trois thèmes (accent Vélin et signet des thèmes sombres corrigés), vues mesurées avec 1 200 volumes fictifs en mémoire, mises à jour de la recherche regroupées par image, audit des sept écrans (noms, libellés, titres, identifiants), cibles tactiles des liens de recherche, affichage mobile ; `README.md` ; version 1.0.0 (Réglages).
-- [ ] **S12 — JdR et comics anglophones (facultative).** Adaptateurs RPGGeek et Comic Vine, relais si CORS refusé. À ne lancer qu'en cas de besoin réel.
+- ~~**S12 — JdR et comics anglophones (facultative).** Adaptateurs RPGGeek et Comic Vine, relais si CORS refusé.~~ Abandonnée le 2026-12-20 : pas de besoin (contenus français, couverts par la BnF).
+  - Constats conservés : BoardGameGeek (qui sert RPGGeek) exige une application enregistrée (réponse en une semaine ou plus) et un jeton `Authorization: Bearer …` ; son serveur accepte ce jeton depuis `tbzt.github.io` (pré-vérification CORS), mais recommande de ne pas appeler l'API depuis le navigateur. Comic Vine : clé gratuite, aucun en-tête CORS ; seul JSONP (script tiers exécuté dans la page, déconseillé) ou un relais permettrait de l'utiliser.
+
+## Version 2 — bibliothèques familiales (décidée le 2026-12-20)
+
+Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 a (un lecteur voit toute la fiche), D2 a (statut de lecture personnel), D3 a (bibliothèque à part pour un enfant), D4 a (seuls les comptes autorisés se connectent).
+
+- [x] **S13 — Bibliothèques.** Modèle `libraries/{id}` (membres et rôles), migration des volumes avec copie conservée, sélecteur, création et gestion des bibliothèques, statuts de lecture et états JdR personnels, Bilan sur toutes les bibliothèques, règles Firestore, comptes autorisés.
+  - Fait le 2026-12-20 : règles v2 publiées par l'utilisateur ; migration des 10 volumes vérifiée champ par champ, ancienne copie conservée (suppression depuis les Réglages) ; bibliothèque d'essai créée, renommée, supprimée.
+- [ ] **S14 — Partage.** Invitations par courriel et rôles (lecteur, éditeur), vues en lecture seule, Vérifier sur toutes les bibliothèques, gestion des membres.
+- [ ] **S15 — Installable et famille.** Application installable (manifeste, démarrage hors ligne), wishlist cadeaux (réservation discrète), prêts entre membres et rappel des prêts anciens, Bilan familial.
+- [ ] **S16 — Confort.** Au choix : tomes manquants, emplacement, note et avis, étiquettes, doublons, import d'un tableur, inventaire imprimable.

@@ -1,8 +1,10 @@
 // Démarrage et navigation par fragment d'URL (compatible GitHub Pages).
 
-import { getStatus, getSync, getUser, subscribe } from './store.js';
+import { getLibrary, getStatus, getSync, getUser, subscribe } from './store.js';
 import { renderSettings } from './ui/settings.js';
 import { renderCollection } from './ui/collection.js';
+import { renderDenied } from './ui/denied.js';
+import { mountLibraryPicker } from './ui/library-picker.js';
 import { renderSignIn } from './ui/sign-in.js';
 import { renderSourcesTest } from './ui/sources-test.js';
 import { renderScan } from './ui/scan.js';
@@ -13,11 +15,12 @@ const loading = (root) => {
   root.innerHTML = '<p class="note">Ouverture de la bibliothèque…</p>';
 };
 
-/** La collection exige un compte ; les réglages restent accessibles (clés API). */
+/** La collection exige un compte autorisé ; les réglages restent accessibles (clés API). */
+const withAccount = (ready) => (root) => ({ loading, 'signed-out': renderSignIn, denied: renderDenied, ready })[getStatus()](root);
 const routes = {
-  '#/': { title: 'Collection', render: (root) => ({ loading, 'signed-out': renderSignIn, ready: renderCollection })[getStatus()](root) },
-  '#/scanner': { title: 'Scanner', render: (root) => ({ loading, 'signed-out': renderSignIn, ready: renderScan })[getStatus()](root) },
-  '#/bilan': { title: 'Bilan', render: (root) => ({ loading, 'signed-out': renderSignIn, ready: renderStats })[getStatus()](root) },
+  '#/': { title: 'Collection', render: withAccount(renderCollection) },
+  '#/scanner': { title: 'Scanner', render: withAccount(renderScan) },
+  '#/bilan': { title: 'Bilan', render: withAccount(renderStats) },
   '#/reglages': { title: 'Réglages', render: renderSettings },
   '#/sources': { title: 'Essai des sources', render: renderSourcesTest },
 };
@@ -53,13 +56,13 @@ function showSync() {
   syncStatus.textContent = text;
 }
 
-// Une nouvelle vue n'est construite qu'au changement de compte ou d'état ;
+// Une nouvelle vue n'est construite qu'au changement de compte, d'état ou de bibliothèque ;
 // les vues suivent elles-mêmes les changements d'items.
 let shown = '';
 subscribe(() => {
   applyTheme();
   showSync();
-  const current = `${getStatus()}:${getUser()?.uid ?? ''}`;
+  const current = `${getStatus()}:${getUser()?.uid ?? ''}:${getLibrary()?.id ?? ''}`;
   if (current !== shown) {
     shown = current;
     navigate({ moveFocus: false });
@@ -70,6 +73,7 @@ window.addEventListener('hashchange', () => navigate());
 window.addEventListener('online', showSync);
 window.addEventListener('offline', showSync);
 mountThemePicker(document.getElementById('themes'));
+mountLibraryPicker(document.getElementById('library'));
 applyTheme();
-shown = `${getStatus()}:`;
+shown = `${getStatus()}::`;
 navigate({ moveFocus: false });

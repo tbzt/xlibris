@@ -6,7 +6,7 @@ import { leatherFromCover } from '../cover-color.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
 import { filterItems } from '../search.js';
 import { createColorLookup } from '../spine.js';
-import { getItems, getSettings, putItems, saveSettings, subscribe } from '../store.js';
+import { canEditLibrary, getItems, getSettings, putItems, saveSettings, subscribe } from '../store.js';
 import { el } from './dom.js';
 import { renderList } from './list-view.js';
 import { renderRecord } from './record.js';
@@ -46,7 +46,7 @@ async function computeMissingColors() {
     const color = await leatherFromCover(meta.couvertureUrl);
     if (color) colors.set(id, color);
   }
-  if (!colors.size) return;
+  if (!colors.size || !canEditLibrary()) return;
   // Relecture : la collection a pu changer pendant le chargement des images.
   putItems(getItems()
     .filter(({ id }) => colors.has(id))

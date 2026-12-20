@@ -1,4 +1,4 @@
-// État applicatif : compte, items et réglages, synchronisés par Firestore.
+// État applicatif : compte, bibliothèques, volumes, lectures personnelles et réglages, synchronisés par Firestore.
 // Firestore garde une copie locale : lecture et écriture fonctionnent hors ligne,
 // l'envoi se fait au retour du réseau.
 
@@ -17,15 +17,22 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
   persistentMultipleTabManager,
+  query,
   setDoc,
+  where,
   writeBatch,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js';
+import { ADMIN_UID, firebaseConfig } from './firebase-config.js';
+import {
+  canEdit, cleanLibraryName, defaultLibraryName, mainLibraryId, newLibrary, overlayItem, pickActiveLibrary,
+  readingKey, readingRecord, sortLibraries, splitItem,
+} from './libraries.js';
 
 const SETTINGS_KEY = 'bibliotheque.ui'; // copie locale, pour afficher le bon thème avant la connexion
 const BATCH_SIZE = 450; // Firestore limite un lot à 500 écritures
@@ -39,7 +46,7 @@ const SETTING_VALUES = {
 };
 
 const ERROR_MESSAGES = {
-  'permission-denied': 'Accès refusé par les règles Firestore.',
+  'permission-denied': 'Accès refusé par les règles Firestore (compte non autorisé, ou règles à publier).',
   'unauthenticated': 'Session expirée : reconnectez-vous.',
   'resource-exhausted': 'Quota Firestore dépassé pour aujourd\'hui.',
   'auth/popup-blocked': 'Le navigateur a bloqué la fenêtre de connexion. Autorisez les fenêtres pour ce site.',
@@ -60,9 +67,13 @@ const db = initializeFirestore(app, {
 });
 
 const state = {
-  status: 'loading', // 'loading' | 'signed-out' | 'ready'
+  status: 'loading', // 'loading' | 'signed-out' | 'denied' | 'ready'
   user: null,
-  items: [],
+  libraries: [], // bibliothèques dont le compte est membre
+  libraryId: null, // bibliothèque affichée
+  rawItems: [], // volumes tels que stockés dans la bibliothèque
+  lectures: new Map(), // lectures personnelles, par clé readingKey
+  items: [], // volumes affichés : rawItems + lectures personnelles
   settings: cleanSettings(readLocalSettings()),
   pendingWrites: false,
   fromCache: true,
@@ -81,12 +92,15 @@ function readLocalSettings() {
 
 /** Ne garde que les réglages connus ; complète avec les valeurs par défaut. */
 function cleanSettings(raw) {
-  return Object.fromEntries(
-    Object.entries(SETTING_VALUES).map(([name, allowed]) => [
-      name,
-      allowed.includes(raw?.[name]) ? raw[name] : allowed[0],
-    ]),
-  );
+  return {
+    ...Object.fromEntries(
+      Object.entries(SETTING_VALUES).map(([name, allowed]) => [
+        name,
+        allowed.includes(raw?.[name]) ? raw[name] : allowed[0],
+      ]),
+    ),
+    bibliotheque: typeof raw?.bibliotheque === 'string' ? raw.bibliotheque : '',
+  };
 }
 
 const describe = (error) => ERROR_MESSAGES[error.code] ?? `Erreur : ${error.message}`;
@@ -109,63 +123,209 @@ export const getItems = () => state.items;
 export const getItem = (id) => state.items.find((item) => item.id === id);
 export const getSettings = () => state.settings;
 export const getSync = () => ({ pendingWrites: state.pendingWrites, fromCache: state.fromCache, error: state.error });
+export const getLibraries = () => state.libraries;
+export const getLibrary = () => state.libraries.find(({ id }) => id === state.libraryId) ?? null;
+export const canEditLibrary = () => canEdit(getLibrary(), state.user?.uid);
+/** Lectures personnelles de toutes les bibliothèques : [{ key, bibliotheque, item, lecture, etats, volume }]. */
+export const getReadings = () => [...state.lectures].map(([key, record]) => ({ ...record, key }));
 
-function userPath(...segments) {
+function libraryPath(...segments) {
   if (!state.user) throw new Error('Connectez-vous pour modifier la bibliothèque.');
-  return ['users', state.user.uid, ...segments];
+  if (!state.libraryId) throw new Error('Aucune bibliothèque ouverte.');
+  return ['libraries', state.libraryId, ...segments];
 }
-const itemRef = (id) => doc(db, ...userPath('items', id));
+const itemRef = (id) => doc(db, ...libraryPath('items', id));
+const photoRef = (id) => doc(db, ...libraryPath('photos', id));
+const readingRef = (key) => doc(db, 'users', state.user.uid, 'lectures', key);
 
 /** Les écritures ne sont pas attendues : hors ligne, leur confirmation n'arrive qu'au retour du réseau. */
 function track(promise) {
   promise.catch((error) => update({ error: describe(error) }));
+  return promise;
 }
 
+/** Envoie les opérations par lots, dans l'ordre ; la promesse se résout quand tous les lots sont confirmés. */
 function commitInBatches(operations) {
+  const commits = [];
   for (let start = 0; start < operations.length; start += BATCH_SIZE) {
     const batch = writeBatch(db);
     for (const operation of operations.slice(start, start + BATCH_SIZE)) operation(batch);
-    track(batch.commit());
+    commits.push(track(batch.commit()));
   }
+  return Promise.all(commits);
 }
 
 const toRecord = ({ id, ...record }) => record;
 const now = () => new Date().toISOString();
 
-function startSync(uid) {
-  const stopItems = onSnapshot(collection(db, 'users', uid, 'items'), { includeMetadataChanges: true }, (snapshot) => {
+function overlaid(rawItems = state.rawItems, lectures = state.lectures, libraryId = state.libraryId) {
+  return rawItems.map((item) => overlayItem(item, lectures.get(readingKey(libraryId, item.id))));
+}
+
+/** Écriture (ou effacement) de la lecture personnelle d'un volume, à ajouter à un lot. */
+function readingOperation(item) {
+  const key = readingKey(state.libraryId, item.id);
+  const record = readingRecord(state.libraryId, item, now());
+  if (record) return (batch) => batch.set(readingRef(key), record);
+  if (state.lectures.has(key)) return (batch) => batch.delete(readingRef(key));
+  return null;
+}
+
+/** Volume commun + lecture personnelle : deux documents, un seul lot. */
+function itemOperations(item, dates = item.dates) {
+  const { shared } = splitItem(item);
+  return [
+    (batch) => batch.set(itemRef(item.id), { ...toRecord(shared), ...(dates ? { dates } : {}) }),
+    readingOperation(item),
+  ].filter(Boolean);
+}
+
+// --- Synchronisation ---
+
+let stopItems = () => {};
+let openedLibraryId = null; // bibliothèque dont les volumes sont écoutés
+let creatingMainLibrary = false;
+let mainLibraryChecked = false; // bibliothèque principale et migration vérifiées pour ce compte
+
+function openLibrary(libraryId, attempt = 0) {
+  if (libraryId === openedLibraryId && attempt === 0) return;
+  stopItems();
+  stopItems = () => {};
+  openedLibraryId = libraryId;
+  if (!libraryId) {
+    update({ libraryId: null, rawItems: [], items: [] });
+    return;
+  }
+  update({ libraryId, rawItems: [], items: [] });
+  stopItems = onSnapshot(collection(db, 'libraries', libraryId, 'items'), { includeMetadataChanges: true }, (snapshot) => {
+    if (state.libraryId !== libraryId) return;
     const changed = state.status !== 'ready' || snapshot.docChanges().length > 0;
+    const rawItems = changed ? snapshot.docs.map((document) => ({ ...document.data(), id: document.id })) : state.rawItems;
     update({
       status: 'ready',
-      items: changed ? snapshot.docs.map((document) => ({ ...document.data(), id: document.id })) : state.items,
+      rawItems,
+      items: changed ? overlaid(rawItems) : state.items,
       pendingWrites: snapshot.metadata.hasPendingWrites,
       fromCache: snapshot.metadata.fromCache,
     });
-  }, (error) => update({ status: 'ready', error: describe(error) }));
+  }, (error) => {
+    if (state.libraryId !== libraryId) return;
+    // Refus juste après la création ou un changement de droits : nouvel essai, puis abandon.
+    if (error.code === 'permission-denied' && attempt < 3) {
+      setTimeout(() => {
+        if (openedLibraryId === libraryId) openLibrary(libraryId, attempt + 1);
+      }, 1500 * (attempt + 1));
+      return;
+    }
+    update({ status: 'ready', error: describe(error) });
+  });
+}
 
+/** Bibliothèque à afficher d'après les réglages ; rouvre l'écoute des volumes si elle change. */
+function applyActiveLibrary() {
+  if (!state.user) return;
+  const confirmed = state.libraries.filter(({ pending }) => !pending);
+  const wanted = pickActiveLibrary(state.libraries, state.settings.bibliotheque, state.user.uid);
+  // Une bibliothèque tout juste créée s'ouvre quand le serveur l'a enregistrée (instantané suivant).
+  if (confirmed.some(({ id }) => id === wanted)) openLibrary(wanted);
+}
+
+/**
+ * Première ouverture avec les bibliothèques : crée la bibliothèque principale (identifiant = compte)
+ * et y copie les volumes et photos de l'ancien emplacement users/{uid}. L'ancienne copie est conservée.
+ */
+async function ensureMainLibrary(user) {
+  if (creatingMainLibrary) return;
+  creatingMainLibrary = true;
+  const { uid } = user;
+  try {
+    const libraryRef = doc(db, 'libraries', mainLibraryId(uid));
+    const migrationRef = doc(db, 'users', uid, 'settings', 'migration');
+    const [library, migration] = await Promise.all([getDocFromServer(libraryRef), getDocFromServer(migrationRef)]);
+    if (!library.exists()) await setDoc(libraryRef, newLibrary(uid, defaultLibraryName(user.displayName), now()));
+    if (migration.data()?.bibliotheques) {
+      mainLibraryChecked = true;
+      return;
+    }
+    const [oldItems, oldPhotos] = await Promise.all([
+      getDocs(collection(db, 'users', uid, 'items')),
+      getDocs(collection(db, 'users', uid, 'photos')),
+    ]);
+    const libraryId = mainLibraryId(uid);
+    const operations = [];
+    for (const document of oldItems.docs) {
+      const item = { ...document.data(), id: document.id };
+      const { shared } = splitItem(item);
+      operations.push((batch) => batch.set(doc(db, 'libraries', libraryId, 'items', item.id), toRecord(shared)));
+      const record = readingRecord(libraryId, item, now());
+      if (record) operations.push((batch) => batch.set(doc(db, 'users', uid, 'lectures', readingKey(libraryId, item.id)), record));
+    }
+    for (const document of oldPhotos.docs) {
+      operations.push((batch) => batch.set(doc(db, 'libraries', libraryId, 'photos', document.id), document.data()));
+    }
+    await commitInBatches(operations);
+    await setDoc(migrationRef, {
+      bibliotheques: now(), volumes: oldItems.size, photos: oldPhotos.size, ancienneCopie: oldItems.size > 0 || oldPhotos.size > 0,
+    });
+    mainLibraryChecked = true;
+  } catch (error) {
+    console.warn('Bibliothèque principale / migration :', error);
+    update({ status: error.code === 'permission-denied' ? 'denied' : 'ready', error: describe(error) });
+  } finally {
+    creatingMainLibrary = false;
+  }
+}
+
+function startSync(user) {
+  const { uid } = user;
   const stopSettings = onSnapshot(doc(db, 'users', uid, 'settings', 'ui'), (snapshot) => {
     if (!snapshot.exists()) return;
     const settings = cleanSettings(snapshot.data());
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     update({ settings });
+    applyActiveLibrary();
   }, (error) => update({ error: describe(error) }));
 
+  const stopReadings = onSnapshot(collection(db, 'users', uid, 'lectures'), (snapshot) => {
+    const lectures = new Map(snapshot.docs.map((document) => [document.id, document.data()]));
+    update({ lectures, items: overlaid(state.rawItems, lectures) });
+  }, (error) => update({ error: describe(error) }));
+
+  const librariesQuery = query(collection(db, 'libraries'), where('membresIds', 'array-contains', uid));
+  const stopLibraries = onSnapshot(librariesQuery, { includeMetadataChanges: true }, (snapshot) => {
+    // pending : créée sur cet appareil, pas encore confirmée par le serveur (ses volumes ne sont pas encore lisibles).
+    const libraries = sortLibraries(snapshot.docs.map((document) => ({
+      ...document.data(), id: document.id, pending: document.metadata.hasPendingWrites,
+    })), uid);
+    update({ libraries });
+    // Réponse du serveur (pas seulement la copie locale) : première ouverture ou migration inachevée.
+    if (!snapshot.metadata.fromCache && !mainLibraryChecked) ensureMainLibrary(user);
+    if (libraries.length) applyActiveLibrary();
+  }, (error) => update({ status: error.code === 'permission-denied' ? 'denied' : 'ready', error: describe(error) }));
+
   return () => {
-    stopItems();
     stopSettings();
+    stopReadings();
+    stopLibraries();
+    stopItems();
+    stopItems = () => {};
+    openedLibraryId = null;
   };
 }
 
 onAuthStateChanged(auth, (user) => {
   stopSync();
   stopSync = () => {};
+  photoCache.clear();
+  mainLibraryChecked = false;
+  const empty = { libraries: [], libraryId: null, rawItems: [], lectures: new Map(), items: [], pendingWrites: false, error: null };
   if (!user) {
-    update({ status: 'signed-out', user: null, items: [], pendingWrites: false, error: null });
+    update({ status: 'signed-out', user: null, ...empty });
     return;
   }
   const { uid, displayName, email } = user;
-  update({ status: 'loading', user: { uid, displayName, email }, items: [], error: null });
-  stopSync = startSync(uid);
+  update({ status: 'loading', user: { uid, displayName, email }, ...empty });
+  stopSync = startSync({ uid, displayName });
 });
 
 /** Ouvre la fenêtre de connexion Google. Lève une erreur lisible en cas d'échec. */
@@ -179,83 +339,86 @@ export async function signIn() {
 
 export const signOut = () => firebaseSignOut(auth);
 
+// --- Volumes de la bibliothèque affichée ---
+
 /** Crée un item et retourne son identifiant. */
 export function addItem(item) {
-  const id = doc(collection(db, ...userPath('items'))).id;
+  const id = doc(collection(db, ...libraryPath('items'))).id;
   const date = now();
-  track(setDoc(itemRef(id), { ...toRecord(item), dates: { ajout: date, maj: date } }));
+  commitInBatches(itemOperations({ ...item, id }, { ajout: date, maj: date }));
   return id;
-}
-
-/** Fusionne changes dans l'item (les objets sont fusionnés, les tableaux remplacés). */
-export function updateItem(id, changes) {
-  track(setDoc(itemRef(id), { ...toRecord(changes), dates: { maj: now() } }, { merge: true }));
 }
 
 /** Remplace l'item entier (un champ vidé disparaît) et date la modification. */
 export function saveItem(item) {
-  track(setDoc(itemRef(item.id), { ...toRecord(item), dates: { ...item.dates, maj: now() } }));
+  commitInBatches(itemOperations(item, { ...item.dates, maj: now() }));
 }
 
 export function deleteItem(id) {
+  const key = readingKey(state.libraryId, id);
   track(deleteDoc(itemRef(id)));
   track(deleteDoc(photoRef(id)));
+  if (state.lectures.has(key)) track(deleteDoc(readingRef(key)));
 }
 
-// Photos de couverture : une vignette JPEG (data URL) par item, dans users/{uid}/photos/{id}.
+// Photos de couverture : une vignette JPEG (data URL) par item, dans libraries/{libId}/photos/{id}.
 // À part des items, pour que la collection reste légère ; lues à la demande, puis gardées en mémoire.
-const photoRef = (id) => doc(db, ...userPath('photos', id));
 const photoCache = new Map();
+const photoKey = (id) => `${state.libraryId}/${id}`;
 
 /** Data URL de la photo de l'item, ou null. Fonctionne hors ligne si la photo a déjà été lue. */
 export function getPhoto(id) {
-  if (!photoCache.has(id)) {
-    photoCache.set(id, getDoc(photoRef(id))
+  const key = photoKey(id);
+  if (!photoCache.has(key)) {
+    photoCache.set(key, getDoc(photoRef(id))
       .then((snapshot) => snapshot.data()?.data ?? null)
       .catch(() => {
-        photoCache.delete(id);
+        photoCache.delete(key);
         return null;
       }));
   }
-  return photoCache.get(id);
+  return photoCache.get(key);
 }
 
 export function savePhoto(id, dataUrl) {
-  photoCache.set(id, Promise.resolve(dataUrl));
+  photoCache.set(photoKey(id), Promise.resolve(dataUrl));
   track(setDoc(photoRef(id), { data: dataUrl, date: now() }));
 }
 
 export function deletePhoto(id) {
-  photoCache.delete(id);
+  photoCache.delete(photoKey(id));
   track(deleteDoc(photoRef(id)));
 }
 
-/** Toutes les photos { id: dataUrl }, pour la sauvegarde. */
+/** Toutes les photos { id: dataUrl } de la bibliothèque affichée, pour la sauvegarde. */
 export async function getAllPhotos() {
-  const snapshot = await getDocs(collection(db, ...userPath('photos')));
+  const snapshot = await getDocs(collection(db, ...libraryPath('photos')));
   return Object.fromEntries(snapshot.docs.map((document) => [document.id, document.data().data]));
 }
 
 /** Enregistre des photos { id: dataUrl } (import d'une sauvegarde). */
 export function putPhotos(photos) {
-  commitInBatches(Object.entries(photos).map(([id, data]) => (batch) => {
-    photoCache.set(id, Promise.resolve(data));
+  return commitInBatches(Object.entries(photos).map(([id, data]) => (batch) => {
+    photoCache.set(photoKey(id), Promise.resolve(data));
     batch.set(photoRef(id), { data, date: now() });
   }));
 }
 
 /** Enregistre les items tels quels (import, sauvegarde) ; un id déjà présent est remplacé. */
 export function putItems(items) {
-  commitInBatches(items.map((item) => (batch) => batch.set(itemRef(item.id), toRecord(item))));
+  return commitInBatches(items.flatMap((item) => itemOperations(item)));
 }
 
 /** Remplace toute la collection par items. */
 export function replaceItems(items) {
   const kept = new Set(items.map(({ id }) => id));
-  commitInBatches([
-    ...state.items.filter(({ id }) => !kept.has(id)).map(({ id }) => (batch) => batch.delete(itemRef(id))),
-    ...state.items.filter(({ id, manuel }) => !kept.has(id) && manuel?.photoCouverture).map(({ id }) => (batch) => batch.delete(photoRef(id))),
-    ...items.map((item) => (batch) => batch.set(itemRef(item.id), toRecord(item))),
+  const removed = state.items.filter(({ id }) => !kept.has(id));
+  return commitInBatches([
+    ...removed.map(({ id }) => (batch) => batch.delete(itemRef(id))),
+    ...removed.filter(({ manuel }) => manuel?.photoCouverture).map(({ id }) => (batch) => batch.delete(photoRef(id))),
+    ...removed.filter(({ id }) => state.lectures.has(readingKey(state.libraryId, id)))
+      .map(({ id }) => (batch) => batch.delete(readingRef(readingKey(state.libraryId, id)))),
+    ...items.flatMap((item) => itemOperations(item)),
   ]);
 }
 
@@ -263,5 +426,86 @@ export function saveSettings(settings) {
   const clean = cleanSettings(settings);
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(clean));
   update({ settings: clean });
-  if (state.user) track(setDoc(doc(db, ...userPath('settings', 'ui')), clean));
+  if (state.user) {
+    track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'ui'), clean));
+    applyActiveLibrary();
+  }
+}
+
+// --- Bibliothèques ---
+
+export function selectLibrary(id) {
+  saveSettings({ ...state.settings, bibliotheque: id });
+}
+
+/** Crée une bibliothèque dont le compte est propriétaire ; retourne son identifiant. */
+export function createLibrary(name) {
+  const ref = doc(collection(db, 'libraries'));
+  track(setDoc(ref, newLibrary(state.user.uid, name, now())));
+  return ref.id;
+}
+
+export function renameLibrary(id, name) {
+  track(setDoc(doc(db, 'libraries', id), { nom: cleanLibraryName(name) }, { merge: true }));
+}
+
+/** Nombre de volumes d'une bibliothèque (depuis le serveur, ou la copie locale hors ligne). */
+export async function countLibraryItems(id) {
+  return (await getDocs(collection(db, 'libraries', id, 'items'))).size;
+}
+
+/**
+ * Supprime une bibliothèque possédée (sauf la principale) : volumes, photos, lectures personnelles,
+ * puis la bibliothèque elle-même. Demande le réseau.
+ */
+export async function deleteLibrary(id) {
+  const library = state.libraries.find((candidate) => candidate.id === id);
+  if (!library || library.proprietaire !== state.user?.uid) throw new Error('Seul le propriétaire peut supprimer cette bibliothèque.');
+  if (id === mainLibraryId(state.user.uid)) throw new Error('La bibliothèque principale ne se supprime pas.');
+  const [items, photos] = await Promise.all([
+    getDocs(collection(db, 'libraries', id, 'items')),
+    getDocs(collection(db, 'libraries', id, 'photos')),
+  ]);
+  const readingKeys = [...state.lectures.keys()].filter((key) => key.startsWith(`${id}__`));
+  await commitInBatches([
+    ...items.docs.map((document) => (batch) => batch.delete(document.ref)),
+    ...photos.docs.map((document) => (batch) => batch.delete(document.ref)),
+    ...readingKeys.map((key) => (batch) => batch.delete(readingRef(key))),
+  ]);
+  await track(deleteDoc(doc(db, 'libraries', id)));
+  if (state.settings.bibliotheque === id) selectLibrary(mainLibraryId(state.user.uid));
+}
+
+// --- Ancien emplacement (avant les bibliothèques) ---
+
+/** { volumes, photos } restant dans users/{uid}, lus sur le serveur. */
+export async function getLegacyCopy() {
+  const { uid } = state.user;
+  const [items, photos] = await Promise.all([
+    getDocs(collection(db, 'users', uid, 'items')),
+    getDocs(collection(db, 'users', uid, 'photos')),
+  ]);
+  return { volumes: items.size, photos: photos.size, refs: [...items.docs, ...photos.docs].map(({ ref }) => ref) };
+}
+
+/** Supprime définitivement l'ancienne copie (après vérification par l'utilisateur). */
+export async function deleteLegacyCopy() {
+  const { refs } = await getLegacyCopy();
+  await commitInBatches(refs.map((ref) => (batch) => batch.delete(ref)));
+  await track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'migration'), { ancienneCopie: false, ancienneCopieSupprimee: now() }, { merge: true }));
+  return refs.length;
+}
+
+// --- Comptes autorisés (administrateur du projet) ---
+
+export const isAdmin = () => state.user?.uid === ADMIN_UID;
+
+/** Courriels autorisés à se connecter (config/acces), lisibles par les comptes autorisés. */
+export async function getAllowedEmails() {
+  const snapshot = await getDoc(doc(db, 'config', 'acces'));
+  return snapshot.data()?.emails ?? [];
+}
+
+export function saveAllowedEmails(emails) {
+  return track(setDoc(doc(db, 'config', 'acces'), { emails, maj: now() }));
 }

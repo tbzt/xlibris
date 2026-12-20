@@ -1,10 +1,11 @@
 // Écran Réglages : compte, clés API, sauvegarde, jeu fictif.
 
 import { APP_VERSION } from '../version.js';
+import { renderLibrariesSection } from './libraries-settings.js';
 import { createBackup, parseBackup } from '../backup.js';
 import { KEY_SERVICES, getKey, setKey } from '../keys.js';
 import {
-  getAllPhotos, getItems, getSettings, getStatus, getUser, putItems, putPhotos, replaceItems, saveSettings, signIn, signOut,
+  getAllPhotos, getItems, getLibrary, getSettings, getStatus, getUser, putItems, putPhotos, replaceItems, saveSettings, signIn, signOut,
 } from '../store.js';
 
 const DEMO_PREFIX = 'demo-';
@@ -25,6 +26,11 @@ const template = `
   <div id="account"></div>
   <p id="account-status" role="status"></p>
 
+  <section id="libraries-section" aria-labelledby="libraries-title" hidden>
+    <h2 id="libraries-title">Bibliothèques</h2>
+    <div id="libraries"></div>
+  </section>
+
   <h2>Clés API</h2>
   <p class="note">Enregistrées dans ce navigateur uniquement, donc à saisir sur chaque appareil.
     Elles ne figurent pas dans les sauvegardes. Videz un champ pour supprimer la clé.</p>
@@ -36,8 +42,9 @@ const template = `
 
   <h2>Sauvegarde</h2>
   <p class="note" data-needs-account>Connectez-vous pour exporter ou importer.</p>
-  <p class="note">« Fusionner » ajoute les items du fichier et met à jour ceux qui existent déjà.
-    « Remplacer » efface d'abord la collection actuelle et reprend les réglages du fichier.</p>
+  <p class="note">La sauvegarde porte sur la bibliothèque affichée, avec vos propres statuts de lecture.
+    « Fusionner » ajoute les items du fichier et met à jour ceux qui existent déjà.
+    « Remplacer » efface d'abord la bibliothèque affichée et reprend les réglages du fichier.</p>
   <div class="actions">
     <button type="button" id="export">Exporter</button>
     <button type="button" data-import="merge">Importer et fusionner</button>
@@ -70,11 +77,11 @@ async function importBackup(text, mode) {
   const { items, settings, photos } = parseBackup(text);
   if (mode === 'replace') {
     const current = getItems().length;
-    if (current && !confirm(`Remplacer les ${current} item(s) actuels par les ${items.length} du fichier ?`)) {
+    if (current && !confirm(`Remplacer les ${current} item(s) de « ${getLibrary()?.nom} » par les ${items.length} du fichier ?`)) {
       return 'Import annulé.';
     }
     replaceItems(items);
-    if (settings) saveSettings(settings);
+    if (settings) saveSettings({ ...settings, bibliotheque: getSettings().bibliotheque });
   } else {
     putItems(items);
   }
@@ -143,6 +150,8 @@ export function renderSettings(root) {
 
   renderAccount(find('#account'), report);
   const ready = getStatus() === 'ready';
+  find('#libraries-section').hidden = !ready;
+  const detach = ready ? renderLibrariesSection(find('#libraries')) : () => {};
   find('[data-needs-account]').hidden = ready;
   for (const button of root.querySelectorAll('#export, [data-import], #demo-load, #demo-remove')) button.disabled = !ready;
 
@@ -171,7 +180,9 @@ export function renderSettings(root) {
     const items = getItems();
     const photos = await getAllPhotos();
     const day = new Date().toISOString().slice(0, 10);
-    download(createBackup(items, getSettings(), photos), `bibliotheque-sauvegarde-${day}.json`);
+    const library = getLibrary();
+    const slug = library.nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    download(createBackup(items, getSettings(), photos, { nom: library.nom }), `${slug || 'bibliotheque'}-sauvegarde-${day}.json`);
     const photoCount = Object.keys(photos).length;
     return `${items.length} item(s) exporté(s)${photoCount ? `, ${photoCount} photo(s)` : ''}.`;
   }));
@@ -191,4 +202,5 @@ export function renderSettings(root) {
 
   find('#demo-load').addEventListener('click', () => report('#data-status', loadDemo));
   find('#demo-remove').addEventListener('click', () => report('#data-status', removeDemo));
+  return detach;
 }

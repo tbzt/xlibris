@@ -45,10 +45,13 @@ export function markBought(item, date, prixPaye = null) {
 
 const yearOf = (day) => (typeof day === 'string' && /^\d{4}/.test(day) ? Number(day.slice(0, 4)) : null);
 
-/** Années pour lesquelles il y a quelque chose à dire, de la plus récente à la plus ancienne. */
-export function statYears(items, currentYear) {
+/**
+ * Années pour lesquelles il y a quelque chose à dire, de la plus récente à la plus ancienne.
+ * readings : lectures personnelles (toutes bibliothèques), par défaut celles des items.
+ */
+export function statYears(items, currentYear, readings = items) {
   const years = new Set([currentYear]);
-  for (const { lecture, manuel, dates } of items) {
+  for (const { lecture, manuel, dates } of [...items, ...readings]) {
     for (const day of [lecture?.debut, lecture?.fin, manuel?.dateAchat, dates?.ajout]) {
       const year = yearOf(day);
       if (year) years.add(year);
@@ -62,11 +65,15 @@ const countBy = (list, key) => list.reduce((counts, item) => {
   return counts;
 }, {});
 
-/** Bilan d'une année : lectures finies, commencées, abandonnées ; ajouts ; achats. État actuel de la pile et de la wishlist. */
-export function yearStats(items, year) {
+/**
+ * Bilan d'une année. items : volumes de la bibliothèque affichée (ajouts, achats, pile, wishlist).
+ * readings : volumes portant les lectures personnelles, toutes bibliothèques (lus, commencés, abandonnés, en cours).
+ */
+export function yearStats(items, year, readings = items) {
   const inYear = (day) => yearOf(day) === year;
   const books = items.filter((item) => !isMusic(item));
-  const read = books.filter(({ lecture }) => lecture?.statut === 'lu' && inYear(lecture.fin));
+  const readBooks = readings.filter((item) => !isMusic(item));
+  const read = readBooks.filter(({ lecture }) => lecture?.statut === 'lu' && inYear(lecture.fin));
   const bought = items.filter(({ manuel }) => inYear(manuel?.dateAchat));
   const months = Array(12).fill(0);
   for (const { lecture } of read) months[Number(lecture.fin.slice(5, 7)) - 1] += 1;
@@ -77,14 +84,14 @@ export function yearStats(items, year) {
     lusParMois: months,
     pages: read.reduce((sum, { meta }) => sum + (meta.pages ?? 0), 0),
     sansPages: read.filter(({ meta }) => !meta.pages).length,
-    commences: books.filter(({ lecture }) => inYear(lecture?.debut)).length,
-    abandonnes: books.filter(({ lecture }) => lecture?.statut === 'abandonne' && inYear(lecture.fin)).length,
+    commences: readBooks.filter(({ lecture }) => inYear(lecture?.debut)).length,
+    abandonnes: readBooks.filter(({ lecture }) => lecture?.statut === 'abandonne' && inYear(lecture.fin)).length,
     ajoutes: items.filter(({ dates }) => inYear(dates?.ajout)).length,
     achats: bought.length,
     depense: bought.reduce((sum, { manuel }) => sum + (manuel.prixPaye ?? 0), 0),
     achatsSansPrix: bought.filter(({ manuel }) => manuel.prixPaye == null).length,
     pile: books.filter(({ lecture, possession }) => lecture?.statut === 'pile' && possession === 'possede').length,
-    enCours: books.filter(({ lecture }) => lecture?.statut === 'en_cours').length,
+    enCours: readBooks.filter(({ lecture }) => lecture?.statut === 'en_cours').length,
     wishlist: items.filter(({ possession }) => possession === 'wishlist').length,
     titresLus: read.sort((a, b) => b.lecture.fin.localeCompare(a.lecture.fin)),
   };
