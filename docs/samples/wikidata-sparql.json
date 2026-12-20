@@ -1,0 +1,92 @@
+{
+  "head" : {
+    "vars" : [ "item", "label", "grog", "rpggeek", "bdgest", "univers", "franchise", "basedOn" ]
+  },
+  "results" : {
+    "bindings" : [ {
+      "item" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q677281"
+      },
+      "basedOn" : {
+        "xml:lang" : "fr",
+        "type" : "literal",
+        "value" : "Le Trône de fer"
+      },
+      "univers" : {
+        "xml:lang" : "fr",
+        "type" : "literal",
+        "value" : "univers du Trône de fer"
+      },
+      "label" : {
+        "xml:lang" : "fr",
+        "type" : "literal",
+        "value" : "Le Trône de fer"
+      },
+      "grog" : {
+        "type" : "literal",
+        "value" : "jeux/game-of-thrones"
+      },
+      "rpggeek" : {
+        "type" : "literal",
+        "value" : "rpg/703"
+      }
+    }, {
+      "item" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q21233639"
+      },
+      "basedOn" : {
+        "xml:lang" : "fr",
+        "type" : "literal",
+        "value" : "Le Trône de fer"
+      },
+      "univers" : {
+        "xml:lang" : "fr",
+        "type" : "literal",
+        "value" : "univers du Trône de fer"
+      },
+      "label" : {
+        "xml:lang" : "fr",
+        "type" : "literal",
+        "value" : "Le Trône de Fer"
+      },
+      "grog" : {
+        "type" : "literal",
+        "value" : "jeux/trone-de-fer"
+      },
+      "rpggeek" : {
+        "type" : "literal",
+        "value" : "rpgitem/44778"
+      }
+    }, {
+      "item" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q21233639"
+      },
+      "basedOn" : {
+        "xml:lang" : "fr",
+        "type" : "literal",
+        "value" : "Le Trône de fer"
+      },
+      "univers" : {
+        "xml:lang" : "fr",
+        "type" : "literal",
+        "value" : "univers du Trône de fer"
+      },
+      "label" : {
+        "xml:lang" : "fr",
+        "type" : "literal",
+        "value" : "Le Trône de Fer"
+      },
+      "grog" : {
+        "type" : "literal",
+        "value" : "jeux/trone-de-fer"
+      },
+      "rpggeek" : {
+        "type" : "literal",
+        "value" : "rpg/701"
+      }
+    } ]
+  }
+}

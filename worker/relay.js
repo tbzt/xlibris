@@ -1,0 +1,97 @@
+// Relais de lecture de pages publiques — Cloudflare Worker (exception de CLAUDE.md, décidée le 2026-12-20, S17).
+// Déploiement : voir worker/README.md. Rien d'autre que ce fichier n'est nécessaire (pas de dépendance).
+//
+// Ce que fait le relais : GET https://<relais>/?url=<adresse encodée> → le HTML de la page, avec l'en-tête CORS
+// qui permet à l'application de le lire. Ce qu'il refuse : une autre méthode que GET, une origine autre que
+// l'application, un site ou un chemin hors de la liste ci-dessous. Il ne transmet ni cookie ni en-tête du
+// navigateur, ne garde aucun journal applicatif et met les pages en cache un jour (une page n'est demandée
+// au site qu'une fois par jour au plus, quel que soit le nombre d'essais).
+
+const APP_ORIGINS = ['https://tbzt.github.io'];
+// Développement local (serveur du dépôt sur l'ordinateur) : http://localhost:<port> et http://127.0.0.1:<port>.
+const DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+/**
+ * Sites admis et chemins lisibles. Les chemins interdits par le robots.txt de chaque site sont exclus (relevé du
+ * 2026-12-20) : Philibert interdit ses pages de recherche, Black Book et le GRoG n'interdisent rien aux robots
+ * génériques. GRoG : usage non commercial admis par ses conditions (lues par l'utilisateur le 2026-12-20) ;
+ * pages des jeux et recherche.
+ */
+const SITES = {
+  'shop.black-book-editions.fr': { allow: /^\/produit\// },
+  'www.philibertnet.com': { allow: /^\/fr\/[^?]+\.html$/, deny: /recherche|search/i },
+  'www.legrog.org': { allow: /^\/(jeux|recherche)(\/|\?|$)/ },
+};
+
+const USER_AGENT = 'xlibris-relay/1.0 (+https://tbzt.github.io/xlibris/ ; bibliotheque personnelle, une page a la fois)';
+const MAX_BYTES = 3 * 1024 * 1024;
+const CACHE_SECONDS = 24 * 60 * 60;
+
+const corsHeaders = (origin) => ({
+  'Access-Control-Allow-Origin': origin,
+  'Access-Control-Allow-Methods': 'GET',
+  Vary: 'Origin',
+});
+
+const reply = (status, text, origin, extra = {}) => new Response(text, {
+  status,
+  headers: { 'Content-Type': 'text/plain; charset=utf-8', ...(origin ? corsHeaders(origin) : {}), ...extra },
+});
+
+/** Adresse demandée, si elle est admise ; sinon un message de refus. */
+export function checkTarget(raw) {
+  let target;
+  try {
+    target = new URL(raw);
+  } catch {
+    return { error: 'adresse illisible' };
+  }
+  const site = SITES[target.hostname];
+  if (target.protocol !== 'https:' || !site) return { error: `site non admis : ${target.hostname}` };
+  const path = target.pathname + target.search;
+  if (!site.allow.test(path) || site.deny?.test(path)) return { error: 'chemin non admis pour ce site' };
+  target.hash = '';
+  return { url: target.toString() };
+}
+
+export const allowedOrigin = (origin) => (origin && (APP_ORIGINS.includes(origin) || DEV_ORIGIN.test(origin)) ? origin : null);
+
+export default {
+  async fetch(request) {
+    const origin = allowedOrigin(request.headers.get('Origin'));
+    if (!origin) return reply(403, 'origine non admise', null);
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(origin) });
+    if (request.method !== 'GET') return reply(405, 'GET uniquement', origin);
+
+    const { url, error } = checkTarget(new URL(request.url).searchParams.get('url') ?? '');
+    if (error) return reply(400, error, origin);
+
+    let upstream;
+    try {
+      upstream = await fetch(url, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'text/html', 'Accept-Language': 'fr' },
+        redirect: 'follow',
+        cf: { cacheEverything: true, cacheTtl: CACHE_SECONDS },
+      });
+    } catch {
+      return reply(502, 'site injoignable', origin);
+    }
+    // Une redirection ne doit pas faire sortir de la liste.
+    if (upstream.url && checkTarget(upstream.url).error) return reply(502, 'redirection hors des sites admis', origin);
+    if (!upstream.ok) return reply(upstream.status === 404 ? 404 : 502, `le site a répondu ${upstream.status}`, origin);
+    const length = Number(upstream.headers.get('Content-Length') ?? 0);
+    if (length > MAX_BYTES) return reply(502, 'page trop volumineuse', origin);
+    const body = await upstream.text();
+    if (body.length > MAX_BYTES) return reply(502, 'page trop volumineuse', origin);
+    return new Response(body, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': `public, max-age=${CACHE_SECONDS}`,
+        'X-Relay-Url': url,
+        'Access-Control-Expose-Headers': 'X-Relay-Url',
+        ...corsHeaders(origin),
+      },
+    });
+  },
+};

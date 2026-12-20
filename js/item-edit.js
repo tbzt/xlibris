@@ -148,3 +148,17 @@ export function withUniverse(item, valeur) {
   if (item.univers?.valeur === valeur && !item.univers.deduit) return item;
   return { ...item, univers: { valeur, deduit: false } };
 }
+
+/**
+ * Univers proposé par une source (Wikidata) et accepté d'un geste : marqué déduit (CLAUDE.md), corrigeable dans
+ * « Modifier » ; l'identifiant de l'œuvre et la provenance sont ajoutés. Une entrée « wikidata » antérieure est remplacée.
+ */
+export function withDeducedUniverse(item, valeur, { source, id }, date) {
+  const sources = (item.sources ?? []).filter(({ nom }) => nom !== source);
+  return {
+    ...item,
+    univers: { valeur, deduit: true },
+    ids: { ...item.ids, [source]: id },
+    sources: [...sources, { nom: source, date, champs: ['univers', source] }],
+  };
+}

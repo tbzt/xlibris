@@ -57,7 +57,7 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
 ## Sources JdR françaises (décidée le 2026-12-20)
 
 Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :
-- BnF : environ 25 notices « jeux de rôle » par an (17 en 2025) ; 21 des 25 notices JdR de 2024 sont des « [Recueil. …] », dont 7 avec ISBN, écartées par `js/sources/bnf.js`. Un ISBN Black Book récent (9782386781421) est absent de la BnF, du Sudoc et d'Open Library.
+- BnF : environ 25 notices « jeux de rôle » par an (17 en 2025) ; 21 des 25 notices JdR de 2024 sont des « [Recueil. …] », dont 1 seule avec ISBN (coffret Emysfer), écartée par `js/sources/bnf.js` (chiffre de 7 avancé d'abord : erreur de comptage, corrigée en S17). Un ISBN Black Book récent (9782386781421) est absent de la BnF, du Sudoc et d'Open Library.
 - Sans CORS ni API : GRoG, Black Book Éditions, Philibert (recherche interdite par `robots.txt`, fiches produit admises), leslibraires.fr, Place des libraires, Decitre, Bédéthèque. Le `robots.txt` du GRoG et de Black Book exclut les robots d'IA mais admet les autres (`User-agent: *`).
 - CORS ouvert, sans clé : Wikidata (identifiants GRoG P14656 sur 1 513 jeux, BD Gest' série P8619, RPGGeek P7226 ; quasiment pas d'ISBN de JdR), Sudoc (`isbn2ppn` en JSON, notice en MARCXML ; apport faible, notices reprises de la BnF).
 - Écartés : relais publics (confidentialité, fiabilité), extension Chrome (absente de Chrome Android), robot planifié (file d'attente, compte robot, dépôt privé : trop lourd).
@@ -69,3 +69,12 @@ Constats du 2026-12-20 (appels réels, origine `tbzt.github.io`) :
   - Wikidata : à partir de la gamme, lien direct vers la page du jeu sur le GRoG (au lieu de la recherche), univers proposé (`deduit: true`), identifiants BD Gest' et RPGGeek.
   - Adaptateurs `grog.js` et `blackbook.js` via le relais, interface commune (BRIEF.md § 4), échantillons réels dans `docs/samples/` avant l'écriture ; analyse des pages dans le navigateur.
   - Éditeur déduit du préfixe ISBN d'après la collection (`deduit: true`) quand aucune source ne répond, avec lien vers la boutique de l'éditeur.
+  - Fait en partie le 2026-12-20 :
+    - exception consignée dans `CLAUDE.md` ; relais `worker/relay.js` (GET, origine, liste de sites, pages produit seulement, cache d'un jour) et mode d'emploi `worker/README.md` ; adresse du relais dans les Réglages ;
+    - BnF : recueils avec ISBN gardés (titre et gamme, mention d'édition, auteurs en 702) ;
+    - Wikidata : liens directs GRoG, RPGGeek, Bédéthèque sur la fiche (JdR, BD, comics), univers proposé en un geste (`deduit: true`, provenance), mention d'édition retirée des noms essayés ;
+    - au lieu d'adaptateurs par site : lecteur générique de page produit (données schema.org), adresse collée dans le Scanner — la boutique Black Book n'a pas de recherche lisible côté serveur (API interne non documentée, non utilisée) ; Black Book et Philibert ; vérifié avec le relais exécuté localement sur une vraie page Black Book ;
+    - éditeur probable d'après les tranches officielles de l'Agence ISBN (978-2, 979-10) et la collection, signalé comme déduit dans le Scanner et la provenance ; pas de lien boutique (pas de recherche admise chez Black Book ni chez Philibert).
+  - Relais déployé par l'utilisateur et vérifié le 2026-12-20 (lectures et refus) ; GRoG admis (conditions lues par l'utilisateur : usage non commercial).
+  - GRoG : lecture des fiches d'ouvrage (titre avec article remis en tête, gamme, sous-gamme, éditeur, année, auteurs sans illustrateurs, pages d'un ouvrage unique, ISBN, couverture), d'après trois pages enregistrées par l'utilisateur ; priorité après la BnF pour les JdR.
+  - **Reste** : premier essai d'une page GRoG par le relais (fait par l'utilisateur) ; une page JdR Philibert à relever ; essai de la fiche connectée (proposition d'univers) et du Scanner sur le téléphone, après publication.

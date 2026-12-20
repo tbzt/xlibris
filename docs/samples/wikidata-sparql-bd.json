@@ -1,0 +1,22 @@
+{
+  "head" : {
+    "vars" : [ "item", "label", "grog", "rpggeek", "bdgest", "univers", "franchise", "basedOn" ]
+  },
+  "results" : {
+    "bindings" : [ {
+      "item" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q29626"
+      },
+      "label" : {
+        "xml:lang" : "fr",
+        "type" : "literal",
+        "value" : "Blacksad"
+      },
+      "bdgest" : {
+        "type" : "literal",
+        "value" : "500"
+      }
+    } ]
+  }
+}

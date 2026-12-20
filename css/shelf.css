@@ -271,6 +271,10 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 .loan-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 1rem; }
 .loan-form .field { margin: .5rem 0; }
 .record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .75rem 0; }
+.record-links { display: inline-flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.record-links:empty, .record-proposal:empty { display: none; }
+.record-proposal { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .75rem; }
+.record-proposal .note { flex-basis: 100%; margin: 0; }
 .record details { margin-top: .5rem; }
 .record-list { margin: .25rem 0 0; padding-left: 1.25rem; font-size: .875rem; }
 .record[data-mode="edit"] { max-height: 85vh; }

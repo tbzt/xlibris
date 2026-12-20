@@ -7,6 +7,14 @@ La BnF répond en XML (UNIMARC) : ses échantillons gardent ce format.
 |---|---|
 | `bnf-isbn.xml` | SRU, `bib.isbn adj "9782253004226" or bib.isbn adj "2253004227"` : 3 notices (Germinal, trois éditions de poche sous le même ISBN-10) |
 | `bnf-titre.xml` | SRU, `bib.title all "égrégore" and bib.doctype any "a"` |
+| `bnf-recueil.xml` | (2026-12-20) SRU, `bib.isbn adj "9782490807987" or bib.isbn adj "2490807987"` : notice « [Recueil. Emysfer] » (coffret de JdR) avec ISBN, auteurs en 702 |
+| `wikidata-search.json` | (2026-12-20) `w/api.php?action=wbsearchentities&search=Le Trône de fer&language=fr&limit=10` : libellés et alias, champ `match` |
+| `wikidata-sparql.rq` / `wikidata-sparql.json` | requête SPARQL limitée aux 10 entités ci-dessus : 2 jeux de rôle (GRoG P14656, RPGGeek P7226, univers P1434, inspiré de P144) |
+| `wikidata-search-bd.json` / `wikidata-sparql-bd.json` | même chaîne pour « Blacksad » : série BD Gest' P8619 |
+| `page-blackbook.html` | (2026-12-20) blocs JSON-LD d'une page produit de la boutique Black Book Éditions (*Blockbusters*), descriptions retirées |
+| `page-philibert.html` | blocs JSON-LD d'une page produit Philibert (jeu de société, faute de page JdR relevée), descriptions retirées |
+| `isbn-ranges-fr.xml` | extrait de `isbn-international.org/export_rangemessage.xml` : tranches des groupes 978-2 et 979-10 |
+| `grog-france-des-ombres.html`, `grog-te-deum.html`, `grog-premier-cahier-gris.html` | (2026-12-20) fiches d'ouvrage du GRoG, pages enregistrées par l'utilisateur (Claude ne consulte pas le GRoG) : meta Open Graph et `book:`, matériel, blocs Références et Contributeurs ; descriptions retirées |
 | `openlibrary-books.json` | `api/books?bibkeys=ISBN:9782012101333,ISBN:9782070360024&jscmd=data&format=json` |
 | `openlibrary-search.json` | `search.json?q=égrégore&fields=…&limit=5` |
 | `googlebooks-429.json` | `volumes?q=isbn:9782012101333` sans clé : quota anonyme épuisé |

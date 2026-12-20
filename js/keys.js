@@ -17,3 +17,27 @@ export function setKey(id, value) {
   if (key) localStorage.setItem(PREFIX + id, key);
   else localStorage.removeItem(PREFIX + id);
 }
+
+// Adresse du relais de lecture (Cloudflare Worker de l'utilisateur, CLAUDE.md, S17) : réglage de l'appareil.
+const RELAY = 'bibliotheque.relay';
+
+export const getRelay = () => localStorage.getItem(RELAY) ?? '';
+
+/** Enregistre l'adresse (https, sans paramètres) ; vide : supprime. Lève une erreur lisible si l'adresse est invalide. */
+export function setRelay(value) {
+  const text = value.trim();
+  if (!text) {
+    localStorage.removeItem(RELAY);
+    return '';
+  }
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    throw new Error('Adresse du relais illisible : elle commence par https://');
+  }
+  if (url.protocol !== 'https:') throw new Error('Le relais doit être en https.');
+  const clean = `${url.origin}${url.pathname}`;
+  localStorage.setItem(RELAY, clean);
+  return clean;
+}

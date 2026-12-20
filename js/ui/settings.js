@@ -3,7 +3,7 @@
 import { APP_VERSION } from '../version.js';
 import { renderLibrariesSection } from './libraries-settings.js';
 import { createBackup, parseBackup } from '../backup.js';
-import { KEY_SERVICES, getKey, setKey } from '../keys.js';
+import { KEY_SERVICES, getKey, getRelay, setKey, setRelay } from '../keys.js';
 import {
   canEditLibrary, getAllPhotos, getItems, getLibrary, getSettings, getStatus, getUser, putItems, putPhotos, replaceItems, saveSettings, signIn, signOut,
 } from '../store.js';
@@ -39,6 +39,19 @@ const template = `
     <div class="actions"><button class="primary">Enregistrer les clés</button></div>
   </form>
   <p id="keys-status" role="status"></p>
+
+  <h2>Relais de lecture</h2>
+  <p class="note">Facultatif. Votre propre relais Cloudflare Worker (voir <code>worker/README.md</code> dans le dépôt) :
+    il permet de lire une page produit (Black Book Éditions, Philibert) dont vous collez l'adresse dans le Scanner.
+    Enregistré dans ce navigateur uniquement.</p>
+  <form id="relay-form" class="field">
+    <label for="relay-url">Adresse du relais</label>
+    <div class="field-row">
+      <input id="relay-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://xlibris-relay.….workers.dev/">
+      <button class="primary">Enregistrer</button>
+    </div>
+  </form>
+  <p id="relay-status" role="status"></p>
 
   <h2>Sauvegarde</h2>
   <p class="note" data-needs-account>Connectez-vous pour exporter ou importer.</p>
@@ -167,6 +180,16 @@ export function renderSettings(root) {
       for (const { id } of KEY_SERVICES) setKey(id, find(`#key-${id}`).value);
       const count = KEY_SERVICES.filter(({ id }) => getKey(id)).length;
       return `Enregistré : ${count} clé(s) sur ${KEY_SERVICES.length}.`;
+    });
+  });
+
+  find('#relay-url').value = getRelay();
+  find('#relay-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    report('#relay-status', () => {
+      const saved = setRelay(find('#relay-url').value);
+      find('#relay-url').value = saved;
+      return saved ? 'Relais enregistré.' : 'Relais supprimé.';
     });
   });
 

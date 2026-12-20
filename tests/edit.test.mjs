@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyEdit, currentLoan, giveBack, lend, markManual, parseNames } from '../js/item-edit.js';
+import { applyEdit, currentLoan, giveBack, lend, markManual, parseNames, withDeducedUniverse } from '../js/item-edit.js';
 import { createBackup, parseBackup } from '../js/backup.js';
 import { filterItems } from '../js/search.js';
 
@@ -75,4 +75,13 @@ test('applyEdit : prix d\'origine modifié en euros, vidé, ou inchangé (francs
   assert.deepEqual(applyEdit(priced, { prixInitial: '7,60' }, 'd').meta.prixInitial, { montant: 7.6, devise: 'EUR', source: 'manuel' });
   assert.equal(applyEdit(priced, { prixInitial: '' }, 'd').meta.prixInitial, undefined);
   assert.throws(() => applyEdit(priced, { prixInitial: 'cher' }, 'd'), /prix d'origine invalide/);
+});
+
+test('Univers proposé par Wikidata : déduit, identifiant et provenance, entrée précédente remplacée', () => {
+  const item = { type: 'jdr', meta: { titre: 'Le Trône de fer' }, ids: { isbn: '9782000000000' }, sources: [{ nom: 'bnf', date: '2026-12-01', champs: ['titre'] }, { nom: 'wikidata', date: '2026-11-01', champs: ['univers'] }] };
+  const next = withDeducedUniverse(item, 'univers du Trône de fer', { source: 'wikidata', id: 'Q677281' }, '2026-12-20');
+  assert.deepEqual(next.univers, { valeur: 'univers du Trône de fer', deduit: true });
+  assert.deepEqual(next.ids, { isbn: '9782000000000', wikidata: 'Q677281' });
+  assert.deepEqual(next.sources, [{ nom: 'bnf', date: '2026-12-01', champs: ['titre'] }, { nom: 'wikidata', date: '2026-12-20', champs: ['univers', 'wikidata'] }]);
+  assert.equal(item.univers, undefined); // l'original n'est pas modifié
 });

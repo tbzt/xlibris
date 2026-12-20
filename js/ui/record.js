@@ -1,9 +1,10 @@
 // Fiche d'un item : résumé, prêt, actions ; détails, prêts passés et provenance dépliables.
 
-import { currentLoan, giveBack, lend } from '../item-edit.js';
+import { currentLoan, giveBack, lend, withDeducedUniverse } from '../item-edit.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS, TYPE_LABELS } from '../schema.js';
 import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
 import { lookupByCode as discogsLookup, marketStats } from '../sources/discogs.js';
+import { findForItem, handles as wikidataHandles } from '../sources/wikidata.js';
 import { addComparable, removeComparable, searchLinks } from '../estimation.js';
 import { isMusic, markBought, setReadingStatus, toggleRpgState } from '../reading.js';
 import { canEditLibrary, getLibrary, saveItem, saveReading } from '../store.js';
@@ -307,6 +308,35 @@ function manualEstimationBlock(item, rerender) {
       status));
 }
 
+/**
+ * Liens vers le GRoG, RPGGeek ou la Bédéthèque et univers proposé, d'après Wikidata, chargés après l'affichage.
+ * En attendant (ou sans réponse), un JdR garde le lien de recherche du GRoG. Retourne { links, proposal }.
+ */
+function worksBlocks(item, rerender) {
+  const links = el('span', { className: 'record-links' });
+  const proposal = el('div', { className: 'record-proposal' });
+  if (!wikidataHandles.includes(item.type)) return { links, proposal };
+  const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  if (item.type === 'jdr') links.append(link(`https://www.legrog.org/recherche?q=${encodeURIComponent(item.meta.gamme || item.meta.titre)}`, 'Chercher sur le GRoG'));
+
+  findForItem(item).then((work) => {
+    if (!work || !links.isConnected) return;
+    links.replaceChildren(...work.links.map(({ label, url }) => link(url, `Voir sur ${label === 'GRoG' ? 'le GRoG' : label === 'Bédéthèque' ? 'la Bédéthèque' : label}`)));
+    if (item.univers || !canEditLibrary() || !work.univers.length) return;
+    proposal.replaceChildren(
+      el('p', { className: 'note' }, `Univers proposé par Wikidata (« ${work.label ?? work.query} ») :`),
+      ...work.univers.slice(0, 3).map((valeur) => el('button', {
+        type: 'button',
+        onclick: () => {
+          const next = withDeducedUniverse(item, valeur, { source: 'wikidata', id: work.wikidata }, today());
+          saveItem(next);
+          rerender(next);
+        },
+      }, valeur)));
+  }).catch(() => {}); // Wikidata injoignable : le lien de recherche reste, rien d'autre à signaler
+  return { links, proposal };
+}
+
 /** Remplit le panneau root avec la fiche de l'item. */
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
@@ -314,8 +344,7 @@ export function renderRecord(root, item, options) {
   const rerender = (next) => renderRecord(root, next, options);
   const title = [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ');
   const facts = [meta.auteurs?.join(', '), meta.editeur, meta.annee, meta.pages && `${meta.pages} p.`].filter(Boolean).join(' · ');
-  const grog = item.type === 'jdr'
-    && el('a', { href: `https://www.legrog.org/recherche?q=${encodeURIComponent(meta.gamme || meta.titre)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Voir sur le GRoG');
+  const works = worksBlocks(item, rerender);
 
   const editable = canEditLibrary();
   delete root.dataset.mode;
@@ -342,7 +371,8 @@ export function renderRecord(root, item, options) {
           renderEditForm(root, item, { onDone: rerender, onDeleted: onClose });
         },
       }, 'Modifier') : '',
-      grog || ''),
+      works.links),
+    works.proposal,
     el('details', {}, el('summary', {}, 'Détails'), details(item)),
     loanHistory(item) ?? '',
     provenance(item) ?? '',

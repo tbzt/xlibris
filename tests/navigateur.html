@@ -57,6 +57,18 @@
       assertEqual(cercle.meta.langue, 'fr');
     });
 
+    await check('BnF ISBN : recueil avec ISBN gardé (coffret Emysfer), auteurs en 702', async () => {
+      const [boite] = parseResponse(await sample('bnf-recueil.xml')).map(compact);
+      assertEqual(boite.meta.titre, 'Emysfer');
+      assertEqual(boite.meta.gamme, 'Emysfer');
+      assertEqual(boite.meta.edition, 'éd. complète (boîte)');
+      assertEqual(boite.meta.auteurs, ['Olivier Ranisio', 'Mathieu Dugas']); // 651 (directeur de publication) écarté
+      assertEqual(boite.meta.editeur, 'Posidonia');
+      assertEqual(boite.meta.annee, 2024);
+      assertEqual(boite.meta.prixInitial, { montant: 189, devise: 'EUR', source: 'bnf' });
+      assertEqual(boite.ids.isbn, '9782490807987');
+    });
+
     await check('BnF : caractères de non-tri retirés', async () => {
       const xml = (await sample('bnf-isbn.xml')).replace('<mxc:subfield code="a">Germinal', '<mxc:subfield code="a">\u0088Le \u0089Germinal');
       assertEqual(parseResponse(xml)[0].meta.titre, 'Le Germinal');

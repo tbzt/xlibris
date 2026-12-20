@@ -1,0 +1,9 @@
+SELECT ?item ?label ?grog ?rpggeek ?bdgest ?univers ?franchise ?basedOn WHERE {
+  VALUES ?item { wd:Q23572 wd:Q45875 wd:Q1755280 wd:Q400488 wd:Q431927 wd:Q63964668 wd:Q677281 wd:Q1129250 wd:Q21233639 wd:Q124453945 }
+  { ?item wdt:P14656 ?grog } UNION { ?item wdt:P8619 ?bdgest }
+  OPTIONAL { ?item rdfs:label ?label FILTER(LANG(?label) = "fr") }
+  OPTIONAL { ?item wdt:P7226 ?rpggeek }
+  OPTIONAL { ?item wdt:P1434/rdfs:label ?univers FILTER(LANG(?univers) = "fr") }
+  OPTIONAL { ?item wdt:P8345/rdfs:label ?franchise FILTER(LANG(?franchise) = "fr") }
+  OPTIONAL { ?item wdt:P144/rdfs:label ?basedOn FILTER(LANG(?basedOn) = "fr") }
+}

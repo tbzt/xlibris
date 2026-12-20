@@ -258,6 +258,16 @@ Décisions (voir `docs/proposition-famille.md`) : D1 a, D2 a, D3 a, D4 a.
 - **Versions mélangées après publication.** GitHub Pages sert les fichiers avec `Cache-Control: max-age=600`. Pendant dix minutes après un envoi, un navigateur peut combiner anciens et nouveaux modules et échouer au chargement (constaté en local). Le service worker prévu pour le hors-ligne réglera aussi ce point.
 - **Appareil partagé.** La déconnexion ne vide pas la copie locale de Firestore.
 
+## S17 — sources JdR françaises (2026-12-20)
+
+- BnF : sur 21 notices « [Recueil. …] » JdR de 2024, une seule a un ISBN (coffret Emysfer) ; les volumes d'un recueil ont leurs propres notices. Gain du correctif : les coffrets. Auteurs des recueils en 702 (rôle 070) : repris seulement si 700/701 sont vides.
+- Wikidata : la recherche d'entités (`wbsearchentities`, ~0,3 s) puis une requête SPARQL limitée aux entités trouvées (0,1 à 1 s, jusqu'à 6 s à froid) ; une requête SPARQL seule sur les libellés prenait 3 à 7 s. Correspondance exacte du libellé ou d'un alias (casse et accents ignorés) : pas de lien approximatif. Univers : P1434, puis P8345, puis P144 ; renseigné pour environ 140 des 1 513 jeux reliés au GRoG (jeux sous licence surtout).
+- Boutique Black Book : application React ; la page de recherche renvoie le catalogue sans filtre, le filtrage passe par une API GraphQL interne non documentée, écartée. Les pages produit, rendues côté serveur, portent un JSON-LD `Product` (nom, `gtin13`, marque, images, prix, propriétés « Année de sortie », « Langue ») et un fil d'Ariane qui se termine par la gamme.
+- Philibert : JSON-LD `Product` (nom, `gtin`, images, prix), sans marque ; l'éditeur est la rubrique qui suit « Par éditeurs » dans le fil d'Ariane. Les adresses de pages produit se terminent par l'EAN. Recherche interdite par `robots.txt`.
+- Relais : d'abord testé sous Node (même code), puis déployé par l'utilisateur sur son compte Cloudflare (tableau de bord, copier-coller) le 2026-12-20. Essais réels : pages Black Book et Philibert lues (0,3 s, 0,1 s en cache), en-tête CORS pour `https://tbzt.github.io` ; refus : recherche Philibert et forum du GRoG (400), site inconnu (400), autre origine ou origine absente (403) ; lecture depuis l'application servie en local (`fromUrl`). Aucune page du GRoG demandée par Claude. L'adresse du relais n'est pas consignée dans le dépôt (Réglages, `localStorage`).
+- Éditeur probable : préfixe d'éditeur calculé avec les tranches officielles (Black Book 978-2-38678, Posidonia 978-2-490807) ; égalité entre deux éditeurs : aucune proposition.
+- GRoG : non consulté par Claude (son `robots.txt` exclut les assistants d'IA). Conditions lues par l'utilisateur (usage non commercial admis) : pages des jeux et recherche admises par le relais ; lecteur écrit d'après trois fiches d'ouvrage enregistrées par l'utilisateur (supplément, coffret, kit de démo) : pas de JSON-LD, mais meta `og:` et `book:` (ISBN, date) et une colonne « Références » régulière ; titres à article rejeté (« France des Ombres (La) ») remis à l'endroit ; ISBN parfois mal découpé (« 978-2916323-12-1 »), relu chiffres seuls. Les pages de gamme (`/jeux/<jeu>`, liens Wikidata) ne sont pas des fiches d'ouvrage. **Non essayé par le relais** : aucune page du GRoG demandée par Claude.
+
 ## Lancer et tester
 
     python3 -m http.server 8000 --bind 127.0.0.1

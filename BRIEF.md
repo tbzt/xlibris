@@ -85,6 +85,11 @@ export async function search(query, keys)      // → Candidate[]
 
 Licence RPGGeek : usage non commercial uniquement.
 
+Ajouts de S17 (2026-12-20), hors interface commune :
+- **Wikidata** (`js/sources/wikidata.js`, sans clé) : à partir de la gamme ou de la série, liens directs vers le GRoG, RPGGeek et la Bédéthèque, univers proposé (accepté d'un geste, marqué `deduit: true`).
+- **Pages produit** (`js/sources/productpage.js`) : adresse collée dans le Scanner, lue par le relais de l'utilisateur (`worker/`, exception de `CLAUDE.md`) ; données schema.org de Black Book Éditions et de Philibert, fiches d'ouvrage du GRoG (`js/sources/grog.js`, usage non commercial).
+- **Éditeur probable** (`js/publisher.js`) : quand aucune source ne connaît un ISBN francophone, l'éditeur le plus fréquent de la collection au même préfixe (tranches officielles de l'Agence ISBN), signalé comme déduit.
+
 ## 5. Estimation et déductions par Claude
 
 > **Décision du 2026-12-19 : pas d'API Claude.** Univers saisi à la main (suggestions, application à la série) ; estimation des livres, BD, comics et JdR par annonces relevées à la main, chacune sourcée (adresse, prix, date). Musique : Discogs, inchangé. Le reste de cette section est conservé pour mémoire.

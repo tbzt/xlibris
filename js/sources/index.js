@@ -7,11 +7,12 @@ import * as googlebooks from './googlebooks.js';
 import * as musicbrainz from './musicbrainz.js';
 import * as discogs from './discogs.js';
 import { KEY_SERVICES, getKey } from '../keys.js';
+import { SITE_LABELS } from './productpage.js';
 
 const ALL_SOURCES = [bnf, openlibrary, googlebooks, discogs, musicbrainz];
 const MUSIC = ['cd', 'vinyle'];
 
-export const SOURCE_LABELS = { bnf: 'BnF', openlibrary: 'Open Library', googlebooks: 'Google Books', musicbrainz: 'MusicBrainz', discogs: 'Discogs' };
+export const SOURCE_LABELS = { bnf: 'BnF', openlibrary: 'Open Library', googlebooks: 'Google Books', musicbrainz: 'MusicBrainz', discogs: 'Discogs', wikidata: 'Wikidata', 'prefixe-isbn': 'Préfixe ISBN (déduit)', page: 'Page produit', ...SITE_LABELS };
 
 /** Clés saisies sur cet appareil, à passer aux adaptateurs (interface BRIEF.md § 4). */
 export const currentKeys = () => Object.fromEntries(KEY_SERVICES.map(({ id }) => [id, getKey(id)]));

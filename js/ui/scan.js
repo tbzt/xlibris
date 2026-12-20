@@ -4,6 +4,9 @@ import { parseCode } from '../isbn.js';
 import { currentLoan } from '../item-edit.js';
 import { asOtherEdition, attachPdf, buildItem, consistentPicks, groupBySource, mergeCandidates, withPdf, withPrintedPrice } from '../merge.js';
 import { cloudService, identifyPdf } from '../pdf.js';
+import { probablePublisher } from '../publisher.js';
+import { getRelay } from '../keys.js';
+import { fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
 import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
@@ -78,7 +81,7 @@ export function renderScan(root) {
   function showMode() {
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.value === mode()));
     const adding = mode() === 'ajouter';
-    queryLabel.textContent = adding ? 'ISBN ou code de disque, ou titre et auteur' : 'ISBN ou code EAN';
+    queryLabel.textContent = adding ? `ISBN ou code de disque, titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN ou code EAN';
     query.placeholder = adding ? '978… ou « germinal zola »' : '978…';
     lookupToken += 1;
     result.replaceChildren();
@@ -258,20 +261,27 @@ export function renderScan(root) {
       if (text) searchText(text, { forState: state });
       else title.focus();
     } }, 'Chercher ce titre');
+    // Éditeur probable : déduit des volumes de la collection au même préfixe ISBN, marqué comme tel dans la provenance.
+    const publisher = state.kind === 'isbn' ? probablePublisher(getItems(), state.code) : null;
     result.replaceChildren(el('article', { className: 'proposal' },
       el('p', {}, `Aucune source ne connaît ${state.label}. Cherchez le titre (une autre édition fournira l'œuvre, l'ISBN scanné est conservé), ou saisissez-le simplement.`),
+      publisher && el('p', { className: 'note' }, `Éditeur probable : ${publisher.editeur} (déduit : ${plural(publisher.volumes, 'volume')} de la collection au préfixe ISBN ${publisher.prefixe}). Il sera repris dans la fiche, modifiable.`),
       el('div', { className: 'field' }, el('label', { htmlFor: 'manual-title' }, 'Titre'),
         el('div', { className: 'field-row' }, title, search)),
       typeSelect(state),
       price?.node ?? '',
       addButtons((possession) => buildItem(
-        { meta: { titre: title.value.trim() }, ids: { [state.kind === 'disque' ? 'ean' : 'isbn']: state.code }, sources: [] },
+        {
+          meta: { titre: title.value.trim(), ...(publisher && { editeur: publisher.editeur }) },
+          ids: { [state.kind === 'disque' ? 'ean' : 'isbn']: state.code },
+          sources: publisher ? [{ nom: 'prefixe-isbn', date: today(), champs: ['editeur'], deduit: true }] : [],
+        },
         { type: typeOf(state), possession }), price),
       progress));
   }
 
   /** Interroge toutes les sources en parallèle ; la fiche s'affiche dès la première réponse. */
-  function lookup(code, preferred = null) {
+  function lookup(code, preferred = null, seed = null) {
     const parsed = parseCode(code);
     const kind = parsed.kind === 'isbn' ? 'isbn' : 'disque';
     const value = kind === 'isbn' ? parsed.isbn13 : (parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code);
@@ -282,6 +292,11 @@ export function renderScan(root) {
       kind, code: value, label: kind === 'isbn' ? `l'ISBN ${value}` : `le code ${value}`, musicType: 'cd',
       sources, groups: {}, choice: {}, errors: {}, pending: new Set(sources.map(({ name }) => name)),
     };
+    if (seed) {
+      // Page produit déjà lue : son candidat rejoint ceux des sources interrogées par le code qu'elle porte.
+      state.groups[seed.source] = [seed];
+      state.sources = [...sources, { name: seed.source }];
+    }
     renderProposal(state);
     for (const source of sources) {
       source.lookupByCode(value, keys)
@@ -401,6 +416,38 @@ export function renderScan(root) {
     })));
   }
 
+  /** Adresse d'une page produit collée : lue par le relais, puis complétée par les sources si elle porte un code. */
+  async function readPage(url) {
+    const token = ++lookupToken;
+    result.replaceChildren();
+    if (!isKnownPage(url)) {
+      status.textContent = 'Pages lisibles : fiches d\'ouvrage du GRoG, pages produit de Black Book Éditions et de Philibert.';
+      return;
+    }
+    status.textContent = 'Lecture de la page…';
+    let candidates;
+    try {
+      candidates = await fromProductPage(url, getRelay());
+    } catch (error) {
+      if (token === lookupToken) status.textContent = error.message;
+      return;
+    }
+    if (token !== lookupToken) return;
+    const [page] = candidates;
+    if (!page) {
+      status.textContent = 'Cette page n\'est pas une fiche d\'ouvrage ou de produit : ouvrez la page du livre lui-même.';
+      return;
+    }
+    const code = page.fields.ids?.isbn ?? page.fields.ids?.ean;
+    if (code && findByCode(getItems(), code).length) return addFromCode(code);
+    status.textContent = `Page lue (${SOURCE_LABELS[page.source]})${code ? ` : code ${code}, recherche dans les autres sources.` : '.'}`;
+    if (code) return lookup(code, null, page);
+    lookupToken += 1;
+    return renderProposal({
+      kind: 'isbn', code: null, label: '', musicType: 'cd', sources: [], groups: { [page.source]: [page] }, choice: {}, errors: {}, pending: new Set(),
+    });
+  }
+
   function onCode(code) {
     query.value = code;
     if (mode() === 'verifier') verify(code);
@@ -412,7 +459,8 @@ export function renderScan(root) {
     const text = query.value.trim();
     if (!text) return;
     const looksLikeCode = /^[\d\s-]+X?$/i.test(text);
-    if (looksLikeCode || mode() === 'verifier') onCode(text);
+    if (/^https?:\/\//i.test(text) && mode() === 'ajouter') readPage(text);
+    else if (looksLikeCode || mode() === 'verifier') onCode(text);
     else searchText(text);
   });
 

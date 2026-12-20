@@ -7,7 +7,8 @@ import { normalize } from './search.js';
 export const SOURCE_PRIORITY = {
   livre: ['bnf', 'openlibrary', 'googlebooks'],
   bd: ['bnf', 'openlibrary', 'googlebooks'],
-  jdr: ['bnf', 'openlibrary', 'googlebooks'],
+  // Page de la boutique de l'éditeur (adresse collée, S17) : après la BnF, avant les bases généralistes.
+  jdr: ['bnf', 'grog', 'blackbook', 'openlibrary', 'googlebooks', 'philibert', 'page'],
   comics: ['openlibrary', 'bnf', 'googlebooks'],
   cd: ['discogs', 'musicbrainz'],
   vinyle: ['discogs', 'musicbrainz'],

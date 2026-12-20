@@ -27,10 +27,20 @@ const fieldsOf = (record, tag) => [...record.getElementsByTagNameNS(MARC, 'dataf
 const valueOf = (subfields, code) => subfields.find((sub) => sub.code === code)?.text ?? null;
 const first = (record, tag, code) => fieldsOf(record, tag).map((subs) => valueOf(subs, code)).find(Boolean) ?? null;
 
-const authors = (record) => ['700', '701'].flatMap((tag) => fieldsOf(record, tag))
-  .filter((subs) => AUTHOR_ROLES.includes(valueOf(subs, '4')))
+const names = (record, tags, roles) => tags.flatMap((tag) => fieldsOf(record, tag))
+  .filter((subs) => roles.includes(valueOf(subs, '4')))
   .map((subs) => [valueOf(subs, 'b'), valueOf(subs, 'a')].filter(Boolean).join(' '))
   .filter(Boolean);
+// Les recueils (coffrets de JdR) n'ont souvent ni 700 ni 701 : les auteurs sont en 702, rôle explicite exigé
+// (docs/samples/bnf-recueil.xml : 070 auteurs, 651 directeur de publication écarté).
+const authors = (record) => {
+  const main = names(record, ['700', '701'], AUTHOR_ROLES);
+  return main.length ? main : names(record, ['702'], AUTHOR_ROLES.filter(Boolean));
+};
+
+/** « [Recueil. Emysfer] », « [Recueil. Ptolus » → « Emysfer », « Ptolus » ; null pour un autre titre entre crochets. */
+export const recueilName = (title) => title?.match(/^\[Recueil\.\s*([^\]]+?)\s*\]?$/)?.[1] ?? null;
+const unbracket = (text) => text?.replace(/^\[|\]$/g, '').trim() || null;
 
 /** « 25 EUR », « 19,50 F » → { montant, devise }. */
 function price(text) {
@@ -42,11 +52,18 @@ function price(text) {
 /** « 1 vol. (332 p.) », « 1 volume/48 pages » → nombre de pages. */
 const pages = (text) => Number(text?.match(/(\d+)\s*(?:p\.|pages)/)?.[1]) || null;
 
-/** Une notice UNIMARC → champs meta / ids. Les notices « [Recueil…] » (ensembles) sont ignorées. */
+/**
+ * Une notice UNIMARC → champs meta / ids. Les notices « [Recueil. …] » (ensembles : coffrets de JdR, intégrales)
+ * ne sont gardées que si elles portent un ISBN : c'est alors le produit acheté (docs/samples/bnf-recueil.xml).
+ * Leur nom devient titre et gamme ; la mention d'édition (010 $b, « éd. complète (boîte) ») est reprise.
+ */
 export function recordToFields(record) {
-  const title = first(record, '200', 'a');
-  if (!title || title.startsWith('[')) return null;
+  let title = first(record, '200', 'a');
   const isbn = parseCode(first(record, '010', 'a') ?? '');
+  const recueil = recueilName(title);
+  if (title?.startsWith('[') && !(recueil && isbn)) return null;
+  if (!title) return null;
+  if (recueil) title = recueil;
   // Série : lien 461 numéroté ; une mention 225 seule est une collection d'éditeur (« Le Livre de poche ; 145 »).
   const series = fieldsOf(record, '461').find((subs) => valueOf(subs, 'v')) ?? [];
   const coded = first(record, '100', 'a');
@@ -54,11 +71,13 @@ export function recordToFields(record) {
   return {
     meta: {
       titre: title,
-      sousTitre: first(record, '200', 'e'),
+      sousTitre: recueil ? unbracket(first(record, '200', 'e')) : first(record, '200', 'e'),
       auteurs: authors(record),
       editeur: first(record, '214', 'c') ?? first(record, '210', 'c'),
       collection: first(record, '225', 'a'),
       serie: valueOf(series, 't'),
+      gamme: recueil,
+      edition: recueil ? first(record, '010', 'b') : null,
       tome: valueOf(series, 'v')?.replace(/^tome\s*/i, ''),
       annee: yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
       pages: pages(first(record, '215', 'a')),

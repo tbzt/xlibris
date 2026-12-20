@@ -1,0 +1,5 @@
+# Configuration du relais pour wrangler (outil officiel de Cloudflare), version épinglée dans worker/README.md.
+name = "xlibris-relay"
+main = "relay.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
