@@ -111,3 +111,12 @@ test('Disque : catégorie d\'après le groupe de parutions MusicBrainz (échanti
   assert.equal(detectedKind({ discogs: { fields: { type: 'cd' } }, musicbrainz: { fields: { type: 'compilation:cd' } } }), 'compilation:cd');
   assert.equal(detectedKind({ discogs: { fields: { type: 'vinyle' } } }), 'vinyle');
 });
+
+test('Bilan réel : les lectures personnelles reprennent la possession du volume (emprunt compté)', async () => {
+  const { enrichReadings } = await import('../js/insights.js');
+  const { readingsAsItems, readingKey } = await import('../js/libraries.js');
+  const read = readOnSite(item('read', 'livre', {}, { pages: 200 }), { lieu: 'Bourg' }, '2026-12-01');
+  const readings = readingsAsItems([{ key: readingKey('lib', 'read'), bibliotheque: 'lib', item: 'read', lecture: read.lecture, volume: { titre: 'read', type: 'livre' } }]);
+  const byKey = new Map([[readingKey('lib', 'read'), read]]);
+  assert.equal(yearStats([read], 2026, enrichReadings(readings, byKey)).lusEmpruntes, 1);
+});

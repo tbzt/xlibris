@@ -18,6 +18,7 @@ export function enrichReadings(readings, byKey) {
       ...reading,
       meta: { ...full.meta, ...reading.meta, auteurs: reading.meta.auteurs?.length ? reading.meta.auteurs : full.meta.auteurs ?? [] },
       univers: reading.univers ?? full.univers,
+      possession: full.possession, // S29 : « dont N empruntés à la médiathèque » dans le Bilan
     };
   });
 }
