@@ -288,7 +288,18 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
     - ouverture et fermeture en 0,28 s (au lieu de 0,4 s et 0,34 s), sans rebond ; plus de ressort au relâcher d'une couverture.
     - Vérifié dans le navigateur : enfoncement à 0,95 dès l'appui, levé à l'annulation ; ouverture, passage d'une fiche à l'autre, fermeture (place vidée puis rendue, noms de transition rendus, focus rendu).
   - **Non vérifié** : le ressenti sur le téléphone réel (toucher, vitesse des transitions) ; pendant la transition sur grand écran, les titres apparaissent brièvement en double (fondu de la page), atténué en raccourcissant le fondu de l'ancien état.
-- [ ] **S40 — Écrans secondaires** (proposée le 2026-12-21, revue design n° 3) : D8 titre en double au mur, D9 accès direct aux rayons, D10 Scanner sur téléphone, D11 Bilan, D12 Entretien, D13 Réglages, D15 feuille de fiche (poignée, glisser pour fermer).
+- [x] **S40 — Écrans secondaires** (2026-12-21, version 1.24.0), suite de la revue design n° 3, demandée par l'utilisateur après confirmation de S39 sur le téléphone.
+  - Fait :
+    - D8 mur : sous une couverture générée (qui porte déjà le titre), la légende donne l'auteur ou l'artiste ; le titre seulement sous une vraie couverture ;
+    - D9 barre « Livres · Musique · Films · Ludothèque » au-dessus des rayons (à partir de trois) : le rayon vient juste sous la recherche (téléphone) ou l'en-tête (ordinateur), le focus sur son titre ; des boutons, pas des ancres (l'adresse sert aux écrans) ;
+    - D15 fiche sur téléphone et tablette : poignée en haut, ombre sur l'étagère ; tirée par la poignée ou l'en-tête, elle suit le doigt et se ferme au-delà de 90 px ou d'un geste vif, sinon revient ; vers le haut, son contenu défile ; focus rendu à la couverture ;
+    - D10 Scanner sur téléphone : modes en trois segments égaux, caméra en grand bouton, « Photo · PDF · Coller » en ligne de même largeur (noms complets lus par les lecteurs d'écran), invite courte (« ISBN ou titre »), champ et « Chercher » sur une ligne ;
+    - D11 Bilan : chiffres à zéro en retrait (pointillés, valeur atténuée), initiales des mois sur téléphone (nom abrégé gardé pour les lecteurs d'écran), titres de listes en Cormorant ;
+    - D12 Entretien : rubrique sans travail en deux lignes (✓ titre et « Comment ? », puis « aucun… ») : 930 px au lieu de 1 508 sur téléphone ;
+    - D13 Réglages : Compte et Apparence ouverts, le reste en groupes repliables (titre et flèche) : 1 014 px au lieu de 2 666 ; ligne de bibliothèque alignée (nom à gauche, « affichée » et boutons à droite) ;
+    - correctif trouvé en route : le formulaire « Renommer » d'une bibliothèque s'affichait replié (`.field-row` l'emportait sur `hidden`).
+  - Vérifié dans le navigateur (store simulé, jeu fictif) : 375 px et 1 280 px ; barre des rayons (Musique à 45 px du haut, focus) ; feuille tirée puis fermée (place de la couverture rendue, focus rendu) ; poignée absente sur ordinateur ; Scanner, Bilan, Entretien, Réglages au format téléphone, sans débordement ; 184 tests.
+  - **Non vérifié** : le geste de la feuille sous un vrai doigt (seuils de 90 px et de vitesse simulés au pointeur) ; un dernier rayon court ne peut pas venir tout en haut (fin de page).
 
 - [x] **S38 — Repli au mur et par rayon, animé** (2026-12-21, version 1.22.0). Demandée par l'utilisateur : « J'utilise mur […] or là ça ne replie que sur étagères. Et je veux pouvoir […] replier tous les livres ou toute la musique sans replier chaque sous-catégorie. […] le plus smooth et élégant possible. »
   - Fait :

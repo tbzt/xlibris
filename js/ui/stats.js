@@ -19,7 +19,7 @@ const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'aoû
 const euros = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });
 
 function figure(value, label, note) {
-  return el('div', { className: 'stat' },
+  return el('div', { className: /[1-9]/.test(value) ? 'stat' : 'stat is-zero' }, // S40 (D11) : zéro en retrait
     el('span', { className: 'stat-value' }, value),
     el('span', { className: 'stat-label' }, label),
     note ? el('span', { className: 'note' }, note) : '');
@@ -30,7 +30,9 @@ function monthTable(counts, caption = 'Livres terminés par mois', format = Stri
   const max = Math.max(1, ...counts);
   return el('table', { className: 'month-bars' },
     el('caption', {}, caption),
-    el('thead', {}, el('tr', {}, ...MONTHS.map((month) => el('th', { scope: 'col' }, month)))),
+    // S40 (D11) : initiale sur téléphone (« janv.févr.mars » se collaient) ; le nom abrégé reste lu.
+    el('thead', {}, el('tr', {}, ...MONTHS.map((month) => el('th', { scope: 'col' },
+      el('span', { className: 'month-long' }, month), el('span', { className: 'month-short', 'aria-hidden': 'true' }, month.charAt(0).toUpperCase()))))),
     el('tbody', {}, el('tr', {}, ...counts.map((count) => {
       const bar = el('span', { className: 'bar', 'aria-hidden': 'true' });
       bar.style.height = `${(count / max) * 100}%`;

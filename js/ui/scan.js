@@ -150,9 +150,13 @@ export function renderScan(root) {
   const query = el('input', { id: 'scan-query', type: 'search', autocomplete: 'off', inputMode: 'text' });
   const queryLabel = el('label', { htmlFor: 'scan-query' });
   // S36 (1.20.2) : la fiche copiée par le favori se lit dans le presse-papiers, sans passer par le clavier.
-  const clipButton = canReadClipboard() ? el('button', { type: 'button', className: 'clip-paste' }, 'Coller la fiche') : null;
+  // Libellé court sur téléphone (S40) : le nom complet reste lu par les lecteurs d'écran.
+  const twoLabels = (long, short) => [el('span', { className: 'label-long' }, long), el('span', { className: 'label-short', 'aria-hidden': 'true' }, short)];
+  const clipButton = canReadClipboard() ? el('button', { type: 'button', className: 'clip-paste' }, ...twoLabels('Coller la fiche', 'Coller')) : null;
+  // S40 (revue design n° 3, D10) : « Coller la fiche » rejoint les autres entrées (caméra, photo, PDF) ; le champ et
+  // « Chercher » tiennent sur une ligne.
   const form = el('form', { className: 'field' }, queryLabel,
-    el('div', { className: 'field-row' }, query, el('button', {}, 'Chercher'), clipButton));
+    el('div', { className: 'field-row' }, query, el('button', {}, 'Chercher')));
   const status = el('p', { className: 'note', role: 'status' });
   const result = el('div', { className: 'scan-result', 'aria-live': 'polite' });
   const modeButtons = Object.entries(MODE_LABELS).map(([value, label]) => el('button', {
@@ -188,7 +192,7 @@ export function renderScan(root) {
     }
     const adding = mode() === 'ajouter';
     queryLabel.textContent = adding ? `ISBN ou code-barres (disque, film), titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code-barres ou titre (et numéro de tome)';
-    query.placeholder = adding ? '978… ou « germinal zola »' : '978… ou « cartographe 3 »';
+    query.placeholder = adding ? 'ISBN ou titre, auteur' : 'ISBN ou titre'; // S40 (D10) : l'exemple était coupé
     lookupToken += 1;
     result.replaceChildren();
     status.textContent = adding
@@ -910,10 +914,11 @@ export function renderScan(root) {
     el('div', { className: 'choices scan-modes', role: 'group', 'aria-label': 'Mode' }, ...modeButtons),
     el('div', { className: 'scan-inputs' },
       hasCamera() ? cameraButton : null,
-      el('label', { htmlFor: 'scan-photo', className: 'button' }, 'Lire une photo'),
+      el('label', { htmlFor: 'scan-photo', className: 'button' }, ...twoLabels('Lire une photo', 'Photo')),
       photoInput,
-      el('label', { htmlFor: 'scan-pdf', className: 'button' }, 'Importer un PDF'),
-      pdfInput),
+      el('label', { htmlFor: 'scan-pdf', className: 'button' }, ...twoLabels('Importer un PDF', 'PDF')),
+      pdfInput,
+      clipButton),
     video, form, status, pdfBox, result);
   showMode();
   // Lancé depuis l'icône (appui long) : la caméra s'ouvre d'elle-même ; sans caméra, le champ de saisie prend le focus.

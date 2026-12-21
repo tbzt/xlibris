@@ -650,6 +650,8 @@ export function renderRecord(root, item, options) {
   const editable = canEditLibrary();
   delete root.dataset.mode;
   root.replaceChildren(
+    // S40 (D15) : poignée de la feuille (téléphone) : glisser vers le bas ferme la fiche (collection.js).
+    el('div', { className: 'sheet-handle', 'aria-hidden': 'true' }),
     el('div', { className: 'record-summary' },
       cover(item, color),
       el('div', { className: 'record-text' },

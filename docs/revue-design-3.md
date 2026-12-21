@@ -46,7 +46,7 @@ Priorité : **P1** = se remarque à chaque visite ; **P2** = gêne réelle ou ma
 | **Moyen** | D1 premier écran · D5 rayons collants · D6 ouverture de fiche animée | D9 accès aux rayons · D10 Scanner · D13 Réglages · D15 feuille |
 
 **Session suggérée — S39 « Ressenti »** : D1, D2, D3, D4, D5, D6, D7, D14. Tout ce qui se sent à chaque visite : premier écran, toucher, navigation, thèmes sombres, ouverture d'une fiche. **Faite le 2026-12-21 (1.23.0).**
-**Puis S40 « Écrans secondaires »** : D8 à D13, D15.
+**Puis S40 « Écrans secondaires »** : D8 à D13, D15. **Faite le 2026-12-21 (1.24.0).**
 
 ## 4. À vérifier sur le téléphone
 

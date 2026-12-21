@@ -152,6 +152,21 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
   background: var(--card);
   border-top: 1px solid var(--rule);
 }
+/* Feuille de fiche (S40, D15) : poignée, ombre portée sur l'étagère ; elle suit le doigt quand on la tire. */
+.sheet-handle { display: none; }
+@media (max-width: 63.99rem) {
+  .record { box-shadow: 0 -10px 24px -14px var(--shadow); transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+  .record.is-dragging { transition: none; }
+  .sheet-handle {
+    display: block; position: sticky; top: -1rem; z-index: 1; height: 1.75rem; margin: -1rem -1.5rem -.25rem;
+    background: var(--card); touch-action: none; cursor: grab;
+  }
+  .sheet-handle::before {
+    content: ""; display: block; width: 2.5rem; height: 4px; margin: .625rem auto 0; border-radius: 2px;
+    background: var(--muted); opacity: .6;
+  }
+  .record-summary { touch-action: none; }
+}
 /* Au-dessus des onglets du bas (téléphone, S20). */
 @media (max-width: 40rem) { .record { bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom)); } }
 .record-summary { display: flex; gap: 1rem; align-items: flex-start; }
@@ -724,6 +739,18 @@ body:has(.bulk-bar:not([hidden])) .undo-bar { bottom: calc(var(--bulk-height, 3r
 .fold-section.is-folded:not(.rayon) { margin-bottom: .75rem; }
 .fold-section.is-folded:not(.rayon) > .shelf-head { padding-bottom: .375rem; border-bottom: 5px solid var(--shelf); }
 .wall.fold-section.is-folded > .shelf-head { border-bottom-width: 1px; border-bottom-color: var(--muted); }
+
+/* Accès direct aux rayons (S40, D9) : une ligne de boutons, qui défile sur téléphone. */
+.rayon-jumps { display: flex; gap: .25rem 1.25rem; margin: 0 0 .5rem; overflow-x: auto; scrollbar-width: none; }
+.rayon-jumps::-webkit-scrollbar { display: none; }
+.rayon-jumps button {
+  flex: none; min-height: 2.25rem; padding: 0; border: 0; background: none;
+  font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+@media (hover: hover) { .rayon-jumps button:hover { color: var(--ink); background: none; } }
+.rayon { scroll-margin-top: 0; }
+@media (max-width: 40rem) { .rayon { scroll-margin-top: 2.8125rem; } }
+@media (min-width: 64rem) { .rayon { scroll-margin-top: var(--head); } }
 
 /* Rayon (Livres, Musique…) : en-tête plus marqué, filet sous le titre ; ses catégories en retrait léger. */
 /* S39 (D5) : l'en-tête du rayon reste en haut de l'écran tant qu'on est dans ce rayon (sous la recherche collée du

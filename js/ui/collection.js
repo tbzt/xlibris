@@ -382,6 +382,53 @@ export function renderCollection(root) {
     });
   }
 
+  /**
+   * S40 (revue design n° 3, D15) : sur téléphone et tablette, la fiche est une feuille qu'on tire par sa poignée ou
+   * son en-tête : vers le bas, elle suit le doigt et se ferme au-delà de 90 px (ou d'un geste vif) ; vers le haut,
+   * son contenu défile. La fermeture au glissé n'a pas de View Transition : la feuille sort, la couverture revient
+   * en fondu à sa place.
+   */
+  let drag = null;
+  const sheetMode = matchMedia('(max-width: 63.99rem)');
+  record.addEventListener('pointerdown', (event) => {
+    if (!sheetMode.matches || record.dataset.mode === 'edit' || event.button !== 0) return;
+    if (!event.target.closest('.sheet-handle, .record-summary') || event.target.closest('button, a, input, select')) return;
+    drag = { id: event.pointerId, y: event.clientY, t: performance.now(), dy: 0, scroll: record.scrollTop };
+    record.setPointerCapture(event.pointerId);
+    record.classList.add('is-dragging');
+  });
+  record.addEventListener('pointermove', (event) => {
+    if (drag?.id !== event.pointerId) return;
+    drag.dy = event.clientY - drag.y;
+    if (drag.dy > 0 && drag.scroll === 0) record.style.transform = `translateY(${drag.dy}px)`;
+    else {
+      record.style.transform = '';
+      record.scrollTop = drag.scroll - drag.dy;
+    }
+  });
+  const endDrag = (event) => {
+    if (drag?.id !== event.pointerId) return;
+    const { dy, t, scroll } = drag;
+    drag = null;
+    record.classList.remove('is-dragging');
+    const speed = dy / Math.max(1, performance.now() - t); // px/ms
+    if (scroll === 0 && (dy > 90 || (dy > 24 && speed > 0.6))) dismissSheet();
+    else record.style.transform = '';
+  };
+  record.addEventListener('pointerup', endDrag);
+  record.addEventListener('pointercancel', endDrag);
+
+  function dismissSheet() {
+    const previous = selectedId && markerFor(selectedId);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    record.style.transform = 'translateY(100%)';
+    setTimeout(() => {
+      select(null);
+      record.style.transform = '';
+      previous?.focus({ preventScroll: true });
+    }, reduced ? 0 : 220);
+  }
+
   function openRecord(id) {
     const marker = markerFor(id);
     morph(marker, () => {

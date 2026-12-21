@@ -74,6 +74,8 @@ function inventoryTable(items) {
  * Explication d'une rubrique (S34, revue n° 2, R9) : visible quand la rubrique a du travail à proposer ;
  * repliée sous « Comment ? » quand tout va bien, pour qu'une rubrique vide tienne en une ligne.
  */
+// S40 (revue design n° 3, D12) : une rubrique sans travail (paragraphe .clear-note) tient en une ligne cochée,
+// mise en forme dans css/base.css (section:has(> .clear-note)).
 const explain = (text, busy) => (busy
   ? el('p', { className: 'note' }, text)
   : el('details', { className: 'why' }, el('summary', {}, 'Comment ?'), el('p', { className: 'note' }, text)));
@@ -97,7 +99,7 @@ function missingSection(items, editable) {
         entry.wishlist.length ? ` ; en wishlist : ${formatNumbers(entry.wishlist)}` : '',
         el('br'), `Manquent : ${formatNumbers(entry.manquants)}`,
         editable ? el('div', { className: 'actions' }, button) : '');
-    })) : el('p', {}, 'Aucun tome manquant.'),
+    })) : el('p', { className: 'clear-note' }, 'Aucun tome manquant.'),
     explain('D\'après les champs « Série » et « Tome » des fiches (tomes numérotés seulement) : chaque série possédée doit être complète jusqu\'à son dernier tome numéroté. Les tomes parus après le dernier possédé ne sont pas connus de l\'application.', series.length));
 }
 
@@ -202,7 +204,7 @@ function completionSection(items, editable, mode = 'champs') {
 
   return el('section', { 'aria-labelledby': config.id, className: 'no-print' },
     el('h2', { id: config.id }, config.title),
-    pending.length ? el('p', {}, config.found(pending.length)) : el('p', {}, config.none),
+    pending.length ? el('p', {}, config.found(pending.length)) : el('p', { className: 'clear-note' }, config.none),
     pending.length && editable ? el('div', { className: 'actions' }, start) : '',
     progress,
     results,
@@ -285,7 +287,7 @@ function duplicatesSection(items, editable, rerender) {
           for (const item of members) if (!item.manuel?.doublonVu) saveItem(markWanted(item));
           rerender();
         },
-      }, 'Ce sont des exemplaires voulus')) : ''))) : el('p', {}, 'Aucun doublon repéré.'),
+      }, 'Ce sont des exemplaires voulus')) : ''))) : el('p', { className: 'clear-note' }, 'Aucun doublon repéré.'),
     explain('Repérés par ISBN ou EAN, ou par titre, tome et mention d\'édition identiques.', groups.length));
 }
 
@@ -310,7 +312,7 @@ function valueSection(items) {
     el('h2', { id: 'inventory-value' }, 'Volumes de valeur à estimer'),
     list.length
       ? el('ul', {}, ...list.map(({ item, raison }) => el('li', {}, el('strong', {}, titleOf(item)), el('span', { className: 'note' }, ` — ${raison}`))))
-      : el('p', {}, 'Aucun volume de valeur sans estimation.'),
+      : el('p', { className: 'clear-note' }, 'Aucun volume de valeur sans estimation.'),
     explain('Retenus : prix payé ou d\'origine d\'au moins 30 €, mention de rareté (collector, tirage limité, épuisé, dédicacé… ; l\'étiquette « valeur » suffit), BD, comics ou JdR d\'avant 1990. Dans la fiche : « Estimer la valeur », avec des annonces relevées.', list.length));
 }
 

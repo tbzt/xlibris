@@ -5,7 +5,7 @@ import { stackFamilies } from '../arrangement.js';
 import { describeItem } from '../spine.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
-import { byRayon, foldSection, foldTools, hasRayons, rayonCount, repeatsRayon, syncFolds } from './fold-view.js';
+import { byRayon, foldSection, foldTools, hasRayons, rayonCount, rayonJumps, repeatsRayon, syncFolds } from './fold-view.js';
 import { pdfLink, plural, transitionName } from './view-helpers.js';
 
 
@@ -23,7 +23,17 @@ function face(item, ctx, title = item.meta.titre, detail = item.meta.tome || ite
   return plate;
 }
 
+/**
+ * Légende sous une couverture. S40 (revue design n° 3, D8) : sous une plaque générée, qui porte déjà le titre,
+ * la légende donne l'auteur (l'artiste d'un disque) au lieu de répéter le titre ; rien si aucun n'est connu.
+ */
+function captionOf(item, hasImage) {
+  if (!hasImage) return item.meta.auteurs?.filter(Boolean).slice(0, 2).join(', ') ?? '';
+  return item.meta.tome ? `${coverTitle(item)}\u00a0— t.\u00a0${item.meta.tome}` : coverTitle(item); // S39 (D14) : insécables
+}
+
 function tile(item, ctx) {
+  const cover = face(item, ctx);
   const button = el('button', {
     type: 'button',
     className: 'tile',
@@ -35,10 +45,10 @@ function tile(item, ctx) {
     'data-possession': item.possession,
     'data-music': String(isMusicType(item.type)), // couverture carrée
     onclick: () => ctx.onPick(item.id),
-  }, face(item, ctx));
+  }, cover);
   button.style.viewTransitionName = transitionName(item.id, ctx.animate);
-  const caption = item.meta.tome ? `${coverTitle(item)}\u00a0— t.\u00a0${item.meta.tome}` : coverTitle(item); // S39 (D14) : insécables
-  return el('li', {}, button, pdfLink(item), el('span', { className: 'caption', 'aria-hidden': 'true' }, caption));
+  const caption = captionOf(item, cover.tagName === 'IMG');
+  return el('li', {}, button, pdfLink(item), caption ? el('span', { className: 'caption', 'aria-hidden': 'true' }, caption) : '');
 }
 
 function stack({ family, items }, ctx) {
@@ -54,7 +64,8 @@ function stack({ family, items }, ctx) {
     onclick: () => ctx.onToggle(family),
   }, face(first, ctx, name, null), el('span', { className: 'count', 'aria-hidden': 'true' }, String(items.length)));
   button.style.viewTransitionName = transitionName(first.id, ctx.animate);
-  return el('li', {}, button, el('span', { className: 'caption', 'aria-hidden': 'true' }, name));
+  const caption = button.firstElementChild.tagName === 'IMG' ? name : captionOf(first, false); // D8
+  return el('li', {}, button, caption ? el('span', { className: 'caption', 'aria-hidden': 'true' }, caption) : '');
 }
 
 function openStack({ family, items }, ctx) {
@@ -91,11 +102,11 @@ function wallSection(group, ctx, level, bare = false) {
 export function renderWall(container, groups, ctx) {
   const parts = hasRayons(groups)
     ? byRayon(groups).map(({ rayon, groups: members }) => foldSection({
-      key: ctx.folding?.rayonKeyOf(rayon), className: 'rayon', level: 2, label: [rayon], count: rayonCount(members),
+      key: ctx.folding?.rayonKeyOf(rayon), className: 'rayon', level: 2, label: [rayon], count: rayonCount(members), rayon,
       content: [el('div', { className: 'groups' }, ...members.map((group) => wallSection(group, ctx, 3, repeatsRayon(members))))],
     }, ctx))
     : [el('div', { className: 'groups' }, ...groups.map((group) => wallSection(group, ctx, 2)))];
-  const view = el('div', { className: 'folding-view' }, foldTools(groups, ctx), ...parts);
+  const view = el('div', { className: 'folding-view' }, foldTools(groups, ctx), rayonJumps(groups), ...parts);
   if (ctx.folding) syncFolds(view, ctx.folding.folded);
   container.replaceChildren(view);
 }

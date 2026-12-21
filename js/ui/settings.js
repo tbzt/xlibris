@@ -33,13 +33,15 @@ const template = `
   <h2>Apparence</h2>
   <div id="theme-choices" class="choices" role="group" aria-label="Thème"></div>
 
+  <!-- S40 (revue design n° 3, D13) : Compte et Apparence ouverts ; le reste replié, titre et flèche seulement. -->
   <section id="libraries-section" aria-labelledby="libraries-title" hidden>
-    <h2 id="libraries-title">Bibliothèques</h2>
+    <details class="settings-group"><summary><h2 id="libraries-title">Bibliothèques</h2></summary>
     <div id="libraries"></div>
+    </details>
   </section>
 
   <section id="family-section" aria-labelledby="family-title" hidden>
-    <h2 id="family-title">Famille</h2>
+    <details class="settings-group"><summary><h2 id="family-title">Famille</h2></summary>
     <p class="note">Vos statuts de lecture restent personnels. Si vous les partagez, les membres de vos bibliothèques
       voient vos lectures terminées dans leur Bilan, et vous voyez les leurs s'ils font de même.
       Les réservations de cadeaux ne sont jamais visibles du destinataire.</p>
@@ -48,9 +50,10 @@ const template = `
       <label for="share-readings">Partager mes lectures avec les membres de mes bibliothèques</label>
     </div>
     <p id="family-status" role="status"></p>
+    </details>
   </section>
 
-  <h2>Sauvegarde</h2>
+<details class="settings-group"><summary><h2>Sauvegarde</h2></summary>
   <p class="note" data-needs-account>Connectez-vous pour exporter ou importer.</p>
   <p class="note">La sauvegarde porte sur la bibliothèque affichée, avec vos propres statuts de lecture.
     « Fusionner » ajoute les items du fichier et met à jour ceux qui existent déjà.
@@ -61,23 +64,25 @@ const template = `
     <button type="button" data-import="replace">Importer et remplacer</button>
   </div>
   <input id="backup-file" type="file" accept=".json,application/json" aria-label="Fichier de sauvegarde" hidden>
+  </details>
 
-  <h2>Importer un tableur</h2>
+<details class="settings-group"><summary><h2>Importer un tableur</h2></summary>
   <p class="note">Fichier CSV (exporté d'un tableur, de Goodreads, de Babelio…), lu sur cet appareil et jamais envoyé.
     Les volumes s'ajoutent à la bibliothèque affichée, après un aperçu.</p>
   <div id="sheet-import"></div>
+  </details>
 
-  <h2>Jeu fictif</h2>
+<details class="settings-group"><summary><h2>Jeu fictif</h2></summary>
   <p class="note">Titres inventés, pour essayer l'application. Leur retrait ne touche pas au reste de la collection.</p>
   <div class="actions">
     <button type="button" id="demo-load">Charger</button>
     <button type="button" id="demo-remove">Retirer</button>
   </div>
   <p id="data-status" role="status"></p>
+  </details>
 
-  <h2 id="advanced-title">Avancé</h2>
-  <details id="advanced">
-    <summary>Clés des sources, relais de lecture, favori « Copier la fiche », outils de mise au point</summary>
+  <details id="advanced" class="settings-group">
+    <summary><h2 id="advanced-title">Avancé</h2><span class="note">Clés des sources, relais de lecture, favori « Copier la fiche », outils</span></summary>
   <h3>Clés des sources</h3>
   <p class="note">Enregistrées dans ce navigateur uniquement, donc à saisir sur chaque appareil.
     Elles ne figurent pas dans les sauvegardes. Videz un champ pour supprimer la clé.</p>
