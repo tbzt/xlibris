@@ -35,7 +35,7 @@
   --ink: #EEE2CC;
   --muted: #B5A58E;
   --rule: #4A372D;
-  --shelf: #5B4030;
+  --shelf: #8C6A50; /* S39 (D4) : planche à 3,33:1 du fond (#5B4030 : 1,73:1, les dos flottaient) */
   --card: #33241D;
   --accent: #D2AE66;
   --ribbon: #D9474D; /* signet lisible sur fond sombre (3,85:1) */
@@ -48,7 +48,7 @@
   --ink: #DEDAD2;
   --muted: #9A968E;
   --rule: #2C2F36;
-  --shelf: #3A3E47;
+  --shelf: #666C7A; /* S39 (D4) : 3,44:1 (#3A3E47 : 1,69:1) */
   --card: #1B1E24;
   --accent: #B9C7DE;
   --ribbon: #D9474D; /* 4,27:1 */

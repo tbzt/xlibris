@@ -19,7 +19,7 @@ import { renderList } from './list-view.js';
 import { openQuickMenu } from './quick-menu.js';
 import { renderRecord } from './record.js';
 import { renderShelves } from './shelf-view.js';
-import { plural, withTransition } from './view-helpers.js';
+import { canTransition, plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
 
 const FILTERS = [
@@ -146,10 +146,13 @@ export function renderCollection(root) {
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
       el('span', { className: 'pinned-tags', style: 'display: contents' }), // étiquettes épinglées (S26)
       el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?')),
-    el('details', { className: 'filters-box' }, el('summary', {}, 'Filtres'),
-      el('div', { className: 'filters' }, ...FILTERS.map(filterField),
-        el('button', { type: 'button', className: 'pin-tag', hidden: true }, 'Épingler'),
-        el('button', { type: 'reset' }, 'Réinitialiser'))));
+    // S39 (revue design n° 3, D1) : « Tout replier / déplier » sur la ligne des filtres, plus sur une ligne à eux.
+    el('div', { className: 'filters-line' },
+      el('details', { className: 'filters-box' }, el('summary', {}, 'Filtres'),
+        el('div', { className: 'filters' }, ...FILTERS.map(filterField),
+          el('button', { type: 'button', className: 'pin-tag', hidden: true }, 'Épingler'),
+          el('button', { type: 'reset' }, 'Réinitialiser'))),
+      el('div', { className: 'fold-slot' })));
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
   const content = el('div');
@@ -318,16 +321,53 @@ export function renderCollection(root) {
    * S34 (revue n° 2, R13) : sur grand écran, la fiche ouverte resserre l'étagère et peut pousser le dos touché hors
    * champ ; on le ramène en vue, au plus court, juste après l'ouverture.
    */
-  function keepInView(id) {
+  function keepInView(id, { instant = false } = {}) {
     if (!matchMedia('(min-width: 40rem)').matches) return;
     // Appel direct : scrollIntoView refait la mise en page lui-même (la fiche vient d'être dessinée).
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    markerFor(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    markerFor(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced || instant ? 'auto' : 'smooth' });
+  }
+
+  /**
+   * S39 (revue design n° 3, D6) : la couverture ou le dos touché devient la couverture de la fiche (View Transitions :
+   * le nom de transition du volume passe à la couverture le temps du mouvement ; couvertures du mur seulement) ;
+   * la fiche monte (téléphone) ou glisse (grand écran) ; sur grand écran, les autres
+   * volumes glissent vers leur nouvelle place au lieu de sauter. Sans nom (grande collection, liste) : ouverture simple.
+   */
+  function morph(marker, change, { closing = false } = {}) {
+    const name = marker?.style.viewTransitionName;
+    if (!name || !canTransition()) {
+      change();
+      return;
+    }
+    const cover = () => record.querySelector('.record-cover');
+    // Un dos (étroit et haut) ne se change pas en couverture : il sort du rang, la fiche arrive seule.
+    const flies = marker.classList.contains('tile');
+    const swap = (toCover) => {
+      if (!flies) return;
+      marker.style.viewTransitionName = toCover ? '' : name;
+      const target = cover();
+      if (target) target.style.viewTransitionName = toCover ? name : '';
+    };
+    if (closing) swap(true); // fermeture : on part de la couverture de la fiche
+    const transition = withTransition(() => {
+      change();
+      swap(!closing && !record.hidden);
+    });
+    transition?.finished.finally(() => swap(false));
+  }
+
+  function openRecord(id) {
+    const marker = markerFor(id);
+    morph(marker, () => {
+      select(id);
+      keepInView(id, { instant: true });
+    });
   }
 
   function close() {
     const previous = selectedId && markerFor(selectedId);
-    select(null);
+    morph(previous, () => select(null), { closing: true });
     previous?.focus();
   }
 
@@ -389,7 +429,7 @@ export function renderCollection(root) {
         onFoldAll: (keys, fold) => {
           applyFolds(foldAll(getSettings().etageresRepliees, keys, fold));
           // Le bouton pressé devient inactif : le focus passe à l'autre.
-          content.querySelector(`[data-fold-all="${fold ? 'deplier' : 'replier'}"]`)?.focus();
+          form.querySelector(`[data-fold-all="${fold ? 'deplier' : 'replier'}"]`)?.focus();
         },
       },
       expanded,
@@ -397,10 +437,7 @@ export function renderCollection(root) {
       onPick: (id) => {
         if (!picking) {
           if (id === selectedId) close();
-          else {
-            select(id);
-            keepInView(id);
-          }
+          else openRecord(id);
           return;
         }
         togglePick(id);
@@ -428,6 +465,7 @@ export function renderCollection(root) {
       const groups = arrangeItems(found, rangement, (item) => toHex(colorOf(item)));
       (vue === 'mur' ? renderWall : renderShelves)(content, groups, ctx);
     }
+    form.querySelector('.fold-slot').replaceChildren(content.querySelector('.folding-view > .shelf-tools') ?? '');
 
     if (picking) {
       const existing = new Set(all.map(({ id }) => id));
@@ -474,9 +512,14 @@ export function renderCollection(root) {
     if (reminder.hidden) return;
     const link = (item) => el('button', { type: 'button', className: 'link', onclick: () => select(item.id) }, item.meta.titre);
     const sentences = [];
-    if (due.length) {
+    if (due.length === 1) {
+      // S39 (D1) : un seul emprunt, une ligne : « À rendre demain : Le Phare des brumes. »
+      const [{ item, jours }] = due;
+      const when = dueText(jours);
+      sentences.push(el('span', {}, `${when.charAt(0).toUpperCase()}${when.slice(1)} : `, link(item), '.'));
+    } else if (due.length) {
       sentences.push(el('span', {},
-        due.length > 1 ? 'Emprunts à rendre : ' : 'Emprunt à rendre : ',
+        'Emprunts à rendre : ',
         ...due.flatMap(({ item, jours }, index) => [index ? ', ' : '', link(item), ` (${dueText(jours)})`]),
         '.'));
     }
@@ -584,7 +627,7 @@ export function renderCollection(root) {
    */
   function applyFolds(keys) {
     shown.folds = foldSignature(keys);
-    syncFolds(content, new Set(keys), { animate: true });
+    syncFolds(root, new Set(keys), { animate: true }); // root : les outils sont sur la ligne des filtres
     saveSettings({ ...getSettings(), etageresRepliees: keys });
   }
 

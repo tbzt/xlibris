@@ -18,13 +18,19 @@ export function transitionName(id, animate) {
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-/** Exécute change() dans une transition animée si le navigateur la propose et que l'utilisateur l'accepte. */
+/** Les transitions animées sont-elles possibles (navigateur) et acceptées (réglage du système) ? */
+export const canTransition = () => Boolean(document.startViewTransition) && !reducedMotion.matches;
+
+/**
+ * Exécute change() dans une transition animée si le navigateur la propose et que l'utilisateur l'accepte.
+ * Retourne la transition (S39 : pour défaire ce qui n'a servi qu'à elle), ou null.
+ */
 export function withTransition(change) {
-  if (!document.startViewTransition || reducedMotion.matches) {
+  if (!canTransition()) {
     change();
-    return;
+    return null;
   }
-  document.startViewTransition(change);
+  return document.startViewTransition(change);
 }
 
 /** '2026-12-19' → « 19 décembre 2026 ». */

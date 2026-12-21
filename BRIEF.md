@@ -135,7 +135,7 @@ Référence : maquette téléphone sur le canevas « Bibliothèque — cabinet d
 | encre | `#2B241E` | `#EEE2CC` | `#DEDAD2` |
 | atténué | `#6E6256` | `#B5A58E` | `#9A968E` |
 | filet | `#D9CFBF` | `#4A372D` | `#2C2F36` |
-| tablette | `#8C7458` | `#5B4030` | `#3A3E47` |
+| tablette | `#8C7458` | `#8C6A50` | `#666C7A` |
 | carte | `#EBE3D5` | `#33241D` | `#1B1E24` |
 | accent | `#8A6420` | `#D2AE66` | `#B9C7DE` |
 
@@ -146,6 +146,7 @@ Référence : maquette téléphone sur le canevas « Bibliothèque — cabinet d
 - statut lisible sans texte : signet qui dépasse = en cours ; filet d'une autre couleur = pile à lire.
 
 **Vues** : étagère (par défaut), mur de couvertures (séries empilées avec compteur), liste dense triable.
+**Ressenti** (S39) : sur téléphone, onglets en bas avec icônes, Scanner en pastille centrale ; survols réservés à la souris, toucher marqué (bouton enfoncé, couverture resserrée, dos qui sort) ; en-tête de rayon collé en haut ; au mur, la couverture touchée devient celle de la fiche, qui monte du bas (téléphone) ou glisse de la droite (ordinateur) ; tablettes à 3:1 au moins du fond dans les trois thèmes.
 **Rangements** : Type · Univers · Teinte.
 **Interactions** : toucher un dos le fait sortir du rang (≈ 14 px, ressort doux) et ouvre la fiche ; appui maintenu = menu rapide (S23 : statut, PDF, fiche) et début d'une sélection multiple (S28 : le volume est coché, toucher d'autres volumes les ajoute) ; clic droit ou touche Menu : menu rapide seul ; recherche unique + filtres repliés. Serre-livres au nom de la série entre deux suites de volumes (S23). Étagères repliables (S37 ; mur et rayons, S38) : au mur comme sur l'étagère, l'en-tête d'un rayon (Livres, Musique…) le replie entier, le titre d'une catégorie (la plaque en tablettes continues) la replie seule ; mouvement de hauteur animé, sans redessin ; « Tout replier » (les rayons), « Tout déplier » (tout) ; état gardé dans les réglages du compte (`etageresRepliees`, par rangement) ; une recherche ou un filtre déplie tout. En sélection (S28 : appui maintenu, Ctrl+clic, ou bouton « Sélectionner »), toucher coche le volume, l'appui maintenu coche une plage, Maj+clic aussi ; plus rien de coché referme le mode ; une barre en bas applique une action à la sélection (genre, étiquettes, emplacement, catégorie, statut, possession, suppression), annulable.
 

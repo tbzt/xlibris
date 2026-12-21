@@ -82,7 +82,7 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 }
 .spine[data-possession="wishlist"] { outline: 1px dashed var(--spine-ink); outline-offset: -3px; }
 .spine[data-possession="emprunte"] { outline: 1px dotted var(--spine-ink); outline-offset: -3px; } /* S29 : médiathèque ; trait fin (S33) pour garder le titre lisible */
-.spine:hover { transform: translateY(-5px); }
+@media (hover: hover) { .spine:hover { transform: translateY(-5px); } }
 .spine[aria-expanded="true"] { transform: translateY(-14px); box-shadow: 0 10px 14px -8px var(--shadow); }
 .spine[aria-expanded="true"], .spine:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 1; }
 .spine-title {
@@ -112,7 +112,7 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
   height: 120px;
   overflow: hidden;
   padding: 8px 0;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--shelf); /* S39 (D4) : visible aussi en Nuit */
   border-radius: 2px 2px 0 0;
   background: var(--card);
   color: var(--ink);
@@ -212,7 +212,7 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
   background: transparent;
 }
 .choices button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -1px var(--accent); }
-.choices button:hover { color: var(--ink); background: transparent; }
+@media (hover: hover) { .choices button:hover { color: var(--ink); background: transparent; } }
 
 /* Mur de couvertures */
 .wall { margin-bottom: 1.625rem; }
@@ -238,8 +238,12 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
   box-shadow: 0 6px 10px -6px var(--shadow);
 }
 .tile[data-music="true"] { aspect-ratio: 1; }
-.tile:hover { background: var(--card); transform: translateY(-3px); }
-.tile { transition: transform .35s cubic-bezier(.2, 1.4, .4, 1); }
+@media (hover: hover) { .tile:hover { background: var(--card); transform: translateY(-3px); } }
+.tile { transition: transform .35s cubic-bezier(.2, 1.4, .4, 1); -webkit-tap-highlight-color: transparent; }
+/* S39 (D3) : au toucher, la couverture s'enfonce un peu ; le dos commence à sortir du rang. */
+.tile:active { transform: scale(.96); transition-duration: .1s; }
+.spine { -webkit-tap-highlight-color: transparent; }
+.spine:active:not([aria-expanded="true"]) { transform: translateY(-7px); transition-duration: .12s; }
 .tile img, .plate { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .plate {
   display: flex;
@@ -324,7 +328,7 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
   font: 500 1.0625rem/1.25 var(--serif);
   background: transparent;
 }
-.row-title:hover { background: transparent; text-decoration: underline; }
+@media (hover: hover) { .row-title:hover { background: transparent; text-decoration: underline; } }
 .row-title[aria-expanded="true"] { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
 .row-title small { display: block; font: .75rem var(--sans); color: var(--muted); }
 @media (max-width: 40rem) {
@@ -334,6 +338,26 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 /* Transitions entre rangements et vues (API View Transitions, ignorée ailleurs) */
 ::view-transition-group(*) { animation-duration: .4s; animation-timing-function: cubic-bezier(.3, .8, .3, 1); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
+/* S39 : l'ancien état s'efface plus vite que le nouveau n'arrive (moins de textes en double pendant le mouvement). */
+::view-transition-old(root) { animation-duration: .15s; }
+
+/* S39 (D6) : la fiche monte du bas sur téléphone, glisse de la droite sur grand écran ; sa couverture vient du volume
+   touché (nom de transition prêté par collection.js). */
+.record:not([hidden]) { view-transition-name: record-sheet; }
+::view-transition-group(record-sheet) { animation-duration: .34s; }
+::view-transition-new(record-sheet):only-child { animation: sheet-in .34s cubic-bezier(.2, .8, .2, 1) both; }
+::view-transition-old(record-sheet):only-child { animation: sheet-out .22s cubic-bezier(.4, 0, 1, 1) both; }
+/* La barre d'onglets du téléphone reste au-dessus de la fiche qui monte (sinon la fiche la recouvre le temps du
+   mouvement). */
+@media (max-width: 40rem) { nav { view-transition-name: tabbar; } ::view-transition-group(tabbar) { z-index: 10; } }
+/* De même, l'en-tête collé du grand écran reste au-dessus des volumes qui glissent. */
+@media (min-width: 64rem) { .masthead { view-transition-name: masthead; } ::view-transition-group(masthead) { z-index: 10; } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@media (min-width: 64rem) {
+  @keyframes sheet-in { from { transform: translateX(2rem); opacity: 0; } }
+  @keyframes sheet-out { to { transform: translateX(2rem); opacity: 0; } }
+}
 
 /* Fiche : prêt, actions, listes */
 .record-loan { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .75rem 0 0; }
@@ -452,6 +476,15 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .next-read li { margin: .125rem 0; }
 .next-read .actions { margin-top: .375rem; }
 .loan-reminder { margin: 0 0 1rem; padding-left: .5rem; border-left: 3px solid var(--gild); font-size: .9375rem; }
+/* S39 (D7) : le titre-lien garde une cible de 44 px sans doubler l'interligne (zone de toucher en pseudo-élément). */
+.loan-reminder button.link { position: relative; min-height: 0; padding: 0; vertical-align: baseline; }
+.loan-reminder button.link::after { content: ""; position: absolute; inset: -.75rem -.25rem; }
+
+/* S39 (D1) : « Tout replier / déplier » à droite de « Filtres » ; les filtres ouverts passent dessous. */
+.filters-line { position: relative; }
+.fold-slot { position: absolute; top: 0; right: 0; }
+.fold-slot .shelf-tools { margin: 0; }
+.fold-slot .shelf-tools button { min-height: 2.25rem; font-size: .8125rem; }
 
 /* Note, avis (S16). */
 .record-review { margin: .75rem 0 0; }
@@ -486,10 +519,10 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
 @media (min-width: 64rem) {
   /* Raccourcis à gauche, rangement et vue à droite ; ils passent l'un sous l'autre si la place manque (fiche ouverte). */
   .search { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 2.5rem; }
-  .search-line, .search > details { flex-basis: 100%; }
+  .search-line, .search > .filters-line { flex-basis: 100%; }
   .search .shortcuts { order: 1; margin: 0; }
   .search .view-bar { order: 2; margin: 0; flex-wrap: nowrap; }
-  .search > details { order: 3; }
+  .search > .filters-line { order: 3; }
 
   #view:has(> .record:not([hidden])) {
     display: grid; grid-template-columns: minmax(0, 1fr) clamp(26rem, 32vw, 36rem); column-gap: 2.5rem; align-items: start;
@@ -581,7 +614,7 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
 .bulk-bar[hidden] { display: none; }
 .bulk-line { display: flex; align-items: center; gap: 0 1rem; min-height: 3rem; }
 .bulk-close { flex: none; width: 2.75rem; padding: 0; border: 0; font-size: 1.125rem; color: var(--muted); margin-left: -.75rem; }
-.bulk-close:hover { color: var(--ink); background: transparent; }
+@media (hover: hover) { .bulk-close:hover { color: var(--ink); background: transparent; } }
 .bulk-count { font-weight: 600; white-space: nowrap; }
 .bulk-all { white-space: nowrap; font-size: .875rem; }
 .bulk-all[hidden] { display: none; }
@@ -591,7 +624,7 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
   flex: none; padding: 0; border: 0; border-radius: 0; background: transparent;
   font-size: .9375rem; color: var(--muted); white-space: nowrap;
 }
-.bulk-action:hover { color: var(--ink); background: transparent; }
+@media (hover: hover) { .bulk-action:hover { color: var(--ink); background: transparent; } }
 .bulk-action[aria-expanded="true"] { color: var(--ink); box-shadow: inset 0 -2px var(--accent); }
 .bulk-action.danger { padding-left: 1.25rem; border-left: 1px solid var(--rule); }
 
@@ -602,7 +635,7 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
   padding: 0 .875rem; border: 1px solid var(--rule); border-radius: 999px; background: var(--bg);
   font-size: .9375rem; color: var(--ink);
 }
-.bulk-option:hover { background: var(--bg); border-color: var(--muted); }
+@media (hover: hover) { .bulk-option:hover { background: var(--bg); border-color: var(--muted); } }
 .bulk-option[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
 .bulk-option[aria-pressed="true"]::before { content: "✓ "; color: var(--accent); }
 .bulk-option[aria-pressed="mixed"] { border-color: var(--muted); border-style: dashed; }
@@ -660,8 +693,8 @@ body:has(.bulk-bar:not([hidden])) .undo-bar { bottom: calc(var(--bulk-height, 3r
   font: inherit; font-variant: inherit; letter-spacing: inherit; text-align: left;
   color: inherit; background: none; border: 0; cursor: pointer;
 }
-.shelf-fold:hover { background: none; }
-.shelf-fold:hover > :not(.fold-mark):not(.kicker) { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+@media (hover: hover) { .shelf-fold:hover { background: none; } }
+@media (hover: hover) { .shelf-fold:hover > :not(.fold-mark):not(.kicker) { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; } }
 .fold-mark {
   display: inline-block; width: .75em; flex: none;
   font-size: .75em; font-variant: normal; color: var(--muted);
@@ -681,6 +714,11 @@ body:has(.bulk-bar:not([hidden])) .undo-bar { bottom: calc(var(--bulk-height, 3r
 .wall.fold-section.is-folded > .shelf-head { border-bottom-width: 1px; border-bottom-color: var(--muted); }
 
 /* Rayon (Livres, Musique…) : en-tête plus marqué, filet sous le titre ; ses catégories en retrait léger. */
+/* S39 (D5) : l'en-tête du rayon reste en haut de l'écran tant qu'on est dans ce rayon (sous la recherche collée du
+   téléphone, sous l'en-tête collé du grand écran) ; le rayon suivant le pousse. */
+.rayon > .rayon-head { position: sticky; top: var(--rayon-top, 0px); z-index: 1; padding-top: .5rem; background: var(--bg); }
+@media (max-width: 40rem) { .rayon > .rayon-head { --rayon-top: 2.8125rem; } } /* hauteur de .search-line (44 px + filet) */
+@media (min-width: 64rem) { .rayon > .rayon-head { --rayon-top: var(--head); } }
 .rayon { margin-bottom: 2rem; }
 .rayon-head {
   align-items: center; margin-bottom: 1rem; padding-bottom: .5rem;

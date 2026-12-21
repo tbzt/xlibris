@@ -37,7 +37,7 @@ function tile(item, ctx) {
     onclick: () => ctx.onPick(item.id),
   }, face(item, ctx));
   button.style.viewTransitionName = transitionName(item.id, ctx.animate);
-  const caption = item.meta.tome ? `${coverTitle(item)} — t. ${item.meta.tome}` : coverTitle(item);
+  const caption = item.meta.tome ? `${coverTitle(item)}\u00a0— t.\u00a0${item.meta.tome}` : coverTitle(item); // S39 (D14) : insécables
   return el('li', {}, button, pdfLink(item), el('span', { className: 'caption', 'aria-hidden': 'true' }, caption));
 }
 

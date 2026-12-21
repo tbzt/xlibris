@@ -39,7 +39,7 @@ const loanText = (item) => {
 };
 const today = () => new Date().toISOString().slice(0, 10);
 const summaryOf = ({ meta }) => [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
-const factsOf = (meta) => [meta.auteurs?.join(', '), meta.editeur, meta.collection, meta.annee, meta.pages && `${meta.pages} p.`,
+const factsOf = (meta) => [meta.auteurs?.join(', '), meta.editeur, meta.collection, meta.annee, meta.pages && `${meta.pages}\u00a0p.`,
   playersText(meta), durationText(meta), ageText(meta)] // S35 : jeux
   .filter(Boolean).join(' · ');
 
@@ -392,7 +392,7 @@ export function renderScan(root) {
 
   function editionLabel({ fields: { meta } }) {
     if (meta.edition) return [meta.edition, meta.editeur].filter(Boolean).join(' · ');
-    return [meta.annee, meta.editeur, meta.collection, meta.pages && `${meta.pages} p.`, meta.prixInitial && `${meta.prixInitial.montant.toLocaleString('fr')} ${meta.prixInitial.devise}`]
+    return [meta.annee, meta.editeur, meta.collection, meta.pages && `${meta.pages}\u00a0p.`, meta.prixInitial && `${meta.prixInitial.montant.toLocaleString('fr')} ${meta.prixInitial.devise}`]
       .filter(Boolean).join(' · ') || meta.titre;
   }
 

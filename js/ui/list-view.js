@@ -32,7 +32,7 @@ function titleCell(item, ctx) {
     'aria-controls': 'record',
     'data-id': item.id,
     onclick: () => ctx.onPick(item.id),
-  }, [titre, tome && `t. ${tome}`].filter(Boolean).join(' — '), sousTitre && el('small', {}, sousTitre)), pdfLink(item));
+  }, [titre, tome && `t.\u00a0${tome}`].filter(Boolean).join('\u00a0— '), sousTitre && el('small', {}, sousTitre)), pdfLink(item));
 }
 
 function header(column, ctx) {

@@ -644,7 +644,7 @@ export function renderRecord(root, item, options) {
   root.dataset.finished = justFinished ? item.id : '';
   const rerender = (next, extra = {}) => renderRecord(root, next, { ...options, justFinished: false, ...extra });
   const title = [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ');
-  const facts = [meta.auteurs?.join(', '), meta.editeur, meta.annee, meta.pages && `${meta.pages} p.`].filter(Boolean).join(' · ');
+  const facts = [meta.auteurs?.join(', '), meta.editeur, meta.annee, meta.pages && `${meta.pages}\u00a0p.`].filter(Boolean).join(' · ');
   const works = worksBlocks(item, rerender);
 
   const editable = canEditLibrary();
