@@ -135,6 +135,8 @@ export const LIST_COLUMNS = {
   },
   // S25 : seulement quand tout ce qui est listé est en wishlist (à la place de « Lecture »).
   envie: { label: 'Envie', compare: compareWish },
+  // S44 : retrouver ce qu'on vient d'ajouter ; le plus récent d'abord au premier tri.
+  ajout: { label: 'Ajout', compare: (a, b) => compareText(a.dates?.ajout, b.dates?.ajout), newestFirst: true },
 };
 
 /** Colonnes affichées : « Envie » remplace « Lecture » pour une liste faite de wishlist seulement. */
@@ -151,6 +153,7 @@ export function sortForList(items, column, descending = false) {
     univers: (item) => !item.univers?.valeur,
     annee: (item) => item.meta.annee == null,
     statut: (item) => !item.lecture?.statut,
+    ajout: (item) => !item.dates?.ajout,
     envie: (item) => item.souhait?.envie == null && item.souhait?.prixVise == null,
   }[column] ?? (() => false);
   return [...items].sort((a, b) => (isEmpty(a) - isEmpty(b))

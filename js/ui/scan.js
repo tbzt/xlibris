@@ -83,7 +83,8 @@ const sameWorkBox = (text) => text && el('div', { className: 'same-work', role: 
 
 /** Verdict par titre (S20), avec l'état des séries reconnues. */
 function verdictForTitle(text) {
-  return { ...verdictByTitle(verifyGroups(), text), label: `Titre « ${text} »`, title: text };
+  const verdict = verdictByTitle(verifyGroups(), text);
+  return { ...verdict, text: verdict.suggestion ? 'Introuvable sous cette orthographe' : verdict.text, label: `Titre « ${text} »`, title: text };
 }
 
 /** Fraîcheur de la copie consultée (S20) : à jour si le serveur répond, sinon date de la dernière réception. */
@@ -111,11 +112,16 @@ function seriesLine({ serie, possedes, wishlist, manquants }) {
 /** 5.6 → « 5,60 » ; 39 → « 39 » (S41, D22). */
 const euros = (amount) => (Number.isInteger(amount) ? String(amount) : amount.toFixed(2)).replace('.', ',');
 
-function verdictCard({ kind, text, label, found, series = [] }, action = null) {
+/** S44 : rien sous cette orthographe, mais un titre proche existe — à lever avant de croire le volume absent. */
+const suggestionBox = (suggestion, onSearch) => el('div', { className: 'same-work' },
+  el('p', {}, 'Vouliez-vous dire ', el('button', { type: 'button', className: 'link', onclick: () => onSearch(suggestion) }, suggestion), '\u00a0?'));
+
+function verdictCard({ kind, text, label, found, series = [], suggestion = null }, action = null, onSearch = null) {
   const several = getLibraries().length > 1;
   const shown = found.slice(0, FOUND_SHOWN);
-  return el('div', { className: `verdict verdict-${kind}` },
+  return el('div', { className: `verdict verdict-${suggestion ? 'emprunte' : kind}` },
     el('p', { className: 'verdict-text' }, text),
+    suggestion && suggestionBox(suggestion, onSearch),
     label && el('p', { className: 'note' }, label),
     // S41 (D21) : un volume de la bibliothèque affichée ouvre sa fiche dans la Collection.
     shown.length ? el('ul', { className: 'verdict-found' }, ...shown.map(({ item, library }) => {
@@ -138,7 +144,16 @@ export function queueScanLaunch(mode) {
   pendingLaunch = mode;
 }
 
+/** Titre cherché en vain dans la Collection (S44) : cherché dans les sources au prochain affichage, pour l'ajouter. */
+let pendingSearch = null;
+export function queueScanSearch(text) {
+  pendingSearch = text;
+  pendingLaunch = 'ajouter';
+}
+
 export function renderScan(root) {
+  const searched = pendingSearch;
+  pendingSearch = null;
   const launch = pendingLaunch;
   pendingLaunch = null;
   if (launch && getSettings().scan !== launch) saveSettings({ ...getSettings(), scan: launch });
@@ -248,10 +263,13 @@ export function renderScan(root) {
     history.unshift(verdict);
     history.length = Math.min(history.length, HISTORY_SIZE);
     navigator.vibrate?.(verdict.kind === 'absent' ? 40 : [40, 60, 40]);
-    status.textContent = `${verdict.text}${verdict.label ? ` — ${verdict.label}` : ''}`;
+    status.textContent = `${verdict.text}${verdict.label ? ` — ${verdict.label}` : ''}${verdict.suggestion ? `. Vouliez-vous dire « ${verdict.suggestion} » ?` : ''}`;
     const previous = history.length > 1 && el('details', { className: 'scan-history' }, el('summary', {}, 'Vérifications précédentes'),
       el('ul', {}, ...history.slice(1).map((entry) => el('li', {}, `${entry.label ?? entry.text} : ${entry.text}`))));
-    const card = verdictCard(verdict, addAction(verdict));
+    const card = verdictCard(verdict, addAction(verdict), (text) => {
+      query.value = text;
+      verify(text, { byTitle: true });
+    });
     result.replaceChildren(...[card, previous].filter(Boolean));
     checkOtherEdition(verdict, card);
   }
@@ -729,7 +747,10 @@ export function renderScan(root) {
       .sort((a, b) => b.confidence - a.confidence).slice(0, 20); // livres, disques et vidéos (S31)
     status.textContent = candidates.length
       ? `${plural(candidates.length, 'résultat')}${failures.length ? ` (${failures.join(' ; ')})` : ''}.`
-      : `Aucun résultat${failures.length ? ` (${failures.join(' ; ')})` : ''}.`;
+      // S44 (C8) : une panne n'est pas une absence.
+      : outcomes.length && failures.length === outcomes.length
+        ? `Recherche impossible : aucune source n'a répondu. ${navigator.onLine ? 'Réessayez dans un instant.' : 'Cet appareil est hors ligne.'}`
+        : `Aucun résultat${failures.length ? ` (${failures.join(' ; ')})` : ''}.`;
     // Jeux de rôle : les sources ouvertes en connaissent peu ; liens vers les pages lisibles par le relais.
     const rpg = (forState ? typeOf(forState) : getSettings().ajoutType) === 'jdr' && !pdfContext;
     const rpgPages = rpg ? el('div', { className: 'rpg-pages' },
@@ -947,7 +968,10 @@ export function renderScan(root) {
     video, form, status, pdfBox, result);
   showMode();
   // Lancé depuis l'icône (appui long) : la caméra s'ouvre d'elle-même ; sans caméra, le champ de saisie prend le focus.
-  if (launch) {
+  if (searched) {
+    query.value = searched;
+    form.requestSubmit();
+  } else if (launch) {
     if (hasCamera()) cameraButton.click();
     else query.focus();
   }

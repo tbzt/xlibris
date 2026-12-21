@@ -10,7 +10,7 @@ import { capitalize } from '../words.js';
 import { el } from './dom.js';
 import { pdfLink } from './view-helpers.js';
 
-const SECONDARY = ['univers', 'annee']; // masquées sur petit écran
+const SECONDARY = ['univers', 'annee', 'ajout']; // masquées sur petit écran
 
 const cells = {
   auteurs: ({ meta }) => meta.auteurs?.join(', '),
@@ -22,6 +22,7 @@ const cells = {
     item.possession === 'emprunte' && (item.emprunt?.rendu ? 'emprunté, rendu' : 'emprunté')] // S29
     .filter(Boolean).join(' · ')),
   envie: ({ souhait }) => wishSummary(souhait),
+  ajout: ({ dates }) => dates?.ajout?.slice(0, 10).split('-').reverse().join('/'), // S44
 };
 
 /** Second niveau d'une ligne sur téléphone : « auteur · catégorie · année » (masqué sur grand écran). */
@@ -60,7 +61,7 @@ function header(column, ctx) {
 function sortBar(columns, column, ctx) {
   const select = el('select', { id: 'list-sort' }, ...columns.map((name) => el('option', { value: name, selected: name === column }, LIST_COLUMNS[name].label)));
   select.addEventListener('change', () => {
-    ctx.onSort(select.value); // nouvelle colonne : ordre croissant
+    ctx.onSort(select.value); // nouvelle colonne : ordre croissant (ajout : le plus récent d'abord)
     document.getElementById('list-sort')?.focus(); // la barre est redessinée avec la liste
   });
   return el('div', { className: 'list-sort' },

@@ -404,7 +404,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       textField(prefix, 'notes', 'Notes', manuel?.notes, { multiline: true, rows: 3 })),
     el('div', { className: 'actions save-bar' },
       el('button', { className: 'primary' }, 'Enregistrer'),
-      el('button', { type: 'button', onclick: () => onDone(item) }, 'Annuler')),
+      el('button', { type: 'button', className: 'edit-cancel', onclick: () => onDone(item) }, 'Annuler')),
     status,
     el('div', { className: 'danger-zone' }, deleteNote, deleteButton));
 

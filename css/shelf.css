@@ -18,7 +18,7 @@
 .search-line input::placeholder { color: var(--muted); opacity: 1; }
 .search-line output { font-size: .75rem; color: var(--muted); white-space: nowrap; }
 
-summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: pointer; width: max-content; }
+summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: pointer; width: max-content; max-width: 100%; }
 /* S43 (revue design n° 5, D34) : une seule marque de repli, ▾ qui pivote d'un quart de tour quand c'est fermé —
    à gauche dans le contenu (comme les rayons et catégories), à droite pour les groupes de section (Réglages, Modifier). */
 summary { list-style: none; }
@@ -46,9 +46,12 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
   border-radius: 2px;
 }
 
+/* S44 (revue UX n° 6) : résultats hors de « Chez moi », recherche sans résultat. */
+.search-elsewhere { margin: 0 0 1rem; font-size: .875rem; color: var(--muted); }
+
 /* Tablettes : le dégradé répète une planche par rangée, quel que soit le nombre de rangées. */
 .shelf { --row: 218px; --board: 5px; margin-bottom: 1.625rem; }
-.shelf-head { display: flex; justify-content: space-between; align-items: baseline; }
+.shelf-head { display: flex; flex-wrap: wrap; column-gap: .5rem; justify-content: space-between; align-items: baseline; }
 .shelf-head h2 { margin: 0; font-size: 1.125rem; font-variant: small-caps; letter-spacing: .06em; }
 .shelf-head span { font-size: .75rem; color: var(--muted); }
 .shelf ul {
@@ -579,7 +582,7 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 /* Téléphone : « Affichage » à gauche et « Filtres » à droite sur une ligne ; les panneaux ouverts passent dessous ;
    « Tout replier / Tout déplier » au bas du panneau « Affichage » (collection.js, placeForScreen). */
 @media (max-width: 40rem) {
-  .filters-line > .display-toggle { margin-top: 0; }
+  .filters-line > .display-toggle { margin-top: 0; max-width: calc(100% - 6.5rem); text-align: left; } /* S44 : à côté de « Filtres », texte agrandi compris */
   .filters-line > .filters-box > summary {
     position: absolute; top: 0; right: 0; display: flex; align-items: center; min-height: 2.75rem; padding: 0;
     font-size: .875rem; color: var(--ink);

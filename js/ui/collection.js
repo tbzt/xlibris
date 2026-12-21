@@ -3,20 +3,21 @@
 
 import { activeLoans, loanDuration } from '../family.js';
 import { dueBorrows, dueText } from '../borrow.js';
-import { ARRANGEMENT_LABELS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
+import { ARRANGEMENT_LABELS, LIST_COLUMNS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
 import { leatherFromCover } from '../cover-color.js';
 import { foldAll, rayonKey, shelfKey, toggleFold } from '../folding.js';
 import { syncFolds } from './fold-view.js';
 import { RAYON_LABELS, isMusicType, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { NO_GENRE, NO_PLACE, filterItems, knownEditions, knownGenres, knownPlaces, knownPublishers, knownTags } from '../search.js';
+import { NO_GENRE, NO_PLACE, filterItems, knownEditions, knownGenres, knownPlaces, knownPublishers, knownTags, suggestQuery } from '../search.js';
 import { suggestNext, suggestible } from '../next-read.js';
 import { createColorLookup } from '../spine.js';
-import { canEditLibrary, getItems, getSettings, putItems, saveSettings, subscribe } from '../store.js';
+import { canEditLibrary, getItems, getLibrary, getSettings, putItems, saveSettings, subscribe } from '../store.js';
 import { createBulkBar } from './bulk-bar.js';
 import { el } from './dom.js';
 import { renderList } from './list-view.js';
 import { openQuickMenu } from './quick-menu.js';
+import { queueScanSearch } from './scan.js';
 import { renderRecord } from './record.js';
 import { renderShelves } from './shelf-view.js';
 import { canTransition, plural, withTransition } from './view-helpers.js';
@@ -152,6 +153,19 @@ export function queueRecordOpen(id) {
   recordToOpen = id;
 }
 
+/**
+ * S44 (revue UX n° 6, C4) : recherche, filtres, tri, piles dépliées et défilement, gardés en mémoire quand on change
+ * d'écran ; un passage au Scanner ne fait plus tout recommencer. Oubliés au rechargement ou en changeant de bibliothèque.
+ */
+let kept = null; // { library, fields, expanded, sort, scrollY }
+
+/** S44 (C3) : la fiche ouverte est une étape de l'historique ; le geste Retour d'Android la ferme sans quitter l'écran. */
+const recordInHistory = () => history.state?.fiche ?? null;
+function noteRecord(id) {
+  if (id) history[recordInHistory() ? 'replaceState' : 'pushState']({ fiche: id }, '');
+  else if (recordInHistory()) history.back();
+}
+
 /** Retourne la fonction qui détache la vue du store. */
 export function renderCollection(root) {
   // Champ de recherche hors du formulaire, rattaché par l'attribut form (S25) : seul lui reste collé en haut
@@ -206,7 +220,8 @@ export function renderCollection(root) {
   phoneQuery.addEventListener('change', placeForScreen);
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
-  const content = el('div');
+  const elsewhere = el('p', { className: 'search-elsewhere', hidden: true }); // S44 : résultats hors de « Chez moi »
+  const content = el('div', { tabIndex: -1, 'data-skip-target': '' }); // cible de « Aller au contenu »
   const record = el('section', { id: 'record', className: 'record', hidden: true, 'aria-label': 'Fiche', 'aria-live': 'polite' });
 
   let picking = null; // ids sélectionnés en mode sélection (S28), sinon null
@@ -220,7 +235,7 @@ export function renderCollection(root) {
     },
     onDone: () => setPicking(false),
   });
-  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, reminder, nextRead, content, record, bulk.node);
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, reminder, nextRead, elsewhere, content, record, bulk.node);
 
   /** En mode sélection, chaque dos, couverture ou titre devient une case à cocher. */
   function markPicked() {
@@ -372,9 +387,11 @@ export function renderCollection(root) {
   const markerFor = (id) => content.querySelector(`[data-id="${CSS.escape(id)}"]`);
 
   function select(id) {
+    const before = selectedId;
     if (selectedId) markerFor(selectedId)?.setAttribute('aria-expanded', 'false');
     const item = id && getItems().find((candidate) => candidate.id === id);
     selectedId = item ? id : null;
+    if (selectedId !== before) noteRecord(selectedId);
     if (!item) {
       recordItem = null;
       delete record.dataset.mode;
@@ -518,8 +535,36 @@ export function renderCollection(root) {
   function close() {
     const previous = selectedId && markerFor(selectedId);
     morph(previous, () => select(null), { closing: true });
-    previous?.focus();
+    (previous ?? content).focus({ preventScroll: !previous }); // S44 : le volume a pu quitter la vue (filtre)
   }
+
+  /**
+   * S44 (C3) : Retour ou Échap pendant « Modifier » revient à la fiche au lieu de perdre la saisie ; confirmation si un
+   * champ a changé. Retourne false hors saisie.
+   */
+  function leaveEdit() {
+    if (record.dataset.mode !== 'edit') return false;
+    const form = record.querySelector('form');
+    if (!form?.dataset.dirty || confirm('Abandonner les modifications de cette fiche ?')) record.querySelector('.edit-cancel')?.click();
+    return true;
+  }
+  for (const type of ['input', 'change']) {
+    record.addEventListener(type, (event) => {
+      if (record.dataset.mode === 'edit') event.target.closest('form')?.setAttribute('data-dirty', 'true');
+    });
+  }
+  const onPopState = () => {
+    const id = recordInHistory();
+    if (id === selectedId) return;
+    if (!id && record.dataset.mode === 'edit') {
+      noteRecord(selectedId); // l'étape retirée par Retour est remise : la fiche reste ouverte
+      leaveEdit();
+      return;
+    }
+    if (id) select(id);
+    else close();
+  };
+  window.addEventListener('popstate', onPopState);
 
   function update() {
     const all = getItems();
@@ -605,16 +650,17 @@ export function renderCollection(root) {
         content.querySelector(`[data-family="${CSS.escape(family)}"]`)?.focus();
       }),
       onSort: (column) => {
-        sort.descending = sort.column === column ? !sort.descending : false;
+        sort.descending = sort.column === column ? !sort.descending : Boolean(LIST_COLUMNS[column].newestFirst);
         sort.column = column;
         update();
         content.querySelector(`[aria-sort="${sort.descending ? 'descending' : 'ascending'}"] button`)?.focus();
       },
     };
 
+    showElsewhere(all, criteria);
     if (!found.length) {
       if (picking) bulk.refresh();
-      content.replaceChildren(el('p', {}, 'Aucun volume ne correspond à cette recherche et à ces filtres.'));
+      content.replaceChildren(noResult(all, criteria, active));
     } else if (vue === 'liste') {
       renderList(content, found, ctx);
     } else {
@@ -628,8 +674,58 @@ export function renderCollection(root) {
       for (const id of picking) if (!existing.has(id)) picking.delete(id); // supprimés entre-temps
       markPicked();
     }
-    if (selectedId && !found.some(({ id }) => id === selectedId)) select(null);
-    else if (selectedId) select(selectedId); // fiche redessinée seulement si le volume a changé
+    // S44 (C5) : la fiche reste ouverte tant que le volume existe, même s'il quitte le filtre (« Lu » depuis « Pile à
+    // lire ») ; elle n'est redessinée que si le volume a changé. Une recherche ou un filtre la ferme (closeIfHidden).
+    if (selectedId) select(selectedId);
+  }
+
+  /** Recherche ou filtre changé par l'utilisateur : la fiche d'un volume qui n'est plus affiché se ferme. */
+  function closeIfHidden() {
+    if (selectedId && record.dataset.mode !== 'edit' && !found.some(({ id }) => id === selectedId)) select(null);
+  }
+
+  /** Pose les filtres (les autres reviennent à leur valeur de départ) et redessine. */
+  function setFilters(values, { focus = true } = {}) {
+    for (const { name, initial } of FILTERS) form.elements[name].value = values[name] ?? initial;
+    update();
+    closeIfHidden();
+    if (focus) content.focus({ preventScroll: true });
+  }
+
+  /**
+   * S44 (C2) : par défaut, la Collection montre « Chez moi ». Un titre en wishlist ou un emprunt rendu ne s'y trouvait
+   * pas, sans un mot : la recherche dit maintenant combien de volumes sont ailleurs, et les montre d'un geste.
+   */
+  function showElsewhere(all, criteria) {
+    const hidden = criteria.query.trim() && criteria.possession === 'chez_moi'
+      ? filterItems(all, { ...criteria, possession: '' }).length - found.length : 0;
+    elsewhere.hidden = !hidden;
+    if (!hidden) return;
+    const wished = filterItems(all, { ...criteria, possession: 'wishlist' }).length;
+    const returned = hidden - wished;
+    const parts = [wished && `${wished.toLocaleString('fr')} en wishlist`, returned && plural(returned, 'emprunt') + (returned > 1 ? ' rendus' : ' rendu')];
+    elsewhere.replaceChildren(`${found.length ? 'Aussi' : 'Pas chez vous'} : ${parts.filter(Boolean).join(', ')}. `,
+      el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...criteria, possession: '' }) }, 'Tout montrer'));
+  }
+
+  /** S44 (C2) : une recherche sans résultat propose des suites, de la plus probable à la plus large. */
+  function noResult(all, criteria, active) {
+    const text = criteria.query.trim();
+    const search = (query) => {
+      queryInput.value = query;
+      update();
+      content.focus({ preventScroll: true });
+    };
+    const suggestion = text ? suggestQuery(all, text) : null;
+    const everywhere = text && active ? filterItems(all, { query: text }).length : 0;
+    return el('div', { className: 'no-result' },
+      elsewhere.hidden ? el('p', {}, text ? `Aucun volume pour « ${text} »${active ? ' avec ces filtres' : ''}.` : 'Aucun volume ne correspond à ces filtres.') : '',
+      suggestion && el('p', {}, 'Vouliez-vous dire ', el('button', { type: 'button', className: 'link', onclick: () => search(suggestion) }, suggestion), '\u00a0?'),
+      el('div', { className: 'actions' },
+        everywhere ? el('button', { type: 'button', onclick: () => setFilters({ possession: '' }) }, `Chercher sans les filtres (${everywhere.toLocaleString('fr')})`) : '',
+        active && !everywhere ? el('button', { type: 'button', onclick: () => setFilters({}) }, 'Retirer les filtres') : '',
+        text ? el('button', { type: 'button', onclick: () => { search(''); queryInput.focus(); } }, 'Effacer la recherche') : '',
+        text && elsewhere.hidden && canEditLibrary() ? el('a', { className: 'button', href: '#/scanner', onclick: () => queueScanSearch(text) }, 'Chercher pour l\'ajouter') : ''));
   }
 
   // « Que lire ensuite ? » (S23) : trois volumes de la pile ; le tirage reste le même tant qu'on ne le relance pas.
@@ -740,8 +836,7 @@ export function renderCollection(root) {
     if (!button) return;
     const { values } = button.dataset.tag != null ? { values: tagValues(button.dataset.tag) } : SHORTCUTS[Number(button.dataset.shortcut)];
     const active = shortcutActive(values);
-    for (const { name, initial } of FILTERS) form.elements[name].value = active ? initial : (values[name] ?? initial);
-    update();
+    setFilters(active ? {} : values, { focus: false });
   });
   // Clic droit, touche Menu (S23) : statut, PDF, fiche. L'appui maintenu sélectionne et ouvre ce menu (S28) :
   // le menu natif du navigateur qui l'accompagne sur téléphone est retenu.
@@ -765,14 +860,17 @@ export function renderCollection(root) {
     pendingFrame = requestAnimationFrame(() => {
       pendingFrame = 0;
       update();
+      closeIfHidden();
     });
   };
   form.addEventListener('input', onInput);
   searchLine.addEventListener('input', onInput); // hors du formulaire : l'événement ne remonte pas jusqu'à lui
-  form.addEventListener('reset', () => setTimeout(update)); // après la remise à zéro des champs
+  form.addEventListener('reset', () => setTimeout(() => { update(); closeIfHidden(); })); // après la remise à zéro des champs
   form.addEventListener('submit', (event) => event.preventDefault());
   root.onkeydown = (event) => {
-    if (event.key === 'Escape' && selectedId) close();
+    if (event.key === 'Escape' && selectedId) {
+      if (!leaveEdit()) close();
+    }
     else if (event.key === 'Escape' && picking) setPicking(false); // un panneau ouvert se referme d'abord (bulk-bar.js)
   };
 
@@ -787,17 +885,29 @@ export function renderCollection(root) {
     saveSettings({ ...getSettings(), etageresRepliees: keys });
   }
 
+  // S44 (C4) : retour sur la Collection, telle qu'on l'avait laissée.
+  const library = getLibrary()?.id ?? null;
+  if (kept?.library === library) {
+    refreshDynamicFilters(form, getItems()); // les choix d'abord, pour pouvoir y remettre les valeurs
+    for (const [name, value] of Object.entries(kept.fields)) form.elements[name].value = value;
+    for (const { name, initial } of FILTERS) if (form.elements[name].selectedIndex < 0) form.elements[name].value = initial;
+    for (const family of kept.expanded) expanded.add(family);
+    Object.assign(sort, kept.sort);
+  }
   update();
   computeMissingColors();
-  if (recordToOpen) {
-    const id = recordToOpen;
-    recordToOpen = null;
-    if (getItems().some((item) => item.id === id)) {
-      select(id);
-      keepInView(id, { instant: true });
-    }
+  // Fiche demandée par le Scanner, ou laissée ouverte (Retour depuis un autre écran, rechargement).
+  const wanted = recordToOpen ?? recordInHistory();
+  recordToOpen = null;
+  if (wanted && getItems().some((item) => item.id === wanted)) {
+    select(wanted);
+    keepInView(wanted, { instant: true });
+  } else {
+    if (recordInHistory()) history.replaceState(null, '');
+    // Après le retour en haut de page de app.js, avant l'affichage.
+    if (kept?.library === library && kept.scrollY) requestAnimationFrame(() => window.scrollTo(0, kept?.scrollY ?? 0));
   }
-  return subscribe(() => {
+  const unsubscribe = subscribe(() => {
     const { vue, rangement, tablettes } = getSettings();
     const items = getItems();
     if (vue !== shown.vue || rangement !== shown.rangement || tablettes !== shown.tablettes) {
@@ -814,4 +924,10 @@ export function renderCollection(root) {
       update(); // S37 : étagère repliée ou dépliée sur un autre appareil (ici, applyFolds a déjà tout fait)
     }
   });
+  return () => {
+    kept = { library, fields: Object.fromEntries(new FormData(form)), expanded: [...expanded], sort: { ...sort }, scrollY: window.scrollY };
+    unsubscribe();
+    window.removeEventListener('popstate', onPopState);
+    phoneQuery.removeEventListener('change', placeForScreen);
+  };
 }

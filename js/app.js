@@ -80,6 +80,11 @@ subscribe(() => {
   }
 });
 
+// S44 : le défilement est géré ici et par la Collection (retour là où on l'avait laissée), pas par le navigateur.
+history.scrollRestoration = 'manual';
+// S44 : « Aller au contenu », premier arrêt du clavier ; un bouton, car l'adresse (#/…) sert déjà à la navigation.
+document.querySelector('.skip-link').addEventListener('click', () => (view.querySelector('[data-skip-target]') ?? view).focus());
+
 window.addEventListener('hashchange', () => navigate());
 window.addEventListener('online', showSync);
 window.addEventListener('offline', showSync);

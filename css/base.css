@@ -45,7 +45,7 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
   .masthead { padding-bottom: .5rem; }
   nav {
     position: fixed; inset: auto 0 0; z-index: 5;
-    display: grid; grid-template-columns: repeat(5, 1fr); gap: 0;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0;
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--card); border-top: 1px solid var(--rule);
   }
@@ -55,7 +55,7 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
     position: relative;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem;
     min-height: 3.5rem; padding: .375rem .125rem .25rem;
-    font-size: .6875rem; letter-spacing: .01em; text-align: center; border-bottom: 0;
+    font-size: min(.6875rem, 3.4vw); letter-spacing: .01em; text-align: center; border-bottom: 0; /* S44 : texte agrandi, cinq onglets dans l'écran */
     -webkit-tap-highlight-color: transparent;
   }
   nav a::before {
@@ -65,7 +65,7 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
   nav a[aria-current="page"] { color: var(--ink); font-weight: 600; }
   nav a[aria-current="page"]::before { width: 2rem; }
   nav a[aria-current="page"] .nav-icon { color: var(--accent); stroke-width: 2; }
-  .nav-icon { display: block; width: 1.375rem; height: 1.375rem; transition: transform .15s; }
+  .nav-icon { display: block; width: min(1.375rem, 8vw); height: min(1.375rem, 8vw); transition: transform .15s; }
   nav a:active .nav-icon { transform: scale(.88); }
   nav a[href="#/bilan"] { order: 1; }
   nav a[href="#/scanner"] { order: 2; color: var(--ink); }
@@ -82,6 +82,7 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
 
 /* Choix du thème (Réglages) : pastille de couleur devant le nom. */
 .theme-option { display: inline-flex; align-items: center; gap: .5rem; }
+.choices:has(.theme-option) { flex-wrap: wrap; } /* S44 : texte agrandi */
 .theme-option::before { content: ""; width: 1rem; height: 1rem; border-radius: 50%; border: 1px solid var(--muted); }
 .theme-option[data-pick-theme="velin"]::before { background: var(--dot-velin); }
 .theme-option[data-pick-theme="acajou"]::before { background: var(--dot-acajou); }
@@ -90,6 +91,10 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
 .sync { flex-basis: 100%; order: 3; margin: 0; font-size: .75rem; color: var(--muted); }
 .sync:empty { display: none; }
 code { font-size: .8125rem; overflow-wrap: anywhere; }
+
+.skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 20; transform: translateY(-200%); }
+.skip-link:focus { transform: none; }
+[data-skip-target]:focus { outline: none; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -221,8 +226,9 @@ details.settings-group:first-of-type, section > details.settings-group { margin-
 
 /* Bilan familial (S15). */
 .family-table { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; }
-.family-table th, .family-table td { text-align: left; padding: .375rem .5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.family-table th, .family-table td { overflow-wrap: anywhere; text-align: left; padding: .375rem .5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
 .family-table td { font-variant-numeric: tabular-nums; width: 6rem; }
+details:has(> .family-table) { overflow-x: auto; } /* S44 : texte agrandi, le tableau défile seul */
 .family-table th[scope="row"] { font-weight: normal; }
 
 /* Inventaire, import d'un tableur (S16). */
@@ -286,7 +292,7 @@ section:has(> p.clear-note) > :empty { display: none; }
 }
 
 /* Bilan enrichi (S18). */
-.stats-tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0 1.5rem; margin: 0 0 1rem; }
+.stats-tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 0 1.5rem; margin: 0 0 1rem; }
 .stats-tops h3 { margin: .5rem 0 .25rem; }
 
 /* Bandeau « Annuler » (S20) : au-dessus de la fiche et, sur téléphone, des onglets. */

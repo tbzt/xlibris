@@ -638,6 +638,22 @@ function worksBlocks(item, rerender) {
   return { links, proposal };
 }
 
+/**
+ * S44 (revue UX n° 6, C7) : la fiche se redessine à chaque geste, et le bouton pressé disparaissait avec le focus ; au
+ * clavier, il fallait repartir du haut de la page. Le bouton de même nom, dans le même groupe, le reprend ; à défaut
+ * (« Enregistrer », « Rendu »…), le titre de la fiche.
+ */
+const controlKey = (node) => `${node.closest('[role="group"]')?.getAttribute('aria-labelledby') ?? ''}|${node.getAttribute('aria-label') ?? node.textContent}`;
+function keepFocus(root) {
+  const focused = document.activeElement;
+  if (focused === root || !root.contains(focused)) return () => {};
+  const key = controlKey(focused);
+  return () => {
+    const same = [...root.querySelectorAll('button, a, summary')].find((node) => controlKey(node) === key);
+    (same ?? root.querySelector('h2')).focus({ preventScroll: true });
+  };
+}
+
 /** Remplit le panneau root avec la fiche de l'item. */
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
@@ -651,6 +667,7 @@ export function renderRecord(root, item, options) {
   const works = worksBlocks(item, rerender);
 
   const editable = canEditLibrary();
+  const restoreFocus = keepFocus(root);
   delete root.dataset.mode;
   root.replaceChildren(
     // S40 (D15) : poignée de la feuille (téléphone) : glisser vers le bas ferme la fiche (collection.js).
@@ -658,7 +675,7 @@ export function renderRecord(root, item, options) {
     el('div', { className: 'record-summary' },
       cover(item, color),
       el('div', { className: 'record-text' },
-        el('h2', {}, title),
+        el('h2', { tabIndex: -1 }, title),
         el('p', {}, facts),
         el('p', {}, supports.map((support) => SUPPORT_LABELS[support]).join(' + ')),
         pdf?.lien && el('p', {}, el('a', { href: pdf.lien, target: '_blank', rel: 'noopener noreferrer' }, `Ouvrir le PDF${pdf.service ? ` (${pdf.service})` : ''}`))),
@@ -690,4 +707,5 @@ export function renderRecord(root, item, options) {
     provenance(item) ?? '',
   );
   root.hidden = false;
+  restoreFocus();
 }

@@ -5,7 +5,7 @@
 
 import { statusLabelsFor } from './catalog.js';
 import { verdictAcross } from './libraries.js';
-import { filterItems, normalize } from './search.js';
+import { filterItems, hasNumber, normalize, suggestQuery } from './search.js';
 import { seriesHoldings, tomeNumber } from './series.js';
 
 const TOME_WORD = /^(?:t|tome)\.?$/;
@@ -25,24 +25,34 @@ export function parseTitleQuery(text) {
 }
 
 /**
+ * Le nombre cherché fait-il partie du titre (« Les 4 filles… »), ou de l'édition d'un volume sans tome
+ * (« Shadowrun 6 ») ? Ni l'ISBN ni les autres champs ne comptent (S44) : un chiffre s'y trouve presque toujours, et
+ * Vérifier répondait « Déjà possédé » pour un tome absent.
+ */
+const numberInTitle = ({ meta }, number) => [meta.titre, meta.sousTitre, meta.serie, meta.gamme, !meta.tome && meta.edition]
+  .some((text) => text && hasNumber(normalize(text), number));
+
+/**
  * Verdict par titre. groups : [{ library, items }], la bibliothèque affichée en premier.
- * Retour : verdict (comme pour un code) + series (état des séries reconnues) + total (volumes trouvés).
+ * Retour : verdict (comme pour un code) + series (état des séries reconnues) + total (volumes trouvés)
+ * + suggestion (S44 : orthographe proche d'un titre de la collection, si rien n'est trouvé ; sinon null).
  */
 export function verdictByTitle(groups, text) {
   const { words, tome } = parseTitleQuery(text);
-  if (!words.length) return { kind: 'invalide', text: 'Indiquez au moins un mot du titre.', found: [], series: [], total: 0 };
+  if (!words.length && tome == null) return { kind: 'invalide', text: 'Indiquez au moins un mot du titre.', found: [], series: [], total: 0 };
   const query = words.join(' ');
   // Avec un numéro : le tome de ce numéro, ou un titre qui contient ce nombre (« Les 4 filles… »).
   const matchesOf = (items) => {
     const candidates = filterItems(items, { query });
     if (tome == null) return candidates;
-    const literal = new Set(filterItems(items, { query: normalize(text) }));
-    return candidates.filter((item) => tomeNumber(item.meta.tome) === tome || literal.has(item));
+    if (!words.length) return candidates.filter((item) => numberInTitle(item, tome)); // titre fait d'un seul nombre : « 300 »
+    return candidates.filter((item) => tomeNumber(item.meta.tome) === tome || numberInTitle(item, tome));
   };
   const verdict = verdictAcross(groups, matchesOf);
   const all = groups.flatMap(({ items }) => items);
-  const series = seriesHoldings(all, filterItems(all, { query }));
-  return { ...verdict, series, total: verdict.found.length, tome };
+  const known = words.length ? filterItems(all, { query }) : [];
+  const suggestion = verdict.found.length || known.length ? null : suggestQuery(all, text);
+  return { ...verdict, series: seriesHoldings(all, known), total: verdict.found.length, tome, suggestion };
 }
 
 // ——— Même œuvre, autre édition (S34) ———

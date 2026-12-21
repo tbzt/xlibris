@@ -314,6 +314,20 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
     - « Vérifier → fiche » par un vrai clic : pas de rechargement, Collection ouverte, fiche « Lanternes » affichée, sa couverture marquée ;
     - caméra ouverte (image simulée à sa taille réelle, 4/3) : « Ajouter » tombait à 933 px, sous les onglets (755 px). Corrigé : sur téléphone, l'image devient un bandeau de 88 px dès qu'une fiche est proposée (la lecture continue : la détection lit l'image entière) ; place de la couverture réservée (rien ne bouge à son arrivée) ; l'action principale est amenée dans l'écran, au-dessus des onglets, tant que des sources répondent, sauf si l'on fait défiler. Résultat : bas du bouton à 740 px (375 × 812) et 568 px pour 583 (360 × 640), bandeau de la caméra visible ; sur ordinateur, bouton dans l'écran.
   - **Non vérifié** : la vraie caméra (flux et détection sur le téléphone) avec le bandeau réduit.
+- [x] **S44 — Recherche juste, retour et clavier** (2026-12-21, version 1.29.0), d'après la revue UX n° 6 (`docs/revue-ux-6.md`, panel simulé), demandée par l'utilisateur.
+  - Fait :
+    - C1 Vérifier par titre : un numéro n'est plus cherché dans l'ISBN (« cartographe 9 » répondait « Déjà possédé » avec les tomes 1 et 2 seulement) ;
+    - C6 recherche (`js/search.js`) : numéro de tome, ligatures (« coeur » = « cœur »), traits d'union, ISBN avec tirets ; faute de frappe → « Vouliez-vous dire … ? » dans la Collection et dans Vérifier, jamais appliquée d'office ;
+    - C2 résultats hors de « Chez moi » annoncés (« Aussi : 1 en wishlist. Tout montrer ») ; recherche vide avec des suites, dont la recherche dans les sources ;
+    - C3 bouton Retour : ferme la fiche ; dans « Modifier », Retour et Échap reviennent à la fiche, avec confirmation si un champ a changé ;
+    - C4 recherche, filtres, tri, piles et défilement retrouvés en revenant sur la Collection ;
+    - C5 fiche liée à son volume même s'il quitte le filtre ; C7 focus gardé dans la fiche, bouton « Aller au contenu » ; C8 panne des sources dite comme telle ; C9 texte à 200 % sans débordement ;
+    - Liste : colonne et tri « Ajout » ;
+    - `tests/s44.test.mjs` ; 198 tests.
+  - Vérifié dans le navigateur (vrai `store.js`, SDK Firebase simulé en mémoire, 18, 300 et 900 volumes) : 23 parcours joués par script — Retour après ouverture, fermeture par ×, changement de fiche, autre écran, rechargement, suppression ; saisie abandonnée ou gardée ; contexte et défilement retrouvés ; volume ouvert depuis Vérifier ; six écrans à 200 %. Recherche avec faute sur 900 volumes : moins de 140 ms, processeur ralenti 4 fois.
+  - **Non vérifié** : geste Retour et texte agrandi sur le vrai téléphone ; lecteur d'écran réel ; Firebase réel ; Firefox.
+  - Laissés ouverts : C10 à C13 de la revue.
+
 - [x] **Tri et filtre par édition** (2026-12-21, version 1.28.0). Demandé par l'utilisateur : 25 volumes de la gamme Shadowrun (6e édition, Anarchy, Anarchy 2), « comment ça se trie dans le dépliment ? […] Oui par édition, possible de filtrer par édition ensuite ? ».
   - Fait :
     - au sein d'une gamme (sans série), les volumes se rangent par édition (« 6e édition », « Anarchy », « Anarchy 2 », ordre alphabétique avec les nombres dans l'ordre), puis tome, année, titre ; sans édition, après les autres ; dans une série numérotée, le tome reste prioritaire (une édition collector d'un tome reste à sa place) — `compareItems`, `js/spine.js` ;
