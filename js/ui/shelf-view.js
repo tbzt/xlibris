@@ -3,7 +3,8 @@
 import { shelfRuns } from '../arrangement.js';
 import { describeItem, spineArtist, spineSize, spineTitle } from '../spine.js';
 import { el } from './dom.js';
-import { groupTitle, plural, transitionName } from './view-helpers.js';
+import { byRayon, foldPlate, foldSection, foldTools, hasRayons, rayonCount, repeatsRayon, syncFolds } from './fold-view.js';
+import { plural, transitionName } from './view-helpers.js';
 
 function spine(item, ctx, { withArtist = true } = {}) {
   const { width, height } = spineSize(item);
@@ -34,93 +35,71 @@ function spine(item, ctx, { withArtist = true } = {}) {
 const SPINE_GAP = 3; // px, comme column-gap de .shelf ul
 const SHELF_PADDING = 8;
 const BOOKEND_WIDTH = 28; // px : plaque de 22 et marge de 6, comme .bookend dans css/shelf.css
-const FOLDED_FILL = 220; // px : largeur réclamée par une étagère repliée (S37)
 
 /** Serre-livres (S23) : plaque au nom de la série ou de la gamme, avant ses volumes. */
 const bookend = (name) => el('li', { className: 'bookend' }, el('span', { title: name }, name));
 
-/** Volumes d'un groupe : serre-livres et dos. */
-const spinesOf = (items, ctx) => shelfRuns(items)
-  .flatMap((run) => [run.name ? bookend(run.name) : '', ...run.items.map((item) => spine(item, ctx, { withArtist: !run.name }))]);
+/** Volumes d'un groupe : serre-livres et dos ; inKey marque chaque élément (tablettes continues, S38). */
+const spinesOf = (items, ctx, inKey = null) => shelfRuns(items)
+  .flatMap((run) => [run.name ? bookend(run.name) : '', ...run.items.map((item) => spine(item, ctx, { withArtist: !run.name }))])
+  .filter(Boolean)
+  .map((node) => {
+    if (inKey) node.dataset.in = inKey;
+    return node;
+  });
 
-/**
- * Étagères repliables (S37) : sans recherche ni filtre, le titre d'une étagère (ou la plaque d'un groupe, en
- * tablettes continues) est un bouton qui la replie ou la déplie. ctx.folding : { keyOf, folded, onFold, onFoldAll },
- * absent pendant une recherche (tout est déplié, aucun résultat caché).
- */
-const isFolded = (group, ctx) => Boolean(ctx.folding?.folded.has(ctx.folding.keyOf(group)));
-
-function foldButton(group, ctx, content) {
-  const key = ctx.folding.keyOf(group);
-  const folded = isFolded(group, ctx);
-  return el('button', {
-    type: 'button',
-    className: 'shelf-fold',
-    'aria-expanded': String(!folded),
-    'data-fold': key,
-    title: folded ? 'Déplier cette étagère' : 'Replier cette étagère',
-    onclick: () => ctx.folding.onFold(key),
-  }, el('span', { className: 'fold-mark', 'aria-hidden': 'true' }, folded ? '▸' : '▾'), ...content);
-}
-
-/** « Tout replier », « Tout déplier » : au-dessus des étagères, s'il y en a plusieurs. */
-function foldTools(groups, ctx) {
-  if (!ctx.folding || groups.length < 2) return '';
-  const keys = groups.map(ctx.folding.keyOf);
-  const folded = keys.filter((key) => ctx.folding.folded.has(key)).length;
-  const tool = (label, fold, disabled) => el('button', {
-    type: 'button', className: 'link', disabled, 'data-fold-all': fold ? 'replier' : 'deplier',
-    onclick: () => ctx.folding.onFoldAll(keys, fold),
-  }, label);
-  return el('div', { className: 'shelf-tools' },
-    tool('Tout replier', true, folded === keys.length), tool('Tout déplier', false, folded === 0));
+/** Largeur que réclament les dos d'un groupe (S21, --fill). */
+function fillOf(items) {
+  const runs = shelfRuns(items);
+  const bookends = runs.filter((run) => run.name).length;
+  return `${items.reduce((sum, item) => sum + spineSize(item).width + SPINE_GAP, SHELF_PADDING + bookends * (BOOKEND_WIDTH + SPINE_GAP))}px`;
 }
 
 /**
  * Tablettes continues (S34, revue n° 2, R8) : les groupes se suivent sur une même étagère, chacun ouvert par une
- * plaque à son nom (rayon › catégorie), plus haute que les serre-livres des séries. Replié (S37), un groupe se
- * réduit à sa plaque, qui dit son nombre de volumes.
+ * plaque à son nom, plus haute que les serre-livres des séries. Repliable (S37) : la plaque replie sa catégorie,
+ * qui n'est plus qu'elle, en pointillés, avec son nombre de volumes.
  */
-function continuousShelf(groups, ctx) {
+function continuousShelf(groups, ctx, { withRayon }) {
   const total = groups.reduce((sum, { items }) => sum + items.length, 0);
-  const divider = (group) => {
-    const { name, rayon, items } = group;
-    const folded = isFolded(group, ctx);
-    const label = [rayon ? el('span', { className: 'kicker' }, rayon) : '', rayon ? ' ' : '', name,
-      folded ? el('span', { className: 'fold-count' }, ` (${items.length})`) : ''];
-    return el('li', { className: `shelf-divider${folded ? ' is-folded' : ''}` },
-      el('h2', { title: `${rayon ? `${rayon} › ${name}` : name}${folded ? `, ${plural(items.length, 'volume')}, replié` : ''}` },
-        ...(ctx.folding ? [foldButton(group, ctx, label)] : label)));
-  };
   return el('section', { className: 'shelf shelf-continuous', 'aria-label': 'Étagère' },
-    el('div', { className: 'shelf-head' }, el('span', {}, plural(total, 'volume'))),
-    el('ul', {}, ...groups.flatMap((group) => [divider(group), ...(isFolded(group, ctx) ? [] : spinesOf(group.items, ctx))])));
+    withRayon ? el('div', { className: 'shelf-head' }, el('span', {}, plural(total, 'volume'))) : '',
+    el('ul', {}, ...groups.flatMap((group) => {
+      const key = ctx.folding?.keyOf(group) ?? null;
+      return [
+        foldPlate({ key, name: group.name, rayon: withRayon ? group.rayon : null, count: group.items.length }, ctx),
+        ...spinesOf(group.items, ctx, key),
+      ];
+    })));
+}
+
+/** Étagère d'une catégorie ; level : 3 sous un rayon, 2 sinon (avec le rayon en surtitre). */
+function shelfSection(group, ctx, level, bare = false) {
+  const { name, rayon, items } = group;
+  const label = level === 2 && rayon ? [el('span', { className: 'kicker' }, rayon), name] : [name];
+  return foldSection({
+    key: ctx.folding?.keyOf(group), className: 'shelf', level, label, count: plural(items.length, 'volume'),
+    content: [el('ul', {}, ...spinesOf(items, ctx))], fill: fillOf(items), bare,
+  }, ctx);
 }
 
 /**
  * Une tablette par groupe. Sur grand écran, les tablettes peu remplies se partagent une rangée (S21) :
  * --fill donne la largeur que réclament les dos du groupe, la mise en page fait le reste (css/shelf.css).
+ * Rangement par rayon (S38) : les catégories d'un rayon sous un en-tête qui les replie toutes.
  */
 export function renderShelves(container, groups, ctx) {
-  if (ctx.continuous && groups.length > 1) {
-    container.replaceChildren(foldTools(groups, ctx), el('div', { className: 'groups groups-continuous' }, continuousShelf(groups, ctx)));
-    return;
-  }
-  container.replaceChildren(foldTools(groups, ctx), el('div', { className: 'groups' }, ...groups.map((group) => {
-    const { name, rayon, items } = group;
-    const folded = isFolded(group, ctx);
-    const runs = shelfRuns(items);
-    const bookends = runs.filter((run) => run.name).length;
-    // Repliée, une étagère n'est plus qu'un titre : elle partage volontiers une rangée avec d'autres.
-    const fill = folded ? FOLDED_FILL
-      : items.reduce((sum, item) => sum + spineSize(item).width + SPINE_GAP, SHELF_PADDING + bookends * (BOOKEND_WIDTH + SPINE_GAP));
-    const title = ctx.folding
-      ? el('h2', {}, foldButton(group, ctx, [rayon ? el('span', { className: 'kicker' }, rayon) : '', name]))
-      : groupTitle(name, rayon);
-    const section = el('section', { className: `shelf${folded ? ' shelf-folded' : ''}` },
-      el('div', { className: 'shelf-head' }, title, el('span', {}, plural(items.length, 'volume'))),
-      folded ? '' : el('ul', {}, ...spinesOf(items, ctx)));
-    section.style.setProperty('--fill', `${fill}px`);
-    return section;
-  })));
+  const continuous = ctx.continuous && groups.length > 1;
+  const body = (members, { withRayon, level }) => (continuous
+    ? el('div', { className: 'groups-continuous' }, continuousShelf(members, ctx, { withRayon }))
+    : el('div', { className: 'groups' }, ...members.map((group) => shelfSection(group, ctx, level, level === 3 && repeatsRayon(members)))));
+  const parts = hasRayons(groups)
+    ? byRayon(groups).map(({ rayon, groups: members }) => foldSection({
+      key: ctx.folding?.rayonKeyOf(rayon), className: 'rayon', level: 2, label: [rayon], count: rayonCount(members),
+      content: [body(members, { withRayon: false, level: 3 })],
+    }, ctx))
+    : [body(groups, { withRayon: true, level: 2 })];
+  const view = el('div', { className: 'folding-view' }, foldTools(groups, ctx), ...parts);
+  if (ctx.folding) syncFolds(view, ctx.folding.folded);
+  container.replaceChildren(view);
 }

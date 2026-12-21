@@ -5,7 +5,8 @@ import { stackFamilies } from '../arrangement.js';
 import { describeItem } from '../spine.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
-import { groupTitle, pdfLink, plural, transitionName } from './view-helpers.js';
+import { byRayon, foldSection, foldTools, hasRayons, rayonCount, repeatsRayon, syncFolds } from './fold-view.js';
+import { pdfLink, plural, transitionName } from './view-helpers.js';
 
 
 /** Titre complet d'un volume, tel qu'imprimé sur sa couverture. */
@@ -69,17 +70,32 @@ function openStack({ family, items }, ctx) {
 
 const TILE_SPAN = 110; // px : tuile minimale (96) et son écart, comme .wall ul
 
-/** Une rangée par groupe ; sur grand écran, les rangées courtes se partagent une ligne (S21, --fill). */
+/** Rangée d'une catégorie ; level : 3 sous un rayon, 2 sinon (avec le rayon en surtitre). */
+function wallSection(group, ctx, level, bare = false) {
+  const { name, rayon, items } = group;
+  const tiles = stackFamilies(items).flatMap((family) => {
+    if (family.items.length === 1) return [tile(family.items[0], ctx)];
+    return ctx.expanded.has(family.family) ? openStack(family, ctx) : [stack(family, ctx)];
+  });
+  const label = level === 2 && rayon ? [el('span', { className: 'kicker' }, rayon), name] : [name];
+  return foldSection({
+    key: ctx.folding?.keyOf(group), className: 'wall', level, label, count: plural(items.length, 'volume'),
+    content: [el('ul', {}, ...tiles)], fill: `${tiles.length * TILE_SPAN}px`, bare,
+  }, ctx);
+}
+
+/**
+ * Une rangée par groupe ; sur grand écran, les rangées courtes se partagent une ligne (S21, --fill).
+ * Repliable comme l'étagère (S38) : rayon, puis catégorie.
+ */
 export function renderWall(container, groups, ctx) {
-  container.replaceChildren(el('div', { className: 'groups' }, ...groups.map(({ name, rayon, items }) => {
-    const tiles = stackFamilies(items).flatMap((group) => {
-      if (group.items.length === 1) return [tile(group.items[0], ctx)];
-      return ctx.expanded.has(group.family) ? openStack(group, ctx) : [stack(group, ctx)];
-    });
-    const section = el('section', { className: 'wall' },
-      el('div', { className: 'shelf-head' }, groupTitle(name, rayon), el('span', {}, plural(items.length, 'volume'))),
-      el('ul', {}, ...tiles));
-    section.style.setProperty('--fill', `${tiles.length * TILE_SPAN}px`);
-    return section;
-  })));
+  const parts = hasRayons(groups)
+    ? byRayon(groups).map(({ rayon, groups: members }) => foldSection({
+      key: ctx.folding?.rayonKeyOf(rayon), className: 'rayon', level: 2, label: [rayon], count: rayonCount(members),
+      content: [el('div', { className: 'groups' }, ...members.map((group) => wallSection(group, ctx, 3, repeatsRayon(members))))],
+    }, ctx))
+    : [el('div', { className: 'groups' }, ...groups.map((group) => wallSection(group, ctx, 2)))];
+  const view = el('div', { className: 'folding-view' }, foldTools(groups, ctx), ...parts);
+  if (ctx.folding) syncFolds(view, ctx.folding.folded);
+  container.replaceChildren(view);
 }

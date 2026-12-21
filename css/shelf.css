@@ -133,29 +133,6 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 .shelf-continuous .shelf-head { justify-content: flex-end; }
 .shelf-divider { margin: 0 2px 0 10px; }
 .shelf-divider:first-child { margin-left: 0; }
-.shelf-divider h2 {
-  display: block;
-  width: 30px;
-  height: 180px;
-  margin: 0;
-  overflow: hidden;
-  padding: 10px 0;
-  border: 1px solid var(--accent);
-  border-radius: 3px 3px 0 0;
-  background: var(--card);
-  color: var(--ink);
-  font-size: .8125rem;
-  font-variant: small-caps;
-  letter-spacing: .06em;
-  line-height: 28px;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  writing-mode: vertical-rl;
-  text-orientation: sideways;
-  transform: rotate(180deg);
-  box-sizing: border-box;
-}
 .shelf-divider .kicker { font-size: .625rem; }
 
 /* Écran tactile (S34, revue n° 2, R7) : un dos fait au moins 24 px de large, la cible minimale (WCAG 2.2, 2.5.8). */
@@ -667,25 +644,80 @@ body:has(.bulk-bar:not([hidden])) .undo-bar { bottom: calc(var(--bulk-height, 3r
 .record .long-head, .record .long-rest p { margin: 0; }
 .record .long-rest summary { padding: .25rem 0; }
 
-/* Étagères repliables (S37) : le titre est un bouton ; repliée, l'étagère n'est plus que son titre. */
+/* Repli (S37 ; mur et rayons, S38). Le corps se replie en hauteur (grille 1fr → 0fr) et s'efface ; la marque pivote.
+   Rien ne bouge si l'utilisateur réduit les animations. */
+.fold-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows .32s cubic-bezier(.2, .7, .2, 1), opacity .24s ease;
+}
+.fold-inner { min-height: 0; overflow: clip; overflow-clip-margin: .75rem; } /* marge : ombre de planche, dos sorti du rang */
+.is-folded > .fold-body { grid-template-rows: 0fr; opacity: 0; }
+
 .shelf-fold {
-  display: inline-flex; align-items: baseline; gap: .375rem;
+  display: inline-flex; align-items: baseline; gap: .5rem;
   min-height: 1.5rem; padding: 0; margin: 0;
   font: inherit; font-variant: inherit; letter-spacing: inherit; text-align: left;
   color: inherit; background: none; border: 0; cursor: pointer;
 }
-.shelf-fold:hover { background: none; text-decoration: underline; text-underline-offset: .2em; }
-.shelf-head h2 .shelf-fold { flex-wrap: wrap; }
-.shelf-head h2 .shelf-fold .kicker { flex-basis: 100%; order: -1; }
-.fold-mark { font-size: .75em; color: var(--muted); font-variant: normal; }
-.shelf-folded { margin-bottom: .75rem; }
-.shelf-folded .shelf-head { padding-bottom: .375rem; border-bottom: var(--board, 5px) solid var(--shelf); }
-.shelf-tools { display: flex; justify-content: flex-end; gap: 1rem; margin: 0 0 .5rem; font-size: .875rem; }
-/* Tablettes continues : la plaque entière est le bouton ; repliée, elle porte le nombre de volumes. */
+.shelf-fold:hover { background: none; }
+.shelf-fold:hover > :not(.fold-mark):not(.kicker) { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+.fold-mark {
+  display: inline-block; width: .75em; flex: none;
+  font-size: .75em; font-variant: normal; color: var(--muted);
+  transition: transform .25s cubic-bezier(.2, .7, .2, 1);
+}
+.shelf-fold[aria-expanded="false"] > .fold-mark { transform: rotate(-90deg); }
+.shelf-head :is(h2, h3) .shelf-fold { flex-wrap: wrap; }
+.shelf-head :is(h2, h3) .shelf-fold .kicker { flex-basis: 100%; order: -1; padding-left: 1.25em; }
+.shelf-head h3 { margin: 0; font-size: 1rem; font-weight: 400; font-variant: small-caps; letter-spacing: .06em; }
+.fold-bare.wall ul { margin-top: 0; }
+.fold-total { transition: color .2s; }
+
+/* Partie repliée : son titre posé sur sa planche, sans le vide de ses rangées. */
+.fold-section { transition: margin-bottom .32s cubic-bezier(.2, .7, .2, 1); }
+.fold-section.is-folded:not(.rayon) { margin-bottom: .75rem; }
+.fold-section.is-folded:not(.rayon) > .shelf-head { padding-bottom: .375rem; border-bottom: 5px solid var(--shelf); }
+.wall.fold-section.is-folded > .shelf-head { border-bottom-width: 1px; border-bottom-color: var(--muted); }
+
+/* Rayon (Livres, Musique…) : en-tête plus marqué, filet sous le titre ; ses catégories en retrait léger. */
+.rayon { margin-bottom: 2rem; }
+.rayon-head {
+  align-items: center; margin-bottom: 1rem; padding-bottom: .5rem;
+  border-bottom: 1px solid var(--accent);
+}
+.rayon-head h2 { font-size: 1.375rem; letter-spacing: .08em; }
+.rayon.is-folded { margin-bottom: .75rem; }
+.rayon.is-folded > .rayon-head { margin-bottom: 0; border-bottom-color: var(--muted); }
+
+.shelf-tools { display: flex; justify-content: flex-end; gap: 1rem; margin: 0 0 .75rem; font-size: .875rem; }
+
+/* Tablettes continues : la plaque entière est le bouton ; repliée, en pointillés, avec le nombre de volumes. */
+.shelf-divider h3 {
+  display: block; width: 30px; height: 180px; margin: 0; overflow: hidden; padding: 10px 0;
+  border: 1px solid var(--accent); border-radius: 3px 3px 0 0; background: var(--card); color: var(--ink);
+  font-size: .8125rem; font-variant: small-caps; letter-spacing: .06em; line-height: 28px; text-align: center;
+  text-overflow: ellipsis; white-space: nowrap; writing-mode: vertical-rl; text-orientation: sideways;
+  transform: rotate(180deg); box-sizing: border-box;
+  transition: background-color .2s, border-color .2s;
+}
 .shelf-divider .shelf-fold {
   display: block; width: 100%; height: 100%; min-height: 0;
   writing-mode: inherit; text-align: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .shelf-divider .fold-mark { display: none; }
-.shelf-divider.is-folded h2 { border-style: dashed; background: none; }
-.fold-count { color: var(--muted); font-variant: normal; }
+.shelf-divider .fold-count { display: none; color: var(--muted); font-variant: normal; }
+.shelf-divider.is-folded h3 { border-style: dashed; background: transparent; }
+.shelf-divider.is-folded .fold-count { display: inline; }
+/* Tablettes continues : les dos d'une catégorie repliée s'amincissent jusqu'à rien, les suivants glissent. */
+.shelf-continuous li[data-in] {
+  max-width: 80px; /* plus large que le plus large des dos (spine.js) */
+  min-width: 0; /* sinon l'élément flexible ne descend pas sous la largeur de son dos */
+  overflow-x: clip;
+  transition: max-width .32s cubic-bezier(.2, .7, .2, 1), opacity .2s ease, margin .32s cubic-bezier(.2, .7, .2, 1);
+}
+.shelf-continuous li[data-in].folded-out { max-width: 0; opacity: 0; margin-right: -3px; } /* -3px : l'écart entre dos */
+
+@media (prefers-reduced-motion: reduce) {
+  .fold-body, .fold-mark, .fold-section, .shelf-divider h3, .shelf-continuous li[data-in] { transition: none; }
+}

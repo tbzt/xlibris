@@ -42,5 +42,3 @@ export function pdfLink(item) {
   }, 'PDF');
 }
 
-/** Titre d'un groupe de l'étagère ou du mur ; rangement par rayon (S27) : le rayon en surtitre (« Livres », puis « Romans »). */
-export const groupTitle = (name, rayon) => el('h2', {}, rayon ? el('span', { className: 'kicker' }, rayon) : '', rayon ? ' ' : '', name);

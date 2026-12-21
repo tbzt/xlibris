@@ -269,6 +269,18 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - **Non vérifié** : lecture par le vrai relais (Worker) de la page Philibert ; pages GRoG dans « Modifier » (même code, échantillons testés en S17) ; **description du GRoG** : le texte est retiré des échantillons enregistrés par l'utilisateur et le `robots.txt` du GRoG interdit les agents d'IA (Claude-User compris), donc aucune page complète n'a été lue pendant la session — balisage vu (`<h3>Description</h3>` puis un `div`), contenu jamais testé ; défilement doux du dos touché dans un vrai navigateur.
   - Limites signalées : un code qu'aucune source ne connaît (ex. 9782490703227, inconnu de la BnF et d'Open Library le 2026-12-20) ne donne pas de titre, donc pas d'alerte « autre édition » ; une adaptation qui garde titre et auteur (« Le Nom de la rose » en BD, Manara et Eco) peut être marquée « déjà lu ». Philibert ne donne aucune date de sortie (pas d'année) ; le système de jeu n'est pas sur les fiches d'ouvrage du GRoG (seulement sur la page de la gamme, non lue).
 
+- [x] **S38 — Repli au mur et par rayon, animé** (2026-12-21, version 1.22.0). Demandée par l'utilisateur : « J'utilise mur […] or là ça ne replie que sur étagères. Et je veux pouvoir […] replier tous les livres ou toute la musique sans replier chaque sous-catégorie. […] le plus smooth et élégant possible. »
+  - Fait :
+    - deux niveaux : rangement par rayon (Livres, Musique, Films, Ludothèque) → un en-tête de rayon (« Livres — 3 catégories · 7 volumes ») qui replie tout le rayon d'un geste, puis le titre de chaque catégorie ; un rayon déplié retrouve ses catégories comme on les avait laissées ; une catégorie seule qui porte le nom de son rayon (« Films › Films ») n'a pas de second titre ;
+    - vue Mur : mêmes en-têtes, même repli ; vue Étagère (tablettes séparées ou continues) : idem ; module commun `js/ui/fold-view.js` ;
+    - animation : replier ne redessine plus la vue ; le contenu se replie en hauteur et s'efface (0,32 s), la marque ▾ pivote ; en tablettes continues, les dos de la catégorie s'amincissent jusqu'à disparaître et les suivants glissent ; rien ne bouge si le système demande de réduire les animations ; le focus reste sur le bouton ; les parties repliées sont `inert` ;
+    - « Tout replier » replie les rayons (les catégories s'il n'y a pas de rayons) ; « Tout déplier » rouvre rayons et catégories ;
+    - clé de rayon « rangement|rayon » (deux parties), dans le même réglage `etageresRepliees` ; fonctions pures dans `js/folding.js` ;
+    - `tests/s38.test.mjs` ; 184 tests.
+  - Vérifié dans le navigateur (store simulé, jeu fictif) : mur et étagère, repli d'un rayon (hauteur 272 → 133 → 42 → 0 px en 0,3 s, vue non redessinée, focus gardé), repli d'une catégorie, « Tout replier » / « Tout déplier », tablettes continues (dos 94 px → 0 en 0,32 s, `inert`), recherche (aucun bouton, rien de replié), 375 px sans débordement.
+  - Correctif en cours de route : pendant une recherche, une section sans clé faisait planter le rendu (identifiant calculé sur une clé absente).
+  - **Non vérifié** : fluidité sur le téléphone réel avec une grande collection ; synchronisation entre deux appareils.
+
 - [x] **S37 — Étagères repliables** (2026-12-21, version 1.21.0). Demandée par l'utilisateur (« replier les catégories sur les étagères ») ; ni prévue jusque-là ni relevée par les revues UX.
   - Fait :
     - vue Étagère : le titre de chaque étagère (rayon › catégorie) devient un bouton (`aria-expanded`, marque ▾/▸) ; repliée, l'étagère n'est plus que son titre, son nombre de volumes et sa planche, et partage une rangée avec d'autres sur grand écran ;

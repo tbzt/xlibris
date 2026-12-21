@@ -5,7 +5,8 @@ import { activeLoans, loanDuration } from '../family.js';
 import { dueBorrows, dueText } from '../borrow.js';
 import { ARRANGEMENT_LABELS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
 import { leatherFromCover } from '../cover-color.js';
-import { foldAll, shelfKey, toggleFold } from '../folding.js';
+import { foldAll, rayonKey, shelfKey, toggleFold } from '../folding.js';
+import { syncFolds } from './fold-view.js';
 import { RAYON_LABELS, isMusicType, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { NO_GENRE, NO_PLACE, filterItems, knownGenres, knownPlaces, knownPublishers, knownTags } from '../search.js';
@@ -290,6 +291,7 @@ export function renderCollection(root) {
   let recordItem = null; // volume affiché dans la fiche, pour ne la redessiner que s'il change
   let colorOf = () => '';
   let shown = { items: null, vue: null, rangement: null, tablettes: null, folds: null };
+  const foldSignature = (keys) => keys.join('\n');
   const expanded = new Set(); // piles du mur dépliées
   const sort = { column: 'titre', descending: false };
 
@@ -332,7 +334,7 @@ export function renderCollection(root) {
   function update() {
     const all = getItems();
     const { vue, rangement } = getSettings();
-    shown = { items: all, vue, rangement, tablettes: getSettings().tablettes, folds: getSettings().etageresRepliees };
+    shown = { items: all, vue, rangement, tablettes: getSettings().tablettes, folds: foldSignature(getSettings().etageresRepliees) };
 
     for (const button of form.querySelectorAll('[data-setting]')) {
       button.setAttribute('aria-pressed', String(getSettings()[button.dataset.setting] === button.dataset.value));
@@ -378,15 +380,14 @@ export function renderCollection(root) {
       animate: found.length <= MAX_ANIMATED,
       continuous: getSettings().tablettes === 'continues',
       // S37 : étagères repliables, sauf pendant une recherche ou un filtre (tout est alors déplié).
+      // S38 : au mur aussi, et par rayon. Replier ne redessine pas la vue (fold-view.js) : la transition reste fluide.
       folding: queryInput.value.trim() || active ? null : {
         keyOf: (group) => shelfKey(rangement, group),
+        rayonKeyOf: (rayon) => rayonKey(rangement, rayon),
         folded: new Set(getSettings().etageresRepliees),
-        onFold: (key) => {
-          saveSettings({ ...getSettings(), etageresRepliees: toggleFold(getSettings().etageresRepliees, key) });
-          content.querySelector(`[data-fold="${CSS.escape(key)}"]`)?.focus();
-        },
+        onFold: (key) => applyFolds(toggleFold(getSettings().etageresRepliees, key)),
         onFoldAll: (keys, fold) => {
-          saveSettings({ ...getSettings(), etageresRepliees: foldAll(getSettings().etageresRepliees, keys, fold) });
+          applyFolds(foldAll(getSettings().etageresRepliees, keys, fold));
           // Le bouton pressé devient inactif : le focus passe à l'autre.
           content.querySelector(`[data-fold-all="${fold ? 'deplier' : 'replier'}"]`)?.focus();
         },
@@ -576,6 +577,17 @@ export function renderCollection(root) {
     else if (event.key === 'Escape' && picking) setPicking(false); // un panneau ouvert se referme d'abord (bulk-bar.js)
   };
 
+  /**
+   * Replis demandés ici (S38) : la vue change sans être redessinée, puis le réglage est enregistré ; la signature
+   * notée d'abord évite que l'abonnement redessine tout. Les mouvements sont en CSS (hauteur, ou largeur des dos en
+   * tablettes continues) : une View Transition figeait l'écran tant qu'elle n'était pas finie.
+   */
+  function applyFolds(keys) {
+    shown.folds = foldSignature(keys);
+    syncFolds(content, new Set(keys), { animate: true });
+    saveSettings({ ...getSettings(), etageresRepliees: keys });
+  }
+
   update();
   computeMissingColors();
   return subscribe(() => {
@@ -591,8 +603,8 @@ export function renderCollection(root) {
     } else if (items !== shown.items) {
       update();
       computeMissingColors();
-    } else if (getSettings().etageresRepliees !== shown.folds) {
-      update(); // S37 : étagère repliée ou dépliée (ici ou sur un autre appareil)
+    } else if (foldSignature(getSettings().etageresRepliees) !== shown.folds) {
+      update(); // S37 : étagère repliée ou dépliée sur un autre appareil (ici, applyFolds a déjà tout fait)
     }
   });
 }
