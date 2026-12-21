@@ -18,6 +18,7 @@ const clipOf = (url, html) => CLIP_PREFIX + JSON.stringify({ v: 1, url, html });
 
 test('Favori « Copier la fiche » : code valide, adresse javascript: sur une ligne', () => {
   assert.doesNotThrow(() => new Function(BOOKMARKLET_SOURCE)); // eslint-disable-line no-new-func
+  assert.doesNotThrow(() => new Function(BOOKMARKLET_SOURCE.replace(/\n/g, ''))); // telle qu'elle part dans le favori
   const href = bookmarkletHref();
   assert.match(href, /^javascript:/);
   assert.equal(decodeURIComponent(href.slice('javascript:'.length)), BOOKMARKLET_SOURCE.replace(/\n/g, ''));

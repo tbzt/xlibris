@@ -11,19 +11,39 @@ export const CLIP_PREFIX = 'XLIBRIS-PAGE ';
 const MAX_CHARS = 6 * 1024 * 1024;
 
 /**
- * Code du favori. Retire les scripts (sauf JSON-LD), styles, SVG, iframes et commentaires pour alléger la copie ;
- * presse-papiers moderne, sinon ancienne commande de copie ; message à la fin.
+ * Code du favori. Retire les scripts (sauf JSON-LD), styles, SVG, iframes, menus, pied de page et commentaires (les formulaires restent : prix ou options d'une boutique), et
+ * resserre les espaces : la copie reste petite (le presse-papiers d'Android refuse les textes trop longs).
+ *
+ * Copie : essayée tout de suite (ordinateur) ; si le navigateur la refuse — Chrome Android, favori lancé depuis la
+ * barre d'adresse, donc sans geste sur la page (constaté par l'utilisateur le 2026-12-21) —, un panneau en bas de la
+ * page propose « Copier » : le toucher est le geste qui autorise la copie. Éléments créés un à un (pas d'innerHTML,
+ * refusé par certains sites) ; couleurs fixes, le panneau s'affiche sur un site tiers, hors des thèmes de l'application.
  */
 export const BOOKMARKLET_SOURCE = `(()=>{
 const h=document.documentElement.outerHTML
 .replace(/<script\\b(?![^>]*ld\\+json)[\\s\\S]*?<\\/script>/gi,'')
-.replace(/<(style|svg|noscript|iframe)\\b[\\s\\S]*?<\\/\\1>/gi,'')
-.replace(/<!--[\\s\\S]*?-->/g,'');
+.replace(/<(style|svg|noscript|iframe|nav|footer)\\b[\\s\\S]*?<\\/\\1>/gi,'')
+.replace(/<!--[\\s\\S]*?-->/g,'').replace(/\\s{2,}/g,' ');
 const t='${CLIP_PREFIX}'+JSON.stringify({v:1,url:location.href,html:h});
-const ok=()=>alert('Fiche copiée ('+Math.round(t.length/1024)+' Ko). Collez-la dans le Scanner (Ajouter) ou dans Modifier de la Bibliothèque.');
-const old=()=>{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();
-const done=document.execCommand('copy');a.remove();done?ok():alert('Ce site refuse la copie.');};
-navigator.clipboard&&window.isSecureContext?navigator.clipboard.writeText(t).then(ok,old):old();
+const kb=Math.round(t.length/1024);
+const old=()=>{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');
+a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.append(a);a.focus();a.select();
+a.setSelectionRange(0,t.length);let d=false;try{d=document.execCommand('copy');}catch(e){}a.remove();return d;};
+const copy=()=>navigator.clipboard&&window.isSecureContext
+?navigator.clipboard.writeText(t).then(()=>true,()=>old()):Promise.resolve(old());
+document.getElementById('xlibris-clip')?.remove();
+const p=document.createElement('div');p.id='xlibris-clip';p.setAttribute('role','dialog');
+p.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647;padding:12px 16px;'
++'background:#1d1d1d;color:#fff;font:16px/1.4 sans-serif;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.5)';
+const m=document.createElement('p');m.style.cssText='margin:0 0 8px;color:#fff';
+const b=(l,f)=>{const x=document.createElement('button');x.type='button';x.textContent=l;x.onclick=f;
+x.style.cssText='min-height:44px;margin-right:8px;padding:0 16px;font:inherit;color:#1d1d1d;background:#f2e6c9;border:0;border-radius:4px';return x;};
+const done=()=>{m.textContent='Fiche copiée ('+kb+' Ko). Collez-la dans le Scanner (Ajouter) ou dans « Modifier » de la Bibliothèque.';c.remove();};
+const c=b('Copier la fiche',()=>copy().then(o=>o?done():m.textContent='Copie refusée par ce navigateur.'));
+p.append(m,c,b('Fermer',()=>p.remove()));
+m.textContent='Fiche de cette page prête ('+kb+' Ko) : touchez « Copier la fiche ».';
+document.body.append(p);
+copy().then(o=>{if(o)done();});
 })()`;
 
 /** Adresse du favori : une ligne, encodée (« % », « # », espaces). */
