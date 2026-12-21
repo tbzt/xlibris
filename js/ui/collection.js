@@ -179,6 +179,30 @@ export function renderCollection(root) {
           el('button', { type: 'button', className: 'pin-tag', hidden: true }, 'Épingler'),
           el('button', { type: 'reset' }, 'Réinitialiser'))),
       el('div', { className: 'fold-slot' })));
+  /**
+   * Téléphone (demande de l'utilisateur, 2026-12-21) : « Affichage » et « Filtres » sur une même ligne, et
+   * « Tout replier / Tout déplier » dans le panneau « Affichage » ; une rangée de moins au-dessus des volumes.
+   * Les nœuds reprennent leur place d'origine sur grand écran.
+   */
+  function placeForScreen() {
+    const toggle = form.querySelector('.display-toggle');
+    const bar = form.querySelector('.view-bar');
+    const line = form.querySelector('.filters-line');
+    const slot = form.querySelector('.fold-slot');
+    const shortcuts = form.querySelector('.shortcuts');
+    if (phoneQuery.matches) {
+      line.prepend(toggle, bar);
+      bar.append(slot);
+      line.after(shortcuts); // raccourcis sous la ligne des réglages
+    } else {
+      line.before(shortcuts);
+      form.insertBefore(toggle, shortcuts);
+      form.insertBefore(bar, shortcuts);
+      line.append(slot);
+    }
+  }
+  placeForScreen();
+  phoneQuery.addEventListener('change', placeForScreen);
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
   const content = el('div');
@@ -220,7 +244,7 @@ export function renderCollection(root) {
     update();
     if (!focus) return;
     if (on) bulk.node.querySelector('.bulk-action')?.focus();
-    else pickToggle.focus();
+    else if (pickToggle.offsetParent) pickToggle.focus(); // téléphone : bouton absent, pas de focus sur la recherche (clavier)
   }
   pickToggle.addEventListener('click', () => setPicking(!picking));
 

@@ -326,6 +326,10 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
     - `tests/s43.test.mjs` ; 189 tests.
   - Vérifié dans le navigateur (store simulé, jeu fictif, page d'essai à une vraie adresse) : 375 px — Liste sans débordement, tri par Année puis sens inversé (focus gardé), « d'Artiste fictif » ; Étagère continue par défaut, séparée avec Autres livres + Bandes dessinées et Jeux de rôle + Jeux de société côte à côte ; intitulés d'Affichage ; « 15 chez moi » ; Bilan « dont 2 en wishlist et 2 empruntées » ; 1 280 px — tableau de la Liste inchangé, ⇅ au survol, barre de tri absente, Réglages et Filtres avec la même marque.
   - **Non vérifié** : le téléphone réel ; une grande collection en Liste (hauteur des lignes) ; le changement d'orientation (le choix par défaut des tablettes est lu à l'affichage).
+  - Ajustement du 2026-12-21 (version 1.27.1), demandé par l'utilisateur (« un peu trop d'éléments sur téléphone en haut de la page Collection […] enlève "Sélectionner" […], le geste est suffisant ») :
+    - téléphone : plus de bouton « Sélectionner » (l'appui maintenu sur un volume suffit ; le bouton reste sur ordinateur) ;
+    - téléphone : « Affichage » et « Filtres » sur une même ligne, les raccourcis dessous ; « Tout replier / Tout déplier » dans le panneau « Affichage » ; les nœuds reprennent leur place sur grand écran (`placeForScreen`, suivi du changement de largeur) ;
+    - vérifié dans le navigateur (375 px et 1 280 px) : première couverture à 407 px au lieu de 451, panneaux Affichage et Filtres ouverts sous la ligne, « Tout replier » depuis le panneau (focus passé à « Tout déplier »), disposition d'origine rétablie sur ordinateur, aucun débordement ; 189 tests.
 
 - [x] **S42 — Fiche et Inventaire** (2026-12-21, version 1.26.0), d'après la revue design n° 4, demandée par l'utilisateur.
   - Fait :
