@@ -281,6 +281,12 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
     - D14 espaces insécables : « 352 p. », « — t. 1 ».
   - Vérifié dans le navigateur (store simulé, jeu fictif) : 375 px et 1 280 px, Vélin, Acajou, Nuit ; échange des noms de transition à l'ouverture et à la fermeture (nom rendu au volume, focus rendu) ; mouvement ralenti capturé à mi-course ; en-têtes collés (45 px sous la recherche, 64 px sous l'en-tête) ; « Tout replier / déplier » depuis la ligne des filtres ; aucun débordement ; 184 tests.
   - Choix : un dos ne se change pas en couverture (essayé : étiré, peu lisible) ; il sort du rang et la fiche arrive seule.
+  - Correctif (1.23.1), après essai sur le téléphone (« on peut encore améliorer le feel du toucher de la couverture au mur ») ; l'utilisateur a relevé les quatre gênes proposées : réaction tardive, couverture en double, arrivée trop petite, lenteur et rebond.
+    - enfoncement dès le contact du doigt (classe `is-pressed` posée au `pointerdown`, levée au relâcher, au défilement ou au glissé ; `:active` arrivait en retard sur Android) ; couverture qui se resserre (0,95) et ombre qui se rapproche, en 80 ms ;
+    - la couverture quitte le mur : fiche ouverte, sa place reste vide, marquée d'un pointillé d'accent (signet et marques de statut masqués) ; elle y revient à la fermeture ou quand une autre fiche s'ouvre ;
+    - couverture de la fiche sur téléphone : 80 × 120 px au lieu de 64 × 92 ;
+    - ouverture et fermeture en 0,28 s (au lieu de 0,4 s et 0,34 s), sans rebond ; plus de ressort au relâcher d'une couverture.
+    - Vérifié dans le navigateur : enfoncement à 0,95 dès l'appui, levé à l'annulation ; ouverture, passage d'une fiche à l'autre, fermeture (place vidée puis rendue, noms de transition rendus, focus rendu).
   - **Non vérifié** : le ressenti sur le téléphone réel (toucher, vitesse des transitions) ; pendant la transition sur grand écran, les titres apparaissent brièvement en double (fondu de la page), atténué en raccourcissant le fondu de l'ancien état.
 - [ ] **S40 — Écrans secondaires** (proposée le 2026-12-21, revue design n° 3) : D8 titre en double au mur, D9 accès direct aux rayons, D10 Scanner sur téléphone, D11 Bilan, D12 Entretien, D13 Réglages, D15 feuille de fiche (poignée, glisser pour fermer).
 

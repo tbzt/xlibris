@@ -239,11 +239,20 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 }
 .tile[data-music="true"] { aspect-ratio: 1; }
 @media (hover: hover) { .tile:hover { background: var(--card); transform: translateY(-3px); } }
-.tile { transition: transform .35s cubic-bezier(.2, 1.4, .4, 1); -webkit-tap-highlight-color: transparent; }
-/* S39 (D3) : au toucher, la couverture s'enfonce un peu ; le dos commence à sortir du rang. */
-.tile:active { transform: scale(.96); transition-duration: .1s; }
+.tile {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .22s cubic-bezier(.2, .8, .2, 1), box-shadow .22s; /* S39 bis : plus de rebond au relâcher */
+}
+.tile > :is(img, .plate) { transition: opacity .2s; }
+:root.record-motion .tile > :is(img, .plate) { transition: none; } /* pendant le vol, la couverture revient pleine */
+/* S39 (D3) : au toucher, la couverture s'enfonce et son ombre se resserre ; .is-pressed est posé dès le contact
+   (collection.js), :active reste pour le clavier et la souris. */
+.tile:active, .tile.is-pressed { transform: scale(.95); box-shadow: 0 2px 4px -2px var(--shadow); transition-duration: .08s; }
+/* S39 bis : fiche ouverte, la couverture a quitté le mur (elle est dans la fiche) : sa place reste marquée. */
+.tile[aria-expanded="true"] { background: transparent; box-shadow: none; }
+.tile[aria-expanded="true"] > :is(img, .plate), .tile[aria-expanded="true"]::before, .tile[aria-expanded="true"]::after { opacity: 0; }
 .spine { -webkit-tap-highlight-color: transparent; }
-.spine:active:not([aria-expanded="true"]) { transform: translateY(-7px); transition-duration: .12s; }
+.spine:is(:active, .is-pressed):not([aria-expanded="true"]) { transform: translateY(-7px); transition-duration: .12s; }
 .tile img, .plate { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .plate {
   display: flex;
@@ -292,7 +301,8 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 }
 .tile[data-possession="wishlist"] { outline: 1px dashed var(--muted); outline-offset: 3px; }
 .tile[data-possession="emprunte"] { outline: 2px dotted var(--muted); outline-offset: 3px; }
-.tile[aria-expanded="true"], .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.tile[aria-expanded="true"]:not(:focus-visible) { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .caption {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -344,8 +354,10 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 /* S39 (D6) : la fiche monte du bas sur téléphone, glisse de la droite sur grand écran ; sa couverture vient du volume
    touché (nom de transition prêté par collection.js). */
 .record:not([hidden]) { view-transition-name: record-sheet; }
-::view-transition-group(record-sheet) { animation-duration: .34s; }
-::view-transition-new(record-sheet):only-child { animation: sheet-in .34s cubic-bezier(.2, .8, .2, 1) both; }
+::view-transition-group(record-sheet) { animation-duration: .28s; }
+::view-transition-new(record-sheet):only-child { animation: sheet-in .28s cubic-bezier(.2, .8, .2, 1) both; }
+/* S39 bis : ouverture et fermeture d'une fiche plus vives que les changements de vue (0,4 s). */
+:root.record-motion::view-transition-group(*) { animation-duration: .28s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
 ::view-transition-old(record-sheet):only-child { animation: sheet-out .22s cubic-bezier(.4, 0, 1, 1) both; }
 /* La barre d'onglets du téléphone reste au-dessus de la fiche qui monte (sinon la fiche la recouvre le temps du
    mouvement). */
@@ -508,7 +520,7 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
 .stars { align-items: center; flex-wrap: wrap; }
 
 /* Fiche : couverture plus grande, blocs séparés par un filet (S21). */
-.record .record-cover { width: 64px; height: 92px; }
+.record .record-cover { width: 5rem; height: 7.5rem; } /* S39 bis : assez grande pour que la couverture touchée s'y reconnaisse */
 .record-actions .record-loan { margin: 0; }
 .record-actions .record-loan:has(form) { flex-basis: 100%; }
 .record > .record-reading, .record > .record-review, .record > .record-estimation {

@@ -262,17 +262,37 @@ export function renderCollection(root) {
       hint: 'Touchez d\'autres volumes pour les sélectionner avec.',
     });
   }
+  // S39 bis : enfoncement dès le contact du doigt (:active arrive en retard sur Android, le temps d'écarter un
+  // défilement) ; levé au relâcher, à l'annulation (défilement) ou au glissé.
+  let pressed = null;
+  const release = () => {
+    pressed?.classList.remove('is-pressed');
+    pressed = null;
+  };
   content.addEventListener('pointerdown', (event) => {
     swallowClick = false;
     cancelHold();
+    release();
     const marker = event.button === 0 && event.target.closest('.spine[data-id], .tile[data-id], .row-title[data-id]');
     if (!marker) return;
+    if (!marker.classList.contains('row-title')) {
+      pressed = marker;
+      marker.classList.add('is-pressed');
+    }
     hold = { x: event.clientX, y: event.clientY, timer: setTimeout(() => longPress(marker), HOLD_MS) };
   });
   content.addEventListener('pointermove', (event) => {
-    if (hold && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 10) cancelHold(); // défilement
+    if (hold && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 10) { // défilement
+      cancelHold();
+      release();
+    }
   });
-  for (const type of ['pointerup', 'pointercancel']) content.addEventListener(type, cancelHold);
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
+    content.addEventListener(type, () => {
+      cancelHold();
+      release();
+    });
+  }
   // Phase de capture : passe avant le clic du volume (fiche ou case à cocher).
   content.addEventListener('click', (event) => {
     const marker = event.target.closest('.spine[data-id], .tile[data-id], .row-title[data-id]');
@@ -350,11 +370,16 @@ export function renderCollection(root) {
       if (target) target.style.viewTransitionName = toCover ? name : '';
     };
     if (closing) swap(true); // fermeture : on part de la couverture de la fiche
+    // Mouvement plus vif que les changements de vue (css/shelf.css, :root.record-motion).
+    document.documentElement.classList.add('record-motion');
     const transition = withTransition(() => {
       change();
       swap(!closing && !record.hidden);
     });
-    transition?.finished.finally(() => swap(false));
+    transition?.finished.finally(() => {
+      swap(false);
+      document.documentElement.classList.remove('record-motion');
+    });
   }
 
   function openRecord(id) {
