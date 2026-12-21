@@ -91,6 +91,7 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
 .sync { flex-basis: 100%; order: 3; margin: 0; font-size: .75rem; color: var(--muted); }
 .sync:empty { display: none; }
 code { font-size: .8125rem; overflow-wrap: anywhere; }
+#account [data-name] { overflow-wrap: anywhere; } /* S44 : une adresse longue, texte agrandi */
 
 .skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 20; transform: translateY(-200%); }
 .skip-link:focus { transform: none; }

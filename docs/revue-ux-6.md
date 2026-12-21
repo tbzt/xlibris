@@ -34,6 +34,8 @@
 | C9 | **Texte à 200 % : Collection, Bilan et Réglages débordaient** (415, 457 et 465 px pour 375) **[vu]**. | Plus aucun débordement sur les six écrans. Les mots des onglets du bas plafonnent à 3,4 % de la largeur : ils grandissent peu. | P2 |
 | — | Retrouver ce qu'on vient d'ajouter n'était possible dans aucune vue **[vu]**. | Liste : colonne et tri « Ajout », le plus récent d'abord. | P3 |
 
+Relecture avant fusion (session locale, 2026-12-21) : C8 valait aussi pour un ISBN cherché, C9 pour la ligne du compte dans Réglages, C7 pour le bouton « Préféré » des disques ; repris dans la même version.
+
 ## 3. Constats laissés ouverts
 
 | # | Constat | Piste |

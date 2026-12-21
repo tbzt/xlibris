@@ -327,6 +327,10 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Vérifié dans le navigateur (vrai `store.js`, SDK Firebase simulé en mémoire, 18, 300 et 900 volumes) : 23 parcours joués par script — Retour après ouverture, fermeture par ×, changement de fiche, autre écran, rechargement, suppression ; saisie abandonnée ou gardée ; contexte et défilement retrouvés ; volume ouvert depuis Vérifier ; six écrans à 200 %. Recherche avec faute sur 900 volumes : moins de 140 ms, processeur ralenti 4 fois.
   - **Non vérifié** : geste Retour et texte agrandi sur le vrai téléphone ; lecteur d'écran réel ; Firebase réel ; Firefox.
   - Laissés ouverts : C10 à C13 de la revue.
+  - Relecture avant fusion (2026-12-21, session locale ; correctif reçu de la session cloud, qui n'avait pas accès en écriture au dépôt) : chaque constat rejoué sur `main` puis sur la branche, dans le navigateur (jeu fictif avec ISBN ajoutés), tous confirmés puis corrigés, sauf trois points repris :
+    - C8 : un ISBN cherché, toutes sources en panne, disait encore « Aucune source ne connaît l'ISBN » → « Recherche impossible : aucune source n'a répondu » (`js/ui/scan.js`) ;
+    - C9 : Réglages à 200 % débordait encore (401 px pour 375) sur la ligne « Connecté : nom (adresse) » → l'adresse se coupe (`css/base.css`) ;
+    - C7 : après « Préféré » (disques), le focus passait au titre, le cœur du libellé changeant (♡/♥) → les parties décoratives sont ignorées pour reconnaître le bouton (`js/ui/record.js`).
 
 - [x] **Tri et filtre par édition** (2026-12-21, version 1.28.0). Demandé par l'utilisateur : 25 volumes de la gamme Shadowrun (6e édition, Anarchy, Anarchy 2), « comment ça se trie dans le dépliment ? […] Oui par édition, possible de filtrer par édition ensuite ? ».
   - Fait :

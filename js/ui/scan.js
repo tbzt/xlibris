@@ -530,8 +530,12 @@ export function renderScan(root) {
     const publisher = state.kind === 'isbn' ? probablePublisher(getItems(), state.code) : null;
     const manualPage = state.kind === 'isbn' ? pageField(state, () => title.value.trim()) : null;
     title.addEventListener('input', () => manualPage?.refreshLinks?.());
+    // S44 (C8) : toutes les sources en panne n'est pas « aucune ne connaît ce code ».
+    const outage = state.sources.length > 0 && state.sources.every(({ name }) => state.errors[name]);
     result.replaceChildren(el('article', { className: 'proposal' },
-      el('p', {}, `Aucune source ne connaît ${state.label}. Cherchez le titre, ou saisissez-le simplement.`),
+      el('p', {}, outage
+        ? `Recherche impossible : aucune source n'a répondu. ${navigator.onLine ? 'Réessayez dans un instant, ou saisissez' : 'Cet appareil est hors ligne. Saisissez'} le volume simplement.`
+        : `Aucune source ne connaît ${state.label}. Cherchez le titre, ou saisissez-le simplement.`),
       why('Les catalogues interrogés (BnF, Open Library, Google Books…) ignorent souvent les livres récents ou de petits éditeurs. Chercher par titre trouve une autre édition : on en reprend l\'œuvre (titre, auteurs, série) en gardant l\'ISBN scanné.'),
       state.kind === 'isbn' ? manualPage : '',
       publisher && el('div', {},

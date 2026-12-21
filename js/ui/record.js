@@ -643,7 +643,9 @@ function worksBlocks(item, rerender) {
  * clavier, il fallait repartir du haut de la page. Le bouton de même nom, dans le même groupe, le reprend ; à défaut
  * (« Enregistrer », « Rendu »…), le titre de la fiche.
  */
-const controlKey = (node) => `${node.closest('[role="group"]')?.getAttribute('aria-labelledby') ?? ''}|${node.getAttribute('aria-label') ?? node.textContent}`;
+// Le texte sans ses parties décoratives (aria-hidden) : « ♡ Préféré » et « ♥ Préféré » sont le même bouton.
+const spokenText = (node) => [...node.childNodes].filter((child) => !child.getAttribute?.('aria-hidden')).map((child) => child.textContent).join('').trim();
+const controlKey = (node) => `${node.closest('[role="group"]')?.getAttribute('aria-labelledby') ?? ''}|${node.getAttribute('aria-label') ?? spokenText(node)}`;
 function keepFocus(root) {
   const focused = document.activeElement;
   if (focused === root || !root.contains(focused)) return () => {};
