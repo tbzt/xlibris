@@ -14,6 +14,7 @@ import { addItems, canEditLibrary, getItems, getLibrary, saveItem, subscribe } f
 import { el } from './dom.js';
 import { deleteWithUndo, offerUndoAdd } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
+import { agree, countOf } from '../plural.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const money = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });
@@ -24,6 +25,29 @@ function estimateOf({ estimation }) {
   if (!estimation || (estimation.devise && estimation.devise !== 'EUR') || !Number.isFinite(estimation.min)) return null;
   return { min: estimation.min, max: Number.isFinite(estimation.max) ? estimation.max : estimation.min };
 }
+
+const rangeText = (range) => (range.min === range.max ? money(range.min) : `${money(range.min)} à ${money(range.max)}`);
+
+/**
+ * Colonnes de l'inventaire. S42 (revue design n° 4, D23, D24) : une colonne vide dans toute une catégorie n'est pas
+ * montrée (écran et impression) ; sur téléphone, chaque ligne devient une carte : titre, puis « auteur · éditeur ·
+ * année » (byline), puis les seuls champs remplis, avec leur intitulé (css/base.css).
+ */
+const INVENTORY_COLUMNS = [
+  { label: 'Auteur(s)', byline: true, value: (item) => item.meta.auteurs?.join(', ') },
+  { label: 'Éditeur', byline: true, value: (item) => item.meta.editeur },
+  { label: 'Année', byline: true, value: (item) => (item.meta.annee ? String(item.meta.annee) : '') },
+  { label: 'ISBN / EAN', value: (item) => item.ids?.isbn ?? item.ids?.ean },
+  { label: 'Support', value: (item) => item.supports.map((support) => SUPPORT_LABELS[support]).join(', ') },
+  { label: 'Emplacement', value: (item) => item.manuel?.emplacement },
+  { label: 'État', value: (item) => item.manuel?.etat },
+  { label: 'Prix payé', number: true, value: (item) => (Number.isFinite(item.manuel?.prixPaye) ? money(item.manuel.prixPaye) : '') },
+  { label: 'Estimation', number: true, value: (item) => { const estimate = estimateOf(item); return estimate ? rangeText(estimate) : ''; } },
+];
+
+/** Carte de chiffre ; un total nul (« 0,00 € », « — ») passe en retrait, comme au Bilan (S40, D11). */
+const figure = (value, label, note) => el('div', { className: /[1-9]/.test(value) ? 'stat' : 'stat is-zero' },
+  el('span', { className: 'stat-value' }, value), el('span', { className: 'stat-label' }, label), note ? el('span', { className: 'note' }, note) : '');
 
 /** Inventaire des volumes possédés, par rayon et catégorie (S27) puis par titre : tableau imprimable, totaux. */
 function inventoryTable(items) {
@@ -36,38 +60,33 @@ function inventoryTable(items) {
   const totalMax = estimated.reduce((sum, { max }) => sum + max, 0);
   const byCategory = new Map();
   for (const item of owned) {
-    const { key, plural, rayon } = categoryOf(item);
-    if (!byCategory.has(key)) byCategory.set(key, { caption: `${RAYON_LABELS[rayon]} › ${plural}`, list: [] });
+    const { key, plural: name, rayon } = categoryOf(item);
+    if (!byCategory.has(key)) byCategory.set(key, { caption: `${RAYON_LABELS[rayon]} › ${name}`, list: [] });
     byCategory.get(key).list.push(item);
   }
+  const none = { none: 'aucun volume' };
 
   return el('div', { className: 'inventory' },
     el('p', { className: 'print-only' }, `${getLibrary()?.nom ?? 'Bibliothèque'} — inventaire au ${formatDay(today())}`),
     el('div', { className: 'stats-grid' },
-      el('div', { className: 'stat' }, el('span', { className: 'stat-value' }, owned.length.toLocaleString('fr')), el('span', { className: 'stat-label' }, 'volumes possédés')),
-      el('div', { className: 'stat' }, el('span', { className: 'stat-value' }, money(totalPaid)), el('span', { className: 'stat-label' }, 'prix payés'),
-        el('span', { className: 'note' }, `${paid.length} volume(s) sur ${owned.length} avec un prix saisi`)),
-      el('div', { className: 'stat' }, el('span', { className: 'stat-value' }, estimated.length ? (totalMin === totalMax ? money(totalMin) : `${money(totalMin)} à ${money(totalMax)}`) : '—'),
-        el('span', { className: 'stat-label' }, 'estimation indicative'),
-        el('span', { className: 'note' }, `${estimated.length} volume(s) estimé(s), d'après des annonces sourcées`))),
-    ...[...byCategory.values()].map(({ caption, list }) => el('table', { className: 'inventory-table' },
-      el('caption', {}, `${caption} (${list.length})`),
-      el('thead', {}, el('tr', {}, ...['Titre', 'Auteur(s)', 'Éditeur', 'Année', 'ISBN / EAN', 'Support', 'Emplacement', 'État', 'Prix payé', 'Estimation']
-        .map((label) => el('th', { scope: 'col' }, label)))),
-      el('tbody', {}, ...list.map((item) => {
-        const estimate = estimateOf(item);
-        return el('tr', {},
-          el('th', { scope: 'row' }, titleOf(item)),
-          el('td', {}, item.meta.auteurs?.join(', ') ?? ''),
-          el('td', {}, item.meta.editeur ?? ''),
-          el('td', {}, item.meta.annee ? String(item.meta.annee) : ''),
-          el('td', {}, item.ids?.isbn ?? item.ids?.ean ?? ''),
-          el('td', {}, item.supports.map((support) => SUPPORT_LABELS[support]).join(', ')),
-          el('td', {}, item.manuel?.emplacement ?? ''),
-          el('td', {}, item.manuel?.etat ?? ''),
-          el('td', { className: 'number' }, Number.isFinite(item.manuel?.prixPaye) ? money(item.manuel.prixPaye) : ''),
-          el('td', { className: 'number' }, estimate ? (estimate.min === estimate.max ? money(estimate.min) : `${money(estimate.min)} à ${money(estimate.max)}`) : ''));
-      })))));
+      figure(owned.length.toLocaleString('fr'), agree(owned.length, 'volume possédé', 'volumes possédés')),
+      figure(money(totalPaid), 'prix payés', `${countOf(paid.length, 'volume', 'volumes', none)} sur ${owned.length.toLocaleString('fr')} avec un prix saisi`),
+      figure(estimated.length ? rangeText({ min: totalMin, max: totalMax }) : '—', 'estimation indicative',
+        estimated.length ? `${countOf(estimated.length, 'volume estimé', 'volumes estimés')}, d'après des annonces sourcées` : 'aucun volume estimé (il faut des annonces sourcées)')),
+    ...[...byCategory.values()].map(({ caption, list }) => {
+      const columns = INVENTORY_COLUMNS.filter(({ value }) => list.some((item) => value(item)));
+      // Rôles explicites : sur téléphone le tableau est affiché en cartes (display: block), qui effacerait sa sémantique.
+      return el('table', { className: 'inventory-table', role: 'table' },
+        el('caption', {}, `${caption} (${list.length.toLocaleString('fr')})`),
+        el('thead', {}, el('tr', { role: 'row' }, ...['Titre', ...columns.map(({ label }) => label)].map((label) => el('th', { scope: 'col', role: 'columnheader' }, label)))),
+        el('tbody', {}, ...list.map((item) => el('tr', { role: 'row' },
+          el('th', { scope: 'row', role: 'rowheader' }, titleOf(item)),
+          ...columns.map(({ label, value, byline, number }) => el('td', {
+            className: [byline && 'byline', number && 'number'].filter(Boolean).join(' '),
+            'data-label': label,
+            role: 'cell',
+          }, value(item) ?? ''))))));
+    }));
 }
 
 /**

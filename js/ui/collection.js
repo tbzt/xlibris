@@ -333,12 +333,14 @@ export function renderCollection(root) {
     if (!item) {
       recordItem = null;
       delete record.dataset.mode;
+      delete record.dataset.sheet; // S42 : la fiche suivante s'ouvre à mi-hauteur
       record.hidden = true;
       record.replaceChildren();
       return;
     }
     markerFor(id)?.setAttribute('aria-expanded', 'true');
     if (item === recordItem || record.dataset.mode === 'edit') return; // pas de redessin pendant une saisie
+    if (recordItem?.id !== id) delete record.dataset.sheet; // autre volume : mi-hauteur
     recordItem = item;
     renderRecord(record, item, { color: colorOf(item), onClose: close });
   }
@@ -394,20 +396,33 @@ export function renderCollection(root) {
    * son contenu défile. La fermeture au glissé n'a pas de View Transition : la feuille sort, la couverture revient
    * en fondu à sa place.
    */
+  // S42 (revue design n° 4, D28) : deux crans. La feuille s'ouvre à mi-hauteur ; tirée vers le haut, ou dès qu'on
+  // fait défiler son contenu, elle monte en plein écran (data-sheet="full") ; tirée vers le bas en plein écran,
+  // elle redescend à mi-hauteur, et ne se ferme qu'en la tirant loin (ou d'un geste vif) ou depuis la mi-hauteur.
   let drag = null;
   const sheetMode = matchMedia('(max-width: 63.99rem)');
+  const isFull = () => record.dataset.sheet === 'full';
+  const setFull = (full) => {
+    if (full) record.dataset.sheet = 'full';
+    else delete record.dataset.sheet;
+  };
   record.addEventListener('pointerdown', (event) => {
     if (!sheetMode.matches || record.dataset.mode === 'edit' || event.button !== 0) return;
     if (!event.target.closest('.sheet-handle, .record-summary') || event.target.closest('button, a, input, select')) return;
-    drag = { id: event.pointerId, y: event.clientY, t: performance.now(), dy: 0, scroll: record.scrollTop };
+    drag = { id: event.pointerId, y: event.clientY, t: performance.now(), dy: 0, scroll: record.scrollTop, height: record.offsetHeight };
     record.setPointerCapture(event.pointerId);
     record.classList.add('is-dragging');
   });
   record.addEventListener('pointermove', (event) => {
     if (drag?.id !== event.pointerId) return;
     drag.dy = event.clientY - drag.y;
-    if (drag.dy > 0 && drag.scroll === 0) record.style.transform = `translateY(${drag.dy}px)`;
-    else {
+    if (drag.dy > 0 && drag.scroll === 0) {
+      record.style.transform = `translateY(${drag.dy}px)`;
+      record.style.maxHeight = '';
+    } else if (drag.dy < 0 && drag.scroll === 0 && !isFull()) {
+      record.style.transform = '';
+      record.style.maxHeight = `${drag.height - drag.dy}px`; // la feuille grandit sous le doigt
+    } else {
       record.style.transform = '';
       record.scrollTop = drag.scroll - drag.dy;
     }
@@ -417,12 +432,24 @@ export function renderCollection(root) {
     const { dy, t, scroll } = drag;
     drag = null;
     record.classList.remove('is-dragging');
+    record.style.maxHeight = '';
     const speed = dy / Math.max(1, performance.now() - t); // px/ms
-    if (scroll === 0 && (dy > 90 || (dy > 24 && speed > 0.6))) dismissSheet();
+    const flick = dy > 24 && speed > 0.6;
+    if (scroll === 0 && dy < -40 && !isFull()) {
+      setFull(true);
+      record.style.transform = '';
+    } else if (scroll === 0 && isFull() && dy > 60 && !(dy > 260 || (flick && speed > 1.2))) {
+      setFull(false); // plein écran → mi-hauteur
+      record.style.transform = '';
+    } else if (scroll === 0 && (dy > 90 || flick)) dismissSheet();
     else record.style.transform = '';
   };
   record.addEventListener('pointerup', endDrag);
   record.addEventListener('pointercancel', endDrag);
+  // Faire défiler le contenu (doigt, molette, clavier) l'ouvre en plein écran.
+  record.addEventListener('scroll', () => {
+    if (sheetMode.matches && !isFull() && !drag && record.dataset.mode !== 'edit' && record.scrollTop > 24) setFull(true);
+  }, { passive: true });
 
   function dismissSheet() {
     const previous = selectedId && markerFor(selectedId);

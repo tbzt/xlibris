@@ -15,6 +15,7 @@ import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { getRelay } from '../keys.js';
 import { SITE_LABELS, fromClip, fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
 import { canReadClipboard, clipFromClipboard, isClip, parseClip } from '../pageclip.js';
+import { countOf } from '../plural.js';
 import { el } from './dom.js';
 import { deleteWithUndo } from './undo.js';
 
@@ -175,7 +176,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     findCovers.disabled = false;
     const keyHint = keys.googlebooks ? '' : ' Une clé Google Books (Réglages → Avancé) élargit la recherche.';
     coverStatus.textContent = covers.length
-      ? `${covers.length} couverture(s) trouvée(s) : choisissez-en une.`
+      ? `${countOf(covers.length, 'couverture trouvée', 'couvertures trouvées')} : choisissez-en une.`
       : `Aucune couverture trouvée : collez l'adresse d'une page, prenez une photo ou collez l'adresse d'une image.${keyHint}`;
     offerCovers(covers);
   });

@@ -77,10 +77,12 @@ function details(item) {
     'Prix visé': possession === 'wishlist' && souhait?.prixVise != null && `${souhait.prixVise.toLocaleString('fr')} €`,
     'Vu chez': possession === 'wishlist' && souhait?.lien
       && el('a', { href: souhait.lien, target: '_blank', rel: 'noopener noreferrer' }, siteOf(souhait.lien) ?? souhait.lien),
-    [ACTIVITY_LABELS[activityOfType(item.type)]]: statuses?.[lecture?.statut],
-    'Commencé le': lecture?.debut && formatDay(lecture.debut),
-    'Terminé le': lecture?.fin && formatDay(lecture.fin),
-    'États JdR': joinLabels(jdr?.etats, RPG_STATE_LABELS),
+    // S42 (revue design n° 4, D26) : statut, dates et états JdR sont déjà des commandes de la fiche (readingBlock) ;
+    // Détails ne les redit que pour un volume sans ces commandes (musique : aucune).
+    [ACTIVITY_LABELS[activityOfType(item.type)]]: !statuses && statuses?.[lecture?.statut],
+    'Commencé le': !statuses && lecture?.debut && formatDay(lecture.debut),
+    'Terminé le': !statuses && lecture?.fin && formatDay(lecture.fin),
+    'États JdR': item.type !== 'jdr' && joinLabels(jdr?.etats, RPG_STATE_LABELS),
     Genre: meta.genre,
     Styles: meta.styles?.join(', '),
     Label: music ? meta.editeur : null,
@@ -331,7 +333,7 @@ function reviewBlock(item, rerender, { justFinished = false } = {}) {
     rerender(next);
   };
   const note = item.avis?.note ?? 0;
-  const stars = el('div', { className: 'choices stars', role: 'group', 'aria-label': 'Ma note' },
+  const stars = el('div', { className: 'choices stars', role: 'group', 'aria-label': 'Ma note' }, // nommé aussi replié
     ...[1, 2, 3, 4, 5].map((value) => el('button', {
       type: 'button',
       className: value <= note ? 'star on' : 'star',
@@ -355,8 +357,9 @@ function reviewBlock(item, rerender, { justFinished = false } = {}) {
   if (!shown) {
     return el('details', { className: 'record-review' }, el('summary', {}, 'Noter', scopeTag('personnel')), stars, review);
   }
+  // S42 (D27) : « Ma note » toujours nommée, comme « Lecture » au-dessus ; étoiles groupées à gauche (css/shelf.css).
   return el('div', { className: 'record-review' },
-    sharedLibrary() ? el('p', { className: 'record-label' }, 'Ma note', scopeTag('personnel')) : '',
+    el('p', { className: 'record-label', id: `stars-${item.id}` }, 'Ma note', sharedLibrary() ? scopeTag('personnel') : ''),
     justFinished ? el('p', { className: 'note' }, 'Terminé : une note, un mot pour s\'en souvenir ?') : '',
     stars,
     review);

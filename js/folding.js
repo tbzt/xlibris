@@ -4,6 +4,8 @@
 // Changer de rangement montre donc d'autres étagères, chacune avec son propre état ; une clé dont l'étagère
 // n'existe plus (catégorie vidée) est sans effet et disparaît au prochain « Tout déplier ».
 
+import { countOf } from './plural.js';
+
 const MAX_KEYS = 300;
 const MAX_LENGTH = 200;
 
@@ -55,8 +57,3 @@ export const rayonCount = (groups) => {
   return `${countOf(groups.length, 'catégorie')} · ${countOf(volumes, 'volume')}`;
 };
 
-
-/** « 1 catégorie », « 2 volumes » (comme plural() des vues, sans dépendre du navigateur). */
-function countOf(count, word) {
-  return `${count.toLocaleString('fr')} ${word}${count > 1 ? 's' : ''}`;
-}

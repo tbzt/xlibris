@@ -1,6 +1,7 @@
 // Réglages : bibliothèques (créer, afficher, renommer, supprimer), ancienne copie, comptes autorisés.
 
 import { INVITE_ROLES, ROLE_LABELS, cleanLibraryName, mainLibraryId, membersOf } from '../libraries.js';
+import { agree, countOf } from '../plural.js';
 import {
   cancelInvitation, countLibraryItems, createLibrary, deleteLegacyCopy, deleteLibrary, getAllowedEmails, getLegacyCopy,
   getLibraries, getLibrary, getSentInvitations, getUser, hasLegacyCopy, inviteMember, isAdmin, leaveLibrary, removeMember, renameLibrary,
@@ -55,7 +56,7 @@ function libraryRow(library, uid, status) {
       type: 'button',
       onclick: () => run(status, async () => {
         const count = await countLibraryItems(library.id);
-        const what = count ? `ses ${count} volume(s), leurs photos et vos lectures` : 'cette bibliothèque vide';
+        const what = count ? `ses ${countOf(count, 'volume')}, leurs photos et vos lectures` : 'cette bibliothèque vide';
         if (!confirm(`Supprimer définitivement « ${library.nom} » et ${what} ? C'est irréversible ; exportez-la d'abord si besoin.`)) return 'Suppression annulée.';
         await deleteLibrary(library.id);
         return `« ${library.nom} » supprimée.`;
@@ -132,7 +133,7 @@ function sharePanel(library, uid, status) {
 
   const count = members.length + pending.length;
   const panel = el('details', { className: 'share-panel', open: openPanels.has(library.id) },
-    el('summary', {}, count ? `Partage (${members.length} membre(s)${pending.length ? `, ${pending.length} invitation(s)` : ''})` : 'Partager'),
+    el('summary', {}, count ? `Partage (${countOf(members.length, 'membre', 'membres', { none: 'aucun membre' })}${pending.length ? `, ${countOf(pending.length, 'invitation')}` : ''})` : 'Partager'),
     el('p', { className: 'note' }, 'Lecteur : consulte et note ses propres lectures. Éditeur : peut aussi ajouter, modifier et supprimer des volumes.'),
     members.length ? el('ul', { className: 'record-list' }, ...memberItems) : '',
     pending.length ? el('ul', { className: 'record-list' }, ...pendingItems) : '',
@@ -173,13 +174,13 @@ function legacySection() {
       result.replaceChildren(el('div', { className: 'actions' }, el('button', {
         type: 'button',
         onclick: () => run(status, async () => {
-          if (!confirm(`Supprimer définitivement l'ancienne copie (${volumes} volume(s), ${photos} photo(s)) ? Vérifiez d'abord que votre bibliothèque principale est complète.`)) return 'Suppression annulée.';
+          if (!confirm(`Supprimer définitivement l'ancienne copie (${countOf(volumes, 'volume', 'volumes', { none: 'aucun volume' })}, ${countOf(photos, 'photo', 'photos', { none: 'aucune photo' })}) ? Vérifiez d'abord que votre bibliothèque principale est complète.`)) return 'Suppression annulée.';
           const count = await deleteLegacyCopy();
           result.replaceChildren();
-          return `Ancienne copie supprimée (${count} document(s)).`;
+          return `Ancienne copie supprimée (${countOf(count, 'document', 'documents', { none: 'aucun document' })}).`;
         }),
       }, 'Supprimer l\'ancienne copie')));
-      return `${volumes} volume(s) et ${photos} photo(s) restent à l'ancien emplacement (copie d'avant les bibliothèques).`;
+      return `${countOf(volumes, 'volume', 'volumes', { none: 'Aucun volume' })} et ${countOf(photos, 'photo', 'photos', { none: 'aucune photo' })} ${agree(volumes + photos, 'reste', 'restent')} à l'ancien emplacement (copie d'avant les bibliothèques).`;
     }),
   }, 'Vérifier l\'ancienne copie');
   return el('div', {},
@@ -208,7 +209,7 @@ function allowedSection() {
       if (wrong.length) throw new Error(`Courriel illisible : ${wrong.join(', ')}.`);
       await saveAllowedEmails(emails);
       area.value = emails.join('\n');
-      return `${emails.length} compte(s) autorisé(s), en plus du vôtre.`;
+      return `${countOf(emails.length, 'compte autorisé', 'comptes autorisés', { none: 'Aucun compte autorisé' })}, en plus du vôtre.`;
     });
   });
   return el('div', {},

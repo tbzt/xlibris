@@ -234,6 +234,23 @@ details.settings-group:first-of-type, section > details.settings-group { margin-
 .inventory-table th[scope="row"] { font-weight: normal; }
 .inventory-table .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .inventory { overflow-x: auto; }
+/* S42 (revue design n° 4, D23) : sur téléphone, une carte par volume — titre, « auteur · éditeur · année »,
+   puis les seuls champs remplis avec leur intitulé. Le tableau reste pour l'ordinateur et l'impression. */
+@media screen and (max-width: 40rem) {
+  .inventory { overflow: visible; }
+  .inventory-table, .inventory-table tbody { display: block; }
+  .inventory-table caption { display: block; padding: .75rem 0 .25rem; border-bottom: 1px solid var(--ink); }
+  .inventory-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .inventory-table tr { display: flex; flex-wrap: wrap; align-items: baseline; padding: .5rem 0; border-bottom: 1px solid var(--rule); }
+  .inventory-table tr > * { padding: 0; border: 0; }
+  .inventory-table th[scope="row"] { flex: 1 1 100%; font: 600 1.125rem/1.3 var(--serif); }
+  .inventory-table td.byline { color: var(--muted); }
+  .inventory-table td.byline:not(:empty) ~ td.byline:not(:empty)::before { content: "\00a0· "; }
+  .inventory-table td:not(.byline) { flex: 1 1 100%; display: flex; gap: .5rem; }
+  .inventory-table td:not(.byline)::before { content: attr(data-label); flex: 0 0 6.5rem; color: var(--muted); }
+  .inventory-table td.number { text-align: left; }
+  .inventory-table tr > td:empty { display: none; }
+}
 .sheet-columns select { max-width: 12rem; }
 .missing-list > li, .duplicate-list > li { margin: 0 0 1rem; }
 .print-only { display: none; }

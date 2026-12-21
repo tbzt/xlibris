@@ -155,8 +155,13 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 /* Feuille de fiche (S40, D15) : poignée, ombre portée sur l'étagère ; elle suit le doigt quand on la tire. */
 .sheet-handle { display: none; }
 @media (max-width: 63.99rem) {
-  .record { box-shadow: 0 -10px 24px -14px var(--shadow); transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+  .record {
+    box-shadow: 0 -10px 24px -14px var(--shadow);
+    transition: transform .22s cubic-bezier(.2, .8, .2, 1), max-height .26s cubic-bezier(.2, .8, .2, 1);
+  }
   .record.is-dragging { transition: none; }
+  /* S42 (D28) : second cran, plein écran (sous la marge du haut ; au-dessus des onglets sur téléphone). */
+  .record[data-sheet="full"] { max-height: calc(100dvh - 1rem); }
   .sheet-handle {
     display: block; position: sticky; top: -1rem; z-index: 1; height: 1.75rem; margin: -1rem -1.5rem -.25rem;
     background: var(--card); touch-action: none; cursor: grab;
@@ -168,7 +173,11 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
   .record-summary { touch-action: none; }
 }
 /* Au-dessus des onglets du bas (téléphone, S20). */
-@media (max-width: 40rem) { .record { bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom)); } }
+@media (max-width: 40rem) {
+  .record { bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom)); }
+  .record[data-sheet="full"] { max-height: calc(100dvh - 4.5rem - 1px - env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .record { transition: none; } }
 .record-summary { display: flex; gap: 1rem; align-items: flex-start; }
 .record-text { flex: 1; min-width: 0; }
 .record h2 { margin: 0 0 .125rem; font-size: 1.25rem; line-height: 1.15; overflow-wrap: anywhere; }
@@ -552,7 +561,11 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .choices.states button[aria-pressed="true"]::before { content: "☑"; color: var(--accent); }
 .choices.states button[aria-pressed="true"] { box-shadow: none; }
 details.record-review > summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; color: var(--accent); }
-.stars { align-items: center; flex-wrap: wrap; }
+.stars { align-items: center; flex-wrap: wrap; gap: 0; }
+/* S42 (D27) : étoiles serrées, lues comme une note ; cibles de 36 × 44 px ; « Retirer la note » à l'écart. */
+.stars button.star { min-width: 2.25rem; }
+.stars button.star[aria-pressed="true"] { box-shadow: none; }
+.stars button.link { margin-left: 1rem; }
 
 /* Fiche : couverture plus grande, blocs séparés par un filet (S21). */
 .record .record-cover { width: 5rem; height: 7.5rem; } /* S39 bis : assez grande pour que la couverture touchée s'y reconnaisse */

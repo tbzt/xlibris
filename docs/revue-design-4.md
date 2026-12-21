@@ -49,7 +49,7 @@ Priorité : **P1** = se remarque à chaque usage ; **P2** = gêne réelle ou man
 
 **Session suggérée — S41 « Saisie »** : D16, D17, D18, D19, D20, D21, D22. Tout ce qui sert à ajouter ou corriger un volume, l'usage le plus fréquent après la consultation. **Faite le 2026-12-21 (1.25.0).**
 
-**Puis S42 « Fiche et Inventaire »** : D23 à D28.
+**Puis S42 « Fiche et Inventaire »** : D23 à D28. **Faite le 2026-12-21 (1.26.0).**
 
 ## 4. À vérifier sur le téléphone
 

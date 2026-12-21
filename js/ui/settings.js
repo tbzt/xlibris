@@ -7,6 +7,7 @@ import { mountThemePicker } from './theme-picker.js';
 import { createBackup, parseBackup } from '../backup.js';
 import { KEY_SERVICES, getKey, getRelay, setKey, setRelay } from '../keys.js';
 import { bookmarkletHref } from '../pageclip.js';
+import { countOf } from '../plural.js';
 import {
   canEditLibrary, getAllPhotos, getItems, getLibrary, getSettings, getStatus, getUser, putItems, putPhotos, replaceItems, saveSettings, setReadingSharing, signIn,
   signOut,
@@ -137,7 +138,7 @@ async function importBackup(text, mode) {
   const { items, settings, photos } = parseBackup(text);
   if (mode === 'replace') {
     const current = getItems().length;
-    if (current && !confirm(`Remplacer les ${current} item(s) de « ${getLibrary()?.nom} » par les ${items.length} du fichier ?`)) {
+    if (current && !confirm(`Remplacer ${current > 1 ? `les ${current} items` : 'l\'item'} de « ${getLibrary()?.nom} » par les ${items.length} du fichier ?`)) {
       return 'Import annulé.';
     }
     replaceItems(items);
@@ -147,7 +148,7 @@ async function importBackup(text, mode) {
   }
   putPhotos(photos);
   const photoCount = Object.keys(photos).length;
-  return `${items.length} item(s) importé(s)${photoCount ? `, ${photoCount} photo(s)` : ''}.`;
+  return `${countOf(items.length, 'item importé', 'items importés', { none: 'Aucun item importé' })}${photoCount ? `, ${countOf(photoCount, 'photo')}` : ''}.`;
 }
 
 async function loadDemo() {
@@ -162,7 +163,7 @@ function removeDemo() {
   const items = getItems();
   const kept = items.filter((item) => !item.id.startsWith(DEMO_PREFIX));
   replaceItems(kept);
-  return `${items.length - kept.length} item(s) fictif(s) retiré(s).`;
+  return `${countOf(items.length - kept.length, 'item fictif retiré', 'items fictifs retirés', { none: 'Aucun item fictif à retirer' })}.`;
 }
 
 function renderAccount(root, report) {
@@ -241,7 +242,7 @@ export function renderSettings(root) {
     report('#keys-status', () => {
       for (const { id } of KEY_SERVICES) setKey(id, find(`#key-${id}`).value);
       const count = KEY_SERVICES.filter(({ id }) => getKey(id)).length;
-      return `Enregistré : ${count} clé(s) sur ${KEY_SERVICES.length}.`;
+      return `Enregistré : ${countOf(count, 'clé', 'clés', { none: 'aucune clé' })} sur ${KEY_SERVICES.length}.`;
     });
   });
 
@@ -289,7 +290,7 @@ export function renderSettings(root) {
     const slug = library.nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     download(createBackup(items, getSettings(), photos, { nom: library.nom }), `${slug || 'bibliotheque'}-sauvegarde-${day}.json`);
     const photoCount = Object.keys(photos).length;
-    return `${items.length} item(s) exporté(s)${photoCount ? `, ${photoCount} photo(s)` : ''}.`;
+    return `${countOf(items.length, 'item exporté', 'items exportés', { none: 'Aucun item exporté' })}${photoCount ? `, ${countOf(photoCount, 'photo')}` : ''}.`;
   }));
 
   for (const button of root.querySelectorAll('[data-import]')) {

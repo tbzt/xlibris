@@ -1,8 +1,9 @@
 // Outils partagés par les trois vues de la collection.
 
+import { countOf } from '../plural.js';
 import { el } from './dom.js';
 
-export const plural = (count, word) => `${count.toLocaleString('fr')} ${word}${count > 1 ? 's' : ''}`;
+export const plural = (count, word) => countOf(count, word);
 
 const names = new Map();
 

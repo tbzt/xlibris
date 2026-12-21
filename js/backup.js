@@ -2,6 +2,7 @@
 
 import { migrateItem } from './catalog.js';
 import { validateItem } from './schema.js';
+import { countOf } from './plural.js';
 
 const FORMAT = 'bibliotheque';
 const VERSION = 1;
@@ -53,7 +54,7 @@ export function parseBackup(text) {
     }
   }
   if (problems.length) {
-    const more = problems.length > 5 ? `\n… et ${problems.length - 5} autre(s)` : '';
+    const more = problems.length > 5 ? `\n… et ${countOf(problems.length - 5, 'autre')}` : '';
     throw new Error(`Import annulé, rien n'a été modifié.\n${problems.slice(0, 5).join('\n')}${more}`);
   }
   return { items: data.items.map(migrateItem), settings: data.settings ?? null, photos }; // S27 : cd, vinyle → album
