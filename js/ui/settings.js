@@ -6,6 +6,7 @@ import { renderSheetImport } from './sheet-import.js';
 import { mountThemePicker } from './theme-picker.js';
 import { createBackup, parseBackup } from '../backup.js';
 import { KEY_SERVICES, getKey, getRelay, setKey, setRelay } from '../keys.js';
+import { bookmarkletHref } from '../pageclip.js';
 import {
   canEditLibrary, getAllPhotos, getItems, getLibrary, getSettings, getStatus, getUser, putItems, putPhotos, replaceItems, saveSettings, setReadingSharing, signIn,
   signOut,
@@ -76,7 +77,7 @@ const template = `
 
   <h2 id="advanced-title">Avancé</h2>
   <details id="advanced">
-    <summary>Clés des sources, relais de lecture, outils de mise au point</summary>
+    <summary>Clés des sources, relais de lecture, favori « Copier la fiche », outils de mise au point</summary>
   <h3>Clés des sources</h3>
   <p class="note">Enregistrées dans ce navigateur uniquement, donc à saisir sur chaque appareil.
     Elles ne figurent pas dans les sauvegardes. Videz un champ pour supprimer la clé.</p>
@@ -98,6 +99,19 @@ const template = `
     </div>
   </form>
   <p id="relay-status" role="status"></p>
+
+  <h3>Favori « Copier la fiche »</h3>
+  <p class="note">Pour un ouvrage qu'aucun catalogue ne connaît (jeu de rôle épuisé, petit éditeur) : sur sa page
+    (GRoG, librairie, site d'occasion…), ce favori copie la fiche affichée ; collez-la ensuite dans le Scanner (Ajouter)
+    ou dans « Modifier ». Rien n'est envoyé : la copie reste dans le presse-papiers de l'appareil, et la page n'est
+    pas redemandée au site. Sans relais de lecture, c'est la seule façon de lire ces pages.</p>
+  <p><a id="clip-bookmarklet" class="bookmarklet">Copier la fiche</a>
+    <span class="note">— sur ordinateur, faites glisser ce lien dans la barre de favoris.</span></p>
+  <p class="note">Sur téléphone : copiez le code, créez un favori de n'importe quelle page, modifiez-le
+    (nom « Copier la fiche », adresse : collez le code) ; sur la page de l'ouvrage, tapez « Copier la fiche » dans
+    la barre d'adresse et choisissez le favori.</p>
+  <div class="actions"><button type="button" id="clip-copy">Copier le code du favori</button></div>
+  <p id="clip-status" role="status"></p>
 
   <h3>Outils</h3>
   <p><a href="#/sources">Essai des sources</a> <span class="note">— ce que renvoient les sources pour un ISBN, un code-barres (disque, film) ou un titre.</span></p>
@@ -234,6 +248,22 @@ export function renderSettings(root) {
       find('#relay-url').value = saved;
       return saved ? 'Relais enregistré.' : 'Relais supprimé.';
     });
+  });
+
+  // S36 : favori « Copier la fiche » ; cliqué ici, il ne s'exécute pas (il copierait la page de l'application).
+  const bookmarklet = find('#clip-bookmarklet');
+  bookmarklet.href = bookmarkletHref();
+  bookmarklet.addEventListener('click', (event) => {
+    event.preventDefault();
+    find('#clip-status').textContent = 'Faites glisser ce lien dans la barre de favoris, puis utilisez-le sur la page d\'un ouvrage.';
+  });
+  find('#clip-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(bookmarkletHref());
+      find('#clip-status').textContent = 'Code copié : collez-le comme adresse d\'un nouveau favori.';
+    } catch {
+      find('#clip-status').textContent = 'Copie refusée par le navigateur.';
+    }
   });
 
   for (const button of root.querySelectorAll('[data-reveal]')) {

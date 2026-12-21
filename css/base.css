@@ -234,3 +234,9 @@ a.button.primary { color: var(--bg); background: var(--accent); border-color: va
 
 /* Ancres (Entretien, S25) : une section atteinte par lien ne passe pas sous l'en-tête collant du grand écran. */
 h2[id] { scroll-margin-top: calc(var(--head, 0px) + 1rem); }
+
+/* S36 : favori « Copier la fiche », à faire glisser dans la barre de favoris */
+a.bookmarklet {
+  display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem;
+  color: var(--bg); background: var(--accent); border-radius: 2px; text-decoration: none; cursor: grab;
+}

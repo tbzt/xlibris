@@ -13,7 +13,8 @@ import { sharesLibrary } from '../family.js';
 import { BORROW_DAYS, DEFAULT_LENDER, addDays, knownLenders } from '../borrow.js';
 import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { getRelay } from '../keys.js';
-import { SITE_LABELS, fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
+import { SITE_LABELS, fromClip, fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
+import { isClip, parseClip } from '../pageclip.js';
 import { el } from './dom.js';
 import { deleteWithUndo } from './undo.js';
 
@@ -178,7 +179,8 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   });
 
   const pageInput = el('input', {
-    id: `${prefix}-page`, type: 'url', inputMode: 'url', autocomplete: 'off', placeholder: 'https://www.legrog.org/jeux/…',
+    id: `${prefix}-page`, type: relay ? 'url' : 'text', inputMode: 'url', autocomplete: 'off',
+    placeholder: relay ? 'https://www.legrog.org/jeux/… ou fiche copiée' : 'Fiche copiée par le favori',
   });
   const readPage = el('button', { type: 'button' }, 'Lire la page');
   const pageReport = el('div', { className: 'page-report', role: 'status' });
@@ -186,22 +188,37 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   const short = (text) => (text.length > 80 ? `${text.slice(0, 79)}…` : text);
   const labelOf = (name) => (name === 'auteurs' ? peopleLabel(item) : PAGE_FIELDS[name]);
   // S34 : la page remplit la fiche (champs vides d'office, autres valeurs sur demande) ; la couverture reste à choisir.
+  // S36 : fiche copiée par le favori « Copier la fiche » ; collée, seule son adresse s'affiche dans le champ.
+  let pastedClip = null;
+  pageInput.addEventListener('paste', (event) => {
+    const text = event.clipboardData?.getData('text') ?? '';
+    if (!isClip(text)) return;
+    event.preventDefault();
+    try {
+      pageInput.value = parseClip(text).url;
+    } catch {
+      pageInput.value = '';
+    }
+    pastedClip = { url: pageInput.value, text };
+    readPage.click();
+  });
   readPage.addEventListener('click', async () => {
     const url = pageInput.value.trim();
     if (!url) return pageInput.focus();
-    if (!isKnownPage(url)) {
-      say(el('p', {}, 'Pages lisibles : fiches d\'ouvrage du GRoG, pages produit de Black Book Éditions et de Philibert.'));
+    const clip = isClip(url) ? url : pastedClip?.url === url ? pastedClip.text : null;
+    if (!clip && !relay) {
+      say(el('p', {}, 'Sans relais de lecture, collez la fiche copiée par le favori « Copier la fiche » (Réglages → Avancé).'));
+      return;
+    }
+    if (!clip && !isKnownPage(url)) {
+      say(el('p', {}, 'Pages lisibles par le relais : GRoG, Black Book Éditions, Philibert. Pour un autre site, collez la fiche copiée par le favori « Copier la fiche ».'));
       return;
     }
     readPage.disabled = true;
-    say(el('p', {}, 'Lecture de la page…'));
+    say(el('p', {}, clip ? 'Lecture de la fiche copiée…' : 'Lecture de la page…'));
     try {
-      const candidates = await fromProductPage(url, relay);
-      const page = candidates[0];
-      if (!page) {
-        say(el('p', {}, 'Aucune fiche d\'ouvrage reconnue sur cette page.'));
-        return;
-      }
+      // S36 : une page non reconnue lève une erreur qui la décrit.
+      const [page] = clip ? fromClip(clip) : await fromProductPage(url, relay);
       pageImport = page;
       const site = SITE_LABELS[page.source] ?? 'la page';
       const { fill, differ } = pageFormPlan(page.fields, (name) => form.elements[name]?.value);
@@ -209,7 +226,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       // Catégorie (Philibert : rubrique « Jeux de rôle ») : proposée, jamais changée d'office.
       const type = page.fields.type && page.fields.type !== form.elements.type.value ? page.fields.type : null;
       const typeLabel = type ? CATEGORIES[resolveKind(type).type]?.label : null;
-      const covers = coversOf(candidates);
+      const covers = coversOf([page]);
       offerCovers(covers);
       const takeAll = differ.length || type ? el('button', { type: 'button', onclick: () => {
         // Notes : la description s'ajoute à la suite des notes déjà écrites, sans les remplacer.
@@ -246,10 +263,9 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     readPage.click();
   });
   const pageField = el('div', { className: 'field page-field' },
-    el('label', { htmlFor: pageInput.id }, 'Remplir depuis une page (GRoG, Black Book, Philibert)'),
-    relay
-      ? el('div', { className: 'field-row' }, pageInput, readPage)
-      : el('p', { className: 'note' }, 'Indiquez d\'abord l\'adresse du relais de lecture dans Réglages → Avancé.'),
+    el('label', { htmlFor: pageInput.id }, relay ? 'Remplir depuis une page (GRoG, Black Book, Philibert) ou une fiche copiée' : 'Remplir depuis une fiche copiée'),
+    el('div', { className: 'field-row' }, pageInput, readPage),
+    el('p', { className: 'note' }, 'Sur la page de l\'ouvrage, cliquez sur le favori « Copier la fiche » (Réglages → Avancé), puis collez ici.'),
     pageReport);
 
   // Univers : saisie libre, avec les univers déjà utilisés en suggestion ; application à la série d'un geste.

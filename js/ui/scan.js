@@ -8,7 +8,8 @@ import { asOtherEdition, attachPdf, buildItem, consistentPicks, detectedKind, gr
 import { cloudService, identifyPdf } from '../pdf.js';
 import { probablePublisher } from '../publisher.js';
 import { getRelay } from '../keys.js';
-import { bookshopSearchLinks, fromUrl as fromProductPage, isKnownPage, pageSearchLinks } from '../sources/productpage.js';
+import { bookshopSearchLinks, fromClip, fromUrl as fromProductPage, isKnownPage, pageSearchLinks } from '../sources/productpage.js';
+import { isClip, parseClip } from '../pageclip.js';
 import { ADD_CHOICES, kindLabel, rayonOfType, resolveKind } from '../catalog.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
@@ -526,30 +527,34 @@ export function renderScan(root) {
       ]), ...(links.length ? [' (à recopier vous-même)'] : []));
     };
     refreshShops();
-    if (!getRelay()) {
-      const block = el('div', { className: 'field' },
-        code ? el('p', { className: 'note' }, web, ' (nouvel onglet).') : '',
-        el('p', { className: 'note' }, shopLinks),
-        why('Les sites des boutiques de jeux (GRoG, Black Book, Philibert) ne se laissent pas lire directement par le navigateur. Avec un relais de lecture (Réglages → Avancé), l\'adresse de leur page produit pourrait être collée ici pour remplir la fiche.'));
-      block.refreshLinks = refreshShops;
-      return block;
-    }
+    const relay = Boolean(getRelay());
+    // S36 : la fiche copiée par le favori « Copier la fiche » se colle ici, avec ou sans relais.
     const url = el('input', {
-      id: 'manual-page', type: 'url', inputMode: 'url', autocomplete: 'off', placeholder: 'https://www.legrog.org/jeux/…',
+      id: 'manual-page', type: relay ? 'url' : 'text', inputMode: 'url', autocomplete: 'off',
+      placeholder: relay ? 'https://www.legrog.org/jeux/… ou fiche copiée' : 'Fiche copiée par le favori',
     });
+    takeClip(url, code);
     const read = () => {
       const value = url.value.trim();
-      if (value) readPage(value, code);
+      if (isClip(value)) useClip(value, code);
+      else if (pastedClip && value === pastedClip.url) useClip(pastedClip.text, code);
+      else if (value && relay) readPage(value, code);
+      else if (value) status.textContent = 'Sans relais de lecture, collez la fiche copiée par le favori « Copier la fiche » (Réglages → Avancé).';
       else url.focus();
     };
+    const clipHint = el('p', { className: 'note' },
+      'Sur la page de l\'ouvrage (GRoG, librairie, site d\'occasion…), cliquez sur le favori « Copier la fiche », puis collez ici.');
     url.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
       read();
     });
     const pageBlock = el('div', { className: 'field' },
-      el('label', { htmlFor: 'manual-page' }, 'Adresse de la page du produit (fiche GRoG, Black Book Éditions, Philibert)'),
+      el('label', { htmlFor: 'manual-page' }, relay
+        ? 'Adresse de la page du produit (GRoG, Black Book Éditions, Philibert) ou fiche copiée'
+        : 'Fiche copiée depuis la page de l\'ouvrage'),
       el('div', { className: 'field-row' }, url, el('button', { type: 'button', onclick: read }, 'Lire la page')),
+      clipHint,
       el('p', { className: 'note' }, siteLinks),
       el('p', { className: 'note' }, ...(code ? [web, ', ou '] : []), 'ouvrez un de ces liens (nouvel onglet), puis copiez ici l\'adresse de la fiche trouvée.'),
       el('p', { className: 'note' }, shopLinks));
@@ -716,17 +721,18 @@ export function renderScan(root) {
    * Adresse d'une page produit collée : lue par le relais, puis complétée par les sources si elle porte un code.
    * scannedCode : ISBN déjà scanné, gardé dans la fiche si la page n'en porte pas.
    */
-  async function readPage(url, scannedCode = null) {
+  async function readPage(url, scannedCode = null, clip = null) {
     const token = ++lookupToken;
     result.replaceChildren();
-    if (!isKnownPage(url)) {
+    if (!clip && !isKnownPage(url)) {
       status.textContent = 'Pages lisibles : fiches d\'ouvrage du GRoG, pages produit de Black Book Éditions et de Philibert.';
       return;
     }
-    status.textContent = 'Lecture de la page…';
+    status.textContent = clip ? 'Lecture de la fiche copiée…' : 'Lecture de la page…';
     let candidates;
     try {
-      candidates = await fromProductPage(url, getRelay());
+      // S36 : fiche copiée par le favori « Copier la fiche » (tout site, sans relais), sinon page lue par le relais.
+      candidates = clip ? fromClip(clip) : await fromProductPage(url, getRelay());
     } catch (error) {
       if (token === lookupToken) status.textContent = error.message;
       return;
@@ -765,10 +771,40 @@ export function renderScan(root) {
     if (ok) runBurst();
   }
 
+  /** Fiche copiée (S36) : Vérifier cherche son code ou son titre ; les autres modes l'ajoutent. */
+  function useClip(clip, scannedCode = null) {
+    if (mode() !== 'verifier') return readPage(null, scannedCode, clip);
+    try {
+      const [{ fields }] = fromClip(clip);
+      const code = fields.ids?.isbn ?? fields.ids?.ean;
+      query.value = code ?? fields.meta?.titre ?? '';
+      return code ? verify(code) : verify(fields.meta?.titre ?? '', { byTitle: true });
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+  // Collée, la fiche n'entre pas dans le champ (tout le HTML) : son adresse s'y affiche, la fiche est lue aussitôt.
+  let pastedClip = null;
+  const takeClip = (input, scannedCode = null) => input.addEventListener('paste', (event) => {
+    const text = event.clipboardData?.getData('text') ?? '';
+    if (!isClip(text)) return;
+    event.preventDefault();
+    try {
+      input.value = parseClip(text).url;
+    } catch {
+      input.value = '';
+    }
+    pastedClip = { url: input.value, text };
+    useClip(text, scannedCode);
+  });
+  takeClip(query);
+
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const text = query.value.trim();
     if (!text) return;
+    if (isClip(text)) return useClip(text);
+    if (pastedClip && text === pastedClip.url) return useClip(pastedClip.text);
     const looksLikeCode = /^[\d\s-]+X?$/i.test(text);
     if (/^https?:\/\//i.test(text) && mode() === 'ajouter') readPage(text);
     else if (!looksLikeCode && mode() === 'verifier') verify(text, { byTitle: true });

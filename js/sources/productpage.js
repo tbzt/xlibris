@@ -13,6 +13,7 @@ import { parseCode } from '../isbn.js';
 import { normalize } from '../search.js';
 import { candidate, fetchFrom, htmlToText, innerDiv, yearFrom } from './common.js';
 import { grogPageToFields } from './grog.js';
+import { parseClip } from '../pageclip.js';
 
 export const name = 'page';
 
@@ -117,7 +118,7 @@ export function pageToFields(html, url) {
   if (site.parse) return site.parse(html, url);
   const blocks = jsonLdBlocks(html);
   const product = ofType(blocks, 'Product') ?? ofType(blocks, 'Book');
-  if (!product?.name) return null;
+  if (!product?.name) return openGraphFields(html, url);
 
   const path = crumbs(blocks);
   // Black Book : le fil d'Ariane se termine par la gamme (« … › Chroniques Oubliées › CO Contemporain 2e édition »).
@@ -172,6 +173,43 @@ export function pageToFields(html, url) {
   };
 }
 
+/**
+ * Dernier recours pour une page sans JSON-LD (S36, fiche copiée d'un site quelconque) : balises Open Graph d'un livre
+ * ou d'un produit (og:type book/product, ou book:isbn) → titre, couverture, ISBN. Autre page : null.
+ */
+export function openGraphFields(html, url) {
+  const tag = (property) => {
+    for (const [meta] of html.matchAll(/<meta\b[^>]*>/gi)) {
+      if (new RegExp(`\\b(?:property|name)=["']${property}["']`, 'i').test(meta)) {
+        const content = meta.match(/\bcontent=["']([^"']*)["']/i)?.[1];
+        if (content?.trim()) return decode(content).trim();
+      }
+    }
+    return null;
+  };
+  const type = tag('og:type') ?? '';
+  const code = parseCode(tag('book:isbn') ?? '');
+  const titre = tag('og:title');
+  if (!titre || !(/book|product/i.test(type) || code)) return null;
+  return {
+    meta: { titre, couvertureUrl: tag('og:image') },
+    ids: { isbn: code?.kind === 'isbn' ? code.isbn13 : null, ean: code && code.kind !== 'isbn' ? code.code : null, pageUrl: tag('og:url') ?? url },
+  };
+}
+
+/**
+ * Fiche copiée par le favori « Copier la fiche » (S36, js/pageclip.js) : même lecture qu'une page reçue du relais,
+ * pour tout site (analyse propre au GRoG, JSON-LD d'un livre ou d'un produit, sinon Open Graph).
+ */
+export function fromClip(text) {
+  const { url, html } = parseClip(text);
+  const source = SITES[new URL(url).hostname]?.source ?? name;
+  const label = SITE_LABELS[source] ?? 'Page';
+  const fields = pageToFields(html, url);
+  if (fields) return [candidate(source, 0.8, fields)];
+  throw new Error(`${label} : ${receivedPage(html)}`);
+}
+
 /** Le site de l'adresse est-il lisible par le relais ? */
 export const isKnownPage = (url) => {
   try {
@@ -201,7 +239,23 @@ export async function fromUrl(url, relay) {
     throw Object.assign(new Error(`${label} : ${reasons[error.status] ?? error.message.replace(/^[^:]+ : /, '')}`), { status: error.status });
   }
   const fields = pageToFields(html, url);
-  return fields ? [candidate(source, 0.8, fields)] : [];
+  if (fields) return [candidate(source, 0.8, fields)];
+  throw Object.assign(new Error(`${label} : ${receivedPage(html)}`), { status: 200 });
+}
+
+/**
+ * Ce que le relais a reçu quand ce n'est pas une fiche (S36) : titre de la page et type Open Graph, pour distinguer
+ * une page de vérification anti-robots, une page de gamme ou une fiche au balisage changé.
+ */
+export function receivedPage(html) {
+  const title = decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim();
+  const type = html.match(/<meta\b[^>]*property="og:type"[^>]*content="([^"]*)"/i)?.[1]
+    ?? html.match(/<meta\b[^>]*content="([^"]*)"[^>]*property="og:type"/i)?.[1];
+  const guard = /just a moment|attention required|cloudflare|captcha|access denied|forbidden|vérification/i.test(`${title} ${html.slice(0, 4000)}`);
+  const what = [title ? `« ${title.slice(0, 80)} »` : 'sans titre', type ? `type ${type}` : 'sans type Open Graph', `${Math.round(html.length / 1024)} Ko`].join(', ');
+  return guard
+    ? `le site a renvoyé une page de vérification anti-robots au relais (${what}) au lieu de la fiche`
+    : `la page reçue n'est pas une fiche d'ouvrage reconnue (${what})`;
 }
 
 const webSearch = (query, site) => `https://www.google.com/search?q=${encodeURIComponent(`${query} site:${site}`)}`;
