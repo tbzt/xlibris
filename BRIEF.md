@@ -40,13 +40,15 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
       | 'jdr' | 'jeu' | 'livrejeu' | 'jeuvideo',      //   Anciens 'cd', 'vinyle' : convertis en 'album' à la lecture.
   possession: 'possede' | 'wishlist' | 'emprunte',   // S29 : emprunté à une médiathèque
   supports: ['papier', 'pdf'],            // papier, pdf, numerique, audio, cd, vinyle, cassette, dvd, bluray, boite (S27)
-  ids: { isbn, ean, bnfArk, olid, googleId, rpggeekId, comicvineId, discogsReleaseId, mbid },
+  ids: { isbn, ean, bnfArk, olid, googleId, rpggeekId, comicvineId, discogsReleaseId, mbid, wikidata, bggId, pageUrl },
   meta: {
     titre, sousTitre, auteurs: [], editeur, collection,
     serie, tome, gamme, edition, annee, pages, langue,
     couvertureUrl,
     prixInitial: { montant, devise, source },  // ex. zone prix BnF ; prix du jour chez Philibert (S34)
     systeme, typeOuvrage,                       // S34, JdR : « Basic Role Playing » (Philibert) ; « Livre de base », « Supplément » (GRoG)
+    joueursMin, joueursMax, dureeMin, dureeMax, ageMin, // S35, jeux : nombres ; durée en minutes ; une borne peut manquer
+    mecanismes: [],                             // S35, jeux : « Cartes », « Combinaison » (Philibert)
     genre,                                      // S22 : « Roman », « Poésie », « Electronic »… (BnF 686/105, Discogs), corrigeable
     styles: [],                                 // S22, musique : styles Discogs
   },
@@ -103,6 +105,7 @@ export async function search(query, keys)      // → Candidate[]
 Licence RPGGeek : usage non commercial uniquement.
 
 Ajouts de S17 (2026-12-20), hors interface commune :
+- **Wikidata, jeux de société** (`js/sources/wikidatagames.js`, S35, sans clé) : recherche par titre (jeux seulement : natures jeu de société, de cartes, de table, de stratégie) et par code-barres (`haswbstatement:P3962`) ; concepteurs, année, genre, joueurs, durée, âge, identifiant BoardGameGeek (lien « Voir sur BoardGameGeek ») ; ni éditeur (Wikidata les liste tous pays confondus) ni couverture (l'image P18 montre le jeu en cours, pas la boîte). Interrogé pour la catégorie Jeu de société ou une recherche libre.
 - **Wikidata** (`js/sources/wikidata.js`, sans clé) : à partir de la gamme ou de la série, liens directs vers le GRoG, RPGGeek et la Bédéthèque, univers proposé (accepté d'un geste, marqué `deduit: true`).
 - **Pages produit** (`js/sources/productpage.js`) : adresse collée dans le Scanner, lue par le relais de l'utilisateur (`worker/`, exception de `CLAUDE.md`) ; données schema.org de Black Book Éditions et de Philibert (plus sa « Fiche technique » : création, éditeur, langue, ISBN ; gamme et catégorie Jeu de rôle d'après le fil d'Ariane, S34), fiches d'ouvrage du GRoG (`js/sources/grog.js`, usage non commercial). Dans « Modifier », la page remplit les champs vides et propose les autres valeurs ; la provenance garde le site (S34). Pour un JdR : genre, système de jeu, pages et prix (Philibert), type d'ouvrage et année (GRoG) ; la description (et le matériel du GRoG) devient la note de la fiche, ajoutée après une note existante.
 - **Éditeur probable** (`js/publisher.js`) : quand aucune source ne connaît un ISBN francophone, l'éditeur le plus fréquent de la collection au même préfixe (tranches officielles de l'Agence ISBN), signalé comme déduit.

@@ -1,13 +1,14 @@
 // Modification d'un item : champs corrigés à la main, prêts. Fonctions pures.
 
 import { cloudService } from './pdf.js';
+import { parseRange, rangeText } from './games.js';
 import { validateItem } from './schema.js';
 import { normalize } from './search.js';
 
 export const MANUAL_SOURCE = 'manuel';
 
 const TEXT_FIELDS = ['titre', 'sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition', 'langue', 'couvertureUrl', 'genre', 'systeme', 'typeOuvrage'];
-const NUMBER_FIELDS = ['annee', 'pages'];
+const NUMBER_FIELDS = ['annee', 'pages', 'ageMin'];
 const ID_FIELDS = ['isbn', 'ean'];
 
 const sameValue = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -35,6 +36,10 @@ export function applyEdit(item, values, date) {
   for (const field of NUMBER_FIELDS) if (field in values) meta[field] = parseNumber(values[field]);
   if ('auteurs' in values) meta.auteurs = parseNames(values.auteurs);
   if ('styles' in values) meta.styles = parseTags(values.styles); // musique (S22) : styles Discogs, corrigeables
+  // S35, jeux : « 2 à 4 » joueurs, « 30 à 60 » minutes (ou « 1h »), mécanismes séparés par des virgules.
+  if ('joueurs' in values) [meta.joueursMin, meta.joueursMax] = parseRange(values.joueurs);
+  if ('duree' in values) [meta.dureeMin, meta.dureeMax] = parseRange(values.duree, 'minutes');
+  if ('mecanismes' in values) meta.mecanismes = parseTags(values.mecanismes);
 
   if ('prixInitial' in values) {
     const amount = parseNumber(values.prixInitial);
@@ -207,13 +212,17 @@ export const PAGE_FIELDS = {
   annee: 'Année', pages: 'Pages', langue: 'Langue', isbn: 'ISBN', ean: 'EAN',
   // S34 : ce qui sert pour un JdR — genre, système, type d'ouvrage, prix, description (gardée en note).
   genre: 'Genre', systeme: 'Système de jeu', typeOuvrage: 'Type d\'ouvrage', prixInitial: 'Prix d\'origine', notes: 'Notes',
+  joueurs: 'Joueurs', duree: 'Durée (min)', ageMin: 'Âge minimum', mecanismes: 'Mécanismes', // S35 : jeux
 };
+// Champs du formulaire qui regroupent deux champs de la fiche (provenance : les deux).
+const FORM_PAIRS = { joueurs: ['joueursMin', 'joueursMax'], duree: ['dureeMin', 'dureeMax'] };
 
 /** Valeur d'un champ de page dans des champs de source ({ meta, ids, notes }) ou dans une fiche ({ meta, ids, manuel }). */
 function fieldValue(record, name) {
   if (name === 'isbn' || name === 'ean') return record.ids?.[name];
   if (name === 'notes') return record.notes ?? record.manuel?.notes;
   if (name === 'prixInitial') return record.meta?.prixInitial?.montant;
+  if (name in FORM_PAIRS) return rangeText(...FORM_PAIRS[name].map((field) => record.meta?.[field]));
   return record.meta?.[name];
 }
 
@@ -256,9 +265,9 @@ export function withPageProvenance(item, { source, fields }, date) {
   const taken = Object.keys(page).filter((name) => sameText(fieldValue(item, name), page[name]));
   const pageUrl = fields.ids?.pageUrl;
   if (!taken.length && !pageUrl) return item;
-  const champs = [...taken, ...(pageUrl ? ['pageUrl'] : [])];
+  const champs = [...taken.flatMap((name) => FORM_PAIRS[name] ?? [name]), ...(pageUrl ? ['pageUrl'] : [])];
   const others = (item.sources ?? [])
-    .map((entry) => (entry.nom === 'manuel' ? { ...entry, champs: entry.champs.filter((name) => !taken.includes(name)) } : entry))
+    .map((entry) => (entry.nom === 'manuel' ? { ...entry, champs: entry.champs.filter((name) => !champs.includes(name)) } : entry))
     .filter((entry) => entry.nom !== source && (entry.nom !== 'manuel' || entry.champs.length));
   const previous = (item.sources ?? []).find(({ nom }) => nom === source)?.champs ?? [];
   // Prix repris : sa source est le site, plus « manuel » (applyEdit l'a marqué ainsi à la saisie).

@@ -1,6 +1,7 @@
 // Formulaire de modification d'une fiche : champs, couverture (photo ou adresse), suppression.
 
 import { leatherFromCover } from '../cover-color.js';
+import { rangeText } from '../games.js';
 import { PAGE_FIELDS, applyEdit, knownUniverses, pageFormPlan, seriesKey, seriesSiblings, withPageProvenance, withUniverse } from '../item-edit.js';
 import { genreSuggestions } from '../genre.js';
 import { knownPlaces, knownTags } from '../search.js';
@@ -310,6 +311,11 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         // S34 : jeux de rôle ; champs présents (pour une page lue), montrés pour un JdR ou s'ils sont remplis.
         textField(prefix, 'systeme', 'Système de jeu', meta.systeme, { placeholder: 'd20, Basic Role Playing, PbtA…' }),
         textField(prefix, 'typeOuvrage', 'Type d\'ouvrage', meta.typeOuvrage, { placeholder: 'Livre de base, supplément, scénario…' }),
+        // S35 : jeux (de société, vidéo) ; montrés pour un jeu ou s'ils sont remplis.
+        textField(prefix, 'joueurs', 'Joueurs', rangeText(meta.joueursMin, meta.joueursMax), { placeholder: '2 à 4', 'data-game': '' }),
+        textField(prefix, 'duree', 'Durée (min)', rangeText(meta.dureeMin, meta.dureeMax), { placeholder: '30 à 60, ou 1h', 'data-game': '' }),
+        textField(prefix, 'ageMin', 'Âge minimum', meta.ageMin, { inputMode: 'numeric', placeholder: '10', 'data-game': '' }),
+        textField(prefix, 'mecanismes', 'Mécanismes', meta.mecanismes?.join(', '), { placeholder: 'Cartes, placement…', 'data-game': '' }),
         textField(prefix, 'collection', 'Collection', meta.collection),
         textField(prefix, 'edition', 'Édition, pressage', meta.edition),
         textField(prefix, 'editeur', 'Éditeur', meta.editeur),
@@ -365,8 +371,11 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
 
   // S27 : changer de catégorie propose les supports du nouveau rayon et les mots de son activité (vu, joué…).
   const showRpgFields = () => {
-    const rpg = form.elements.type.value === 'jdr';
-    for (const name of ['systeme', 'typeOuvrage']) form.elements[name].closest('.field').hidden = !rpg && !form.elements[name].value;
+    const type = form.elements.type.value;
+    for (const name of ['systeme', 'typeOuvrage']) form.elements[name].closest('.field').hidden = type !== 'jdr' && !form.elements[name].value;
+    for (const name of ['joueurs', 'duree', 'ageMin', 'mecanismes']) {
+      form.elements[name].closest('.field').hidden = !['jeu', 'jeuvideo'].includes(type) && !form.elements[name].value;
+    }
   };
   showRpgFields();
   form.elements.type.addEventListener('change', () => {

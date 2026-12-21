@@ -1,6 +1,7 @@
 // Scanner : mode Ajouter (sources → fiche), mode Vérifier (anti-doublon, sans écriture),
 // mode Rafale (codes à la suite, gardés même hors ligne, ajoutés ensemble ; S19).
 
+import { ageText, durationText, playersText } from '../games.js';
 import { parseCode } from '../isbn.js';
 import { currentLoan } from '../item-edit.js';
 import { asOtherEdition, attachPdf, buildItem, consistentPicks, detectedKind, groupBySource, mergeCandidates, withPdf, withPrintedPrice } from '../merge.js';
@@ -37,7 +38,8 @@ const loanText = (item) => {
 };
 const today = () => new Date().toISOString().slice(0, 10);
 const summaryOf = ({ meta }) => [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
-const factsOf = (meta) => [meta.auteurs?.join(', '), meta.editeur, meta.collection, meta.annee, meta.pages && `${meta.pages} p.`]
+const factsOf = (meta) => [meta.auteurs?.join(', '), meta.editeur, meta.collection, meta.annee, meta.pages && `${meta.pages} p.`,
+  playersText(meta), durationText(meta), ageText(meta)] // S35 : jeux
   .filter(Boolean).join(' · ');
 
 // Volumes des autres bibliothèques, chargés à l'ouverture du scanner (mode Vérifier).
@@ -670,7 +672,9 @@ export function renderScan(root) {
     // BnF (S31) : vidéos pour un film ou une série, livres pour un ISBN, les deux sans code ; rien pour un disque.
     const filmKind = forState?.kind === 'disque' && rayonOfType(resolveKind(typeOf(forState)).type) === 'films';
     const doctypes = forState ? (forState.kind === 'disque' ? (filmKind ? 'h' : null) : 'a') : (pdfContext ? 'a' : 'a h');
-    const outcomes = await Promise.allSettled(sources.map((source) => source.search(text, keys, { doctypes })));
+    // S35 : catégorie demandée (jeu, album…) ; Wikidata n'est interrogé que pour un jeu ou une recherche libre.
+    const category = forState ? resolveKind(typeOf(forState)).type : (pdfContext ? 'livre' : null);
+    const outcomes = await Promise.allSettled(sources.map((source) => source.search(text, keys, { doctypes, category })));
     if (token !== lookupToken) return;
     const failures = outcomes.filter(({ status: s }) => s === 'rejected').map(({ reason }) => reason.message);
     const candidates = outcomes.flatMap((outcome) => outcome.value ?? [])

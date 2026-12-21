@@ -4,8 +4,11 @@
 // Philibert (S34) : sa « Fiche technique » complète le JSON-LD, très court. Lignes relevées le 2026-12-20 sur cinq pages
 // de JdR (échantillons page-philibert-jdr*.html) : Création, Illustrations, Editeur, Genre, Langue(s), Nombre de pages,
 // Système de Jeu, Couverture, ISBN, EAN, Pays de Provenance. Aucune ne donne de date de sortie : pas d'année.
+// Jeux de société (S35, quatre pages relevées le 2026-12-20, échantillon page-philibert-jeu.html) : Thème, Mécanisme
+// dans la fiche technique ; âge, durée et joueurs dans un bandeau à part (« product-top-features »).
 // Une seule page, choisie par l'utilisateur : pas de recherche ni de parcours du site.
 
+import { philibertTopFeatures } from '../games.js';
 import { parseCode } from '../isbn.js';
 import { normalize } from '../search.js';
 import { candidate, fetchFrom, htmlToText, innerDiv, yearFrom } from './common.js';
@@ -72,6 +75,9 @@ function longDescription(html, product) {
   return htmlToText(start >= 0 ? innerDiv(html, start) : null) ?? htmlToText(product.description);
 }
 
+/** Libellés du bandeau de Philibert : « à partir de 10 ans », « 30mn à 1h », « 2 à 4 joueurs »… */
+const topFeatures = (html) => [...html.matchAll(/product-top-features__item-label[^>]*>([^<]*)</g)].map(([, label]) => plain(label)).filter(Boolean);
+
 /** Fil d'Ariane sans la page elle-même : [« Jeux de société », « Par éditeurs », …, « Iello »]. */
 const crumbs = (blocks) => [ofType(blocks, 'BreadcrumbList')?.itemListElement ?? []].flat()
   .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
@@ -126,11 +132,13 @@ export function pageToFields(html, url) {
   const row = (label) => rows[label]?.[0] ?? null;
   // Philibert, jeux de rôle : le fil d'Ariane finit par la gamme ; le nom du produit est « Gamme - Titre ».
   const roleplaying = site.source === 'philibert' && normalize(path[0] ?? '') === 'jeux de role';
+  const boardGame = site.source === 'philibert' && normalize(path[0] ?? '') === 'jeux de societe'; // S35
+  const play = site.source === 'philibert' ? philibertTopFeatures(topFeatures(html)) : {};
   const named = roleplaying ? rangeAndTitle(decode(product.name).trim(), path.at(-1)) : null;
   const code = parseCode(String(product.isbn ?? product.gtin13 ?? product.gtin ?? row('isbn') ?? row('ean') ?? ''));
 
   return {
-    ...(roleplaying ? { type: 'jdr' } : {}),
+    ...(roleplaying ? { type: 'jdr' } : boardGame ? { type: 'jeu' } : {}),
     meta: {
       titre: named?.titre ?? titleWithoutRange(decode(product.name).trim(), gamme),
       sousTitre: named?.sousTitre ?? null,
@@ -139,8 +147,14 @@ export function pageToFields(html, url) {
       gamme: named?.gamme ?? gamme,
       annee: yearFrom(property(product, 'Année de sortie') ?? row('annee de sortie') ?? row('date de sortie') ?? product.datePublished ?? product.releaseDate),
       pages: Number(product.numberOfPages) || Number(String(row('nombre de pages') ?? '').match(/\d+/)?.[0]) || null,
-      genre: row('genre'),
+      genre: row('genre') ?? row('theme'),
       systeme: row('systeme de jeu'),
+      mecanismes: rows.mecanisme ?? null,
+      joueursMin: play.joueursMin ?? null,
+      joueursMax: play.joueursMax ?? null,
+      dureeMin: play.dureeMin ?? null,
+      dureeMax: play.dureeMax ?? null,
+      ageMin: play.ageMin ?? null,
       langue: LANGUAGES[normalize(property(product, 'Langue') ?? row('langue') ?? '')] ?? null,
       couvertureUrl: firstImage(product.image),
       // Prix : celui de la boutique de l'éditeur (Black Book) ; chez Philibert (S34, demandé par l'utilisateur), le prix

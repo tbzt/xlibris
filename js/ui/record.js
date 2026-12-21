@@ -1,6 +1,7 @@
 // Fiche d'un item. Ordre (S20) : résumé, statut de lecture, actions (Modifier, Prêter), note et avis,
 // estimations ; détails, prêts passés et provenance dépliables.
 
+import { ageText, durationText, playersText } from '../games.js';
 import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
 import { ACTIVITY_LABELS, activityOfType, categoryPath, peopleLabel, statusLabelsFor } from '../catalog.js';
 import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
@@ -53,9 +54,12 @@ function cover(item, color) {
 /** Texte long (plus de 400 caractères) : son premier paragraphe, la suite repliée sous « Lire la suite ». */
 function longText(text) {
   if (!text || text.length <= 400) return text;
-  const cut = text.indexOf('\n\n', 120);
-  const head = cut > 0 && cut <= 400 ? text.slice(0, cut) : `${text.slice(0, 300).replace(/\s+\S*$/, '')}…`;
-  const rest = cut > 0 && cut <= 400 ? text.slice(cut + 2) : text;
+  // Coupure à la fin d'un paragraphe entre 120 et 400 caractères, sinon au dernier espace avant 300 ; la suite
+  // reprend là où le début s'arrête (sans le répéter).
+  const paragraph = text.indexOf('\n\n', 120);
+  const cut = paragraph > 0 && paragraph <= 400 ? paragraph : text.slice(0, 300).search(/\s+\S*$/);
+  const head = paragraph > 0 && paragraph <= 400 ? text.slice(0, cut) : `${text.slice(0, cut)}…`;
+  const rest = paragraph > 0 && paragraph <= 400 ? text.slice(cut + 2) : `…${text.slice(cut).trimStart()}`;
   return el('div', { className: 'long-text' }, el('p', { className: 'long-head' }, head),
     el('details', { className: 'long-rest' }, el('summary', {}, 'Lire la suite'), el('p', {}, rest)));
 }
@@ -84,6 +88,10 @@ function details(item) {
     Série: meta.serie,
     Tome: meta.tome,
     Gamme: meta.gamme,
+    Joueurs: playersText(meta), // S35 : jeux
+    Durée: durationText(meta),
+    Âge: ageText(meta),
+    Mécanismes: meta.mecanismes?.join(', '),
     'Système de jeu': meta.systeme, // S34
     'Type d\'ouvrage': meta.typeOuvrage,
     Collection: meta.collection,
@@ -603,8 +611,10 @@ function manualEstimationBlock(item, rerender) {
 function worksBlocks(item, rerender) {
   const links = el('span', { className: 'record-links' });
   const proposal = el('div', { className: 'record-proposal' });
-  if (!wikidataHandles.includes(item.type)) return { links, proposal };
   const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  // S35 : un jeu reconnu par Wikidata garde son identifiant BoardGameGeek (P2339) : lien direct vers sa fiche.
+  if (item.ids?.bggId) links.append(link(`https://boardgamegeek.com/boardgame/${encodeURIComponent(item.ids.bggId)}`, 'Voir sur BoardGameGeek'));
+  if (!wikidataHandles.includes(item.type)) return { links, proposal };
   if (item.type === 'jdr') links.append(link(`https://www.legrog.org/recherche?q=${encodeURIComponent(item.meta.gamme || item.meta.titre)}`, 'Chercher sur le GRoG'));
 
   findForItem(item).then((work) => {

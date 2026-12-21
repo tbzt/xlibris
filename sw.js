@@ -4,7 +4,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.18.0';
+const VERSION = '1.19.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -37,6 +37,7 @@ const APP_FILES = [
   'js/estimation.js',
   'js/family.js',
   'js/genre.js',
+  'js/games.js',
   'js/next-read.js',
   'js/firebase-config.js',
   'js/insights.js',
@@ -64,6 +65,7 @@ const APP_FILES = [
   'js/sources/openlibrary.js',
   'js/sources/productpage.js',
   'js/sources/wikidata.js',
+  'js/sources/wikidatagames.js',
   'js/spine.js',
   'js/spreadsheet.js',
   'js/store.js',

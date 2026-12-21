@@ -6,10 +6,11 @@ import * as openlibrary from './openlibrary.js';
 import * as googlebooks from './googlebooks.js';
 import * as musicbrainz from './musicbrainz.js';
 import * as discogs from './discogs.js';
+import * as wikidatagames from './wikidatagames.js';
 import { KEY_SERVICES, getKey } from '../keys.js';
 import { SITE_LABELS } from './productpage.js';
 
-const ALL_SOURCES = [bnf, openlibrary, googlebooks, discogs, musicbrainz];
+const ALL_SOURCES = [bnf, openlibrary, googlebooks, discogs, musicbrainz, wikidatagames]; // S35 : jeux de société par Wikidata
 const MUSIC = ['cd', 'vinyle'];
 
 export const SOURCE_LABELS = { bnf: 'BnF', openlibrary: 'Open Library', googlebooks: 'Google Books', musicbrainz: 'MusicBrainz', discogs: 'Discogs', wikidata: 'Wikidata', 'prefixe-isbn': 'Préfixe ISBN (déduit)', page: 'Page produit', tableur: 'Import d\'un tableur', ...SITE_LABELS };

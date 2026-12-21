@@ -51,8 +51,12 @@ export function validateItem(raw) {
   for (const field of ['sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'langue', 'genre', 'systeme', 'typeOuvrage']) {
     if (item.meta?.[field] != null && typeof item.meta[field] !== 'string') errors.push(`${field} : texte attendu`);
   }
-  for (const field of ['annee', 'pages']) {
+  // S35, jeux : joueurs, durée d'une partie (minutes) et âge minimum.
+  for (const field of ['annee', 'pages', 'joueursMin', 'joueursMax', 'dureeMin', 'dureeMax', 'ageMin']) {
     if (item.meta?.[field] != null && !Number.isFinite(item.meta[field])) errors.push(`${field} : nombre attendu`);
+  }
+  if (item.meta?.mecanismes != null && !(Array.isArray(item.meta.mecanismes) && item.meta.mecanismes.every((s) => typeof s === 'string' && s.trim()))) {
+    errors.push('mécanismes invalides');
   }
   if (item.meta?.styles != null && !(Array.isArray(item.meta.styles) && item.meta.styles.every((s) => typeof s === 'string' && s.trim()))) {
     errors.push('styles invalides');
