@@ -314,6 +314,14 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
     - « Vérifier → fiche » par un vrai clic : pas de rechargement, Collection ouverte, fiche « Lanternes » affichée, sa couverture marquée ;
     - caméra ouverte (image simulée à sa taille réelle, 4/3) : « Ajouter » tombait à 933 px, sous les onglets (755 px). Corrigé : sur téléphone, l'image devient un bandeau de 88 px dès qu'une fiche est proposée (la lecture continue : la détection lit l'image entière) ; place de la couverture réservée (rien ne bouge à son arrivée) ; l'action principale est amenée dans l'écran, au-dessus des onglets, tant que des sources répondent, sauf si l'on fait défiler. Résultat : bas du bouton à 740 px (375 × 812) et 568 px pour 583 (360 × 640), bandeau de la caméra visible ; sur ordinateur, bouton dans l'écran.
   - **Non vérifié** : la vraie caméra (flux et détection sur le téléphone) avec le bandeau réduit.
+- [x] **Tri et filtre par édition** (2026-12-21, version 1.28.0). Demandé par l'utilisateur : 25 volumes de la gamme Shadowrun (6e édition, Anarchy, Anarchy 2), « comment ça se trie dans le dépliment ? […] Oui par édition, possible de filtrer par édition ensuite ? ».
+  - Fait :
+    - au sein d'une gamme (sans série), les volumes se rangent par édition (« 6e édition », « Anarchy », « Anarchy 2 », ordre alphabétique avec les nombres dans l'ordre), puis tome, année, titre ; sans édition, après les autres ; dans une série numérotée, le tome reste prioritaire (une édition collector d'un tome reste à sa place) — `compareItems`, `js/spine.js` ;
+    - filtre « Édition » dans Filtres, tiré des éditions saisies (casse et accents ignorés ; masqué s'il n'y en a aucune) ; l'édition est aussi cherchée par la recherche ;
+    - test dans `tests/s43.test.mjs` ; 190 tests.
+  - Vérifié dans le navigateur (jeu fictif, éditions ajoutées à la gamme Néon Fracture) : étagère « Écran du MJ » et « Ombres corporatistes » (1re édition) puis « Livre de base » (2e) ; filtre « 2e édition » → « 1 sur 18 », « Filtres (1) ».
+  - **Non vérifié** : la vraie gamme Shadowrun ; l'ordre voulu entre éditions s'il n'est pas alphabétique (« Anarchy » avant ou après « 6e édition » : aujourd'hui, les chiffres d'abord).
+
 - [x] **S43 — Vues de la collection** (2026-12-21, version 1.27.0), d'après la revue design n° 5, demandée par l'utilisateur.
   - Fait :
     - D29 Liste sur téléphone : une ligne à deux niveaux par volume (pastille et titre, puis « auteur · catégorie · année »), statut à droite ; en-têtes du tableau masqués (lus par les lecteurs d'écran), tri par « Trier par » et un bouton de sens (focus gardé) ; plus de débordement : 375 px au lieu de 404 ;

@@ -86,11 +86,21 @@ function compareRecords(a, b) {
     || collator.compare(a.titre, b.titre);
 }
 
+/**
+ * Ordre des volumes : série (ou gamme, ou titre), puis, dans une gamme, l'édition (demande de l'utilisateur,
+ * 2026-12-21 : « 6e édition », « Anarchy », « Anarchy 2 » regroupées ; sans édition, après les autres), puis le tome,
+ * l'année et le titre. Dans une série numérotée, le tome passe avant l'édition : une édition collector d'un tome
+ * reste à sa place dans la suite.
+ */
 export function compareItems({ type: typeA, meta: a }, { type: typeB, meta: b }) {
   if (isMusicType(typeA) && isMusicType(typeB)) return compareRecords(a, b);
   const sortName = (meta) => meta.serie || meta.gamme || meta.titre;
+  const edition = (meta) => meta.edition?.trim() ?? '';
+  const byEdition = () => (!edition(a) - !edition(b)) || collator.compare(edition(a), edition(b));
+  const byTome = () => collator.compare(a.tome ?? '', b.tome ?? '');
+  const inSeries = Boolean(a.serie || b.serie);
   return collator.compare(sortName(a), sortName(b))
-    || collator.compare(a.tome ?? '', b.tome ?? '')
+    || (inSeries ? byTome() || byEdition() : byEdition() || byTome())
     || (a.annee ?? 0) - (b.annee ?? 0)
     || collator.compare(a.titre, b.titre);
 }

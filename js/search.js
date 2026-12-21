@@ -14,7 +14,7 @@ export const normalize = (text) => text
 function searchableText(item) {
   const { meta, univers, ids, etiquettes, manuel, supports } = item;
   return normalize([
-    meta.titre, meta.sousTitre, meta.serie, meta.gamme, meta.collection, meta.editeur, meta.genre, ...(meta.styles ?? []),
+    meta.titre, meta.sousTitre, meta.serie, meta.gamme, meta.edition, meta.collection, meta.editeur, meta.genre, ...(meta.styles ?? []),
     ...(meta.auteurs ?? []), univers?.valeur, ids?.isbn, ids?.ean, ...(etiquettes ?? []), manuel?.emplacement, item.emprunt?.lieu,
     // S27 : « manga », « vinyle », « blu-ray » trouvent la catégorie et le support.
     categoryOf(item).label, ...(supports ?? []).map((support) => SUPPORT_LABELS[support]),
@@ -40,6 +40,8 @@ const matchers = {
   // Genre (S22) et éditeur ou label : comparés sans casse ni accents ; NO_GENRE : volumes sans genre.
   genre: (item, value) => (value === NO_GENRE ? !item.meta.genre?.trim() : normalize(item.meta.genre ?? '').trim() === normalize(value).trim()),
   editeur: (item, value) => normalize(item.meta.editeur ?? '').trim() === normalize(value).trim(),
+  // Édition (2026-12-21) : « 6e édition », « Anarchy »… ; comparée sans casse ni accents.
+  edition: (item, value) => normalize(item.meta.edition ?? '').trim() === normalize(value).trim(),
   // Écoute d'un disque (S26) : préférés, ou écoutés depuis 30 jours.
   ecoute: (item, value) => (value === 'prefere' ? item.ecoute?.prefere === true : listenedRecently(item, new Date().toISOString().slice(0, 10))),
   // Note : « au moins n étoiles », ou « sans » note.
@@ -62,6 +64,7 @@ export const knownTags = (items) => distinctValues(items.flatMap(({ etiquettes }
 export const knownPlaces = (items) => distinctValues(items.map(({ manuel }) => manuel?.emplacement));
 export const knownGenres = (items) => distinctValues(items.map(({ meta }) => meta?.genre));
 export const knownPublishers = (items) => distinctValues(items.map(({ meta }) => meta?.editeur));
+export const knownEditions = (items) => distinctValues(items.map(({ meta }) => meta?.edition));
 
 /** criteria : { query, type, possession, support, statut, jdr, pret ('oui' | 'non') } ; une valeur vide n'a pas d'effet. */
 export function filterItems(items, { query = '', ...filters }) {

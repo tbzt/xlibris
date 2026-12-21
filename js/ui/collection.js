@@ -9,7 +9,7 @@ import { foldAll, rayonKey, shelfKey, toggleFold } from '../folding.js';
 import { syncFolds } from './fold-view.js';
 import { RAYON_LABELS, isMusicType, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { NO_GENRE, NO_PLACE, filterItems, knownGenres, knownPlaces, knownPublishers, knownTags } from '../search.js';
+import { NO_GENRE, NO_PLACE, filterItems, knownEditions, knownGenres, knownPlaces, knownPublishers, knownTags } from '../search.js';
 import { suggestNext, suggestible } from '../next-read.js';
 import { createColorLookup } from '../spine.js';
 import { canEditLibrary, getItems, getSettings, putItems, saveSettings, subscribe } from '../store.js';
@@ -39,6 +39,7 @@ const FILTERS = [
   { name: 'emplacement', label: 'Emplacement', options: {}, initial: '', dynamic: (items) => [...knownPlaces(items), NO_PLACE] },
   { name: 'genre', label: 'Genre', options: {}, initial: '', dynamic: (items) => [...knownGenres(items), NO_GENRE] },
   { name: 'editeur', label: 'Éditeur ou label', options: {}, initial: '', dynamic: (items) => knownPublishers(items) },
+  { name: 'edition', label: 'Édition', options: {}, initial: '', dynamic: (items) => knownEditions(items) }, // 2026-12-21
 ];
 
 /** Remet les choix d'un filtre tiré des volumes, en gardant la valeur choisie si elle existe encore. */
