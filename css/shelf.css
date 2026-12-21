@@ -19,6 +19,17 @@
 .search-line output { font-size: .75rem; color: var(--muted); white-space: nowrap; }
 
 summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: pointer; width: max-content; }
+/* S43 (revue design n° 5, D34) : une seule marque de repli, ▾ qui pivote d'un quart de tour quand c'est fermé —
+   à gauche dans le contenu (comme les rayons et catégories), à droite pour les groupes de section (Réglages, Modifier). */
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: "▾"; display: inline-block; width: 1em; flex: none; font-size: 1em; line-height: 1; text-align: center; color: var(--muted);
+  transition: transform .2s cubic-bezier(.2, .7, .2, 1);
+}
+details:not([open]) > summary::before { transform: rotate(-90deg); }
+:is(.edit-group, .settings-group) > summary::before { content: none; }
+@media (prefers-reduced-motion: reduce) { summary::before { transition: none; } }
 .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .75rem; align-items: end; }
 .filters label { font-size: .8125rem; color: var(--muted); }
 .filters select {
@@ -202,6 +213,8 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 /* Choix du rangement et de la vue */
 .view-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1.5rem; margin-top: .25rem; }
 .display-toggle { display: none; }
+.view-choice[hidden] { display: none; }
+.view-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Téléphone (S24) : vue et rangement repliés derrière « Affichage » ; raccourcis sur une ligne qui défile. */
 @media (max-width: 40rem) {
   .display-toggle {
@@ -215,9 +228,16 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
     color: var(--ink);
     font-size: .875rem;
   }
-  .display-toggle::after { content: "▾"; margin-left: .375rem; color: var(--muted); }
-  .display-toggle[aria-expanded="true"]::after { content: "▴"; }
+  .display-toggle::after { content: "▾"; margin-left: .375rem; color: var(--muted); transform: rotate(-90deg); transition: transform .2s; }
+  .display-toggle[aria-expanded="true"]::after { transform: none; } /* S43 (D34) : même marque que les replis */
   .view-bar:not(.open) { display: none; }
+  /* S43 (D31) : une rangée par choix, chacune sous son intitulé en petites capitales. */
+  .search .view-bar.open { flex-direction: column; flex-wrap: nowrap; gap: .5rem; flex-basis: 100%; padding: .25rem 0 .5rem; }
+  .view-bar .view-label {
+    position: static; width: auto; height: auto; overflow: visible; clip-path: none;
+    display: block; font-size: .6875rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+  }
+  .view-bar .view-choice .choices { flex-wrap: wrap; gap: 0 1rem; }
   .search .shortcuts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
   /* S33 (R10) : bord droit estompé, indice qu'il reste des raccourcis ; la marge de fin laisse le dernier lisible. */
   .search .shortcuts { mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); padding-right: 2rem; }
@@ -365,8 +385,23 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 @media (hover: hover) { .row-title:hover { background: transparent; text-decoration: underline; } }
 .row-title[aria-expanded="true"] { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
 .row-title small { display: block; font: .75rem var(--sans); color: var(--muted); }
+.list thead .sort-mark.idle { opacity: 0; transition: opacity .15s; }
+.list thead button:is(:hover, :focus-visible) .sort-mark.idle { opacity: .7; } /* S43 (D35) : colonne triable */
+.row-byline, .list-sort { display: none; }
 @media (max-width: 40rem) {
   .list .secondary { display: none; }
+  /* S43 (revue design n° 5, D29) : lignes à deux niveaux, sans débordement ; tri par « Trier par ». */
+  .list-sort { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; margin: 0 0 .25rem; font-size: .8125rem; color: var(--muted); }
+  .list-sort select { min-height: 2.75rem; font: inherit; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--rule); }
+  .list-sort-order { min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 1rem; }
+  .list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .list td:not(.col-statut, .col-envie) { display: none; }
+  .list tbody th { padding-left: 0; overflow-wrap: anywhere; }
+  .list tbody td { width: 1%; white-space: nowrap; padding-right: 0; text-align: right; font-size: .8125rem; color: var(--muted); vertical-align: top; padding-top: .875rem; }
+  .list .row-title { min-height: 2.25rem; padding-top: .375rem; }
+  .list .swatch { margin-right: .375rem; }
+  .row-byline { display: block; padding-left: .875rem; font-size: .8125rem; color: var(--muted); }
+  .row-byline:empty { display: none; }
 }
 
 /* Transitions entre rangements et vues (API View Transitions, ignorée ailleurs) */
@@ -605,6 +640,15 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
   .record h2 { font-size: 1.625rem; margin-bottom: .5rem; }
   .record .record-text p { font-size: .875rem; margin-bottom: .25rem; }
   .record dl { grid-template-columns: 1fr; }
+}
+
+/* Téléphone (S43, revue design n° 5, D30) : en tablettes séparées, deux catégories de peu de volumes se partagent
+   une rangée (--fill : largeur réclamée par leurs dos). */
+@media (max-width: 40rem) {
+  .groups:has(> section.shelf) { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 1.25rem; }
+  .groups > section.shelf { flex: 1 1 var(--fill, 100%); min-width: 8.5rem; }
+  .groups > section.shelf .shelf-head { flex-wrap: wrap; column-gap: .5rem; }
+  .groups > section.shelf .shelf-head .shelf-fold { flex-wrap: nowrap; text-align: left; }
 }
 
 /* Grand écran (S21) : les groupes se partagent les rangées dans leur ordre. --fill (posé par la vue) = largeur que

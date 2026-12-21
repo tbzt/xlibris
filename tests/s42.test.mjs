@@ -1,7 +1,7 @@
 // S42 : accord des nombres (revue design n° 4, D25).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agree, countOf } from '../js/plural.js';
+import { agree, countOf } from '../js/words.js';
 
 test('Nombre accordé, zéro en toutes lettres sur demande', () => {
   assert.equal(countOf(1, 'volume'), '1 volume');

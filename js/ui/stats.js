@@ -7,6 +7,7 @@ import { borrowedBy, familyYearStats, familyYears, loanDuration } from '../famil
 import {
   getAllLibrariesItems, getFamilyReadings, getItems, getLibraries, getLibrary, getReadings, getSettings, getUser, subscribe,
 } from '../store.js';
+import { agree } from '../words.js';
 import { el } from './dom.js';
 import { formatDay, plural } from './view-helpers.js';
 
@@ -17,6 +18,12 @@ const TYPE_WORDS = {
 };
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const euros = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });
+
+/** « dont 2 en wishlist et 2 empruntées » (S43, D32) ; rien si tout ce qui a été ajouté est possédé. */
+function addedNote({ ajoutesWishlist: wished, ajoutesEmprunts: borrowed }) {
+  const parts = [wished && `${wished} en wishlist`, borrowed && `${borrowed} ${agree(borrowed, 'empruntée', 'empruntées')}`].filter(Boolean);
+  return parts.length ? `dont ${parts.join(' et ')}` : '';
+}
 
 function figure(value, label, note) {
   return el('div', { className: /[1-9]/.test(value) ? 'stat' : 'stat is-zero' }, // S40 (D11) : zéro en retrait
@@ -156,7 +163,8 @@ export function renderStats(root) {
       el('section', { 'aria-labelledby': 'stats-collection' },
         el('h2', { id: 'stats-collection' }, `Collection ${year}${libraryName}`),
         el('div', { className: 'stats-grid' },
-          figure(String(stats.ajoutes), stats.ajoutes > 1 ? 'volumes ajoutés' : 'volume ajouté'),
+          // S43 (D32) : « fiches », et la part qui n'est pas possédée, pour que le total s'accorde avec l'Inventaire.
+          figure(String(stats.ajoutes), agree(stats.ajoutes, 'fiche ajoutée', 'fiches ajoutées'), addedNote(stats)),
           figure(String(stats.achats), stats.achats > 1 ? 'achats datés' : 'achat daté', stats.achatsSansPrix ? `${stats.achatsSansPrix} sans prix payé` : ''),
           figure(euros(stats.depense), 'dépensés', 'd\'après les prix payés saisis')),
         stats.depense ? monthTable(spending, 'Dépenses par mois (prix payés)', (amount) => `${Math.round(amount)} €`) : '',

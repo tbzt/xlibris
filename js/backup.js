@@ -2,7 +2,7 @@
 
 import { migrateItem } from './catalog.js';
 import { validateItem } from './schema.js';
-import { countOf } from './plural.js';
+import { countOf } from './words.js';
 
 const FORMAT = 'bibliotheque';
 const VERSION = 1;

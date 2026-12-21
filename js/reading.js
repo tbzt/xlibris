@@ -116,6 +116,9 @@ export function yearStats(items, year, readings = items) {
     commences: readBooks.filter(({ lecture }) => inYear(lecture?.debut)).length,
     abandonnes: readBooks.filter(({ lecture }) => lecture?.statut === 'abandonne' && inYear(lecture.fin)).length,
     ajoutes: items.filter(({ dates }) => inYear(dates?.ajout)).length,
+    // S43 (revue design n° 5, D32) : parmi les ajouts, ceux qui ne sont pas possédés (wishlist, emprunts).
+    ajoutesWishlist: items.filter(({ dates, possession }) => inYear(dates?.ajout) && possession === 'wishlist').length,
+    ajoutesEmprunts: items.filter(({ dates, possession }) => inYear(dates?.ajout) && possession === 'emprunte').length,
     achats: bought.length,
     depense: bought.reduce((sum, { manuel }) => sum + (manuel.prixPaye ?? 0), 0),
     achatsSansPrix: bought.filter(({ manuel }) => manuel.prixPaye == null).length,

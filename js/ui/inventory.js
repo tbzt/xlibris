@@ -14,7 +14,7 @@ import { addItems, canEditLibrary, getItems, getLibrary, saveItem, subscribe } f
 import { el } from './dom.js';
 import { deleteWithUndo, offerUndoAdd } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
-import { agree, countOf } from '../plural.js';
+import { agree, countOf } from '../words.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const money = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });

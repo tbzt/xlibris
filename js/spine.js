@@ -1,6 +1,7 @@
 // Dos générés (BRIEF.md § 6) : dimensions, titre, couleur et ordre de rangement.
 
 import { isMusicType, rayonOfType, statusLabelsFor } from './catalog.js';
+import { ofName } from './words.js';
 
 const LEATHER_COUNT = 7; // --leather-0 à --leather-6 dans css/themes.css
 const MIN_WIDTH = 18;
@@ -99,7 +100,7 @@ export function describeItem(item) {
   const { meta, lecture, possession, prets } = item;
   return [
     meta.titre,
-    spineArtist(item) && `de ${spineArtist(item)}`, // S33 : disques
+    spineArtist(item) && ofName(spineArtist(item)), // S43 (D33) : « d'Artiste » // S33 : disques
     meta.sousTitre,
     meta.tome && `tome ${meta.tome}`,
     statusLabelsFor(item)?.[lecture?.statut]?.toLowerCase(), // S27 : lu, vu, joué

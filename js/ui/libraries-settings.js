@@ -1,7 +1,7 @@
 // Réglages : bibliothèques (créer, afficher, renommer, supprimer), ancienne copie, comptes autorisés.
 
 import { INVITE_ROLES, ROLE_LABELS, cleanLibraryName, mainLibraryId, membersOf } from '../libraries.js';
-import { agree, countOf } from '../plural.js';
+import { agree, countOf } from '../words.js';
 import {
   cancelInvitation, countLibraryItems, createLibrary, deleteLegacyCopy, deleteLibrary, getAllowedEmails, getLegacyCopy,
   getLibraries, getLibrary, getSentInvitations, getUser, hasLegacyCopy, inviteMember, isAdmin, leaveLibrary, removeMember, renameLibrary,

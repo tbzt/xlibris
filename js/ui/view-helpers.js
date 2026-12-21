@@ -1,6 +1,6 @@
 // Outils partagés par les trois vues de la collection.
 
-import { countOf } from '../plural.js';
+import { countOf } from '../words.js';
 import { el } from './dom.js';
 
 export const plural = (count, word) => countOf(count, word);

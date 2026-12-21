@@ -41,7 +41,7 @@ Priorité : **P1** = se remarque à chaque usage ; **P2** = gêne réelle ou man
 | **Faible** | D31 intitulés d'« Affichage » | D33 texte de la Liste · D34 marques de repli · D35 tri visible |
 | **Moyen** | D29 Liste sur téléphone | D30 Étagère sur téléphone · D32 totaux nommés |
 
-**Session suggérée — S43 « Vues de la collection »** : D29 à D35. Tout porte sur la Collection et ses chiffres ; D29 est le seul vrai défaut (débordement de la page).
+**Session suggérée — S43 « Vues de la collection »** : D29 à D35. **Faite le 2026-12-21 (1.27.0).** Tout porte sur la Collection et ses chiffres ; D29 est le seul vrai défaut (débordement de la page).
 
 ## 4. À vérifier sur le téléphone
 

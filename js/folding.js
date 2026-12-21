@@ -4,7 +4,7 @@
 // Changer de rangement montre donc d'autres étagères, chacune avec son propre état ; une clé dont l'étagère
 // n'existe plus (catégorie vidée) est sans effet et disparaît au prochain « Tout déplier ».
 
-import { countOf } from './plural.js';
+import { countOf } from './words.js';
 
 const MAX_KEYS = 300;
 const MAX_LENGTH = 200;

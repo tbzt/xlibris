@@ -314,7 +314,18 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
     - « Vérifier → fiche » par un vrai clic : pas de rechargement, Collection ouverte, fiche « Lanternes » affichée, sa couverture marquée ;
     - caméra ouverte (image simulée à sa taille réelle, 4/3) : « Ajouter » tombait à 933 px, sous les onglets (755 px). Corrigé : sur téléphone, l'image devient un bandeau de 88 px dès qu'une fiche est proposée (la lecture continue : la détection lit l'image entière) ; place de la couverture réservée (rien ne bouge à son arrivée) ; l'action principale est amenée dans l'écran, au-dessus des onglets, tant que des sources répondent, sauf si l'on fait défiler. Résultat : bas du bouton à 740 px (375 × 812) et 568 px pour 583 (360 × 640), bandeau de la caméra visible ; sur ordinateur, bouton dans l'écran.
   - **Non vérifié** : la vraie caméra (flux et détection sur le téléphone) avec le bandeau réduit.
-- [ ] **S43 — Vues de la collection** (proposée le 2026-12-21, revue design n° 5) : D29 Liste sur téléphone en lignes à deux niveaux, sans débordement de la page ; D30 Étagère moins haute sur téléphone (tablettes continues par défaut, petites catégories côte à côte) ; D31 intitulés du panneau « Affichage » ; D32 totaux qui disent ce qu'ils comptent ; D33 majuscules et élisions de la Liste ; D34 une seule marque de repli ; D35 tri visible dans la Liste.
+- [x] **S43 — Vues de la collection** (2026-12-21, version 1.27.0), d'après la revue design n° 5, demandée par l'utilisateur.
+  - Fait :
+    - D29 Liste sur téléphone : une ligne à deux niveaux par volume (pastille et titre, puis « auteur · catégorie · année »), statut à droite ; en-têtes du tableau masqués (lus par les lecteurs d'écran), tri par « Trier par » et un bouton de sens (focus gardé) ; plus de débordement : 375 px au lieu de 404 ;
+    - D30 Étagère sur téléphone : tablettes continues tant qu'on n'a pas choisi (page de 1 999 px au lieu de 2 753) ; en tablettes séparées, deux catégories de peu de volumes se partagent une rangée (2 395 px) ;
+    - D31 « Affichage » : intitulés visibles sur téléphone (« RANGER PAR », « VUE », « TABLETTES »), une rangée par choix, qui nomment aussi les groupes pour les lecteurs d'écran ;
+    - D32 totaux : Collection « 15 chez moi » (titre qui explique : wishlist et emprunts rendus dans les filtres), « 4 sur 18 » avec une recherche ou un filtre ; Bilan « 18 fiches ajoutées, dont 2 en wishlist et 2 empruntées » ;
+    - D33 Liste : « Emprunté » avec majuscule ; « d'Artiste fictif » (élision) : le module `js/plural.js` (S42) devient `js/words.js` (`countOf`, `agree`, `ofName`, `capitalize`) ;
+    - D34 une seule marque de repli : ▾ qui pivote d'un quart de tour quand c'est fermé, à gauche dans le contenu (Filtres, Détails, Identifiant technique…), à droite pour les groupes de section (Réglages, Modifier) ; « Affichage » aussi ;
+    - D35 Liste sur ordinateur : ⇅ discret au survol et au focus des colonnes non triées ;
+    - `tests/s43.test.mjs` ; 189 tests.
+  - Vérifié dans le navigateur (store simulé, jeu fictif, page d'essai à une vraie adresse) : 375 px — Liste sans débordement, tri par Année puis sens inversé (focus gardé), « d'Artiste fictif » ; Étagère continue par défaut, séparée avec Autres livres + Bandes dessinées et Jeux de rôle + Jeux de société côte à côte ; intitulés d'Affichage ; « 15 chez moi » ; Bilan « dont 2 en wishlist et 2 empruntées » ; 1 280 px — tableau de la Liste inchangé, ⇅ au survol, barre de tri absente, Réglages et Filtres avec la même marque.
+  - **Non vérifié** : le téléphone réel ; une grande collection en Liste (hauteur des lignes) ; le changement d'orientation (le choix par défaut des tablettes est lu à l'affichage).
 
 - [x] **S42 — Fiche et Inventaire** (2026-12-21, version 1.26.0), d'après la revue design n° 4, demandée par l'utilisateur.
   - Fait :

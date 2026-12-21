@@ -15,7 +15,7 @@ import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { getRelay } from '../keys.js';
 import { SITE_LABELS, fromClip, fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
 import { canReadClipboard, clipFromClipboard, isClip, parseClip } from '../pageclip.js';
-import { countOf } from '../plural.js';
+import { countOf } from '../words.js';
 import { el } from './dom.js';
 import { deleteWithUndo } from './undo.js';
 

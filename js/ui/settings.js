@@ -7,7 +7,7 @@ import { mountThemePicker } from './theme-picker.js';
 import { createBackup, parseBackup } from '../backup.js';
 import { KEY_SERVICES, getKey, getRelay, setKey, setRelay } from '../keys.js';
 import { bookmarkletHref } from '../pageclip.js';
-import { countOf } from '../plural.js';
+import { countOf } from '../words.js';
 import {
   canEditLibrary, getAllPhotos, getItems, getLibrary, getSettings, getStatus, getUser, putItems, putPhotos, replaceItems, saveSettings, setReadingSharing, signIn,
   signOut,

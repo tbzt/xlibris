@@ -114,6 +114,26 @@ const choiceGroup = (label, setting, labels) => el('div', { className: 'choices'
     onclick: () => saveSettings({ ...getSettings(), [setting]: value }),
   }, text)));
 
+/**
+ * S43 (revue design n° 5, D30) : tant que l'on n'a pas choisi, les tablettes sont continues sur téléphone (une
+ * tablette par catégorie y prenait 242 px de haut, même pour un seul volume) et séparées ailleurs.
+ */
+const phoneQuery = matchMedia('(max-width: 40rem)');
+const effectiveSetting = (setting) => getSettings()[setting]
+  ?? (setting === 'tablettes' ? (phoneQuery.matches ? 'continues' : 'separees') : undefined);
+
+/**
+ * S43 (revue design n° 5, D31) : chaque groupe d'« Affichage » porte un intitulé visible sur téléphone
+ * (« RANGER PAR », « VUE », « TABLETTES »), qui le nomme aussi pour les lecteurs d'écran.
+ */
+function choiceField(label, setting, labels) {
+  const id = `choice-${setting}`;
+  const group = choiceGroup(label, setting, labels);
+  group.removeAttribute('aria-label');
+  group.setAttribute('aria-labelledby', id);
+  return el('div', { className: 'view-choice', 'data-choice': setting }, el('span', { className: 'view-label', id }, label), group);
+}
+
 /** Collection vide (S20) : le premier geste est de scanner ; import et jeu fictif en second. */
 function emptyCollection() {
   const editable = canEditLibrary();
@@ -145,9 +165,9 @@ export function renderCollection(root) {
     // Téléphone (S24, revue UX D3) : vue et rangement repliés derrière « Affichage », qui dit le choix en cours.
     el('button', { type: 'button', className: 'display-toggle', 'aria-expanded': 'false', 'aria-controls': 'view-bar' }, 'Affichage'),
     el('div', { className: 'view-bar', id: 'view-bar' },
-      choiceGroup('Rangement', 'rangement', ARRANGEMENT_LABELS),
-      choiceGroup('Vue', 'vue', VIEW_LABELS),
-      choiceGroup('Tablettes', 'tablettes', { separees: 'Séparées', continues: 'Continues' })),
+      choiceField('Ranger par', 'rangement', ARRANGEMENT_LABELS),
+      choiceField('Vue', 'vue', VIEW_LABELS),
+      choiceField('Tablettes', 'tablettes', { separees: 'Séparées', continues: 'Continues' })),
     el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
       el('span', { className: 'pinned-tags', style: 'display: contents' }), // étiquettes épinglées (S26)
@@ -482,10 +502,10 @@ export function renderCollection(root) {
     shown = { items: all, vue, rangement, tablettes: getSettings().tablettes, folds: foldSignature(getSettings().etageresRepliees) };
 
     for (const button of form.querySelectorAll('[data-setting]')) {
-      button.setAttribute('aria-pressed', String(getSettings()[button.dataset.setting] === button.dataset.value));
+      button.setAttribute('aria-pressed', String(effectiveSetting(button.dataset.setting) === button.dataset.value));
     }
-    form.querySelector('[aria-label="Rangement"]').hidden = vue === 'liste'; // la liste se trie par colonne
-    form.querySelector('[aria-label="Tablettes"]').hidden = vue !== 'etagere'; // S34 : étagère seulement
+    form.querySelector('[data-choice="rangement"]').hidden = vue === 'liste'; // la liste se trie par colonne
+    form.querySelector('[data-choice="tablettes"]').hidden = vue !== 'etagere'; // S34 : étagère seulement
     form.querySelector('.display-toggle').textContent = `Affichage : ${VIEW_LABELS[vue]}${vue === 'liste' ? '' : `, ${ARRANGEMENT_LABELS[rangement].toLowerCase()}`}`;
 
     form.hidden = !all.length;
@@ -517,13 +537,19 @@ export function renderCollection(root) {
     showNextRead(all);
     found = filterItems(all, criteria);
     colorOf = createColorLookup(all);
-    form.elements.count.value = plural(found.length, 'volume');
+    // S43 (revue design n° 5, D32) : le compte dit ce qu'il compte. Par défaut, « 15 chez moi » (possédés et emprunts
+    // en cours ; wishlist et emprunts rendus à part) ; avec une recherche ou un filtre, « 4 sur 18 ».
+    const searching = Boolean(queryInput.value.trim()) || active > 0;
+    form.elements.count.value = searching && found.length !== all.length
+      ? `${found.length.toLocaleString('fr')} sur ${all.length.toLocaleString('fr')}`
+      : found.length === all.length ? plural(found.length, 'volume') : `${found.length.toLocaleString('fr')} chez moi`;
+    countOutput.title = searching ? '' : `Sur ${plural(all.length, 'fiche')} : la wishlist et les emprunts rendus sont dans les filtres (Possession).`;
 
     const ctx = {
       colorOf,
       selectedId,
       animate: found.length <= MAX_ANIMATED,
-      continuous: getSettings().tablettes === 'continues',
+      continuous: effectiveSetting('tablettes') === 'continues',
       // S37 : étagères repliables, sauf pendant une recherche ou un filtre (tout est alors déplié).
       // S38 : au mur aussi, et par rayon. Replier ne redessine pas la vue (fold-view.js) : la transition reste fluide.
       folding: queryInput.value.trim() || active ? null : {
