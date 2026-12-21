@@ -330,6 +330,7 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
     - téléphone : plus de bouton « Sélectionner » (l'appui maintenu sur un volume suffit ; le bouton reste sur ordinateur) ;
     - téléphone : « Affichage » et « Filtres » sur une même ligne, les raccourcis dessous ; « Tout replier / Tout déplier » dans le panneau « Affichage » ; les nœuds reprennent leur place sur grand écran (`placeForScreen`, suivi du changement de largeur) ;
     - vérifié dans le navigateur (375 px et 1 280 px) : première couverture à 407 px au lieu de 451, panneaux Affichage et Filtres ouverts sous la ligne, « Tout replier » depuis le panneau (focus passé à « Tout déplier »), disposition d'origine rétablie sur ordinateur, aucun débordement ; 189 tests.
+  - Second ajustement (version 1.27.2), demandé par l'utilisateur (« les ancres vers livres, musique, ludothèque on peut virer, avec les filtres et le dépliment c'est suffisant ») : barre d'accès aux rayons (S40, D9) retirée, sur téléphone comme sur ordinateur ; vérifié dans le navigateur : première couverture du mur à 363 px au lieu de 407 sur téléphone, repli d'un rayon par son titre inchangé, aucune erreur ; 189 tests.
 
 - [x] **S42 — Fiche et Inventaire** (2026-12-21, version 1.26.0), d'après la revue design n° 4, demandée par l'utilisateur.
   - Fait :

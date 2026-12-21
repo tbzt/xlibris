@@ -5,7 +5,7 @@ import { stackFamilies } from '../arrangement.js';
 import { describeItem } from '../spine.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
-import { byRayon, foldSection, foldTools, hasRayons, rayonCount, rayonJumps, repeatsRayon, syncFolds } from './fold-view.js';
+import { byRayon, foldSection, foldTools, hasRayons, rayonCount, repeatsRayon, syncFolds } from './fold-view.js';
 import { pdfLink, plural, transitionName } from './view-helpers.js';
 
 
@@ -102,11 +102,11 @@ function wallSection(group, ctx, level, bare = false) {
 export function renderWall(container, groups, ctx) {
   const parts = hasRayons(groups)
     ? byRayon(groups).map(({ rayon, groups: members }) => foldSection({
-      key: ctx.folding?.rayonKeyOf(rayon), className: 'rayon', level: 2, label: [rayon], count: rayonCount(members), rayon,
+      key: ctx.folding?.rayonKeyOf(rayon), className: 'rayon', level: 2, label: [rayon], count: rayonCount(members),
       content: [el('div', { className: 'groups' }, ...members.map((group) => wallSection(group, ctx, 3, repeatsRayon(members))))],
     }, ctx))
     : [el('div', { className: 'groups' }, ...groups.map((group) => wallSection(group, ctx, 2)))];
-  const view = el('div', { className: 'folding-view' }, foldTools(groups, ctx), rayonJumps(groups), ...parts);
+  const view = el('div', { className: 'folding-view' }, foldTools(groups, ctx), ...parts);
   if (ctx.folding) syncFolds(view, ctx.folding.folded);
   container.replaceChildren(view);
 }

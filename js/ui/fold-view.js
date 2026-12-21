@@ -40,7 +40,7 @@ function foldButton(key, label, ctx) {
  * Section repliable : en-tête (titre de niveau level, compte à droite) et corps.
  * Sans ctx.folding (recherche), un simple titre et un corps fixe.
  */
-export function foldSection({ key, className, level, label, count, content, fill, bare = false, rayon = null }, ctx) {
+export function foldSection({ key, className, level, label, count, content, fill, bare = false }, ctx) {
   // Seule catégorie d'un rayon, au même nom (« Films › Films ») : pas de second titre, le rayon suffit.
   if (bare) return el('section', { className: `${className} fold-bare` }, ...content);
   const heading = el(`h${level}`, {}, ...(ctx.folding ? [foldButton(key, label, ctx)] : label));
@@ -50,7 +50,6 @@ export function foldSection({ key, className, level, label, count, content, fill
     el('div', { className: `shelf-head${level === 2 && className.includes('rayon') ? ' rayon-head' : ''}` }, heading, el('span', { className: 'fold-total' }, count)),
     body);
   if (ctx.folding) section.dataset.foldSection = key;
-  if (rayon) section.dataset.rayon = rayon; // cible de la barre des rayons (S40)
   if (fill) {
     section.dataset.fill = fill;
     section.style.setProperty('--fill', fill);
@@ -72,25 +71,8 @@ export function foldPlate({ key, name, rayon, count }, ctx) {
  * « Tout replier », « Tout déplier ». Avec des rayons, replier tout replie les rayons (il reste leur liste, d'un coup
  * d'œil) ; déplier tout déplie rayons et catégories. Sans rayon, les catégories.
  */
-/**
- * S40 (revue design n° 3, D9) : accès direct aux rayons, à partir de trois : « Livres · Musique · Films… ».
- * Des boutons, pas des ancres : l'adresse (#/…) sert à la navigation entre écrans.
- */
-export function rayonJumps(groups) {
-  if (!hasRayons(groups)) return '';
-  const rayons = byRayon(groups).map(({ rayon }) => rayon);
-  if (rayons.length < 3) return '';
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return el('div', { className: 'rayon-jumps', role: 'navigation', 'aria-label': 'Aller au rayon' },
-    ...rayons.map((rayon) => el('button', {
-      type: 'button',
-      onclick: (event) => {
-        const target = event.currentTarget.closest('.folding-view')?.querySelector(`[data-rayon="${CSS.escape(rayon)}"]`);
-        target?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
-        target?.querySelector('[data-fold]')?.focus({ preventScroll: true });
-      },
-    }, rayon)));
-}
+// S40 (D9) : la barre d'accès aux rayons a été retirée le 2026-12-21 à la demande de l'utilisateur (filtres et
+// repli suffisent).
 
 export function foldTools(groups, ctx) {
   if (!ctx.folding || groups.length < 2) return '';

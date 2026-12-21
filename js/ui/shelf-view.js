@@ -3,7 +3,7 @@
 import { shelfRuns } from '../arrangement.js';
 import { describeItem, spineArtist, spineSize, spineTitle } from '../spine.js';
 import { el } from './dom.js';
-import { byRayon, foldPlate, foldSection, foldTools, hasRayons, rayonCount, rayonJumps, repeatsRayon, syncFolds } from './fold-view.js';
+import { byRayon, foldPlate, foldSection, foldTools, hasRayons, rayonCount, repeatsRayon, syncFolds } from './fold-view.js';
 import { plural, transitionName } from './view-helpers.js';
 
 function spine(item, ctx, { withArtist = true } = {}) {
@@ -95,11 +95,11 @@ export function renderShelves(container, groups, ctx) {
     : el('div', { className: 'groups' }, ...members.map((group) => shelfSection(group, ctx, level, level === 3 && repeatsRayon(members)))));
   const parts = hasRayons(groups)
     ? byRayon(groups).map(({ rayon, groups: members }) => foldSection({
-      key: ctx.folding?.rayonKeyOf(rayon), className: 'rayon', level: 2, label: [rayon], count: rayonCount(members), rayon,
+      key: ctx.folding?.rayonKeyOf(rayon), className: 'rayon', level: 2, label: [rayon], count: rayonCount(members),
       content: [body(members, { withRayon: false, level: 3 })],
     }, ctx))
     : [body(groups, { withRayon: true, level: 2 })];
-  const view = el('div', { className: 'folding-view' }, foldTools(groups, ctx), rayonJumps(groups), ...parts);
+  const view = el('div', { className: 'folding-view' }, foldTools(groups, ctx), ...parts);
   if (ctx.folding) syncFolds(view, ctx.folding.folded);
   container.replaceChildren(view);
 }
