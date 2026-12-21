@@ -13,7 +13,9 @@ const decode = (text) => text
   .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
   .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
   .replace(/&([a-z]+);/gi, (match, name) => ENTITIES[name.toLowerCase()] ?? match);
-const plain = (html) => decode(html.replace(/<!--[\s\S]*?-->|<sup[\s\S]*?<\/sup>|<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+// Balises remplacées par une espace ; celle laissée avant un point, une virgule ou une parenthèse fermante est retirée
+// (« <em>Édition des Trônes</em>. » donnait « Trônes . »).
+const plain = (html) => decode(html.replace(/<!--[\s\S]*?-->|<sup[\s\S]*?<\/sup>|<[^>]+>/g, ' ')).replace(/\s+/g, ' ').replace(/ ([.,)])/g, '$1').trim();
 
 /** Contenu des balises meta : property → liste de valeurs (book:author est répété). */
 function metas(html) {
@@ -81,12 +83,13 @@ export function grogPageToFields(html, url) {
   const notes = [description, material && `Matériel : ${plain(material)}`].filter(Boolean).join('\n\n') || null;
 
   return {
+    type: 'jdr', // le GRoG ne recense que des jeux de rôle : catégorie proposée (1.20.2)
     notes,
     meta: {
       titre: frontArticle(meta['og:title'][0].trim()),
       auteurs: [...new Set(authors)],
       editeur: row('editeur'),
-      gamme: row('gamme'),
+      gamme: row('gamme') && frontArticle(row('gamme')), // « Trône de Fer (Le) » → « Le Trône de Fer » (1.20.2)
       edition: row('sous-gamme'),
       annee: yearFrom(meta['book:release_date']?.[0] ?? row('date de publication')),
       pages: singleVolumePages(material && plain(material)),

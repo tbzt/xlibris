@@ -75,7 +75,7 @@ h2 { font: 500 1.375rem/1.2 var(--serif); margin: 2.5rem 0 .5rem; }
 
 .field { margin: 1rem 0; max-width: 40rem; }
 .field label { display: block; font-size: .875rem; margin-bottom: .25rem; }
-.field-row { display: flex; gap: .5rem; }
+.field-row { display: flex; flex-wrap: wrap; gap: .5rem; }
 .field input[type="file"] { max-width: 100%; } /* sinon plus large qu'un écran de téléphone */
 .field input {
   flex: 1;
@@ -88,6 +88,7 @@ h2 { font: 500 1.375rem/1.2 var(--serif); margin: 2.5rem 0 .5rem; }
   border: 1px solid var(--muted);
   border-radius: 2px;
 }
+.field .field-row > input { flex: 1 1 12rem; } /* S36 : sur téléphone, les boutons passent à la ligne plutôt que d'écraser le champ */
 
 button {
   min-height: 2.75rem;

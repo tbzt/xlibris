@@ -22,9 +22,9 @@ const MAX_CHARS = 6 * 1024 * 1024;
 export const BOOKMARKLET_SOURCE = `(()=>{
 const h=document.documentElement.outerHTML
 .replace(/<script\\b(?![^>]*ld\\+json)[\\s\\S]*?<\\/script>/gi,'')
-.replace(/<(style|svg|noscript|iframe|nav|footer)\\b[\\s\\S]*?<\\/\\1>/gi,'')
+.replace(/<(style|svg|noscript|iframe|nav|footer|template)\\b[\\s\\S]*?<\\/\\1>/gi,'')
 .replace(/<!--[\\s\\S]*?-->/g,'').replace(/\\s{2,}/g,' ');
-const t='${CLIP_PREFIX}'+JSON.stringify({v:1,url:location.href,html:h});
+const t='${CLIP_PREFIX}'+JSON.stringify({v:1,url:location.href,n:h.length,html:h});
 const kb=Math.round(t.length/1024);
 const old=()=>{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');
 a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.append(a);a.focus();a.select();
@@ -49,6 +49,15 @@ copy().then(o=>{if(o)done();});
 /** Adresse du favori : une ligne, encodée (« % », « # », espaces). */
 export const bookmarkletHref = () => `javascript:${encodeURIComponent(BOOKMARKLET_SOURCE.replace(/\n/g, ''))}`;
 
+const kilo = (chars) => `${Math.max(1, Math.round(chars / 1024))} Ko`;
+
+/** Fiche coupée : taille annoncée par le favori (n, depuis 1.20.2) et taille reçue de la page ; null si illisible. */
+export function truncatedClip(body) {
+  const expected = Number(body.match(/^\{"v":\d+,"url":"(?:[^"\\]|\\.)*","n":(\d+),/)?.[1]) || null;
+  const start = body.indexOf(',"html":"');
+  return start < 0 ? null : { expected, received: body.length - start - 9 };
+}
+
 /** Le texte collé est-il une fiche copiée ? */
 export const isClip = (text) => typeof text === 'string' && text.trimStart().startsWith(CLIP_PREFIX);
 
@@ -56,11 +65,16 @@ export const isClip = (text) => typeof text === 'string' && text.trimStart().sta
 export function parseClip(text) {
   if (!isClip(text)) throw new Error('Ce texte n\'est pas une fiche copiée par le favori « Copier la fiche ».');
   if (text.length > MAX_CHARS) throw new Error('Fiche copiée trop volumineuse.');
+  const body = text.trim().slice(CLIP_PREFIX.length);
   let data;
   try {
-    data = JSON.parse(text.trimStart().slice(CLIP_PREFIX.length));
+    data = JSON.parse(body);
   } catch {
-    throw new Error('Fiche copiée incomplète : recopiez-la depuis la page.');
+    // S36 (1.20.2) : sur Android, la fiche collée dans un champ par le clavier arrive parfois coupée (constaté par
+    // l'utilisateur : « Fiche copiée incomplète », alors que la même copie est entière ailleurs).
+    const cut = truncatedClip(body);
+    const sizes = cut?.expected ? ` (${kilo(cut.received)} reçus sur ${kilo(cut.expected)})` : '';
+    throw new Error(`Fiche copiée coupée au collage${sizes} : touchez plutôt « Coller la fiche », qui lit le presse-papiers directement.`);
   }
   let url;
   try {
@@ -71,4 +85,22 @@ export function parseClip(text) {
   if (!/^https?:$/.test(url.protocol) || typeof data.html !== 'string') throw new Error('Fiche copiée illisible.');
   url.hash = '';
   return { url: url.toString(), html: data.html };
+}
+
+/** Le navigateur sait-il lire le presse-papiers sur demande (bouton « Coller la fiche ») ? */
+export const canReadClipboard = () => Boolean(globalThis.navigator?.clipboard?.readText);
+
+/**
+ * Fiche lue dans le presse-papiers (S36, 1.20.2), sans passer par le clavier qui peut la couper. Chrome demande
+ * l'autorisation la première fois (ou affiche « Coller » à toucher). Lève une erreur lisible.
+ */
+export async function clipFromClipboard() {
+  let text;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    throw new Error('Lecture du presse-papiers refusée : autorisez-la quand Chrome la demande, ou collez la fiche dans le champ.');
+  }
+  if (!isClip(text)) throw new Error('Le presse-papiers ne contient pas de fiche : sur la page de l\'ouvrage, touchez d\'abord « Copier la fiche ».');
+  return text;
 }

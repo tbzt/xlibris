@@ -32,7 +32,7 @@ test('Fiche copiée : lue comme une page du relais (GRoG), adresse sans ancre ; 
   assert.equal(page.fields.ids.isbn, '9782916323121');
   assert.equal(parseClip(clipOf('https://www.legrog.org/jeux/a#b', '')).url, 'https://www.legrog.org/jeux/a');
   assert.equal(isClip('https://www.legrog.org/'), false);
-  assert.throws(() => parseClip(`${CLIP_PREFIX}{"url":"https://x.fr/","html":`), /incomplète/);
+  assert.throws(() => parseClip(`${CLIP_PREFIX}{"v":1,"url":"https://x.fr/","n":4096,"html":"<html>${'x'.repeat(1000)}`), /coupée au collage \(1 Ko reçus sur 4 Ko\).*Coller la fiche/);
   assert.throws(() => parseClip(clipOf('javascript:alert(1)', '')), /illisible/);
   assert.throws(() => fromClip(clipOf('https://exemple.fr/', '<title>Accueil</title>')), /Page : la page reçue n'est pas une fiche/);
 });
@@ -47,4 +47,19 @@ test('Site quelconque : JSON-LD d\'un livre, sinon Open Graph d\'un livre ou d\'
   assert.deepEqual(openGraphFields(og, 'https://occasion.example/p'),
     { meta: { titre: 'Trône de Fer JdR', couvertureUrl: 'https://occasion.example/a.jpg' }, ids: { isbn: null, ean: null, pageUrl: 'https://occasion.example/p' } });
   assert.equal(openGraphFields('<meta property="og:type" content="website"><meta property="og:title" content="Accueil">', 'https://x.fr/'), null);
+});
+
+test('Fiche GRoG réelle copiée sur téléphone (Trône de Fer) : toute la fiche, gamme article en tête', () => {
+  const html = readFileSync(new URL('../docs/samples/grog-trone-de-fer.html', import.meta.url), 'utf8');
+  const [page] = fromClip(clipOf('https://www.legrog.org/jeux/trone-de-fer/song-of-ice-and-fire-2eme-edition/trone-de-fer-fr', html));
+  const { meta, ids, notes } = page.fields;
+  assert.equal(page.source, 'grog');
+  assert.deepEqual([meta.titre, meta.gamme, meta.edition, meta.editeur, meta.annee, meta.pages, meta.typeOuvrage, meta.langue],
+    ['Le Trône de Fer', 'Le Trône de Fer', '2e édition', 'Edge Entertainment', 2012, 320, 'Livre de base', 'fr']);
+  assert.equal(meta.auteurs.length, 9);
+  assert.ok(meta.auteurs.includes('Stephen Kenson')); // surnom retiré ; traducteurs et illustrateurs écartés
+  assert.equal(ids.isbn, '9788415334439');
+  assert.equal(meta.couvertureUrl, 'https://www.legrog.org/visuels/details/12510.jpg');
+  assert.match(notes, /^Cette nouvelle édition du Jeu de Rôle du Trône de Fer/); // description du GRoG enfin testée
+  assert.match(notes, /Matériel : Le Jeu de Rôle du Trône de Fer - Édition des Trônes\. Livre à couverture rigide de 320 pages/);
 });

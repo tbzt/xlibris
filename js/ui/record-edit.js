@@ -14,7 +14,7 @@ import { BORROW_DAYS, DEFAULT_LENDER, addDays, knownLenders } from '../borrow.js
 import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { getRelay } from '../keys.js';
 import { SITE_LABELS, fromClip, fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
-import { isClip, parseClip } from '../pageclip.js';
+import { canReadClipboard, clipFromClipboard, isClip, parseClip } from '../pageclip.js';
 import { el } from './dom.js';
 import { deleteWithUndo } from './undo.js';
 
@@ -190,6 +190,17 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   // S34 : la page remplit la fiche (champs vides d'office, autres valeurs sur demande) ; la couverture reste à choisir.
   // S36 : fiche copiée par le favori « Copier la fiche » ; collée, seule son adresse s'affiche dans le champ.
   let pastedClip = null;
+  // S36 (1.20.2) : presse-papiers lu directement (le clavier d'Android peut couper une fiche collée dans le champ).
+  const pasteClip = canReadClipboard() ? el('button', { type: 'button', onclick: async () => {
+    try {
+      const text = await clipFromClipboard();
+      pageInput.value = parseClip(text).url;
+      pastedClip = { url: pageInput.value, text };
+      readPage.click();
+    } catch (error) {
+      say(el('p', {}, error.message));
+    }
+  } }, 'Coller la fiche') : null;
   pageInput.addEventListener('paste', (event) => {
     const text = event.clipboardData?.getData('text') ?? '';
     if (!isClip(text)) return;
@@ -264,7 +275,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   });
   const pageField = el('div', { className: 'field page-field' },
     el('label', { htmlFor: pageInput.id }, relay ? 'Remplir depuis une page (GRoG, Black Book, Philibert) ou une fiche copiée' : 'Remplir depuis une fiche copiée'),
-    el('div', { className: 'field-row' }, pageInput, readPage),
+    el('div', { className: 'field-row' }, pageInput, readPage, pasteClip),
     el('p', { className: 'note' }, 'Sur la page de l\'ouvrage, cliquez sur le favori « Copier la fiche » (Réglages → Avancé), puis collez ici.'),
     pageReport);
 

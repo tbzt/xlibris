@@ -9,7 +9,7 @@ import { cloudService, identifyPdf } from '../pdf.js';
 import { probablePublisher } from '../publisher.js';
 import { getRelay } from '../keys.js';
 import { bookshopSearchLinks, fromClip, fromUrl as fromProductPage, isKnownPage, pageSearchLinks } from '../sources/productpage.js';
-import { isClip, parseClip } from '../pageclip.js';
+import { canReadClipboard, clipFromClipboard, isClip, parseClip } from '../pageclip.js';
 import { ADD_CHOICES, kindLabel, rayonOfType, resolveKind } from '../catalog.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { findByCode } from '../search.js';
@@ -149,8 +149,10 @@ export function renderScan(root) {
   let pdfContext = null; // { fileName, pages, link, paper } tant qu'un PDF est en cours d'identification
   const query = el('input', { id: 'scan-query', type: 'search', autocomplete: 'off', inputMode: 'text' });
   const queryLabel = el('label', { htmlFor: 'scan-query' });
+  // S36 (1.20.2) : la fiche copiée par le favori se lit dans le presse-papiers, sans passer par le clavier.
+  const clipButton = canReadClipboard() ? el('button', { type: 'button', className: 'clip-paste' }, 'Coller la fiche') : null;
   const form = el('form', { className: 'field' }, queryLabel,
-    el('div', { className: 'field-row' }, query, el('button', {}, 'Chercher')));
+    el('div', { className: 'field-row' }, query, el('button', {}, 'Chercher'), clipButton));
   const status = el('p', { className: 'note', role: 'status' });
   const result = el('div', { className: 'scan-result', 'aria-live': 'polite' });
   const modeButtons = Object.entries(MODE_LABELS).map(([value, label]) => el('button', {
@@ -306,8 +308,11 @@ export function renderScan(root) {
   }
 
 
-  /** Type de la fiche : livres, mémorisé dans les réglages ; disques, d'après le pressage. */
-  const typeOf = (state) => (state.kind === 'disque' ? state.musicType : getSettings().ajoutType);
+  /**
+   * Type de la fiche : disques, d'après le pressage ; livres, celui que propose une page (GRoG, Philibert : jeu de
+   * rôle, 1.20.2) tant que l'utilisateur ne l'a pas changé, sinon celui mémorisé dans les réglages.
+   */
+  const typeOf = (state) => (state.kind === 'disque' ? state.musicType : state.bookType ?? getSettings().ajoutType);
 
   function typeSelect(state, onChange) {
     const music = state.kind === 'disque';
@@ -319,7 +324,11 @@ export function renderScan(root) {
       ...choices.map(([value, text]) => el('option', { value, selected: typeOf(state) === value }, text)));
     select.addEventListener('change', () => {
       if (music) state.musicType = select.value;
-      else saveSettings({ ...getSettings(), ajoutType: select.value });
+      else {
+        state.bookType = null;
+        state.bookChosen = true;
+        saveSettings({ ...getSettings(), ajoutType: select.value });
+      }
       onChange?.();
     });
     return el('div', { className: 'field scan-type' }, el('label', { htmlFor: 'scan-type' }, 'Catégorie'), select);
@@ -406,6 +415,10 @@ export function renderScan(root) {
     if (state.kind === 'disque' && !state.musicChosen) {
       // Support proposé d'après le pressage retenu, tant que l'utilisateur ne l'a pas changé.
       state.musicType = detectedKind(allPicks) ?? state.musicType;
+    }
+    if (state.kind !== 'disque' && !state.bookChosen) {
+      const proposed = detectedKind(allPicks);
+      state.bookType = ADD_CHOICES.livre.some(([value]) => value === proposed) ? proposed : null;
     }
     const { picks, rejected } = consistentPicks(allPicks, typeOf(state));
     const progress = el('ul', { className: 'scan-sources note' }, ...state.sources.map(({ name }) => {
@@ -553,7 +566,8 @@ export function renderScan(root) {
       el('label', { htmlFor: 'manual-page' }, relay
         ? 'Adresse de la page du produit (GRoG, Black Book Éditions, Philibert) ou fiche copiée'
         : 'Fiche copiée depuis la page de l\'ouvrage'),
-      el('div', { className: 'field-row' }, url, el('button', { type: 'button', onclick: read }, 'Lire la page')),
+      el('div', { className: 'field-row' }, url, el('button', { type: 'button', onclick: read }, 'Lire la page'),
+        canReadClipboard() ? el('button', { type: 'button', onclick: () => pasteFromClipboard(url, code) }, 'Coller la fiche') : null),
       clipHint,
       el('p', { className: 'note' }, siteLinks),
       el('p', { className: 'note' }, ...(code ? [web, ', ou '] : []), 'ouvrez un de ces liens (nouvel onglet), puis copiez ici l\'adresse de la fiche trouvée.'),
@@ -798,6 +812,18 @@ export function renderScan(root) {
     useClip(text, scannedCode);
   });
   takeClip(query);
+  /** Bouton « Coller la fiche » : presse-papiers lu directement ; input : champ où afficher l'adresse. */
+  const pasteFromClipboard = async (input, scannedCode = null) => {
+    try {
+      const text = await clipFromClipboard();
+      input.value = parseClip(text).url;
+      pastedClip = { url: input.value, text };
+      useClip(text, scannedCode);
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  };
+  clipButton?.addEventListener('click', () => pasteFromClipboard(query));
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
