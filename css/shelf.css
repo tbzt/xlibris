@@ -402,8 +402,28 @@ summary { padding: .5rem 0; font-size: .8125rem; color: var(--muted); cursor: po
 
 /* Formulaire de modification */
 .edit-form h2 { margin-bottom: .5rem; }
-.edit-form fieldset { margin: 0 0 1rem; padding: .5rem 1rem; border: 1px solid var(--rule); border-radius: 2px; }
-.edit-form legend { padding: 0 .25rem; font-size: .875rem; color: var(--muted); }
+.edit-form fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.edit-form legend { padding: 0; font-size: .875rem; color: var(--muted); }
+/* S41 (D17-D18) : groupes repliables sans cadre, titre en petites capitales comme « LECTURE » dans la fiche. */
+.edit-group { border-top: 1px solid var(--rule); }
+.edit-group > summary {
+  display: flex; align-items: baseline; gap: .75rem; min-height: 2.75rem; padding: .625rem 0; cursor: pointer; list-style: none;
+}
+.edit-group > summary::-webkit-details-marker { display: none; }
+.edit-group > summary::after { content: "▾"; margin-left: auto; color: var(--muted); transition: transform .2s; }
+.edit-group:not([open]) > summary::after { transform: rotate(-90deg); }
+.group-title { flex: none; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.group-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; }
+.edit-group[open] .group-summary { display: none; }
+.edit-group > fieldset { padding-bottom: 1rem; }
+.edit-form fieldset.borrow { margin-top: .5rem; }
+.edit-form fieldset.borrow > legend, .edit-form .supports > legend { margin-bottom: .25rem; }
+.page-field > summary { padding: .5rem 0; color: var(--accent); cursor: pointer; font-size: .875rem; }
+/* Enregistrer toujours à portée (D17) : barre collée en bas du panneau de la fiche. */
+.edit-form .save-bar {
+  position: sticky; bottom: -1rem; z-index: 1; margin: 0 -1.5rem; padding: .75rem 1.5rem 1rem;
+  background: var(--card); border-top: 1px solid var(--rule); box-shadow: 0 -8px 16px -12px var(--shadow);
+}
 .edit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 1rem; }
 .edit-form .field { margin: .5rem 0; }
 .edit-form input:not([type="checkbox"], [type="radio"], [type="file"]) { width: 100%; box-sizing: border-box; }

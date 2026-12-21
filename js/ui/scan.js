@@ -23,6 +23,7 @@ import {
   addItem, canEditLibrary, getAllLibrariesItems, getBurst, getItems, getLibraries, getLibrary, getSettings, getSync, saveItem, saveSettings, subscribe,
 } from '../store.js';
 import { enqueueCode, mountBurstPanel, processBurst } from './burst-panel.js';
+import { queueRecordOpen } from './collection.js';
 import { el } from './dom.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
@@ -107,14 +108,21 @@ function seriesLine({ serie, possedes, wishlist, manquants }) {
   ].join('');
 }
 
+/** 5.6 → « 5,60 » ; 39 → « 39 » (S41, D22). */
+const euros = (amount) => (Number.isInteger(amount) ? String(amount) : amount.toFixed(2)).replace('.', ',');
+
 function verdictCard({ kind, text, label, found, series = [] }, action = null) {
   const several = getLibraries().length > 1;
   const shown = found.slice(0, FOUND_SHOWN);
   return el('div', { className: `verdict verdict-${kind}` },
     el('p', { className: 'verdict-text' }, text),
     label && el('p', { className: 'note' }, label),
-    shown.length ? el('ul', {}, ...shown.map(({ item, library }) => el('li', {},
-      `${summaryOf(item)} — ${POSSESSION_LABELS[item.possession]}${several ? ` (« ${library.nom} »)` : ''}${loanText(item)}`))) : null,
+    // S41 (D21) : un volume de la bibliothèque affichée ouvre sa fiche dans la Collection.
+    shown.length ? el('ul', { className: 'verdict-found' }, ...shown.map(({ item, library }) => {
+      const text = `${summaryOf(item)} — ${POSSESSION_LABELS[item.possession]}${several ? ` (« ${library.nom} »)` : ''}${loanText(item)}`;
+      if (library.id !== (getLibrary()?.id ?? '')) return el('li', {}, text);
+      return el('li', {}, el('a', { href: '#/', onclick: () => queueRecordOpen(item.id) }, text));
+    })) : null,
     found.length > shown.length ? el('p', { className: 'note' }, `… et ${plural(found.length - shown.length, 'autre volume')} : précisez le titre.`) : null,
     series.length ? el('ul', { className: 'verdict-series' }, ...series.map((entry) => el('li', {}, seriesLine(entry)))) : null,
     kind === 'invalide' ? null : el('p', { className: 'note' }, freshness()),
@@ -157,7 +165,8 @@ export function renderScan(root) {
   // « Chercher » tiennent sur une ligne.
   const form = el('form', { className: 'field' }, queryLabel,
     el('div', { className: 'field-row' }, query, el('button', {}, 'Chercher')));
-  const status = el('p', { className: 'note', role: 'status' });
+  // S41 (D20) : quand une carte de résultat s'affiche, l'annonce reste pour les lecteurs d'écran seulement (scan.css).
+  const status = el('p', { className: 'note scan-status', role: 'status' });
   const result = el('div', { className: 'scan-result', 'aria-live': 'polite' });
   const modeButtons = Object.entries(MODE_LABELS).map(([value, label]) => el('button', {
     type: 'button', onclick: () => { saveSettings({ ...getSettings(), scan: value }); showMode(); },
@@ -324,18 +333,23 @@ export function renderScan(root) {
     const choices = [...ADD_CHOICES[music ? 'code' : 'livre']];
     // Catégorie reconnue par la source (« single:cd », S28) : ajoutée à la liste si elle n'y est pas.
     if (music && typeOf(state) && !choices.some(([value]) => value === typeOf(state))) choices.unshift([typeOf(state), kindLabel(typeOf(state))]);
-    const select = el('select', { id: 'scan-type' },
-      ...choices.map(([value, text]) => el('option', { value, selected: typeOf(state) === value }, text)));
-    select.addEventListener('change', () => {
-      if (music) state.musicType = select.value;
+    // S41 (D22) : pastilles de choix, comme les statuts de lecture, au lieu d'une liste déroulante.
+    const choose = (value) => {
+      if (music) state.musicType = value;
       else {
         state.bookType = null;
         state.bookChosen = true;
-        saveSettings({ ...getSettings(), ajoutType: select.value });
+        saveSettings({ ...getSettings(), ajoutType: value });
       }
       onChange?.();
-    });
-    return el('div', { className: 'field scan-type' }, el('label', { htmlFor: 'scan-type' }, 'Catégorie'), select);
+    };
+    return el('fieldset', { className: 'scan-type' }, el('legend', {}, 'Catégorie'),
+      el('div', { className: 'type-pills' }, ...choices.map(([value, text]) => {
+        const id = `scan-type-${value.replace(/[^a-z0-9-]/gi, '-')}`;
+        const radio = el('input', { type: 'radio', name: 'scan-type', id, value, checked: typeOf(state) === value, className: 'visually-hidden' });
+        radio.addEventListener('change', () => choose(value));
+        return el('span', { className: 'type-pill' }, radio, el('label', { htmlFor: id }, text));
+      })));
   }
 
   /** Champ « prix imprimé » (livres) ; read() → montant, null si vide ; lève une erreur si illisible. */
@@ -343,8 +357,7 @@ export function renderScan(root) {
     const input = el('input', { id: 'scan-price', inputMode: 'decimal', autocomplete: 'off', placeholder: 'ex. 39', value: state.price ?? initial ?? '' });
     input.addEventListener('input', () => { state.price = input.value; }); // survit aux redessins
     const node = el('div', { className: 'field scan-price' },
-      el('label', { htmlFor: 'scan-price' }, 'Prix imprimé (€)'), input,
-      el('p', { className: 'note' }, 'Souvent à côté de l\'ISBN ; facultatif.'));
+      el('label', { htmlFor: 'scan-price', title: 'Souvent à côté de l\'ISBN ; facultatif.' }, 'Prix imprimé (€)'), input);
     const read = () => {
       const text = input.value.trim().replace(',', '.').replace(/\s*€$/, '');
       if (!text) return null;
@@ -443,7 +456,7 @@ export function renderScan(root) {
     const merged = mergeCandidates(picks, typeOf(state), today());
     const { meta } = merged;
     const price = state.kind === 'disque' ? null
-      : priceField(state, meta.prixInitial?.devise === 'EUR' ? String(meta.prixInitial.montant).replace('.', ',') : '');
+      : priceField(state, meta.prixInitial?.devise === 'EUR' ? euros(meta.prixInitial.montant) : '');
     const borrowed = Object.values(picks).find(({ otherEdition }) => otherEdition);
     // Des notices indiscernables (mêmes année, éditeur, pages…) ne sont pas un vrai choix.
     const ambiguous = Object.entries(state.groups)
@@ -468,11 +481,23 @@ export function renderScan(root) {
           borrowed && el('p', { className: 'note' }, 'Fiche reprise d\'une autre édition du même livre : année, pages et couverture restent à compléter.'),
           why(`D'après : ${merged.sources.map(({ nom }) => SOURCE_LABELS[nom] ?? nom).join(', ')}.`,
             ...(borrowed ? [`Aucune source ne connaît ce code ; ${SOURCE_LABELS[borrowed.source]} connaît une autre édition, dont on garde l'œuvre (${Object.keys(borrowed.fields.meta).join(', ')}). L'ISBN scanné est conservé, et la fiche garde la trace de chaque source.`] : [])))),
-      ...editions,
-      typeSelect(state, () => { state.musicChosen = true; }),
-      price?.node ?? '',
+      // S41 (D19) : catégorie et prix sur une ligne, puis l'action principale ; les éditions possibles ensuite.
+      el('div', { className: 'proposal-options' }, typeSelect(state, () => { state.musicChosen = true; }), price?.node ?? ''),
       addButtons((possession) => buildItem(withScannedCode(mergeCandidates(picks, typeOf(state), today()), state), { type: typeOf(state), possession }), price),
+      ...editions,
       progress));
+    // S41 (D19) : l'action principale vient dans l'écran (petit téléphone, caméra ouverte), et y reste tant que
+    // des sources répondent (chaque réponse redessine la carte) ; plus après la dernière, ni si l'on fait défiler.
+    if (!state.revealed) {
+      if (!state.watchingScroll) {
+        state.watchingScroll = true;
+        const stop = () => { state.revealed = true; };
+        for (const type of ['wheel', 'touchstart', 'keydown']) window.addEventListener(type, stop, { once: true, passive: true });
+      }
+      if (done) state.revealed = true;
+      // Sans animation : un défilement doux serait interrompu par le redessin suivant.
+      requestAnimationFrame(() => result.querySelector('.proposal .primary')?.scrollIntoView({ block: 'nearest' }));
+    }
   }
 
   function renderManual(state, progress) {

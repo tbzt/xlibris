@@ -125,6 +125,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       photoChange = await photoToDataUrl(file);
       showPreview(photoChange);
       removePhoto.hidden = false;
+      summarize();
       coverStatus.textContent = `Photo prête (${Math.round(photoChange.length / 1024)} Ko), enregistrée avec la fiche.`;
     } catch (error) {
       coverStatus.textContent = error.message;
@@ -135,6 +136,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     removePhoto.hidden = true;
     showPreview(form.elements.couvertureUrl.value.trim());
     coverStatus.textContent = 'La photo sera retirée à l\'enregistrement.';
+    summarize();
   });
 
   // Couvertures proposées : sources interrogées par l'ISBN, page déjà connue de la fiche (relue par le relais),
@@ -273,8 +275,10 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     event.preventDefault();
     readPage.click();
   });
-  const pageField = el('div', { className: 'field page-field' },
-    el('label', { htmlFor: pageInput.id }, relay ? 'Remplir depuis une page (GRoG, Black Book, Philibert) ou une fiche copiée' : 'Remplir depuis une fiche copiée'),
+  // S41 (D16) : aide repliée en bas de l'ouvrage ; le titre vient en premier.
+  const pageField = el('details', { className: 'field page-field' },
+    el('summary', {}, relay ? 'Remplir depuis une page ou une fiche copiée' : 'Remplir depuis une fiche copiée'),
+    el('label', { htmlFor: pageInput.id, className: 'visually-hidden' }, relay ? 'Adresse d\'une page (GRoG, Black Book, Philibert) ou fiche copiée' : 'Fiche copiée'),
     el('div', { className: 'field-row' }, pageInput, readPage, pasteClip),
     el('p', { className: 'note' }, 'Sur la page de l\'ouvrage, cliquez sur le favori « Copier la fiche » (Réglages → Avancé), puis collez ici.'),
     pageReport);
@@ -307,27 +311,25 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     ? el('p', { className: 'note' }, 'Gardez plutôt cette fiche : rendue, elle rappelle au Scanner que vous avez déjà lu ce livre, même dans une autre édition.')
     : '';
 
+  /**
+   * S41 (revue design n° 4, D17-D18) : groupes repliables sans cadre ; l'ouvrage est ouvert, les autres fermés
+   * avec un résumé de leurs valeurs (« Jeu de rôle · Possédé · Lu »).
+   */
+  const summaries = {};
+  const group = (key, title, ...children) => {
+    summaries[key] = el('span', { className: 'group-summary' });
+    return el('details', { className: `edit-group edit-${key}`, open: key === 'ouvrage' },
+      el('summary', {}, el('span', { className: 'group-title' }, title), summaries[key]),
+      el('fieldset', {}, el('legend', { className: 'visually-hidden' }, title), ...children));
+  };
+
   const form = el('form', { className: 'edit-form', 'aria-label': `Modifier ${meta.titre}` },
     el('h2', {}, 'Modifier la fiche'),
     // S24 (U5) : dans une bibliothèque partagée, la fiche est commune ; statut, note et avis restent à part.
     sharesLibrary(getLibrary(), getUser()?.uid)
       ? el('p', { className: 'note' }, `Fiche commune : les modifications valent pour tous les membres de « ${getLibrary()?.nom ?? ''} ». Votre statut de lecture, votre note et votre avis restent à vous.`)
       : '',
-    el('fieldset', {}, el('legend', {}, 'Classement'),
-      el('div', { className: 'edit-grid' },
-        categoryField(prefix, item.type),
-        selectField(prefix, 'possession', 'Possession', POSSESSION_LABELS, item.possession),
-        ...(!statuses ? [] : [
-          selectField(prefix, 'statut', ACTIVITY_LABELS[activityOfType(item.type)], statuses, item.lecture?.statut, { empty: 'Non renseigné' }),
-          textField(prefix, 'debut', 'Commencé le', item.lecture?.debut, { type: 'date', max: today() }),
-          textField(prefix, 'fin', 'Terminé le', item.lecture?.fin, { type: 'date', max: today() }),
-        ])),
-      universeField,
-      genreField(prefix, item),
-      supportsField(prefix, item)),
-    borrowFields(prefix, item),
-    el('fieldset', {}, el('legend', {}, 'Ouvrage'),
-      pageField,
+    group('ouvrage', 'Ouvrage',
       el('div', { className: 'edit-grid' },
         textField(prefix, 'titre', 'Titre', meta.titre, { required: true }),
         textField(prefix, 'sousTitre', 'Sous-titre', meta.sousTitre),
@@ -353,8 +355,22 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         }),
         textField(prefix, 'langue', 'Langue', meta.langue, { hint: 'Code à deux lettres : fr, en…' }),
         textField(prefix, 'isbn', 'ISBN', ids?.isbn, { inputMode: 'numeric' }),
-        textField(prefix, 'ean', 'EAN', ids?.ean, { inputMode: 'numeric' }))),
-    el('fieldset', {}, el('legend', {}, 'Couverture'),
+        textField(prefix, 'ean', 'EAN', ids?.ean, { inputMode: 'numeric' })),
+      pageField),
+    group('classement', 'Classement',
+      el('div', { className: 'edit-grid' },
+        categoryField(prefix, item.type),
+        selectField(prefix, 'possession', 'Possession', POSSESSION_LABELS, item.possession),
+        ...(!statuses ? [] : [
+          selectField(prefix, 'statut', ACTIVITY_LABELS[activityOfType(item.type)], statuses, item.lecture?.statut, { empty: 'Non renseigné' }),
+          textField(prefix, 'debut', 'Commencé le', item.lecture?.debut, { type: 'date', max: today() }),
+          textField(prefix, 'fin', 'Terminé le', item.lecture?.fin, { type: 'date', max: today() }),
+        ])),
+      universeField,
+      genreField(prefix, item),
+      supportsField(prefix, item),
+      borrowFields(prefix, item)),
+    group('couverture', 'Couverture',
       el('div', { className: 'edit-cover' },
         preview,
         el('div', {},
@@ -371,7 +387,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       el('p', {}, el('a', {
         href: `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(searchQuery)}`, target: '_blank', rel: 'noopener noreferrer',
       }, 'Chercher une image de couverture'), el('span', { className: 'note' }, ' (nouvel onglet ; copiez l\'adresse de l\'image)'))),
-    el('fieldset', {}, el('legend', {}, 'Mon exemplaire'),
+    group('exemplaire', 'Mon exemplaire',
       el('div', { className: 'edit-grid' },
         textField(prefix, 'etat', 'État', manuel?.etat, { placeholder: 'Très bon, bon, usé…' }),
         textField(prefix, 'prixPaye', 'Prix payé (€)', manuel?.prixPaye, { inputMode: 'decimal' }),
@@ -385,7 +401,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         })),
       el('datalist', { id: `${prefix}-places` }, ...knownPlaces(getItems()).map((value) => el('option', { value }))),
       textField(prefix, 'notes', 'Notes', manuel?.notes, { multiline: true, rows: 3 })),
-    el('div', { className: 'actions' },
+    el('div', { className: 'actions save-bar' },
       el('button', { className: 'primary' }, 'Enregistrer'),
       el('button', { type: 'button', onclick: () => onDone(item) }, 'Annuler')),
     status,
@@ -420,6 +436,26 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     select.closest('.field').querySelector('label').textContent = ACTIVITY_LABELS[activityOfType(type)];
     for (const option of select.options) if (option.value) option.textContent = labels[option.value];
   });
+
+  const chosen = (select) => (select?.value && !select.closest('[hidden]') ? select.selectedOptions[0]?.textContent : '');
+  const filled = (...names) => names.map((name) => form.elements[name]?.value?.trim()).filter(Boolean);
+  const summarize = () => {
+    const f = form.elements;
+    const supports = [...form.querySelectorAll('input[name=supports]:checked')].map((input) => SUPPORT_LABELS[input.value]);
+    summaries.ouvrage.textContent = '';
+    summaries.classement.textContent = [chosen(f.type), chosen(f.possession), chosen(f.statut), supports.join(', ')].filter(Boolean).join(' · ');
+    summaries.couverture.textContent = photoChange === 'remove' ? 'Photo retirée'
+      : photoChange !== 'keep' || item.manuel?.photoCouverture ? 'Photo' : f.couvertureUrl.value ? 'Image en ligne' : 'Aucune';
+    const price = f.prixPaye.value.trim();
+    summaries.exemplaire.textContent = [f.etat.value.trim(), price && `${price} €`, f.emplacement.value.trim(), ...filled('etiquettes')].filter(Boolean).join(' · ') || 'Rien de noté';
+  };
+  summarize();
+  form.addEventListener('change', summarize);
+  // Un champ invalide dans un groupe fermé : ouvrir le groupe pour que le navigateur puisse le montrer.
+  form.addEventListener('invalid', (event) => {
+    const details = event.target.closest('details:not([open])');
+    if (details) details.open = true;
+  }, true);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -467,6 +503,6 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   });
 
   root.replaceChildren(form);
+  form.elements.titre.focus({ preventScroll: true });
   root.scrollTop = 0;
-  form.elements.titre.focus();
 }

@@ -47,7 +47,7 @@ Priorité : **P1** = se remarque à chaque usage ; **P2** = gêne réelle ou man
 | **Faible** | D16 ordre de « Modifier » · D20 réponse en double | D22 prix et catégorie · D25 pluriels · D26 répétitions · D27 libellé de note |
 | **Moyen** | D17 barre d'enregistrement et groupes · D19 Scanner après résultat · D28 feuille à deux crans | D18 cadres · D21 lignes cliquables · D23 et D24 Inventaire |
 
-**Session suggérée — S41 « Saisie »** : D16, D17, D18, D19, D20, D21, D22. Tout ce qui sert à ajouter ou corriger un volume, l'usage le plus fréquent après la consultation.
+**Session suggérée — S41 « Saisie »** : D16, D17, D18, D19, D20, D21, D22. Tout ce qui sert à ajouter ou corriger un volume, l'usage le plus fréquent après la consultation. **Faite le 2026-12-21 (1.25.0).**
 
 **Puis S42 « Fiche et Inventaire »** : D23 à D28.
 

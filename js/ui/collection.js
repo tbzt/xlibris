@@ -125,6 +125,12 @@ function emptyCollection() {
     editable ? el('p', { className: 'note' }, 'Pour essayer sans rien saisir : ', el('a', { href: '#/reglages' }, 'jeu fictif'), ' (Réglages → Jeu fictif).') : '');
 }
 
+// Fiche demandée depuis un autre écran (S41, D21 : volume trouvé au Scanner) : ouverte au prochain affichage, une fois.
+let recordToOpen = null;
+export function queueRecordOpen(id) {
+  recordToOpen = id;
+}
+
 /** Retourne la fonction qui détache la vue du store. */
 export function renderCollection(root) {
   // Champ de recherche hors du formulaire, rattaché par l'attribut form (S25) : seul lui reste collé en haut
@@ -705,6 +711,14 @@ export function renderCollection(root) {
 
   update();
   computeMissingColors();
+  if (recordToOpen) {
+    const id = recordToOpen;
+    recordToOpen = null;
+    if (getItems().some((item) => item.id === id)) {
+      select(id);
+      keepInView(id, { instant: true });
+    }
+  }
   return subscribe(() => {
     const { vue, rangement, tablettes } = getSettings();
     const items = getItems();

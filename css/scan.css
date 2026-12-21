@@ -15,6 +15,17 @@
   .scan-inputs > .primary { flex-basis: 100%; min-height: 3.5rem; font-size: 1.0625rem; }
   .scan-inputs .label-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .scan-inputs .label-short { display: inline; }
+  /* S41 (D19) : après un résultat, seule la caméra reste (pour le volume suivant), en bouton ordinaire. */
+  main:has(.scan-result > .proposal) .scan-inputs > :not(.primary, input) { display: none; }
+  main:has(.scan-result > .proposal) .scan-inputs > .primary { min-height: 2.75rem; font-size: 1rem; }
+  main:has(.scan-result > .proposal) .scan-inputs { margin: .5rem 0; }
+  .proposal-options + div > .scan-actions .primary { flex-basis: 100%; min-height: 3.25rem; }
+  .proposal { margin: 0 -1rem; padding: 1rem; }
+  .proposal-summary .cover { width: 72px; }
+  /* Catégories sur une ligne qui défile, prix à côté de l'étiquette : l'action principale remonte. */
+  main:has(.scan-result > .proposal) label[for="scan-query"] {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
   .scan-pdf + form .field-row, form.field .field-row:has(> #scan-query) { flex-wrap: nowrap; }
   #scan-query { flex: 1 1 auto; }
 }
@@ -42,14 +53,33 @@
 
 .proposal { padding: 1rem 1.25rem; background: var(--card); box-shadow: var(--shadow); }
 .proposal-summary { display: flex; gap: 1rem; align-items: flex-start; }
-.proposal-summary .cover { flex: none; width: 96px; height: auto; }
+.proposal-summary .cover { flex: none; width: 96px; height: auto; aspect-ratio: 2 / 3; object-fit: contain; object-position: top; } /* place réservée : rien ne bouge à l'arrivée de l'image (S41) */
 .proposal h2 { margin: 0 0 .25rem; }
 .proposal p { margin: .25rem 0; }
 .scan-editions { margin: 1rem 0; padding: .5rem 1rem; border: 1px solid var(--rule); }
 .scan-editions legend { font-size: .875rem; padding: 0 .25rem; }
 .radio { display: flex; gap: .5rem; align-items: baseline; padding: .25rem 0; }
 .radio input { margin: 0; }
-.scan-type select { min-height: 2.75rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--muted); border-radius: 2px; padding: 0 .5rem; }
+/* S41 (D19, D22) : catégorie en pastilles et prix sur une ligne, puis l'action principale. */
+.proposal-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem 1.5rem; margin-top: 1rem; }
+.scan-type { margin: 0; padding: 0; border: 0; min-width: 0; }
+.scan-type legend { padding: 0; margin-bottom: .25rem; font-size: .875rem; }
+.type-pills { display: flex; flex-wrap: wrap; gap: .375rem; }
+.type-pill { position: relative; } /* la case cachée reste dans la ligne qui défile */
+.type-pill label {
+  display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .875rem; border: 1px solid var(--rule);
+  border-radius: 999px; cursor: pointer; font-size: .875rem; color: var(--muted);
+}
+.type-pill input:checked + label { color: var(--ink); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.type-pill input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scan-price { margin: 0; }
+.scan-price input { width: 6rem; }
+.proposal-options + div > .scan-actions .primary { min-width: 14rem; scroll-margin-bottom: 1.5rem; }
+/* S41 (D20) : la réponse est dans la carte ; la ligne d'état ne reste que pour les lecteurs d'écran. */
+main:has(.scan-result > :is(.verdict, .proposal)) .scan-status {
+  position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.verdict-found a { color: inherit; }
 .scan-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 .5rem; }
 .scan-sources { list-style: none; margin: .5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
 
@@ -84,3 +114,17 @@
 .borrow-box .field-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: .5rem 0; }
 .borrow-box label { min-width: 7rem; }
 .borrow-box input { min-height: 2.75rem; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: 2px; }
+
+/* S41 (D19) : sur téléphone, catégories sur une ligne qui défile et prix à côté de son étiquette (après les règles
+   générales ci-dessus, qu'elles remplacent). */
+@media (max-width: 40rem) {
+  .type-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding: 0 1rem 2px; }
+  .type-pill { flex: none; }
+  .scan-type { flex: 1 1 100%; max-width: 100%; }
+  .proposal-options { gap: .75rem; }
+  .scan-price { display: flex; align-items: center; gap: .75rem; }
+  .proposal-options + div > .scan-actions .primary { scroll-margin-bottom: calc(4.5rem + env(safe-area-inset-bottom)); } /* au-dessus des onglets */
+  /* Caméra ouverte : la lecture continue (volume suivant) mais l'image devient un bandeau, pour que la fiche
+     proposée et « Ajouter » tiennent dans l'écran. La détection lit l'image entière, pas sa taille affichée. */
+  main:has(.scan-result > .proposal) .scan-video { aspect-ratio: auto; height: 5.5rem; margin-bottom: .5rem; }
+}
