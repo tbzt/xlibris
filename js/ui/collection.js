@@ -5,6 +5,7 @@ import { activeLoans, loanDuration } from '../family.js';
 import { dueBorrows, dueText } from '../borrow.js';
 import { ARRANGEMENT_LABELS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
 import { leatherFromCover } from '../cover-color.js';
+import { foldAll, shelfKey, toggleFold } from '../folding.js';
 import { RAYON_LABELS, isMusicType, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { NO_GENRE, NO_PLACE, filterItems, knownGenres, knownPlaces, knownPublishers, knownTags } from '../search.js';
@@ -288,7 +289,7 @@ export function renderCollection(root) {
   let selectedId = null;
   let recordItem = null; // volume affiché dans la fiche, pour ne la redessiner que s'il change
   let colorOf = () => '';
-  let shown = { items: null, vue: null, rangement: null, tablettes: null };
+  let shown = { items: null, vue: null, rangement: null, tablettes: null, folds: null };
   const expanded = new Set(); // piles du mur dépliées
   const sort = { column: 'titre', descending: false };
 
@@ -331,7 +332,7 @@ export function renderCollection(root) {
   function update() {
     const all = getItems();
     const { vue, rangement } = getSettings();
-    shown = { items: all, vue, rangement, tablettes: getSettings().tablettes };
+    shown = { items: all, vue, rangement, tablettes: getSettings().tablettes, folds: getSettings().etageresRepliees };
 
     for (const button of form.querySelectorAll('[data-setting]')) {
       button.setAttribute('aria-pressed', String(getSettings()[button.dataset.setting] === button.dataset.value));
@@ -376,6 +377,20 @@ export function renderCollection(root) {
       selectedId,
       animate: found.length <= MAX_ANIMATED,
       continuous: getSettings().tablettes === 'continues',
+      // S37 : étagères repliables, sauf pendant une recherche ou un filtre (tout est alors déplié).
+      folding: queryInput.value.trim() || active ? null : {
+        keyOf: (group) => shelfKey(rangement, group),
+        folded: new Set(getSettings().etageresRepliees),
+        onFold: (key) => {
+          saveSettings({ ...getSettings(), etageresRepliees: toggleFold(getSettings().etageresRepliees, key) });
+          content.querySelector(`[data-fold="${CSS.escape(key)}"]`)?.focus();
+        },
+        onFoldAll: (keys, fold) => {
+          saveSettings({ ...getSettings(), etageresRepliees: foldAll(getSettings().etageresRepliees, keys, fold) });
+          // Le bouton pressé devient inactif : le focus passe à l'autre.
+          content.querySelector(`[data-fold-all="${fold ? 'deplier' : 'replier'}"]`)?.focus();
+        },
+      },
       expanded,
       sort,
       onPick: (id) => {
@@ -576,6 +591,8 @@ export function renderCollection(root) {
     } else if (items !== shown.items) {
       update();
       computeMissingColors();
+    } else if (getSettings().etageresRepliees !== shown.folds) {
+      update(); // S37 : étagère repliée ou dépliée (ici ou sur un autre appareil)
     }
   });
 }

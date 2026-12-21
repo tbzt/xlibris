@@ -39,6 +39,7 @@ import {
 } from './libraries.js';
 import { newReservation, sharedReading, sharedReadingId } from './family.js';
 import { pinnedTags } from './search.js';
+import { foldedShelves } from './folding.js';
 import { migrateItem } from './catalog.js';
 
 const SETTINGS_KEY = 'bibliotheque.ui'; // copie locale, pour afficher le bon thème avant la connexion
@@ -117,6 +118,7 @@ function cleanSettings(raw) {
     bibliotheque: typeof raw?.bibliotheque === 'string' ? raw.bibliotheque : '',
     partageLectures: raw?.partageLectures === true, // lectures visibles des membres (Bilan familial), sur accord
     raccourcis: pinnedTags(raw?.raccourcis), // S26 : étiquettes épinglées en raccourcis de la Collection
+    etageresRepliees: foldedShelves(raw?.etageresRepliees), // S37 : étagères repliées (clés de folding.js)
   };
 }
 
