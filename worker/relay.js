@@ -18,10 +18,15 @@ const DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
  * pages des jeux et recherche.
  * Pages de gamme de Philibert (S55, relevé du 2026-12-22) : « /fr/943-appel-de-cthulhu », et leur suite « ?p=2 » ; aucun
  * autre paramètre (tris, filtres et recherches sont interdits par le robots.txt, la pagination ne l'est pas).
+ * Financements participatifs (S58, approuvés par l'utilisateur et relevés le 2026-12-22) : une page de campagne de Game On
+ * Tabletop, permise par son robots.txt ; pour Ulule, jamais ses pages (ses conditions réservent sa base), mais la fiche
+ * d'un projet dans son API publique, dont la documentation ouvre la lecture sans compte ; ni recherche ni liste.
  */
 const SITES = {
   'shop.black-book-editions.fr': { allow: /^\/produit\// },
   'www.philibertnet.com': { allow: /^\/fr\/(?:[^?]+\.html|\d+-[^/?.]+(?:\?p=\d{1,2})?)$/, deny: /recherche|search/i },
+  'www.gameontabletop.com': { allow: /^\/cf\d+\/[^/?]+\.html$/ },
+  'api.ulule.com': { allow: /^\/v1\/projects\/[a-z0-9-]+$/ },
   'www.legrog.org': { allow: /^\/(jeux|recherche)(\/|\?|$)/ },
 };
 

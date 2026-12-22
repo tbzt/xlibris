@@ -11,6 +11,7 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 - [ ] **Inventaire** : totaux, tableau par type, impression (aperçu noir sur blanc, en-têtes répétés).
 - [ ] **Entretien → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
 - [ ] **Entretien → Tomes manquants** : ajout en wishlist d'un tome manquant.
+- [ ] **Campagnes lues** (S58) : redéployer le relais (`npx wrangler@4.176.0 deploy` depuis `worker/`), puis coller l'adresse d'un projet Ulule et d'un projet Game On Tabletop dans le Scanner → titre, image, éditeur, mois (Ulule) remplis.
 - [ ] **Attendus** (S57) : Scanner → coller l'adresse d'une vraie campagne (et une page Kickstarter ou Gamefound par le favori « Copier la fiche »), compléter, « Ajouter, puis un autre objet » ; raccourci « Attendus » ; « C'est arrivé » puis « Annuler » ; se retrouve sur l'autre appareil, mis à jour.
 - [ ] **Lu avant** (S56) : Bilan → « Lus avant d'être catalogués ? », décocher les vraies lectures de l'année, retirer la date des autres, vérifier la phrase puis « Annuler » ; un livre possédé marqué « Lu » → « Sans date » ; un livre « En cours » marqué « Lu » → daté du jour.
 - [ ] **Téléphone et Bilan** (S49), sur le téléphone : icônes « Affichage » et « Filtres » → feuille du bas ; geste Retour → la feuille se ferme, on reste sur la Collection ; filtres avec vos vrais volumes ; raccourci « À rendre » quand un emprunt approche ; Bilan : phrases exactes, dos rangés par mois, toucher un dos ouvre sa fiche.

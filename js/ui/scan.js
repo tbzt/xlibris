@@ -20,7 +20,7 @@ import { hasCamera, detectCode, startCamera } from '../scanner.js';
 import { verdictAcross } from '../libraries.js';
 import { BORROW_DAYS, addDays, borrow, knownLenders, readOnSite } from '../borrow.js';
 import { alignCampaign, campaignMembers, deliveryText, isAwaited, knownCampaigns, placeOrder, receiveOrder, receiveWith } from '../orders.js';
-import { campaignFromPage, campaignFromUrl, isCampaignPage } from '../sources/campaign.js';
+import { campaignFromPage, campaignFromUrl, campaignTarget, isCampaignPage, readCampaign } from '../sources/campaign.js';
 import { orderFields } from './order-form.js';
 import { leatherFromCover } from '../cover-color.js';
 import { markWanted } from '../duplicates.js';
@@ -586,7 +586,7 @@ export function renderScan(root) {
   }
 
   /**
-   * Noter une commande (S57) : seed { lien, titre, editeur, couvertureUrl, source } d'après une adresse ou une page copiée ;
+   * Noter une commande (S57) : seed { lien, titre, editeur, couvertureUrl, livraison, source } d'après une adresse ou une page copiée ;
    * commande : informations de la campagne, reprises pour un autre objet. Tout se corrige avant l'ajout.
    */
   function renderOrder(seed = {}, { commande = null, type = null, note = '' } = {}) {
@@ -594,7 +594,7 @@ export function renderScan(root) {
     const state = { kind: 'objet', noCode: true, code: null, objectType: type, objectChosen: Boolean(type) };
     const title = el('input', { id: 'order-title', autocomplete: 'off', value: seed.titre ?? '' });
     const publisher = el('input', { id: 'order-publisher', autocomplete: 'off', value: seed.editeur ?? '', placeholder: 'facultatif' });
-    const fields = orderFields('order', commande ?? { lien: seed.lien, campagne: seed.source || seed.lien ? seed.titre : '' }, { campaigns: knownCampaigns(getItems()), today: today() });
+    const fields = orderFields('order', commande ?? { lien: seed.lien, campagne: seed.source || seed.lien ? seed.titre : '', livraison: seed.livraison }, { campaigns: knownCampaigns(getItems()), today: today() });
     const problem = el('p', { className: 'add-problem', role: 'alert', hidden: true });
     const add = (another) => () => {
       try {
@@ -1120,8 +1120,21 @@ export function renderScan(root) {
     result.replaceChildren();
     // S57 : page d'un financement participatif, copiée par le favori ou par sa seule adresse → une commande à noter.
     if (canEditLibrary() && isCampaignPage(clip ? parseClip(clip).url : url)) {
-      const page = clip && parseClip(clip);
-      renderOrder(page ? campaignFromPage(page.html, page.url) : campaignFromUrl(url));
+      if (clip) {
+        const page = parseClip(clip);
+        return renderOrder(campaignFromPage(page.html, page.url));
+      }
+      if (!getRelay() || !campaignTarget(url)) return renderOrder(campaignFromUrl(url));
+      // S58 : lue par le relais ; en cas d'échec, l'adresse suffit à commencer la saisie.
+      status.textContent = 'Lecture de la campagne…';
+      let seed = campaignFromUrl(url);
+      let note = '';
+      try {
+        seed = await readCampaign(url, getRelay());
+      } catch (error) {
+        note = `${error.message}. Complétez à la main.`;
+      }
+      if (token === lookupToken) renderOrder(seed, { note });
       return;
     }
     if (!clip && !isKnownPage(url)) {

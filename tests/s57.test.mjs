@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import {
   alignCampaign, awaitedSummary, campaignMembers, deliveryText, isLate, orderSpending, parseMonth, placeOrder, readOrder, receiveOrder, receiveWith,
 } from '../js/orders.js';
-import { campaignFromPage, campaignFromUrl, isCampaignPage } from '../js/sources/campaign.js';
+import { campaignFromPage, campaignFromUlule, campaignFromUrl, campaignTarget, isCampaignPage, readCampaign } from '../js/sources/campaign.js';
 import { applyBulk } from '../js/bulk.js';
 import { applyEdit } from '../js/item-edit.js';
 import { collectionHistory, monthlySpending } from '../js/insights.js';
@@ -107,4 +107,22 @@ test('Page d\'une campagne (échantillons réels) et adresse seule', async () =>
   assert.deepEqual(campaignFromUrl('https://www.kickstarter.com/projects/someone/great-game?ref=abc'), { lien: 'https://www.kickstarter.com/projects/someone/great-game', titre: 'Great game', source: null });
   assert.equal(campaignFromUrl('https://gamefound.com/en/projects/someone/great-game').titre, 'Great game');
   assert.equal(isCampaignPage('https://ulule.com.example.org/x'), false);
+});
+
+test('S58 : campagne lue par le relais ; Kickstarter et Gamefound jamais', async (t) => {
+  const url = 'https://fr.ulule.com/thorgal-le-jeu-de-role/?ref=x';
+  const json = await sample('ulule-projet.json');
+  const project = campaignFromUlule(JSON.parse(json), url);
+  assert.deepEqual([project.titre, project.editeur, project.livraison, project.lien], ['Thorgal, le jeu de rôle', 'Don\'t Panic Games', '2027-01', 'https://fr.ulule.com/thorgal-le-jeu-de-role/']);
+  assert.equal(campaignTarget(url), 'https://api.ulule.com/v1/projects/thorgal-le-jeu-de-role');
+  assert.equal(campaignTarget('https://gameontabletop.com/cf6159/imperium-horizons.html?a=1'), 'https://www.gameontabletop.com/cf6159/imperium-horizons.html');
+  assert.equal(campaignTarget('https://www.kickstarter.com/projects/a/b'), null);
+  assert.equal(campaignTarget('https://gamefound.com/en/projects/a/b'), null);
+  let reply = new Response(json);
+  t.mock.method(globalThis, 'fetch', async () => reply);
+  assert.equal((await readCampaign(url, 'https://relais.example/')).titre, 'Thorgal, le jeu de rôle');
+  reply = new Response('chemin', { status: 400 });
+  await assert.rejects(readCampaign(url, 'https://relais.example/'), /redéployer/);
+  reply = new Response('<html>');
+  await assert.rejects(readCampaign(url, 'https://relais.example/'), /pas une fiche de projet/);
 });

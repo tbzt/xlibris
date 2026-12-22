@@ -8,6 +8,12 @@ test('Relais : sites et chemins admis', () => {
   assert.ok(checkTarget('https://www.philibertnet.com/fr/iello/181602-le-dilemme-de-la-reine-3701551706799.html').url);
   assert.ok(checkTarget('https://www.legrog.org/jeux/earthdawn').url);
   assert.ok(checkTarget('https://www.legrog.org/recherche?q=9782386781421').url);
+  assert.ok(checkTarget('https://www.gameontabletop.com/cf6159/imperium-horizons.html').url); // S58
+  assert.ok(checkTarget('https://api.ulule.com/v1/projects/thorgal-le-jeu-de-role').url);
+  assert.match(checkTarget('https://www.gameontabletop.com/crowdfunding.php').error, /chemin/);
+  assert.match(checkTarget('https://api.ulule.com/v1/search/projects?q=x').error, /chemin/);
+  assert.match(checkTarget('https://api.ulule.com/v1/projects/x/orders').error, /chemin/);
+  assert.match(checkTarget('https://fr.ulule.com/thorgal-le-jeu-de-role/').error, /site/);
   assert.match(checkTarget('https://www.legrog.org/forum/x').error, /chemin/);
   assert.match(checkTarget('https://www.philibertnet.com/fr/recherche?search_query=x').error, /chemin/);
   assert.match(checkTarget('https://shop.black-book-editions.fr/graphql').error, /chemin/);

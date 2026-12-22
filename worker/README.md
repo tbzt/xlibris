@@ -7,7 +7,8 @@ Ce relais la lit à sa place et la renvoie telle quelle. Il n'accepte que :
 
 - la méthode GET ;
 - l'origine `https://tbzt.github.io` (et `http://localhost:<port>` pour le développement) ;
-- les pages des sites listés dans `SITES` (`relay.js`) : pages produit de Black Book et de Philibert, pages de gamme de Philibert et leur suite (`?p=2`, S55), sans ses pages de recherche, de tri ni de filtre, interdites par son `robots.txt`, pages des jeux et recherche du GRoG (usage non commercial, admis par ses conditions).
+- les pages des sites listés dans `SITES` (`relay.js`) : pages produit de Black Book et de Philibert, pages de gamme de Philibert et leur suite (`?p=2`, S55), sans ses pages de recherche, de tri ni de filtre, interdites par son `robots.txt`, pages des jeux et recherche du GRoG (usage non commercial, admis par ses conditions) ;
+- pour les commandes (S58) : la page d'une campagne de Game On Tabletop, et la fiche d'un projet dans l'API publique d'Ulule (ni recherche, ni liste, ni page du site).
 
 Il ne transmet ni cookie ni en-tête du navigateur, s'annonce comme `xlibris-relay/1.0`, et garde chaque page un jour en cache.
 
