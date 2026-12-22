@@ -3,6 +3,7 @@
 import { cloudService } from './pdf.js';
 import { parseRange, rangeText } from './games.js';
 import { COMPARED } from './evidence.js';
+import { closeBorrow } from './borrow.js';
 import { validateItem } from './schema.js';
 import { normalize } from './search.js';
 
@@ -85,7 +86,10 @@ export function applyEdit(item, values, date) {
     else if (valeur !== item.univers?.valeur) next.univers = { valeur, deduit: false };
   }
   // Emprunt (S29) : gardé seulement pour un volume emprunté ; dates vides → null.
-  if (next.possession !== 'emprunte') delete next.emprunt;
+  if (next.possession !== 'emprunte') {
+    delete next.emprunt;
+    Object.assign(next, closeBorrow(item, date)); // S60 : l'emprunt terminé reste connu
+  }
   else if ('empruntLieu' in values) {
     next.emprunt = {
       lieu: values.empruntLieu.replace(/\s+/g, ' ').trim(),

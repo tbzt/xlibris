@@ -1,6 +1,7 @@
 // Lecture, états JdR, wishlist et bilan annuel. Fonctions pures.
 
 import { activityOfType, isMusicType } from './catalog.js';
+import { closeBorrow } from './borrow.js';
 import { RPG_STATE_LABELS } from './schema.js';
 import { awaitedSummary, isAwaited, orderSpending } from './orders.js';
 
@@ -19,8 +20,25 @@ export function toggleFavorite(item) {
   return Object.keys(ecoute).length ? { ...rest, ecoute } : rest;
 }
 
-/** Écouté ce jour. */
-export const markListened = (item, date) => (isMusic(item) ? { ...item, ecoute: { ...item.ecoute, derniere: date } } : item);
+/** Écouté ce jour ; l'écoute d'avant rejoint les écoutes passées (S60) au lieu d'être oubliée. */
+export function markListened(item, date) {
+  if (!isMusic(item)) return item;
+  const { derniere, passees = [] } = item.ecoute ?? {};
+  const older = [...new Set([...passees, derniere].filter((day) => day && day !== date))].sort();
+  return { ...item, ecoute: { ...item.ecoute, derniere: date, ...(older.length ? { passees: older } : {}) } };
+}
+
+/** Jours d'écoute notés, du plus récent au plus ancien. */
+export const listeningDays = ({ ecoute }) => [...new Set([...(ecoute?.passees ?? []), ecoute?.derniere].filter(Boolean))].sort().reverse();
+
+/** Retire un jour d'écoute ; la dernière écoute redevient la plus récente de celles qui restent. */
+export function removeListening(item, day) {
+  const [derniere, ...older] = listeningDays(item).filter((other) => other !== day);
+  const { derniere: last, passees, ...rest } = item.ecoute ?? {};
+  const ecoute = { ...rest, ...(derniere ? { derniere } : {}), ...(older.length ? { passees: older.reverse() } : {}) };
+  const { ecoute: ignored, ...without } = item;
+  return Object.keys(ecoute).length ? { ...without, ecoute } : without;
+}
 
 /** Écouté dans les 30 derniers jours (dates AAAA-MM-JJ). */
 export function listenedRecently(item, today) {
@@ -39,11 +57,52 @@ const FINISHED = ['lu', 'abandonne'];
 const isFollowed = ({ lecture, possession, emprunt }) => ['pile', 'en_cours'].includes(lecture?.statut) || Boolean(lecture?.fin)
   || (possession === 'emprunte' && !emprunt?.rendu);
 
+// --- Lectures passées (S60) : relire un livre n'efface plus la lecture d'avant ---
+//
+// lecture.passees : [{ statut: 'lu' | 'abandonne', debut, fin }], de la plus ancienne à la plus récente ; sans date (null) pour
+// un livre lu avant d'être catalogué. Personnel, comme le reste de la lecture.
+
+const withPast = (lecture, passees) => (passees?.length ? { ...lecture, passees } : lecture);
+
+/** Lectures passées, celle en place comprise si elle est terminée. */
+function archived({ lecture }) {
+  const { statut, debut = null, fin = null, passees = [] } = lecture ?? {};
+  return FINISHED.includes(statut) ? [...passees, { statut, debut, fin }] : passees;
+}
+
+/** Relu (revu, rejoué) ce jour : la lecture en place rejoint les lectures passées, une nouvelle est terminée aujourd'hui. */
+export function repeatReading(item, date) {
+  if (!FINISHED.includes(item.lecture?.statut)) return item;
+  return { ...item, lecture: withPast({ statut: 'lu', debut: null, fin: date }, archived(item)) };
+}
+
+/** Retire une lecture passée, par son rang. */
+export function removePastReading(item, index) {
+  const { passees = [], ...lecture } = item.lecture ?? {};
+  return { ...item, lecture: withPast(lecture, passees.filter((_, rank) => rank !== index)) };
+}
+
+/** Nombre de fois où le volume a été lu en entier. */
+export const timesRead = (item) => archived(item).filter(({ statut }) => statut === 'lu').length;
+
+/**
+ * Une entrée par lecture terminée (S60), pour compter les relectures : la lecture en place, puis les passées qui ont une date.
+ * relecture : le volume avait déjà été lu en entier.
+ */
+export function expandReadings(readings) {
+  return readings.flatMap((reading) => {
+    const { passees = [], ...lecture } = reading.lecture ?? {};
+    if (!passees.length) return [reading];
+    const events = passees.map((past, index) => ({ ...reading, lecture: past, relecture: passees.slice(0, index).some(({ statut }) => statut === 'lu') }));
+    return [{ ...reading, lecture, relecture: passees.some(({ statut }) => statut === 'lu') }, ...events.filter(({ lecture: { fin } }) => fin)];
+  });
+}
+
 /** Lecture terminée (ou abandonnée) datée de ce jour, ou sans date (date null) ; le statut ne change pas. */
 export function dateReading(item, date) {
   if (!FINISHED.includes(item.lecture?.statut)) return item;
-  const { statut, debut } = item.lecture;
-  return { ...item, lecture: { statut, debut: date && debut && debut <= date ? debut : null, fin: date } };
+  const { statut, debut, passees } = item.lecture;
+  return { ...item, lecture: withPast({ statut, debut: date && debut && debut <= date ? debut : null, fin: date }, passees) };
 }
 
 /**
@@ -66,6 +125,8 @@ export function doubtfulReadings(items, year) {
  * - en cours : début = aujourd'hui, sauf lecture déjà commencée (relecture d'un livre lu ou abandonné : nouveau début) ;
  * - lu, abandonné : fin = aujourd'hui si la lecture était suivie ici (le début reste tel quel), sinon sans date ;
  * - à lire, non renseigné : dates effacées.
+ * Une lecture terminée un autre jour n'est pas perdue (S60) : recommencée, remise à lire ou retirée, elle rejoint les lectures
+ * passées. Terminée le jour même, c'est un geste corrigé : elle est remplacée.
  * dated : true ou false pour décider à la place de isFollowed().
  */
 export function setReadingStatus(item, statut, date, { dated = isFollowed(item) } = {}) {
@@ -80,7 +141,8 @@ export function setReadingStatus(item, statut, date, { dated = isFollowed(item) 
   } else {
     lecture = { statut: statut || null, debut: null, fin: null };
   }
-  return { ...item, lecture };
+  const closed = FINISHED.includes(previous.statut) && !FINISHED.includes(statut) && previous.fin !== date && (statut || previous.fin);
+  return { ...item, lecture: withPast(lecture, closed ? archived(item) : previous.passees) };
 }
 
 /** Coche ou décoche un état JdR (cumulables entre eux et avec le statut de lecture). */
@@ -99,7 +161,7 @@ export function markBought(item, date, prixPaye = null) {
   const manuel = { ...item.manuel, dateAchat: date };
   if (prixPaye != null) manuel.prixPaye = prixPaye;
   const { souhait, emprunt, commande, ...rest } = item; // envie, prix visé (S25) et emprunt (S29) n'ont plus d'objet une fois le volume acheté
-  return { ...rest, possession: 'possede', manuel };
+  return { ...rest, ...closeBorrow(item, date), possession: 'possede', manuel };
 }
 
 const yearOf = (day) => (typeof day === 'string' && /^\d{4}/.test(day) ? Number(day.slice(0, 4)) : null);
@@ -145,6 +207,7 @@ export function yearStats(items, year, readings = items) {
     lusParType: countBy(read, ({ type }) => type),
     lusEmpruntes: read.filter(({ possession }) => possession === 'emprunte').length, // S29 : médiathèque
     lusParMois: months,
+    relectures: read.filter(({ relecture }) => relecture).length, // S60
     lusSansDate: readBooks.filter(({ lecture }) => lecture?.statut === 'lu' && !lecture.fin).length, // S56 : lus avant
     pages: read.reduce((sum, { meta }) => sum + (meta.pages ?? 0), 0),
     sansPages: read.filter(({ meta }) => !meta.pages).length,

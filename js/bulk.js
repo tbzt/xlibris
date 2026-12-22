@@ -4,7 +4,7 @@
 import { CATEGORIES, SUPPORTS_BY_RAYON, isMusicType, resolveKind, statusLabelsFor } from './catalog.js';
 import { applyEdit, parseTags } from './item-edit.js';
 import { markBought, setReadingStatus } from './reading.js';
-import { borrow, giveBackBorrowed, isAtHome } from './borrow.js';
+import { borrow, closeBorrow, giveBackBorrowed, isAtHome } from './borrow.js';
 import { isAwaited, placeOrder, receiveOrder } from './orders.js';
 import { normalize } from './search.js';
 
@@ -111,7 +111,7 @@ function applyOne(item, action, value, date, several) {
       if (value === 'attendu') return placeOrder(item, {}, date);
       if (value === 'wishlist') {
         const { emprunt, commande, ...rest } = item;
-        return { ...rest, possession: 'wishlist' };
+        return { ...rest, ...closeBorrow(item, date), possession: 'wishlist' };
       }
       if (value === 'emprunte') return borrow(item, {}, date); // médiathèque par défaut, à rendre dans trois semaines
       throw new Error('Possession inconnue.');

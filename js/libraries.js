@@ -62,9 +62,9 @@ export function pickActiveLibrary(libraries, wanted, uid) {
   return ids[0] ?? null;
 }
 
-const hasReading = (lecture) => Boolean(lecture && (lecture.statut || lecture.debut || lecture.fin));
+const hasReading = (lecture) => Boolean(lecture && (lecture.statut || lecture.debut || lecture.fin || lecture.passees?.length)); // S60 : sans statut, l'historique reste
 const hasReview = (avis) => Boolean(avis && (avis.note || avis.texte));
-const hasListening = (ecoute) => Boolean(ecoute && (ecoute.prefere || ecoute.derniere)); // disques (S26)
+const hasListening = (ecoute) => Boolean(ecoute && (ecoute.prefere || ecoute.derniere || ecoute.passees?.length)); // disques (S26)
 
 /**
  * Sépare un volume en partie commune (stockée dans la bibliothèque) et partie personnelle.
@@ -81,10 +81,10 @@ export function splitItem(item) {
   const etats = jdr?.etats?.length ? [...jdr.etats] : [];
   const personal = hasReading(lecture) || etats.length || hasReview(avis) || hasListening(ecoute)
     ? {
-      lecture: { statut: lecture?.statut ?? null, debut: lecture?.debut ?? null, fin: lecture?.fin ?? null },
+      lecture: { statut: lecture?.statut ?? null, debut: lecture?.debut ?? null, fin: lecture?.fin ?? null, ...(lecture?.passees?.length ? { passees: lecture.passees } : {}) },
       etats,
       ...(hasReview(avis) ? { avis: { note: avis.note ?? null, texte: avis.texte ?? '' } } : {}),
-      ...(hasListening(ecoute) ? { ecoute: { prefere: ecoute.prefere === true, derniere: ecoute.derniere ?? null } } : {}),
+      ...(hasListening(ecoute) ? { ecoute: { prefere: ecoute.prefere === true, derniere: ecoute.derniere ?? null, ...(ecoute.passees?.length ? { passees: ecoute.passees } : {}) } } : {}),
     }
     : null;
   return { shared, personal };

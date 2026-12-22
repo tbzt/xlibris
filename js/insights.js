@@ -69,6 +69,7 @@ export function yearStory(stats, tops, currentYear) {
     .map(([type, count]) => countOf(count, ...(TYPE_WORDS[type] ?? [type, type])));
   const what = types.length > 1 ? `${countOf(lus, 'lecture')}\u00a0: ${listOf(types)}` : types[0];
   const sentences = [`En ${year}, vous avez terminé ${what}.`];
+  if (stats.relectures) sentences.push(`Dont ${countOf(stats.relectures, 'relecture')}.`); // S60
   if (pages) {
     sentences.push(sansPages ? `Au moins ${countOf(pages, 'page')}\u00a0: ${countOf(sansPages, 'titre')} n'${agree(sansPages, 'a', 'ont')} pas de nombre de pages.`
       : `En tout, ${countOf(pages, 'page')}.`);

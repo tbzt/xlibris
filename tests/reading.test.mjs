@@ -12,9 +12,10 @@ test('statut de lecture : dates tenues à jour, relecture, effacement', () => {
   assert.deepEqual(started.lecture, { statut: 'en_cours', debut: '2026-03-01', fin: null });
   const done = setReadingStatus(started, 'lu', '2026-03-10');
   assert.deepEqual(done.lecture, { statut: 'lu', debut: '2026-03-01', fin: '2026-03-10' });
-  assert.deepEqual(setReadingStatus(done, 'en_cours', '2026-12-01').lecture, { statut: 'en_cours', debut: '2026-12-01', fin: null });
-  assert.deepEqual(setReadingStatus(done, 'pile', 'd').lecture, { statut: 'pile', debut: null, fin: null });
-  assert.deepEqual(setReadingStatus(done, null, 'd').lecture, { statut: null, debut: null, fin: null });
+  const passees = [done.lecture]; // S60 : la lecture terminée est gardée
+  assert.deepEqual(setReadingStatus(done, 'en_cours', '2026-12-01').lecture, { statut: 'en_cours', debut: '2026-12-01', fin: null, passees });
+  assert.deepEqual(setReadingStatus(done, 'pile', 'd').lecture, { statut: 'pile', debut: null, fin: null, passees });
+  assert.deepEqual(setReadingStatus(done, null, 'd').lecture, { statut: null, debut: null, fin: null, passees });
   const record = { ...book, type: 'cd' };
   assert.equal(setReadingStatus(record, 'lu', 'd'), record, 'pas de lecture pour la musique');
   assert.deepEqual(validateItem(done), []);

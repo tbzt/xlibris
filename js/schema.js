@@ -73,6 +73,12 @@ export function validateItem(raw) {
     if (item.lecture?.[field] != null && !isDay(item.lecture[field])) errors.push(`lecture.${field} : date AAAA-MM-JJ attendue`);
   }
   if (item.lecture?.debut && item.lecture?.fin && item.lecture.fin < item.lecture.debut) errors.push('lecture terminée avant d\'avoir commencé');
+  // S60 : lectures et emprunts passés, jours d'écoute.
+  const passees = item.lecture?.passees;
+  if (passees != null && !(Array.isArray(passees) && passees.every((past) => isObject(past) && ['lu', 'abandonne'].includes(past.statut)
+    && [past.debut, past.fin].every((day) => day == null || isDay(day))))) errors.push('lectures passées invalides');
+  if (item.emprunts != null && !(Array.isArray(item.emprunts) && item.emprunts.every((past) => isObject(past) && typeof past.lieu === 'string'
+    && [past.depuis, past.rendu].every((day) => day == null || isDay(day))))) errors.push('emprunts passés invalides');
   if (item.jdr?.etats != null && !isListOf(item.jdr.etats, RPG_STATE_LABELS)) errors.push('états JdR invalides');
   if (item.dos?.couleur != null && !/^#[0-9a-f]{6}$/i.test(item.dos.couleur)) errors.push('couleur de dos invalide');
   if (item.sources != null && !Array.isArray(item.sources)) errors.push('sources invalides');
@@ -88,6 +94,7 @@ export function validateItem(raw) {
   if (item.possession === 'emprunte' && !item.emprunt) errors.push('emprunt : lieu attendu');
   if (item.ecoute != null && !(isObject(item.ecoute)
     && (item.ecoute.prefere == null || typeof item.ecoute.prefere === 'boolean')
+    && (item.ecoute.passees == null || (Array.isArray(item.ecoute.passees) && item.ecoute.passees.every(isDay)))
     && (item.ecoute.derniere == null || isDay(item.ecoute.derniere)))) errors.push('écoute invalide'); // S26, disques
   const estimation = item.estimation;
   if (estimation != null && !(Array.isArray(estimation.comparables) && estimation.comparables.length

@@ -1,6 +1,6 @@
 // Bilan annuel : lectures, ajouts, achats ; état actuel de la pile et de la wishlist.
 
-import { dateReading, doubtfulReadings, statYears, yearStats } from '../reading.js';
+import { dateReading, doubtfulReadings, expandReadings, statYears, yearStats } from '../reading.js';
 import { readingKey, readingsAsItems } from '../libraries.js';
 import { MONTH_NAMES, collectionHistory, enrichReadings, monthlySpending, readingTops, yearStory } from '../insights.js';
 import { borrowedBy, familyYearStats, familyYears, loanDuration } from '../family.js';
@@ -191,7 +191,7 @@ export function renderStats(root) {
 
   function render() {
     const items = getItems();
-    const readings = readingsAsItems(getReadings()); // mes lectures, toutes bibliothèques
+    const readings = expandReadings(readingsAsItems(getReadings())); // une entrée par lecture terminée (S60) ; mes lectures, toutes bibliothèques
     const years = [...new Set([...statYears(items, currentYear, readings), ...(family ? familyYears(family.readings, currentYear) : [])])]
       .sort((a, b) => b - a);
     if (!years.includes(year)) year = currentYear;

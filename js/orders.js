@@ -5,6 +5,7 @@
 // réunis par le nom de la campagne ; ses informations sont les mêmes partout et son montant n'est compté qu'une fois.
 // Arrivé, le volume devient possédé et garde sa commande (recu) : on sait d'où il vient, et ce que la campagne a coûté.
 
+import { closeBorrow } from './borrow.js';
 import { normalize } from './search.js';
 
 const isDay = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -71,7 +72,7 @@ export function readOrder({ lien, campagne, montant, commandeLe, livraison }) {
 /** Volume commandé, pas encore arrivé. Le souhait et l'emprunt n'ont plus d'objet. Lève une erreur lisible. */
 export function placeOrder(item, details, today) {
   const { souhait, emprunt, commande, ...rest } = item;
-  return { ...rest, possession: 'attendu', commande: { ...readOrder(details), commandeLe: details.commandeLe || today } };
+  return { ...rest, ...closeBorrow(item, today), possession: 'attendu', commande: { ...readOrder(details), commandeLe: details.commandeLe || today } };
 }
 
 const campaignKey = ({ id, commande }) => (commande?.campagne ? normalize(commande.campagne) : `#${id}`);

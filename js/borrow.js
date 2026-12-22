@@ -39,9 +39,16 @@ export function borrowErrors(emprunt) {
 
 const clean = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
 
+/** Emprunts passés, avec celui qui se termine (S60) : { emprunts } ou {} ; rendu à cette date s'il ne l'était pas. */
+export function closeBorrow({ emprunt, emprunts = [] }, date) {
+  if (!emprunt?.lieu) return emprunts.length ? { emprunts } : {};
+  const { lieu, depuis = null, rendu } = emprunt;
+  return { emprunts: [...emprunts, { lieu, depuis, rendu: rendu ?? (depuis && depuis > date ? depuis : date) }] };
+}
+
 /**
  * Volume emprunté (chez moi) : lieu, depuis (par défaut aujourd'hui), retour (par défaut trois semaines après).
- * Le souhait d'une wishlist n'a plus d'objet ; un emprunt antérieur est remplacé. Lève une erreur lisible.
+ * Le souhait d'une wishlist n'a plus d'objet ; un emprunt antérieur rejoint les emprunts passés (S60). Lève une erreur lisible.
  */
 export function borrow(item, { lieu = DEFAULT_LENDER, depuis, retour } = {}, today) {
   const start = depuis || today;
@@ -49,7 +56,7 @@ export function borrow(item, { lieu = DEFAULT_LENDER, depuis, retour } = {}, tod
   const errors = borrowErrors(emprunt);
   if (errors.length) throw new Error(`${errors[0].charAt(0).toUpperCase()}${errors[0].slice(1)}.`);
   const { souhait, commande, ...rest } = item;
-  return { ...rest, possession: 'emprunte', emprunt };
+  return { ...rest, ...closeBorrow(item, today), possession: 'emprunte', emprunt };
 }
 
 /** Lu sur place (ou emprunté puis rendu) : emprunt rendu le jour même, statut Lu (Vu, Joué) sauf pour un disque. */

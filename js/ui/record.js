@@ -13,7 +13,9 @@ import { correctionList, coverChoices, disagreementList, noticeList, trustSenten
 import { quoteTrend, refreshQuote } from '../market.js';
 import { findForItem, handles as wikidataHandles } from '../sources/wikidata.js';
 import { addComparable, removeComparable, searchLinks, valueReason } from '../estimation.js';
-import { dateReading, isMusic, listenedRecently, markBought, markListened, setReadingStatus, toggleFavorite, toggleRpgState } from '../reading.js';
+import {
+  dateReading, isMusic, listenedRecently, listeningDays, markBought, markListened, removeListening, removePastReading, repeatReading, setReadingStatus, timesRead, toggleFavorite, toggleRpgState,
+} from '../reading.js';
 import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
   addItems, cancelGift, canEditLibrary, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
@@ -258,7 +260,20 @@ function trustBlock(item, rerender, editable) {
   return strate('record-trust', 'Sources', state, disagreementList(item, pick), block);
 }
 
-function loanHistory({ prets }) {
+/** Prêts et emprunts terminés ; les emprunts passés sont gardés depuis S60. */
+function loanHistory(item) {
+  const blocks = [pastLoans(item), pastBorrows(item)].filter(Boolean);
+  return blocks.length ? el('div', {}, ...blocks) : null;
+}
+
+function pastBorrows({ emprunts }) {
+  if (!emprunts?.length) return null;
+  return el('details', {}, el('summary', {}, 'Emprunts passés'),
+    el('ul', { className: 'record-list' }, ...emprunts.toReversed().map(({ lieu, depuis, rendu }) => el('li', {},
+      `${lieu} : ${[depuis && `du ${formatDay(depuis)}`, rendu && `${depuis ? 'au' : 'rendu le'} ${formatDay(rendu)}`].filter(Boolean).join(' ') || 'date inconnue'}`))));
+}
+
+function pastLoans({ prets }) {
   const past = (prets ?? []).filter(({ rendu }) => rendu);
   if (!past.length) return null;
   return el('details', {}, el('summary', {}, 'Prêts passés'),
@@ -330,6 +345,24 @@ function loanBlock(item, rerender) {
  * dates tenues à jour ; états JdR cumulables. Rien pour la musique.
  */
 const FINISHED = ['lu', 'abandonne'];
+const AGAIN_WORDS = { lecture: 'Relu', film: 'Revu', jeu: 'Rejoué' };
+
+/** Historique personnel replié (S60) : une ligne par événement, chacune se retire (annulable). */
+const historyList = (title, entries) => el('details', { className: 'record-history' }, el('summary', {}, title),
+  el('ul', {}, ...entries.map(({ text, label, remove }) => el('li', {}, el('span', {}, text),
+    el('button', { type: 'button', className: 'link', 'aria-label': `Retirer : ${label}`, onclick: remove }, 'Retirer')))));
+
+/** Lectures passées du volume, la plus récente d'abord ; rien s'il n'a été lu qu'une fois. */
+function pastReadings(item, save) {
+  const past = item.lecture?.passees ?? [];
+  if (!past.length) return '';
+  const labels = statusLabelsFor(item);
+  const count = timesRead(item);
+  return historyList(count > 1 ? `${labels.lu} ${count} fois` : 'Avant', past.map(({ statut, debut, fin }, index) => {
+    const text = `${labels[statut]}${fin ? ` le ${formatDay(fin)}` : ', sans date'}${debut && debut !== fin ? `, commencé le ${formatDay(debut)}` : ''}`;
+    return { text, label: text, remove: () => save(removePastReading(item, index), 'Retiré de l\'historique.') };
+  }).reverse());
+}
 
 function readingBlock(item, rerender) {
   const statuses = statusLabelsFor(item); // S27 : à lire, à voir, à jouer ; rien pour la musique
@@ -352,6 +385,9 @@ function readingBlock(item, rerender) {
   const dated = !done ? '' : fin
     ? el('button', { type: 'button', className: 'link', onclick: () => save(dateReading(item, null), 'Date de lecture retirée.') }, 'Retirer la date')
     : el('button', { type: 'button', className: 'link', onclick: () => save(dateReading(item, today()), 'Lecture datée d\'aujourd\'hui.') }, 'Dater d\'aujourd\'hui');
+  // S60 : relire (revoir, rejouer) sans passer par « En cours » ; la date d'avant est gardée.
+  const again = done && fin !== today()
+    ? [' · ', el('button', { type: 'button', className: 'link', onclick: () => save(repeatReading(item, today()), `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui.`) }, `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui`)] : [];
   const undated = activityOfType(item.type) === 'lecture' ? 'Sans date, hors du Bilan annuel.' : 'Sans date.';
   const block = el('div', { className: 'record-reading' },
     // « Lu », « En cours » se comprennent seuls ; nommé quand d'autres choix les entourent.
@@ -363,7 +399,8 @@ function readingBlock(item, rerender) {
         onclick: () => save(setReadingStatus(item, current === value ? null : value, today()),
           current === value ? `Statut « ${label} » retiré.` : `${activity} : ${label.toLowerCase()}.`),
       }, label))),
-    dates || done ? el('p', { className: 'note reading-dates' }, dates ? `${dates.charAt(0).toUpperCase()}${dates.slice(1)}. ` : `${undated} `, dated) : '');
+    dates || done ? el('p', { className: 'note reading-dates' }, dates ? `${dates.charAt(0).toUpperCase()}${dates.slice(1)}. ` : `${undated} `, dated, ...again) : '',
+    pastReadings(item, save));
   if (item.type === 'jdr') {
     const etats = item.jdr?.etats ?? [];
     // États cumulables : présentés en cases à cocher, pour ne pas les confondre avec le statut (S20).
@@ -441,6 +478,7 @@ function listenBlock(item, rerender) {
   const labelId = `listen-${item.id}`;
   const favorite = item.ecoute?.prefere === true;
   const last = item.ecoute?.derniere;
+  const days = listeningDays(item);
   return el('div', { className: 'record-listen' },
     el('p', { className: 'record-label', id: labelId }, 'Écoute', scopeTag('personnel')),
     el('div', { className: 'choices chips', role: 'group', 'aria-labelledby': labelId },
@@ -456,7 +494,10 @@ function listenBlock(item, rerender) {
         onclick: () => save(markListened(item, day), 'Écoute du jour notée.'),
       }, last === day ? 'Écouté aujourd\'hui' : 'Je l\'écoute aujourd\'hui')),
     last && last !== day ? el('p', { className: 'note' },
-      `Dernière écoute le ${formatDay(last)}${listenedRecently(item, day) ? '' : ' : à ressortir ?'}`) : '');
+      `Dernière écoute le ${formatDay(last)}${listenedRecently(item, day) ? '' : ' : à ressortir ?'}`) : '',
+    days.length > 1 ? historyList(`${countOf(days.length, 'jour')} d'écoute`, days.map((listened) => ({ // S60
+      text: formatDay(listened), label: `écoute du ${formatDay(listened)}`, remove: () => save(removeListening(item, listened), 'Écoute retirée.'),
+    }))) : '');
 }
 
 /**

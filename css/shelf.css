@@ -562,6 +562,11 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .estimate-form input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; }
 .record-reading { margin: .75rem 0 0; display: grid; gap: .375rem; }
 .record-reading .note { margin: 0; }
+/* Lectures et écoutes passées (S60) */
+.record-history > summary { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; font-size: var(--t-s); color: var(--muted); }
+.record-history ul { margin: 0; padding: 0; list-style: none; }
+.record-history li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--rule); font-size: var(--t-s); }
+.record-history li button { flex: none; }
 .reading-dates button.link { position: relative; min-height: 0; padding: 0; vertical-align: baseline; }
 .reading-dates button.link::after { content: ""; position: absolute; inset: -.75rem -.25rem; } /* 44 px à toucher */
 .record-bought { margin: .75rem 0 0; }

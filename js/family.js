@@ -5,6 +5,7 @@
 // Lectures partagées (si le membre l'accepte dans les Réglages) : libraries/{lib}/lectures/{uid}__{itemId},
 //   copie de sa lecture personnelle, lisible par les membres de la bibliothèque (Bilan familial).
 
+import { expandReadings } from './reading.js';
 import { isDay } from './schema.js';
 
 /** Prêt « ancien » au-delà de ce nombre de jours (rappel). */
@@ -29,8 +30,12 @@ export const sharedReadingId = (uid, itemId) => `${uid}__${itemId}`;
 /** Copie partagée d'une lecture personnelle (readingRecord de libraries.js), ou null s'il n'y a rien à partager. */
 export function sharedReading(uid, name, record) {
   if (!record?.lecture) return null;
-  const { lecture, volume, item, maj } = record;
-  if (!lecture.statut && !lecture.debut && !lecture.fin) return null;
+  const { volume, item, maj } = record;
+  const { passees = [], ...current } = record.lecture;
+  // S60 : le partage porte sur les lectures terminées ; parmi les passées, ni les abandons ni celles sans date n'en font partie.
+  const finished = passees.filter(({ statut, fin }) => statut === 'lu' && fin);
+  if (!current.statut && !current.debut && !current.fin && !finished.length) return null;
+  const lecture = { ...current, ...(finished.length ? { passees: finished } : {}) };
   return { uid, nom: String(name ?? '').trim() || 'Un membre', item, lecture, volume: volume ?? {}, maj };
 }
 
@@ -42,9 +47,9 @@ export function sharedReading(uid, name, record) {
 export function familyYearStats(records, year) {
   const members = new Map();
   const seen = new Set();
-  for (const { uid, nom, lecture, volume = {}, bibliotheque, item } of records) {
+  for (const { uid, nom, lecture, volume = {}, bibliotheque, item } of expandReadings(records)) {
     if (lecture?.statut !== 'lu' || !lecture.fin?.startsWith(`${year}-`)) continue;
-    const key = `${uid}\u0000${bibliotheque}\u0000${item}`;
+    const key = `${uid}\u0000${bibliotheque}\u0000${item}\u0000${lecture.fin}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const member = members.get(uid) ?? { uid, nom, lus: 0, pages: 0, titres: [] };
@@ -61,7 +66,7 @@ export function familyYearStats(records, year) {
 /** Années où au moins un membre a terminé une lecture, plus l'année en cours, de la plus récente à la plus ancienne. */
 export function familyYears(records, currentYear) {
   const years = new Set([currentYear]);
-  for (const { lecture } of records) {
+  for (const { lecture } of expandReadings(records)) {
     if (lecture?.statut === 'lu' && isDay(lecture.fin)) years.add(Number(lecture.fin.slice(0, 4)));
   }
   return [...years].sort((a, b) => b - a);
