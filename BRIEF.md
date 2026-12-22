@@ -19,6 +19,8 @@ Principe directeur : **zéro saisie obligatoire**. Les métadonnées viennent de
 | PDF | pdf.js : 1) métadonnées internes, 2) regex ISBN sur les premières pages, 3) nom du fichier → recherche par titre | choix manuel parmi les candidats |
 | Recherche texte | titre / auteur / gamme sur les sources | — |
 
+Depuis S52, tout objet passé dans **Ajouter** entre dans une file unique (`users/{uid}/rafale`, à la place du mode Rafale de S19) et n'en sort qu'ajouté ou retiré. Elle est triée (`js/triage.js`) : *sûr* (code exact, titre confirmé par un catalogue de référence ou par deux sources, une seule édition possible), *à confirmer* (raison en clair), *à identifier* (aucune notice, ou objet sans code gardé avec sa photo ou son titre), *en attente* (réseau).
+
 Le scan fonctionne en deux modes : **Ajouter** et **Vérifier** (anti-doublon : réponse immédiate « possédé / en wishlist / absent », sans écriture).
 
 Le PDF n'est jamais téléversé : après identification, l'utilisateur colle le lien de partage de son cloud (Drive, Nextcloud, Dropbox…).
@@ -72,7 +74,7 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
 ```
 
 Confort (S16) : `etiquettes: []` et `manuel.emplacement` (communs) ; `avis: { note: 1-5 | null, texte }` (personnel, gardé dans `users/{uid}/lectures`) ; `manuel.doublonVu` (exemplaire voulu, n'est plus signalé comme doublon).
-Cotes (S19) : `coteHistorique: [{ date, prix, devise, enVente }]` (relevés Discogs, un par jour). File de codes : `users/{uid}/rafale/{code}` = `{ code, kind, bibliotheque, ajoute, statut, essais, verifie?, type?, fiche? }`.
+Cotes (S19) : `coteHistorique: [{ date, prix, devise, enVente }]` (relevés Discogs, un par jour). File du Scanner : `users/{uid}/rafale/{code}` = `{ code, kind: 'isbn' | 'objet' | 'sans-code', bibliotheque, ajoute, statut, essais, verifie?, type?, choix?, defaut?, fiche?, candidats?, refusee?, titre?, photo? }` (S52 : `code` vaut `objet-…` sans code-barres ; `candidats` garde les notices reçues).
 Emprunts (S29) : `emprunt: { lieu, depuis, retour, rendu }` si `possession === 'emprunte'` (lieu : « Médiathèque » par défaut ; `rendu` vide = encore chez soi) ; retiré à l'achat. `type` d'un disque : catégorie MusicBrainz (`single`, `compilation`, `bo`) déduite du groupe de parutions.
 Prêts : `prets: [{ a, depuis, rendu, uid? }]` ; `uid` relie le prêt au compte d'un membre de la famille (S15).
 Famille (S15) : `libraries/{id}/reservations/{volume}` = `{ par, nom, date }` (cadeau réservé, caché au propriétaire) ;

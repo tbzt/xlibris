@@ -5,7 +5,7 @@
 
 import { parseCode } from '../isbn.js';
 import { candidate, fetchFrom, languageFrom, yearFrom } from './common.js';
-import { authors, fieldsOf, first, isRoleplaying, pages, price, rangeFromParent, valueOf } from './unimarc.js';
+import { authors, categoryOfRecord, fieldsOf, first, pages, price, rangeFromParent, valueOf } from './unimarc.js';
 
 export const name = 'sudoc';
 export const handles = ['livre', 'bd', 'comics', 'manga', 'jdr'];
@@ -33,11 +33,12 @@ export function recordToFields(record, isbn13) {
   const printings = new Set(numbers.map((subs) => isbn13Of(valueOf(subs, 'a'))).filter(Boolean));
   const mine = numbers.find((subs) => isbn13Of(valueOf(subs, 'a')) === isbn13) ?? [];
   const shared = printings.size > 1;
-  const rpg = isRoleplaying(record);
+  const type = categoryOfRecord(record);
+  const rpg = type === 'jdr';
   const range = rpg ? rangeFromParent(first(record, '461', 't')) : { gamme: null, edition: null };
   const coded = first(record, '100', 'a');
   return {
-    ...(rpg ? { type: 'jdr' } : {}),
+    ...(type ? { type } : {}),
     meta: {
       titre: own ?? head,
       sousTitre: valueOf(title, 'e'),

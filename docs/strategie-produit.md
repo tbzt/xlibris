@@ -332,7 +332,7 @@ La direction « catalogue raisonné » de `docs/revue-design-6.md` reste valable
 | **0. Mesurer** | Banc d'essai ; champs que vous corrigez le plus, déjà lisibles dans la provenance « manuel » | Une base chiffrée |
 | **1. Ne plus perdre** (étapes 0 et 1 : faites en S50, 1.31.0) | A1, A2, A3, A6, A7, A9 | *Tir Tairngire* arrive typé JdR, gamme Shadowrun, sans saisie |
 | **2. Mieux couvrir** (faite en S51, 1.32.0) | Sudoc, Inventaire, couvertures BnF | Gain mesuré sur le banc, sans hausse des erreurs |
-| **3. File unique** | Sûr, à confirmer, à identifier (A4, A8) | 20 objets scannés à la suite, aucun perdu |
+| **3. File unique** (faite en S52, 1.33.0) | Sûr, à confirmer, à identifier (A4, A8) | 20 objets scannés à la suite, aucun perdu |
 | **4. Confiance** | Conflits, états, mauvaise correspondance (A5) | Aucun désaccord silencieux |
 | **5. Design** | Fondations et fiche en notice, déjà prévues | Contrastes et tests |
 | **6. Gammes** | Entité, page de gamme, types d'ouvrage | Une gamme réelle complète et sourcée |

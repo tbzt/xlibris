@@ -70,3 +70,27 @@ export function rangeFromParent(title) {
   const { name: gamme, edition } = splitEdition(name);
   return { gamme: gamme || null, edition };
 }
+
+// Classes du cadre de classement (686) qui disent un livre de texte : poésie, théâtre, roman, essai, jeunesse.
+const TEXT_CLASSES = ['801', '802', '803', '804', '809'];
+const COMIC_FORMS = /^(bandes dessinées|mangas?|romans? graphiques?|sh[oôō]nen|sh[oôō]jo|seinen|josei)\b/i;
+const MANGA_FORMS = /^(mangas?|sh[oôō]nen|sh[oôō]jo|seinen|josei)\b/i;
+
+/**
+ * Catégorie que dit la notice (S52), ou null : jeu de rôle ; manga, comics ou bande dessinée ; livre. Une bande dessinée se
+ * reconnaît à la zone 105 (nature du contenu « t »), à la classe 805 ou à la forme 608 du Sudoc (« Mangas ») ; l'origine
+ * japonaise, coréenne ou chinoise en fait un manga, l'origine anglaise un comics. Sans signe net, rien n'est affirmé : la
+ * BnF code « z » (texte courant) certains mangas récents.
+ */
+export function categoryOfRecord(record) {
+  if (isRoleplaying(record)) return 'jdr';
+  const forms = fieldsOf(record, '608').map((subs) => valueOf(subs, 'a') ?? '');
+  const classes = fieldsOf(record, '686').map((subs) => valueOf(subs, 'a')?.trim());
+  const comic = rawCoded(record, '105')?.slice(4, 8).includes('t') || classes.includes('805') || forms.some((form) => COMIC_FORMS.test(form));
+  if (comic) {
+    const origin = first(record, '101', 'c') ?? first(record, '101', 'a');
+    if (forms.some((form) => MANGA_FORMS.test(form)) || ['jpn', 'kor', 'chi'].includes(origin)) return 'manga';
+    return origin === 'eng' ? 'comics' : 'bd';
+  }
+  return classes.some((code) => TEXT_CLASSES.includes(code)) ? 'livre' : null;
+}

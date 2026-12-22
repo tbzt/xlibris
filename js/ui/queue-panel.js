@@ -1,0 +1,221 @@
+// Scanner → file unique (S52, à la place du mode Rafale de S19) : tout objet scanné, photographié ou noté y entre et n'en
+// sort qu'ajouté ou retiré. Triée en clair : sûrs (ajout groupé), à confirmer, à identifier, en attente du réseau.
+// La file est dans le compte (users/{uid}/rafale) : retrouvée hors ligne et sur les autres appareils.
+
+import { entryToItem, newEntry, newObject, resolveEntry, toResolve } from '../burst.js';
+import { ADD_CHOICES, CATEGORY_LABELS, kindLabel } from '../catalog.js';
+import { isPeriodical } from '../isbn.js';
+import { findByCode } from '../search.js';
+import { SOURCE_LABELS, currentKeys, sourcesForCode } from '../sources/index.js';
+import {
+  addItems, canEditLibrary, deleteBurstEntries, getBurst, getItems, getLibrary, getSettings, putBurstEntry,
+} from '../store.js';
+import { triage } from '../triage.js';
+import { el } from './dom.js';
+import { offerUndo, offerUndoAdd } from './undo.js';
+import { plural } from './view-helpers.js';
+
+const PAUSE_MS = 1100; // MusicBrainz : une requête par seconde au plus
+
+const now = () => new Date().toISOString();
+const today = () => now().slice(0, 10);
+
+const entryOf = (code) => getBurst().find((entry) => entry.code === code) ?? null;
+/** Entrées de la bibliothèque affichée, la plus récente d'abord. */
+export const queueEntries = () => getBurst().filter(({ bibliotheque }) => bibliotheque === (getLibrary()?.id ?? ''))
+  .sort((a, b) => b.ajoute.localeCompare(a.ajoute));
+export const queueEntry = entryOf;
+
+/** Modifie une entrée encore présente ; sans effet si elle a été ajoutée ou retirée entre-temps. */
+export function patchEntry(code, patch) {
+  const entry = entryOf(code);
+  if (entry) putBurstEntry({ ...entry, ...patch });
+}
+
+// Codes que la carte du Scanner est en train de chercher : la file ne les cherche pas une seconde fois.
+const claimed = new Set();
+export const claimCode = (code) => claimed.add(code);
+
+/** Réponses des sources reçues (par la carte ou par la file) : l'entrée prend sa fiche et sa place dans le tri. */
+export function settleEntry(code, groups, { failures = 0, total }) {
+  claimed.delete(code);
+  const entry = entryOf(code);
+  if (!entry || entry.refusee) return;
+  putBurstEntry(resolveEntry(entry, groups, { type: entry.defaut ?? getSettings().ajoutType, date: today(), failures, total }));
+}
+
+let processing = false; // une seule interrogation à la fois, quel que soit l'écran
+
+/** Interroge les sources pour les entrées en attente (ou en erreur réseau), une à une. Sans réseau : rien. */
+export async function processQueue(onProgress = () => {}) {
+  if (processing || !navigator.onLine) return;
+  processing = true;
+  try {
+    // La file est relue à chaque tour : un code arrivé pendant une recherche est pris au tour suivant.
+    const tried = new Set();
+    for (;;) {
+      const entry = toResolve(getBurst()).find(({ code }) => !tried.has(code) && !claimed.has(code));
+      if (!entry || !navigator.onLine) break;
+      tried.add(entry.code);
+      claimed.add(entry.code);
+      onProgress(`Recherche de ${entry.code}…`);
+      const keys = currentKeys();
+      const sources = sourcesForCode(entry.kind === 'isbn' ? 'isbn' : 'ean', keys, entry.code);
+      const outcomes = await Promise.allSettled(sources.map((source) => source.lookupByCode(entry.code, keys)));
+      const groups = Object.fromEntries(sources.map(({ name }, index) => [name, outcomes[index].value ?? []]));
+      settleEntry(entry.code, groups, { failures: outcomes.filter(({ status }) => status === 'rejected').length, total: sources.length });
+      await new Promise((resolve) => { setTimeout(resolve, PAUSE_MS); });
+    }
+  } finally {
+    processing = false;
+    onProgress('');
+  }
+}
+
+/**
+ * Met un code dans la file. Retourne { ok, text, code } ; ok : nouvelle entrée. Un code déjà dans la bibliothèque ou déjà dans
+ * la file n'est pas ajouté.
+ */
+export function enqueueCode(code) {
+  const entry = newEntry(code, getLibrary()?.id ?? '', now());
+  if (!entry) return { ok: false, text: `Code non reconnu : ${code}.`, code: null };
+  // Le code d'un magazine vaut pour tous ses numéros ; il n'empêche pas d'en garder un autre (S50).
+  if (!isPeriodical(entry.code) && findByCode(getItems(), entry.code).length) return { ok: false, text: `${entry.code} : déjà dans la bibliothèque.`, code: entry.code };
+  if (entryOf(entry.code)) return { ok: false, text: `${entry.code} : déjà dans la file.`, code: entry.code };
+  putBurstEntry({ ...entry, defaut: getSettings().ajoutType });
+  return { ok: true, text: `${entry.code} gardé${navigator.onLine ? '' : ' (hors ligne : cherché au retour du réseau)'}.`, code: entry.code };
+}
+
+/** Garde un objet sans code-barres (photo, titre) ; retourne l'entrée. */
+export function keepObject({ photo = null, titre = '' }) {
+  const entry = { ...newObject({ photo, titre }, getLibrary()?.id ?? '', now(), crypto.randomUUID()), defaut: getSettings().ajoutType };
+  putBurstEntry(entry);
+  return entry;
+}
+
+/** Retire une entrée, avec annulation. */
+export function dropEntry(entry, title) {
+  deleteBurstEntries([entry.code]);
+  offerUndo(`${title} : retiré de la file.`, () => putBurstEntry(entry));
+}
+
+export const entryTitle = ({ fiche, titre, code, kind }) => (fiche
+  ? [fiche.meta.titre, fiche.meta.tome && `tome ${fiche.meta.tome}`].filter(Boolean).join(', ')
+  : titre || (kind === 'sans-code' ? 'Objet photographié' : code));
+
+const ARTICLES = { bnf: 'la ', sudoc: 'le ', grog: 'le ' };
+/** Nom d'une source dans une phrase : « la BnF », « Open Library ». */
+export const sourceLabel = (name) => `${ARTICLES[name] ?? ''}${SOURCE_LABELS[name] ?? name}`;
+
+/**
+ * Panneau de la file. onOpen(entry) : ouvre l'objet dans la carte du Scanner ; openCode() : code déjà ouvert, laissé hors de
+ * la liste ; ownedNote(entry) : « vous l'avez déjà dans une autre édition », ou null. Retourne { render, showProgress }.
+ */
+export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
+  const unchecked = new Set(); // sûrs que l'utilisateur a décochés
+  const progress = el('p', { className: 'note queue-progress', role: 'status' });
+
+  /**
+   * Catégorie supposée d'un livre (aucune source ne la dit : celle du moment du scan), à corriger sur place ; '' quand une
+   * source l'a donnée : elle est alors dite dans la ligne, et se change dans la fiche ouverte.
+   */
+  function typeField(entry, title) {
+    if (entry.kind !== 'isbn' || entry.type) return '';
+    const value = entry.choix ?? entry.defaut ?? getSettings().ajoutType;
+    const select = el('select', { id: `queue-type-${entry.code}`, 'aria-label': `Catégorie de ${title}${entry.choix ? '' : ' (supposée)'}` },
+      ...ADD_CHOICES.livre.map(([key, text]) => el('option', { value: key, selected: key === value }, !entry.choix && key === value ? `${text} ?` : text)));
+    select.addEventListener('change', () => patchEntry(entry.code, { choix: select.value }));
+    return select;
+  }
+
+  function row(entry, { etat, raisons, confirme }) {
+    const title = entryTitle(entry);
+    const meta = entry.fiche?.meta;
+    const kind = entry.choix ?? entry.type;
+    const facts = meta ? [kind && (entry.kind !== 'isbn' || entry.type) && (entry.kind === 'isbn' ? CATEGORY_LABELS[kind] : kindLabel(kind)), meta.gamme, meta.auteurs?.slice(0, 2).join(', '), meta.editeur, meta.annee].filter(Boolean).join(' · ')
+      : entry.kind === 'sans-code' ? '' : entry.titre ? entry.code : '';
+    const image = meta?.couvertureUrl ?? entry.photo;
+    const box = etat === 'sur' ? el('input', { type: 'checkbox', id: `queue-${entry.code}`, checked: !unchecked.has(entry.code), 'aria-label': `Ajouter ${title}` }) : '';
+    if (box) {
+      box.addEventListener('change', () => {
+        if (box.checked) unchecked.delete(entry.code);
+        else unchecked.add(entry.code);
+        render();
+      });
+    }
+    const type = etat === 'sur' || etat === 'confirmer' ? typeField(entry, title) : '';
+    return el('li', { className: `queue-entry queue-${etat}${type || etat === 'confirmer' || etat === 'identifier' ? '' : ' is-compact'}` },
+      box,
+      image ? el('img', { src: image, alt: '', className: 'queue-cover', loading: 'lazy', referrerPolicy: 'no-referrer' }) : el('span', { className: 'queue-cover', 'aria-hidden': 'true' }),
+      el('div', { className: 'queue-text' },
+        etat === 'attente' ? el('strong', {}, title)
+          : el('button', { type: 'button', className: 'link queue-title', id: `queue-open-${entry.code}`, onclick: () => onOpen(entry) }, title),
+        facts && el('span', { className: 'note' }, facts),
+        ...raisons.map((text) => el('span', { className: 'queue-reason' }, text)),
+        !raisons.length && confirme ? el('span', { className: 'note' }, `${confirme}.`) : ''),
+      el('div', { className: 'queue-actions' },
+        type,
+        etat === 'confirmer' ? el('button', { type: 'button', onclick: () => onOpen(entry) }, 'Trancher') : '',
+        etat === 'identifier' ? el('button', { type: 'button', onclick: () => onOpen(entry) }, 'Identifier') : '',
+        etat === 'identifier' && entry.kind !== 'sans-code' ? el('button', {
+          type: 'button',
+          'aria-label': `Relancer la recherche de ${title}`,
+          onclick: () => { putBurstEntry({ ...entry, statut: 'attente', refusee: false }); processQueue(showProgress); },
+        }, 'Relancer') : '',
+        el('button', { type: 'button', className: 'queue-drop', 'aria-label': `Retirer ${title} de la file`, onclick: () => dropEntry(entry, title) }, '×')));
+  }
+
+  function addSure(entries, possession) {
+    const items = entries.map((entry) => entryToItem(entry, { bookType: getSettings().ajoutType, possession }));
+    const ids = addItems(items);
+    deleteBurstEntries(entries.map(({ code }) => code));
+    const done = `${plural(items.length, 'volume')} ajouté${items.length > 1 ? 's' : ''} ${possession === 'wishlist' ? 'à la wishlist' : 'à la bibliothèque'}.`;
+    // Annuler : volumes retirés, objets remis dans la file (S20).
+    offerUndoAdd(done, ids, () => entries.forEach((entry) => putBurstEntry(entry)));
+    progress.textContent = done;
+  }
+
+  function render() {
+    const focused = root.contains(document.activeElement) ? document.activeElement.id : null;
+    const editable = canEditLibrary();
+    const all = queueEntries();
+    const shown = all.filter(({ code }) => code !== openCode());
+    const elsewhere = getBurst().length - all.length;
+    const groups = { sur: [], confirmer: [], identifier: [], attente: [] };
+    for (const entry of shown) {
+      const verdict = triage(entry, { label: sourceLabel, owned: ownedNote(entry) });
+      groups[verdict.etat].push({ entry, verdict });
+    }
+    const section = (etat, title, hint, ...before) => (groups[etat].length ? el('section', { className: 'queue-section', 'aria-labelledby': `queue-head-${etat}` },
+      el('h3', { id: `queue-head-${etat}` }, `${title} (${groups[etat].length})`),
+      hint && el('p', { className: 'note' }, hint),
+      ...before, // avant la liste : l'ajout groupé ne demande pas de la faire défiler
+      el('ul', { className: 'queue-list' }, ...groups[etat].map(({ entry, verdict }) => row(entry, verdict)))) : '');
+    const chosen = groups.sur.map(({ entry }) => entry).filter(({ code }) => !unchecked.has(code));
+
+    root.replaceChildren(
+      shown.length ? el('h2', {}, `À ajouter (${shown.length})`) : '',
+      progress,
+      section('sur', 'Sûrs', null, editable ? el('div', { className: 'scan-actions' },
+        el('button', { type: 'button', className: 'primary', id: 'queue-add', disabled: !chosen.length, onclick: () => addSure(chosen, 'possede') },
+          chosen.length > 1 ? `Ajouter les ${chosen.length} à la bibliothèque` : 'Ajouter à la bibliothèque'),
+        el('button', { type: 'button', id: 'queue-wish', disabled: !chosen.length, onclick: () => addSure(chosen, 'wishlist') }, 'À la wishlist')) : ''),
+      section('confirmer', 'À confirmer'),
+      section('identifier', 'À identifier'),
+      section('attente', 'En attente', navigator.onLine ? null : 'Cet appareil est hors ligne : la recherche reprendra au retour du réseau.'),
+      elsewhere ? el('p', { className: 'note' }, `${plural(elsewhere, 'autre objet')} dans la file d'une autre bibliothèque (choisie en haut de l'écran).`) : '',
+      shown.length && !editable ? el('p', { className: 'note' }, `« ${getLibrary()?.nom ?? ''} » est en consultation : choisissez une de vos bibliothèques pour ajouter.`) : '');
+    // La liste se redessine à chaque réponse d'une source : le focus reste où il était.
+    if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
+  }
+
+  function showProgress(text) {
+    progress.textContent = text;
+  }
+
+  render();
+  return { render, showProgress };
+}
+
+/** Prochain objet à trancher, après celui qui vient d'être ajouté ; null s'il n'en reste pas. */
+export const nextToConfirm = (ownedNote) => queueEntries().find((entry) => triage(entry, { owned: ownedNote(entry) }).etat === 'confirmer') ?? null;

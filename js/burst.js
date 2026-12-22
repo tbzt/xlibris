@@ -1,4 +1,4 @@
-// File de codes scannés (S19) : scan en rafale et Scanner hors ligne. Fonctions pures.
+// File de codes scannés (S19) : file unique du Scanner depuis S52, hors ligne compris. Fonctions pures.
 //
 // Chaque code lu en rafale, ou hors ligne en mode Ajouter, devient une entrée de users/{uid}/rafale/{code} :
 // gardée par Firestore même sans réseau, retrouvée sur les autres appareils du compte. Les sources sont interrogées
@@ -26,6 +26,19 @@ export function newEntry(code, libraryId, date) {
 }
 
 /**
+ * Entrée d'un objet sans code-barres (S52) : une photo, un titre, ou les deux ; à identifier. id : identifiant de document,
+ * tenu dans `code` comme celui d'un code.
+ */
+export function newObject({ photo = null, titre = '' }, libraryId, date, id) {
+  return {
+    code: `objet-${id}`, kind: 'sans-code', bibliotheque: libraryId, ajoute: date, statut: 'inconnu', essais: 0,
+    ...(titre.trim() ? { titre: titre.trim() } : {}), ...(photo ? { photo } : {}),
+  };
+}
+
+const CANDIDATES_KEPT = 6; // par source : de quoi choisir une édition sans réinterroger, sans alourdir le document
+
+/**
  * Entrée après interrogation des sources (groups : { [source]: [candidats] }, le premier retenu ; failures : nombre
  * de sources en erreur). Toutes en erreur : 'erreur' (réseau, à retenter) ; aucune notice : 'inconnu' ; sinon 'trouve'
  * avec la fiche fusionnée, code scanné compris.
@@ -46,6 +59,9 @@ export function resolveEntry(entry, groups, { type, date, failures = 0, total = 
     essais,
     statut: 'trouve',
     verifie: date,
+    refusee: false,
+    // S52 : notices gardées, pour trier l'entrée et choisir une édition même hors ligne.
+    candidats: Object.fromEntries(Object.entries(groups).filter(([, list]) => list?.length).map(([source, list]) => [source, list.slice(0, CANDIDATES_KEPT)])),
     ...(detected ? { type: detected } : {}),
     fiche: { meta: merged.meta, ids: { [key]: entry.code, ...merged.ids }, sources: merged.sources },
   };
@@ -57,7 +73,8 @@ export function resolveEntry(entry, groups, { type, date, failures = 0, total = 
  */
 export function entryToItem(entry, { bookType, possession }) {
   if (entry.statut !== 'trouve' || !entry.fiche) throw new Error(`Code ${entry.code} : pas de fiche.`);
-  const type = entry.type ?? (entry.kind === 'isbn' ? bookType : null);
+  // S52 : la catégorie corrigée dans la file l'emporte ; defaut : celle des livres au moment du scan.
+  const type = entry.choix ?? entry.type ?? (entry.kind === 'isbn' ? entry.defaut ?? bookType : null);
   if (!type) throw new Error(`Code ${entry.code} : catégorie à choisir.`);
   return buildItem(entry.fiche, { type, possession });
 }

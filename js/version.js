@@ -1,2 +1,2 @@
 // Version de l'application, affichée dans les Réglages (distincte de la version du format de sauvegarde).
-export const APP_VERSION = '1.32.0';
+export const APP_VERSION = '1.33.0';

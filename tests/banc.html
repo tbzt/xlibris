@@ -20,6 +20,8 @@
   <table id="detail"></table>
   <script type="module">
     import { buildItem, consistentPicks, defaultPicks, detectedKind, groupBySource, mergeCandidates } from '../js/merge.js';
+    import { newEntry, resolveEntry } from '../js/burst.js';
+    import { triage } from '../js/triage.js';
     import { currentKeys, sourcesForCode } from '../js/sources/index.js';
     import { normalize } from '../js/search.js';
 
@@ -34,6 +36,11 @@
       return line;
     };
 
+    const sharesWord = ({ titre = '', serie = '' }, expected) => {
+      const words = (text) => normalize(text).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2);
+      return words(expected).some((word) => words(`${titre} ${serie}`).includes(word));
+    };
+
     /** Fiche que proposerait le Scanner sans aucune saisie ; type par défaut : livre. */
     async function catalogue({ isbn, attendu, titre, origine }) {
       const keys = currentKeys();
@@ -46,7 +53,9 @@
       const { picks } = consistentPicks(first, type);
       const found = Object.keys(picks);
       const item = found.length ? buildItem(mergeCandidates(picks, type, '2026-12-22'), { type, possession: 'possede' }) : null;
-      return { isbn, titre, origine, attendu, found, errors, type: item?.type ?? null, meta: item?.meta ?? {} };
+      const entry = resolveEntry(newEntry(isbn, '', '2026-12-22'), groups, { type: 'livre', date: '2026-12-22' });
+      const tri = triage(entry); // S52 : place dans la file du Scanner
+      return { tri, isbn, titre, origine, attendu, found, errors, detected: detectedKind(first), type: item?.type ?? null, meta: item?.meta ?? {} };
     }
 
     function summarize(results) {
@@ -65,6 +74,11 @@
         'JdR reconnus comme tels': share(rpg, ({ type }) => type === 'jdr'),
         'Gamme de JdR juste': share(range, ({ meta, attendu }) => same(meta.gamme, attendu.gamme)),
         'Pris à tort pour un JdR': share(others, ({ type }) => type === 'jdr'),
+        'File : sûrs': share(results, ({ tri }) => tri.etat === 'sur'),
+        '… dont titre différent de celui attendu': share(results.filter(({ tri, titre }) => tri.etat === 'sur' && titre), ({ meta, titre }) => !sharesWord(meta, titre)),
+        'File : à confirmer': share(results, ({ tri }) => tri.etat === 'confirmer'),
+        'File : à identifier': share(results, ({ tri }) => tri.etat === 'identifier'),
+        'Catégorie reconnue (parmi les trouvés)': share(found, ({ detected }) => detected),
         'Sources en erreur (appels)': String(results.reduce((sum, { errors }) => sum + errors.length, 0)),
       };
     }
@@ -80,9 +94,9 @@
       window.banc = { done: true, results, summary: summarize(results) };
       document.getElementById('progress').textContent = 'Terminé.';
       document.getElementById('summary').replaceChildren(...Object.entries(window.banc.summary).map((entry) => row('td', entry)));
-      document.getElementById('detail').replaceChildren(row('th', ['ISBN', 'Ouvrage', 'Origine', 'Sources', 'Type', 'Gamme', 'Attendu']),
-        ...results.map(({ isbn, titre, origine, found, type, meta, attendu }) => row('td',
-          [isbn, meta.titre ?? titre, origine, found.join(', ') || '—', type, meta.gamme, [attendu.type, attendu.gamme].filter(Boolean).join(' · ')])));
+      document.getElementById('detail').replaceChildren(row('th', ['ISBN', 'Ouvrage', 'Origine', 'Sources', 'Type', 'Gamme', 'Attendu', 'File', 'Raisons']),
+        ...results.map(({ isbn, titre, origine, found, type, meta, attendu, tri }) => row('td',
+          [isbn, meta.titre ?? titre, origine, found.join(', ') || '—', type, meta.gamme, [attendu.type, attendu.gamme].filter(Boolean).join(' · '), tri.etat, tri.raisons.join(' ')])));
     }
     document.getElementById('run').addEventListener('click', run);
     window.lancerBanc = run;

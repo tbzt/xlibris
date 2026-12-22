@@ -1,11 +1,11 @@
-// Scanner : mode Ajouter (sources → fiche), mode Vérifier (anti-doublon, sans écriture),
-// mode Rafale (codes à la suite, gardés même hors ligne, ajoutés ensemble ; S19).
+// Scanner : mode Ajouter (sources → fiche ; tout objet reste dans la file jusqu'à son ajout, S52, queue-panel.js),
+// mode Vérifier (anti-doublon, sans écriture).
 
 import { createLayer } from './back-stack.js';
 import { ageText, durationText, playersText } from '../games.js';
 import { isPeriodical, parseCode } from '../isbn.js';
 import { currentLoan } from '../item-edit.js';
-import { agreeingChoice, asOtherEdition, attachPdf, buildItem, consistentPicks, detectedKind, groupBySource, mergeCandidates, withPdf, withPrintedPrice } from '../merge.js';
+import { agreeingChoice, asOtherEdition, attachPdf, buildItem, consistentPicks, detectedKind, mergeCandidates, withPdf, withPrintedPrice } from '../merge.js';
 import { cloudService, identifyPdf } from '../pdf.js';
 import { probablePublisher } from '../publisher.js';
 import { getRelay } from '../keys.js';
@@ -19,19 +19,25 @@ import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../so
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
 import { verdictAcross } from '../libraries.js';
 import { BORROW_DAYS, addDays, borrow, knownLenders, readOnSite } from '../borrow.js';
+import { leatherFromCover } from '../cover-color.js';
+import { markWanted } from '../duplicates.js';
+import { photoToDataUrl } from '../photo.js';
 import { formatNumbers } from '../series.js';
+import { distinctions, triage } from '../triage.js';
 import { sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
 import {
-  addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getItems, getLibraries, getLibrary, getSettings, getSync, putBurstEntry, saveItem, saveSettings, subscribe,
+  addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getItems, getItem, getLibraries, getLibrary, getSettings, getSync, putBurstEntry, saveItem, savePhoto, saveSettings, subscribe,
 } from '../store.js';
-import { enqueueCode, mountBurstPanel, processBurst } from './burst-panel.js';
 import { queueRecordOpen } from './collection.js';
 import { el } from './dom.js';
+import {
+  claimCode, dropEntry, enqueueCode, entryTitle, keepObject, mountQueuePanel, nextToConfirm, patchEntry, processQueue, queueEntries, queueEntry, settleEntry, sourceLabel,
+} from './queue-panel.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { capitalize } from '../words.js';
 import { formatDay, plural } from './view-helpers.js';
 
-const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier', rafale: 'Rafale' };
+const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier' };
 const HISTORY_SIZE = 5;
 
 const loanText = (item) => {
@@ -194,45 +200,54 @@ export function renderScan(root) {
     el('div', { className: 'field-row' }, query, el('button', {}, 'Chercher')));
   // S41 (D20) : quand une carte de résultat s'affiche, l'annonce reste pour les lecteurs d'écran seulement (scan.css).
   const status = el('p', { className: 'note scan-status', role: 'status' });
-  const result = el('div', { className: 'scan-result', 'aria-live': 'polite' });
+  const result = el('div', { className: 'scan-result', 'aria-live': 'polite', tabIndex: -1 });
   const modeButtons = Object.entries(MODE_LABELS).map(([value, label]) => el('button', {
     type: 'button', onclick: () => { saveSettings({ ...getSettings(), scan: value }); showMode(); },
   }, label));
   modeButtons.forEach((button, index) => { button.dataset.value = Object.keys(MODE_LABELS)[index]; });
 
-  const mode = () => getSettings().scan;
+  // « rafale » : ancien réglage, avant la file unique (S52).
+  const mode = () => (getSettings().scan === 'verifier' ? 'verifier' : 'ajouter');
 
-  // Rafale : panneau monté à la demande, suivi du store (file partagée entre appareils).
-  let burst = null;
-  const burstBox = el('div', { className: 'burst' });
-  const showBurst = () => {
-    if (mode() !== 'rafale') return;
-    burst ??= mountBurstPanel(burstBox, { onManual: (code) => { saveSettings({ ...getSettings(), scan: 'ajouter' }); showMode(); query.value = code; addFromCode(code); } });
-    burst.render();
+  /**
+   * Objet ouvert dans la carte (S52) : { code } de son entrée dans la file, { photo, keepPhoto }, { extra } exemplaires déjà
+   * possédés quand on en ajoute un de plus, { fromQueue } si la carte vient de la file (l'objet suivant s'ouvre après l'ajout).
+   */
+  let context = {};
+  const ownedNote = (entry) => (entry.fiche ? sameWorkNote(entry.choix ?? entry.type, entry.fiche.meta, entry.kind === 'sans-code' ? null : entry.code) : null);
+  const queueBox = el('div', { className: 'queue' });
+  const queue = mountQueuePanel(queueBox, { onOpen: (entry) => openEntry(entry), openCode: () => context.code ?? null, ownedNote });
+  const runQueue = () => processQueue((text) => queue.showProgress(text));
+  const showQueue = () => {
+    queueBox.hidden = mode() !== 'ajouter';
+    if (!queueBox.hidden) queue.render();
+    const count = queueEntries().length;
+    for (const button of modeButtons) if (button.dataset.value === 'ajouter') button.textContent = count ? `Ajouter (${count})` : 'Ajouter';
   };
-  const runBurst = () => processBurst((text) => burst?.showProgress(text));
+  /** Change l'objet ouvert ; la file se redessine (l'objet ouvert n'y est pas répété). */
+  const setContext = (next = {}) => {
+    context = next;
+    showQueue();
+  };
+  /** Ferme la carte sans rien perdre : l'objet, s'il était dans la file, y reste. */
+  const closeCard = (text = '') => {
+    lookupToken += 1;
+    result.replaceChildren();
+    query.value = '';
+    status.textContent = text;
+    setContext();
+  };
 
   function showMode() {
-    for (const button of modeButtons) {
-      button.setAttribute('aria-pressed', String(button.dataset.value === mode()));
-      if (button.dataset.value === 'rafale') button.textContent = getBurst().length ? `Rafale (${getBurst().length})` : 'Rafale';
-    }
-    if (mode() === 'rafale') {
-      queryLabel.textContent = 'ISBN ou code-barres (disque, film, jeu)'; // S33 (R3) : les films passent depuis S31
-      query.placeholder = '978…';
-      lookupToken += 1;
-      result.replaceChildren(burstBox);
-      status.textContent = 'Rafale : scannez les codes à la suite, sans attendre ; cochez puis ajoutez en une fois.';
-      showBurst();
-      return;
-    }
+    for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.value === mode()));
+    setContext();
     const adding = mode() === 'ajouter';
     queryLabel.textContent = adding ? `ISBN ou code-barres (disque, film, jeu), titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code-barres ou titre (et numéro de tome)';
     query.placeholder = adding ? 'ISBN ou titre, auteur' : 'ISBN ou titre'; // S40 (D10) : l'exemple était coupé
     lookupToken += 1;
     result.replaceChildren();
     status.textContent = adding
-      ? 'Scannez un code-barres ou cherchez un titre : la fiche est proposée avant tout enregistrement.'
+      ? 'Scannez à la suite, sans attendre : chaque objet est gardé plus bas jusqu\'à ce que vous l\'ajoutiez.'
       : 'Scannez un code-barres ou tapez un titre : la réponse vient de la copie locale, sans rien enregistrer.';
   }
 
@@ -332,25 +347,44 @@ export function renderScan(root) {
 
   function addDone(item, possession) {
     borrowNext = false;
+    const { code: queuedCode, photo, keepPhoto, extra, fromQueue } = context;
     if (!canEditLibrary()) {
       status.textContent = `« ${getLibrary()?.nom} » est en consultation : choisissez une de vos bibliothèques en haut de l'écran pour ajouter.`;
       return;
     }
     if (pdfContext) item = withPdf(item, pdfOptions());
+    const withPhoto = photo && keepPhoto && !item.meta.couvertureUrl;
+    if (withPhoto) item = { ...item, manuel: { ...item.manuel, photoCouverture: today() } };
+    if (extra) item = markWanted(item); // exemplaire voulu : ni lui ni le premier ne seront signalés comme doublons
     const id = addItem(item);
+    if (withPhoto) {
+      savePhoto(id, photo);
+      leatherFromCover(photo).then((couleur) => {
+        const saved = couleur && getItem(id);
+        if (saved) saveItem({ ...saved, dos: { ...saved.dos, couleur } });
+      });
+    }
+    extra?.forEach((copy) => saveItem(markWanted(copy)));
     closePdf();
-    // S50 : un code gardé dans la rafale n'en sort qu'ici, une fois le volume ajouté ; « Annuler » l'y remet.
-    const queued = getBurst().filter(({ code }) => code === item.ids?.isbn || code === item.ids?.ean);
+    // S50 : un objet n'est retiré de la file qu'ici, une fois ajouté ; « Annuler » l'y remet.
+    const queued = getBurst().filter(({ code }) => code === queuedCode || code === item.ids?.isbn || (code === item.ids?.ean && !extra));
     if (queued.length) deleteBurstEntries(queued.map(({ code }) => code));
-    offerUndoAdd(`Ajouté : ${summaryOf(item)}.`, [id], () => queued.forEach((entry) => putBurstEntry(entry)));
+    offerUndoAdd(`Ajouté : ${summaryOf(item)}.`, [id], () => {
+      queued.forEach((entry) => putBurstEntry(entry));
+      extra?.forEach((copy) => saveItem(copy));
+    });
     const where = getLibraries().length > 1 ? ` « ${getLibrary()?.nom} »` : '';
     const done = {
       wishlist: `Ajouté à la wishlist${where}`,
       emprunte: item.emprunt?.rendu ? `Noté comme lu à « ${item.emprunt.lieu} »` : `Noté comme emprunté à « ${item.emprunt?.lieu} »`,
     }[possession] ?? `Ajouté à la bibliothèque${where}`;
-    status.textContent = `${done} : ${summaryOf(item)}. Scannez le suivant.`;
-    result.replaceChildren();
-    query.value = '';
+    closeCard(`${done} : ${summaryOf(item)}. Scannez le suivant.`);
+    // S52 : en traitant la file, l'objet suivant à trancher s'ouvre de lui-même.
+    const next = fromQueue ? nextToConfirm(ownedNote) : null;
+    if (next) {
+      openEntry(next);
+      status.textContent = `${done} : ${summaryOf(item)}. Suivant : ${entryTitle(next)}.`;
+    }
   }
 
 
@@ -358,7 +392,7 @@ export function renderScan(root) {
    * Type de la fiche : pour un code hors ISBN, celui que donne la source ou l'utilisateur, null sinon (S50) ; livres, celui que propose une page (GRoG, Philibert : jeu de
    * rôle, 1.20.2) tant que l'utilisateur ne l'a pas changé, sinon celui mémorisé dans les réglages.
    */
-  const typeOf = (state) => (state.kind === 'objet' ? state.objectType ?? null : state.bookType ?? getSettings().ajoutType);
+  const typeOf = (state) => (state.kind === 'objet' ? state.objectType ?? null : state.bookType ?? state.defaut ?? getSettings().ajoutType);
   /** Type choisi ; lève une erreur lisible s'il manque. */
   const chosenType = (state) => {
     const type = typeOf(state);
@@ -369,7 +403,10 @@ export function renderScan(root) {
   function typeSelect(state, onChange) {
     const music = state.kind === 'objet';
     // S27 : un code EAN peut être un disque, un film ou un jeu ; un ISBN, un livre, une BD, un JdR…
-    const choices = [...ADD_CHOICES[music ? 'code' : 'livre']];
+    // S52 : sans code-barres, l'objet peut être de n'importe quelle sorte.
+    const choices = state.noCode
+      ? [...ADD_CHOICES.livre, ...ADD_CHOICES.code.filter(([value]) => !ADD_CHOICES.livre.some(([known]) => known === value))]
+      : [...ADD_CHOICES[music ? 'code' : 'livre']];
     // Catégorie reconnue par la source (« single:cd », S28) : ajoutée à la liste si elle n'y est pas.
     if (music && typeOf(state) && !choices.some(([value]) => value === typeOf(state))) choices.unshift([typeOf(state), kindLabel(typeOf(state))]);
     // S41 (D22) : pastilles de choix, comme les statuts de lecture, au lieu d'une liste déroulante.
@@ -378,10 +415,11 @@ export function renderScan(root) {
         state.objectType = value;
         state.objectChosen = true;
       } else {
-        state.bookType = null;
+        state.bookType = value;
         state.bookChosen = true;
         saveSettings({ ...getSettings(), ajoutType: value });
       }
+      if (context.code) patchEntry(context.code, { choix: value }); // S52 : gardé si l'on remet à plus tard
       onChange?.();
     };
     const pills = el('div', { className: 'type-pills' }, ...choices.map(([value, text]) => {
@@ -458,12 +496,6 @@ export function renderScan(root) {
       borrowBox);
   }
 
-  function editionLabel({ fields: { meta } }) {
-    if (meta.edition) return [meta.edition, meta.editeur].filter(Boolean).join(' · ');
-    return [meta.annee, meta.editeur, meta.collection, meta.pages && `${meta.pages}\u00a0p.`, meta.prixInitial && `${meta.prixInitial.montant.toLocaleString('fr')} ${meta.prixInitial.devise}`]
-      .filter(Boolean).join(' · ') || meta.titre;
-  }
-
   /** Ajoute le code scanné aux identifiants ; une source reprise d'une autre édition est signalée dans la provenance. */
   function withScannedCode(merged, state) {
     if (!state.code) return merged;
@@ -474,6 +506,41 @@ export function renderScan(root) {
       ids: { [key]: state.code, ...merged.ids },
       sources: merged.sources.map((entry) => (borrowed.includes(entry.nom) ? { ...entry, autreEdition: true } : entry)),
     };
+  }
+
+  /** Pourquoi cette fiche est proposée (S52) : sources d'accord, ou ce qui reste à vérifier. */
+  function trust(state, merged, picks, rejected, allPicks) {
+    if (state.pending.size || !state.code || Object.values(picks).some(({ otherEdition }) => otherEdition)) return '';
+    const { confirme, raisons } = triage({ statut: 'trouve', kind: state.kind === 'isbn' ? 'isbn' : 'objet', type: typeOf(state), candidats: state.groups, fiche: merged }, { label: sourceLabel });
+    const doubts = raisons.filter((text) => !/éditions possibles/.test(text)); // les éditions sont listées plus bas
+    return el('p', { className: `note proposal-trust${doubts.length ? ' is-doubtful' : ''}` }, doubts.length ? doubts.join(' ') : `${confirme}.`);
+  }
+
+  /** Photo prise faute de code-barres (S52) : elle peut servir de couverture si aucune source n'en donne. */
+  function photoChoice(hasCover) {
+    if (!context.photo || hasCover) return '';
+    const box = el('input', { type: 'checkbox', id: 'keep-photo', checked: context.keepPhoto });
+    box.addEventListener('change', () => { context.keepPhoto = box.checked; });
+    return el('div', { className: 'check' }, box, el('label', { htmlFor: 'keep-photo' }, 'Garder ma photo comme couverture'));
+  }
+
+  /** Sorties de la carte (S52) : plus tard (l'objet reste dans la file), mauvaise notice, ne pas ajouter. */
+  function cardActions(state, { found = true } = {}) {
+    const entry = context.code && queueEntry(context.code);
+    if (!entry) return '';
+    const link = (text, onclick) => el('button', { type: 'button', className: 'link', onclick }, text);
+    return el('div', { className: 'card-exits' },
+      link('Plus tard', () => closeCard('Gardé plus bas, dans la file.')),
+      found && state.code ? link('Ce n\'est pas le bon', () => {
+        lookupToken += 1;
+        patchEntry(entry.code, { statut: 'inconnu', refusee: true, fiche: null, candidats: null });
+        renderManual({ ...state, groups: {}, choice: {}, sources: [], errors: {}, pending: new Set(), refused: true }, '');
+      }) : '',
+      link('Ne pas ajouter', () => {
+        const kept = queueEntry(entry.code) ?? entry;
+        closeCard();
+        dropEntry(kept, entryTitle(kept));
+      }));
   }
 
   /** Proposition de fiche, redessinée à chaque réponse de source. */
@@ -513,16 +580,17 @@ export function renderScan(root) {
     const borrowed = Object.values(picks).find(({ otherEdition }) => otherEdition);
     // Des notices indiscernables (mêmes année, éditeur, pages…) ne sont pas un vrai choix.
     const ambiguous = Object.entries(state.groups)
-      .filter(([, list]) => new Set(list.map(editionLabel)).size > 1);
+      // S52 : une seule liste, celle de la source qui donne la fiche ; les autres ne font que la compléter.
+      .filter(([source, list]) => source === merged.sources.find(({ champs }) => champs.includes('titre'))?.nom && new Set(distinctions(list)).size > 1);
     const editions = ambiguous.map(([source, list]) => {
-      const titles = new Set(list.map(({ fields }) => fields.meta.titre)); // S51 : deux ouvrages sous un même code
+      const labels = distinctions(list); // S52 : seulement ce qui distingue les éditions
       return el('fieldset', { className: 'scan-editions' },
         el('legend', {}, `${list.length} ${state.kind !== 'objet' ? 'éditions portent cet ISBN' : isMusicType(resolveKind(typeOf(state)).type) ? 'pressages portent ce code' : 'éditions portent ce code'} (${SOURCE_LABELS[source]}) : ${retained[source] > 0 && state.choice[source] == null ? 'celle que confirment les autres sources est retenue' : 'une seule est retenue, à changer ici'}.`),
-        ...list.map((candidate, index) => {
+        ...list.map((_, index) => {
           const id = `edition-${source}-${index}`;
           const radio = el('input', { type: 'radio', name: `edition-${source}`, id, checked: retained[source] === index });
           radio.addEventListener('change', () => { state.choice[source] = index; state.trusted = source; renderProposal(state); document.getElementById(id)?.focus(); });
-          return el('div', { className: 'radio' }, radio, el('label', { htmlFor: id }, [titles.size > 1 && candidate.fields.meta.titre, editionLabel(candidate)].filter(Boolean).join(' — ')));
+          return el('div', { className: 'radio' }, radio, el('label', { htmlFor: id }, labels[index]));
         }));
     });
 
@@ -536,12 +604,15 @@ export function renderScan(root) {
           meta.serie && el('p', { className: 'note' }, `Série : ${meta.serie}`),
           distinctionsOf(meta) && !isMusicType(resolveKind(typeOf(state)).type) && el('p', { className: 'note' }, capitalize(distinctionsOf(meta))), // S50
           borrowed && el('p', { className: 'note' }, 'Fiche reprise d\'une autre édition du même livre : année, pages et couverture restent à compléter.'),
+          trust(state, merged, picks, rejected, allPicks),
           why(`D'après : ${merged.sources.map(({ nom }) => SOURCE_LABELS[nom] ?? nom).join(', ')}.`,
             ...(borrowed ? [`Aucune source ne connaît ce code ; ${SOURCE_LABELS[borrowed.source]} connaît une autre édition, dont on garde l'œuvre (${Object.keys(borrowed.fields.meta).join(', ')}). L'ISBN scanné est conservé, et la fiche garde la trace de chaque source.`] : [])))),
       // S41 (D19) : catégorie et prix sur une ligne, puis l'action principale ; les éditions possibles ensuite.
       el('div', { className: 'proposal-options' }, typeSelect(state), price?.node ?? ''),
       addButtons((possession) => buildItem(withScannedCode(mergeCandidates(picks, typeOf(state), today()), state), { type: chosenType(state), possession }), price),
       ...editions,
+      photoChoice(meta.couvertureUrl),
+      cardActions(state),
       progress));
     // S41 (D19) : l'action principale vient dans l'écran (petit téléphone, caméra ouverte), et y reste tant que
     // des sources répondent (chaque réponse redessine la carte) ; plus après la dernière, ni si l'on fait défiler.
@@ -558,7 +629,7 @@ export function renderScan(root) {
   }
 
   function renderManual(state, progress) {
-    const title = el('input', { id: 'manual-title', required: true, autocomplete: 'off', placeholder: state.kind === 'objet' ? 'Titre, artiste ou auteur' : 'Titre, auteur' });
+    const title = el('input', { id: 'manual-title', required: true, autocomplete: 'off', placeholder: state.kind === 'objet' ? 'Titre, artiste ou auteur' : 'Titre, auteur', value: state.titre ?? '' });
     const price = state.kind === 'objet' ? null : priceField(state, '');
     const search = el('button', { type: 'button', onclick: () => {
       const text = title.value.trim();
@@ -573,10 +644,12 @@ export function renderScan(root) {
     // S44 (C8) : toutes les sources en panne n'est pas « aucune ne connaît ce code ».
     const outage = state.sources.length > 0 && state.sources.every(({ name }) => state.errors[name]);
     result.replaceChildren(el('article', { className: 'proposal' },
-      el('p', {}, outage
+      context.photo && el('img', { className: 'manual-photo', src: context.photo, alt: 'Votre photo de l\'objet' }),
+      el('p', {}, state.refused ? 'Notice écartée. Cherchez le titre imprimé, ou saisissez-le : le code est gardé.'
+        : state.noCode ? 'Cherchez le titre de cet objet, ou saisissez-le simplement.' : outage
         ? `Recherche impossible : aucune source n'a répondu. ${navigator.onLine ? 'Réessayez dans un instant, ou saisissez' : 'Cet appareil est hors ligne. Saisissez'} le volume simplement.`
         : `Aucune source ne connaît ${state.label}. Cherchez le titre, ou saisissez-le simplement.`),
-      why('Les catalogues interrogés (BnF, Sudoc, Open Library, Inventaire…) ignorent souvent les livres récents ou de petits éditeurs. Chercher par titre trouve une autre édition : on en reprend l\'œuvre (titre, auteurs, série) en gardant l\'ISBN scanné.'),
+      state.noCode || state.refused ? '' : why('Les catalogues interrogés (BnF, Sudoc, Open Library, Inventaire…) ignorent souvent les livres récents ou de petits éditeurs. Chercher par titre trouve une autre édition : on en reprend l\'œuvre (titre, auteurs, série) en gardant l\'ISBN scanné.'),
       manualPage,
       publisher && el('div', {},
         el('p', { className: 'note' }, `Éditeur probable : ${publisher.editeur}. Il sera repris dans la fiche, modifiable.`),
@@ -588,17 +661,12 @@ export function renderScan(root) {
       addButtons((possession) => buildItem(
         {
           meta: { titre: title.value.trim(), ...(publisher && { editeur: publisher.editeur }) },
-          ids: { [state.kind === 'objet' ? 'ean' : 'isbn']: state.code },
+          ids: state.code ? { [state.kind === 'objet' ? 'ean' : 'isbn']: state.code } : {},
           sources: publisher ? [{ nom: 'prefixe-isbn', date: today(), champs: ['editeur'], deduit: true }] : [],
         },
         { type: chosenType(state), possession }), price),
-      state.code && canEditLibrary() ? el('p', {}, el('button', {
-        type: 'button',
-        onclick: () => {
-          status.textContent = `${enqueueCode(state.code).text} Il reste dans le mode Rafale : « Relancer » quand une source le connaîtra (dépôt légal, base mise à jour).`;
-          result.replaceChildren();
-        },
-      }, 'Garder ce code pour plus tard')) : '',
+      photoChoice(false),
+      cardActions(state, { found: false }),
       progress));
   }
 
@@ -661,7 +729,7 @@ export function renderScan(root) {
         canReadClipboard() ? el('button', { type: 'button', onclick: () => pasteFromClipboard(url, code) }, 'Coller la fiche') : null),
       clipHint,
       el('p', { className: 'note' }, siteLinks),
-      el('p', { className: 'note' }, ...(code ? [web, ', ou '] : []), 'ouvrez un de ces liens (nouvel onglet), puis copiez ici l\'adresse de la fiche trouvée.'),
+      el('p', { className: 'note' }, ...(code ? [web, ', ou ouvrez'] : ['Ouvrez']), ' un de ces liens (nouvel onglet), puis copiez ici l\'adresse de la fiche trouvée.'),
       el('p', { className: 'note' }, shopLinks));
     pageBlock.refreshLinks = () => { refreshLinks(); refreshShops(); };
     return pageBlock;
@@ -675,7 +743,9 @@ export function renderScan(root) {
     const token = ++lookupToken;
     const keys = currentKeys();
     const sources = sourcesForCode(parsed.kind, keys, parsed.code);
+    if (queueEntry(value)) claimCode(value);
     const state = {
+      defaut: queueEntry(value)?.defaut,
       kind, code: value, label: kind === 'isbn' ? `l'ISBN ${value}` : `le code ${value}`, objectType: null,
       sources, groups: {}, choice: {}, errors: {}, pending: new Set(sources.map(({ name }) => name)),
     };
@@ -700,6 +770,8 @@ export function renderScan(root) {
         .catch((error) => { state.errors[source.name] = error.message.replace(/^\w+ : /, ''); })
         .finally(() => {
           state.pending.delete(source.name);
+          // S52 : la réponse range aussi l'objet dans la file, même si l'on est déjà passé au suivant.
+          if (!state.pending.size) settleEntry(value, Object.fromEntries(Object.entries(state.groups).filter(([, list]) => !list.some((item) => item === seed))), { failures: Object.keys(state.errors).length, total: sources.length });
           if (token === lookupToken) renderProposal(state);
         });
     }
@@ -748,34 +820,80 @@ export function renderScan(root) {
       el('div', { className: 'actions' }, el('button', { type: 'button', onclick: () => { closePdf(); showMode(); } }, 'Abandonner ce PDF'))));
   }
 
-  function addFromCode(code) {
+  /** Exemplaire de plus d'un volume possédé (S52) : même fiche, marquée comme voulue. */
+  function extraCopyButton(code, existing) {
+    const mine = existing.filter(({ possession }) => possession === 'possede');
+    if (!mine.length || !canEditLibrary()) return '';
+    return el('div', { className: 'scan-actions' }, el('button', {
+      type: 'button',
+      onclick: () => {
+        setContext({ extra: mine });
+        lookup(code);
+      },
+    }, 'Ajouter un exemplaire de plus'));
+  }
+
+  function addFromCode(code, { fromQueue = false } = {}) {
     const parsed = parseCode(code);
     if (!parsed) {
       status.textContent = `Code non reconnu : ${code}. Vérifiez la saisie (clé de contrôle).`;
       return;
     }
+    const value = lookupValue(parsed);
+    if (context.code === value && result.childElementCount) return; // toujours devant la caméra : la carte est déjà ouverte
     const existing = findByCode(getItems(), parsed.code);
     if (existing.length && !isPeriodical(parsed.code)) { // S50 : un autre numéro du même magazine s'ajoute
       lookupToken += 1;
+      setContext();
       status.textContent = 'Ce code est déjà dans la bibliothèque : rien n\'a été ajouté.';
-      result.replaceChildren(verdictCard(verdictFor(parsed.code)), pdfContext ? attachButtons(existing) : '');
+      result.replaceChildren(verdictCard(verdictFor(parsed.code)), pdfContext ? attachButtons(existing) : extraCopyButton(parsed.code, existing));
       return;
     }
-    // Hors ligne : le code est gardé dans la rafale et cherché au retour du réseau (S19).
-    if (!navigator.onLine && canEditLibrary()) {
-      const { text } = enqueueCode(parsed.code);
-      lookupToken += 1;
-      result.replaceChildren();
-      status.textContent = `Hors ligne : ${text} Retrouvez-le dans le mode Rafale.`;
+    // S52 : l'objet entre dans la file avant toute recherche ; rien ne se perd si l'on passe au suivant, hors ligne compris.
+    // Un PDF n'y entre pas : son lien de partage ne vit que le temps de cette saisie.
+    const keep = canEditLibrary() && !pdfContext;
+    const known = keep && queueEntry(value);
+    if (known?.statut === 'trouve' || known?.refusee) {
+      openEntry(known);
+      status.textContent = `${entryTitle(known)} : déjà dans la file.`;
       return;
     }
+    if (keep) enqueueCode(parsed.code);
+    if (!navigator.onLine && keep) {
+      closeCard(`Hors ligne : ${value} est gardé dans la file, cherché au retour du réseau.`);
+      return;
+    }
+    setContext(keep ? { code: value, fromQueue } : {});
     status.textContent = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13} lu.` : isPeriodical(parsed.code) ? `Code de magazine ${parsed.code} lu : il vaut pour tous les numéros, précisez le vôtre dans le titre.` : `Code-barres ${parsed.code} lu.`;
     lookup(parsed.code);
+  }
+
+  /** Ouvre un objet de la file dans la carte, avec les notices déjà reçues : aucune nouvelle recherche (S52). */
+  function openEntry(entry) {
+    if (entry.statut === 'attente' || entry.statut === 'erreur' || (entry.statut === 'trouve' && !entry.candidats)) return addFromCode(entry.code, { fromQueue: true });
+    lookupToken += 1;
+    const noCode = entry.kind === 'sans-code';
+    const groups = entry.candidats ?? {};
+    setContext({ code: entry.code, photo: entry.photo, keepPhoto: true, fromQueue: true });
+    query.value = noCode ? '' : entry.code;
+    status.textContent = `${entryTitle(entry)} : ouvert depuis la file.`;
+    const books = entry.kind === 'isbn';
+    renderProposal({
+      kind: books ? 'isbn' : 'objet', noCode, code: noCode ? null : entry.code, label: noCode ? 'cet objet' : books ? `l'ISBN ${entry.code}` : `le code ${entry.code}`,
+      titre: entry.titre, refused: entry.refusee, defaut: entry.defaut,
+      ...(books ? { bookType: entry.choix ?? null, bookChosen: Boolean(entry.choix) } : { objectType: entry.choix ?? null, objectChosen: Boolean(entry.choix) }),
+      sources: Object.keys(groups).map((name) => ({ name })), groups, choice: {}, errors: {}, pending: new Set(),
+    });
+    // La liste est plus bas : la carte vient à l'écran, et le focus avec elle.
+    result.scrollIntoView({ block: 'start' });
+    result.focus({ preventScroll: true });
   }
 
   /** Recherche par titre. Avec forState (code inconnu des sources), le résultat choisi garde le code scanné. */
   async function searchText(text, { forState = null } = {}) {
     const token = ++lookupToken;
+    if (forState && context.code) patchEntry(context.code, { titre: text }); // retrouvé si l'on remet à plus tard (S52)
+    if (!forState) setContext();
     status.textContent = `Recherche de « ${text} »…`;
     result.replaceChildren();
     const keys = currentKeys();
@@ -804,16 +922,25 @@ export function renderScan(root) {
     const rpgPages = rpg ? el('div', { className: 'rpg-pages' },
       el('h3', {}, candidates.length ? 'Pas dans la liste ?' : 'Jeu de rôle introuvable dans les sources ouvertes'),
       pageField(forState, () => text)) : '';
-    result.replaceChildren(rpgPages && !candidates.length ? rpgPages : '', el('ol', { className: 'search-results' }, ...candidates.map((candidate) => {
+    // S52 : rien trouvé, rien perdu — le titre rejoint la file, à identifier plus tard.
+    const keepTitle = !candidates.length && !pdfContext && canEditLibrary() ? el('div', { className: 'scan-actions' }, el('button', {
+      type: 'button',
+      onclick: () => {
+        if (!context.code) keepObject({ titre: text });
+        closeCard(`« ${text} » est gardé dans la file, à identifier.`);
+      },
+    }, forState ? 'Garder pour plus tard' : `Garder « ${text} » pour plus tard`),
+    forState ? el('button', { type: 'button', onclick: () => renderManual({ ...forState, titre: text }, '') }, 'Saisir sans notice') : '') : '';
+    result.replaceChildren(keepTitle, rpgPages && !candidates.length ? rpgPages : '', el('ol', { className: 'search-results' }, ...candidates.map((candidate) => {
       const { meta, ids } = candidate.fields;
       const choose = () => {
-        if (forState) {
+        if (forState?.code) {
           lookupToken += 1;
           return renderProposal({ ...forState, sources: [], groups: { [candidate.source]: [asOtherEdition(candidate)] }, choice: {}, errors: {}, pending: new Set() });
         }
         const code = ids?.isbn ?? ids?.ean;
         if (code && findByCode(getItems(), code).length) return addFromCode(code);
-        if (code) return lookup(code, candidate);
+        if (code) return lookup(code, candidate); // un objet photographié garde sa photo et sa place dans la file (context)
         lookupToken += 1;
         // Disque, film, jeu (S31) ; un jeu de rôle reconnu par la BnF (S50) s'ajoute comme un livre.
         const object = candidate.source === 'musicbrainz' || (candidate.fields.type && !isBookKind(candidate.fields.type));
@@ -875,17 +1002,10 @@ export function renderScan(root) {
 
   function onCode(code) {
     query.value = code;
-    if (mode() === 'verifier') verify(code);
-    else if (mode() === 'rafale') burstCode(code);
-    else addFromCode(code);
-  }
-
-  function burstCode(code) {
-    const { ok, text } = enqueueCode(code);
-    navigator.vibrate?.(ok ? 40 : [40, 60, 40]);
-    status.textContent = text;
-    query.value = '';
-    if (ok) runBurst();
+    if (mode() === 'verifier') return verify(code);
+    const known = parseCode(code) && (findByCode(getItems(), code).length || queueEntry(lookupValue(parseCode(code))));
+    navigator.vibrate?.(known ? [40, 60, 40] : 40);
+    addFromCode(code);
   }
 
   /** Fiche copiée (S36) : Vérifier cherche son code ou son titre ; les autres modes l'ajoutent. */
@@ -935,7 +1055,10 @@ export function renderScan(root) {
     if (isClip(text)) return useClip(text);
     if (pastedClip && text === pastedClip.url) return useClip(pastedClip.text);
     const looksLikeCode = /^[\d\s-]+X?$/i.test(text);
-    if (/^https?:\/\//i.test(text) && mode() === 'ajouter') readPage(text);
+    if (/^https?:\/\//i.test(text) && mode() === 'ajouter') {
+      setContext();
+      readPage(text);
+    }
     else if (!looksLikeCode && mode() === 'verifier') verify(text, { byTitle: true });
     else if (looksLikeCode || mode() !== 'ajouter') onCode(text);
     else searchText(text);
@@ -978,7 +1101,12 @@ export function renderScan(root) {
     try {
       const code = await detectCode(await createImageBitmap(file));
       if (code) onCode(code);
-      else status.textContent = 'Aucun code-barres lisible sur cette photo : rapprochez-vous et évitez les reflets.';
+      else if (mode() === 'verifier' || !canEditLibrary()) status.textContent = 'Aucun code-barres lisible sur cette photo : rapprochez-vous et évitez les reflets.';
+      else {
+        // S52 : pas de code, pas d'impasse ; l'objet entre dans la file avec sa photo.
+        openEntry(keepObject({ photo: await photoToDataUrl(file) }));
+        status.textContent = 'Pas de code-barres sur cette photo : l\'objet est gardé dans la file. Cherchez son titre.';
+      }
     } catch (error) {
       status.textContent = error.message;
     }
@@ -1022,7 +1150,7 @@ export function renderScan(root) {
       el('label', { htmlFor: 'scan-pdf', className: 'button' }, ...twoLabels('Importer un PDF', 'PDF')),
       pdfInput,
       clipButton),
-    video, form, status, pdfBox, result);
+    video, form, status, pdfBox, result, queueBox);
   showMode();
   // Lancé depuis l'icône (appui long) : la caméra s'ouvre d'elle-même ; sans caméra, le champ de saisie prend le focus.
   if (searched) {
@@ -1032,24 +1160,23 @@ export function renderScan(root) {
     if (hasCamera()) cameraButton.click();
     else query.focus();
   }
-  // Codes gardés hors ligne (ici ou sur un autre appareil) : cherchés à l'ouverture et au retour du réseau.
-  runBurst();
-  window.addEventListener('online', runBurst);
-  window.addEventListener('offline', showBurst);
-  let burstCount = getBurst().length;
-  const stopBurstWatch = subscribe(() => {
-    showBurst();
-    if (getBurst().length !== burstCount) {
-      burstCount = getBurst().length;
-      for (const button of modeButtons) if (button.dataset.value === 'rafale') button.textContent = burstCount ? `Rafale (${burstCount})` : 'Rafale';
-    }
+  // Objets gardés hors ligne (ici ou sur un autre appareil) : cherchés à l'ouverture et au retour du réseau.
+  runQueue();
+  window.addEventListener('online', runQueue);
+  window.addEventListener('offline', showQueue);
+  // La file seule fait redessiner : le reste du store (une photo, une lecture) n'y change rien.
+  let shown = getBurst();
+  const stopWatch = subscribe(() => {
+    if (getBurst() === shown) return;
+    shown = getBurst();
+    showQueue();
   });
 
   return () => {
     lookupToken += 1;
     stopCamera?.();
-    stopBurstWatch();
-    window.removeEventListener('online', runBurst);
-    window.removeEventListener('offline', showBurst);
+    stopWatch();
+    window.removeEventListener('online', runQueue);
+    window.removeEventListener('offline', showQueue);
   };
 }

@@ -31,7 +31,9 @@ const priorityOf = (kind) => {
 /** Choix d'ajout proposé par les sources : celui qui précise la catégorie (« single:cd ») l'emporte sur le support seul. */
 export function detectedKind(picks) {
   const kinds = Object.values(picks).map(({ fields }) => fields?.type).filter(Boolean);
-  return kinds.find((kind) => kind.includes(':')) ?? kinds[0] ?? null;
+  // S52 : la catégorie la plus précise, quel que soit l'ordre des sources (Firestore rend les champs dans l'ordre alphabétique).
+  const rank = (kind) => (kind.includes(':') ? 0 : ['jdr', 'manga', 'comics', 'bd'].indexOf(kind) + 1 || (kind === 'livre' ? 9 : 5));
+  return [...kinds].sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }
 
 /**
@@ -62,17 +64,27 @@ const significantWords = (title) => new Set(normalize(title ?? '').split(/[^\p{L
 const titleWords = ({ fields }) => significantWords([fields.meta?.titre, fields.meta?.serie].filter(Boolean).join(' '));
 const shareWord = (a, b) => [...a].some((word) => b.has(word));
 
+/** Pour chaque notice d'une source, nombre d'autres sources dont le titre s'accorde avec elle. */
+function agreement(groups, source) {
+  const others = Object.entries(groups).filter(([other, list]) => other !== source && list?.length).map(([, list]) => list.map(titleWords));
+  return groups[source].map((item) => others.filter((candidates) => candidates.some((words) => shareWord(titleWords(item), words))).length);
+}
+
+/** Notices d'une source restant en balance : aussi confirmées l'une que l'autre par les autres sources (S52). */
+export function contenders(groups, source) {
+  const scores = agreement(groups, source);
+  return groups[source].filter((_, index) => scores[index] === Math.max(...scores));
+}
+
 /**
  * Notice à retenir pour chaque source qui en a plusieurs pour le même code (S51) : la première dont le titre s'accorde avec le
  * plus d'autres sources ; à égalité, la première. La BnF attribue l'ISBN 9782344036846 à « Lewis & Clark » et à « L'appel du
  * Pacifique » : les autres sources confirment le second. groups : { [source]: [candidats] } → { [source]: indice }.
  */
 export function agreeingChoice(groups) {
-  const entries = Object.entries(groups).filter(([, list]) => list?.length);
-  return Object.fromEntries(entries.map(([source, list]) => {
-    const others = entries.filter(([other]) => other !== source).map(([, candidates]) => candidates.map(titleWords));
-    const scores = list.map((item) => others.filter((candidates) => candidates.some((words) => shareWord(titleWords(item), words))).length);
-    return [source, Math.max(0, scores.indexOf(Math.max(...scores)))];
+  return Object.fromEntries(Object.keys(groups).filter((source) => groups[source]?.length).map((source) => {
+    const scores = agreement(groups, source);
+    return [source, scores.indexOf(Math.max(...scores))];
   }));
 }
 

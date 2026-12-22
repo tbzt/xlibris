@@ -6,7 +6,7 @@ import { parseCode } from '../isbn.js';
 import { genreFromBnf } from '../genre.js';
 import { relevance } from '../ranking.js';
 import { candidate, fetchFrom, imageAt, languageFrom, yearFrom } from './common.js';
-import { authors, fieldsOf, first, isRoleplaying, names, pages, price, rangeFromParent, rawCoded, recueilName, valueOf } from './unimarc.js';
+import { authors, categoryOfRecord, fieldsOf, first, names, pages, price, rangeFromParent, rawCoded, recueilName, valueOf } from './unimarc.js';
 
 export const name = 'bnf';
 export const handles = ['livre', 'bd', 'comics', 'jdr', 'film', 'serie'];
@@ -84,14 +84,15 @@ export function recordToFields(record) {
   // Série : lien 461 numéroté ; une mention 225 seule est une collection d'éditeur (« Le Livre de poche ; 145 »).
   const series = fieldsOf(record, '461').find((subs) => valueOf(subs, 'v')) ?? [];
   const coded = first(record, '100', 'a');
-  const rpg = isRoleplaying(record);
+  const type = categoryOfRecord(record);
+  const rpg = type === 'jdr';
   // Numérotée, la zone 461 reste une série (tome) ; sinon, pour un jeu de rôle, elle nomme la gamme.
   const range = rpg && !recueil && !valueOf(series, 't') ? rangeFromParent(first(record, '461', 't')) : { gamme: null, edition: null };
   const collection = first(record, '225', 'a')?.replace(/\s*\.$/, '') ?? null;
   const sameAsRange = collection && range.gamme && rangeFromParent(collection).gamme === range.gamme;
 
   return {
-    ...(rpg ? { type: 'jdr' } : {}), // catégorie proposée, modifiable avant l'ajout
+    ...(type ? { type } : {}), // catégorie proposée, modifiable avant l'ajout
     meta: {
       titre: title,
       sousTitre: recueil ? unbracket(first(record, '200', 'e')) : first(record, '200', 'e'),

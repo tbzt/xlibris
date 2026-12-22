@@ -12,7 +12,7 @@
   <script type="module">
     import { compact } from '../js/sources/common.js';
     import { parseResponse } from '../js/sources/bnf.js';
-    import { rangeFromParent } from '../js/sources/unimarc.js';
+    import { categoryOfRecord, rangeFromParent } from '../js/sources/unimarc.js';
 
     import { recordToFields as sudocFields } from '../js/sources/sudoc.js';
 
@@ -107,6 +107,17 @@
       const { meta } = compact(sudocFields(await xml('sudoc-226127214.xml'), '9782344027523'));
       assertEqual([meta.titre, meta.serie, meta.tome, meta.annee, meta.edition], ['Opération régicide', 'One piece', '86', 2018, undefined]);
       assertEqual(meta.auteurs, ['Eiichirō Oda']); // traducteurs écartés
+    });
+
+    await check('Catégorie lue dans la notice : manga, bande dessinée, rien d\'affirmé sans signe net', async () => {
+      const notice = (...fields) => new DOMParser().parseFromString(`<record>${fields.map(([tag, code, text]) => `<datafield tag="${tag}"><subfield code="${code}">${text}</subfield></datafield>`).join('')}</record>`, 'application/xml');
+      assertEqual(categoryOfRecord(await xml('sudoc-226127214.xml')), 'manga'); // forme « Mangas », traduit du japonais
+      assertEqual(categoryOfRecord(await xml('sudoc-052042928.xml')), null);
+      assertEqual(categoryOfRecord(notice(['105', 'a', '||||t   00|a|'], ['101', 'a', 'fre'])), 'bd');
+      assertEqual(categoryOfRecord(notice(['105', 'a', 'a   t   00|a|'], ['101', 'c', 'jpn'])), 'manga');
+      assertEqual(categoryOfRecord(notice(['608', 'a', 'Bandes dessinées'], ['101', 'a', 'eng'])), 'comics');
+      assertEqual(categoryOfRecord(notice(['686', 'a', '803'], ['105', 'a', '||||z   00|a|'])), 'livre');
+      assertEqual(categoryOfRecord(notice(['105', 'a', '||||z   00|||'])), null); // la BnF code ainsi certains mangas récents
     });
 
     document.title = results.querySelector('.ko') ? 'ÉCHEC' : 'OK';
