@@ -192,9 +192,10 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
   .record[data-sheet="full"] { max-height: calc(100dvh - 4.5rem - 1px - env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { .record { transition: none; } }
-.record-summary { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+.record-summary { container-type: inline-size; position: relative; display: flex; flex-wrap: wrap; gap: var(--s-4); align-items: flex-start; padding-bottom: var(--s-4); }
 .record-text { flex: 1 1 7.5rem; min-width: min(7.5rem, 100%); } /* S46 : texte agrandi, le titre passe à la ligne au lieu de tomber lettre par lettre */
 .record h2 { margin: 0 0 .125rem; font-size: var(--t-l); line-height: 1.15; overflow-wrap: anywhere; }
+.record .record-text h2 { font-size: var(--t-xl); line-height: 1.05; }
 .record p { margin: 0; font-size: var(--t-s); color: var(--muted); }
 .cover {
   flex: none;
@@ -209,10 +210,16 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
 }
 .close { flex: none; width: 2.75rem; padding: 0; border: 0; }
 :is(.close, .record-step, .bulk-close, .queue-drop, .list-sort-order) { display: inline-flex; align-items: center; justify-content: center; }
-/* S45 : fermer, puis volume précédent et suivant (dans l'ordre de l'écran). */
-.record-tools { flex: none; display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+/* S45, S47 : volume précédent et suivant (dans l'ordre de l'écran), puis fermer, sur la ligne de la poignée. */
+.record-tools { position: absolute; z-index: 2; top: -.875rem; right: -.75rem; display: flex; align-items: center; }
 .record-steps { display: flex; }
-.record-step { width: 2.25rem; padding: 0; border: 0; background: none; color: var(--accent); }
+.record-step { width: 2.5rem; padding: 0; border: 0; background: none; color: var(--accent); }
+.record .record-text { padding-top: 1.625rem; }
+/* Texte agrandi : les boutons ont leur ligne au lieu de recouvrir la couverture. */
+@container (max-width: 17rem) {
+  .record-tools { position: static; order: -1; flex-basis: 100%; justify-content: flex-end; }
+  .record .record-text { padding-top: 0; }
+}
 .record.is-swiping { transition: none; }
 /* S45 : la fiche défile seule ; arrivée en haut, elle ne passe pas le geste à la page (pas de « tirer pour actualiser »). */
 .record, .quick-menu, .bulk-panel { overscroll-behavior: contain; }
@@ -284,9 +291,9 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
 .choices.segmented button:focus-visible { z-index: 1; position: relative; }
 /* S46 : choix cumulables : pastilles, cochées quand elles sont choisies. */
 .choices.chips { flex-wrap: wrap; gap: .5rem; }
-.choices.chips button { display: inline-flex; align-items: center; padding: 0 .875rem; border: 1px solid var(--muted); border-radius: var(--r-pill); color: var(--ink); }
+.choices.chips button { display: inline-flex; align-items: center; gap: .375rem; padding: 0 .875rem; border: 1px solid var(--muted); border-radius: var(--r-pill); color: var(--ink); }
 .choices.chips button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.choices.chips button[aria-pressed="true"]:not(:has(> .icon))::before { content: ""; flex: none; display: inline-block; width: 1rem; height: 1rem; margin-right: .375rem; vertical-align: -.1875em; mask: var(--i-check) center / contain no-repeat; background: var(--accent); }
+.choices.chips button[aria-pressed="true"]:not(:has(> .icon))::before { content: ""; flex: none; display: inline-block; width: 1rem; height: 1rem; vertical-align: -.1875em; mask: var(--i-check) center / contain no-repeat; background: var(--accent); }
 
 /* Mur de couvertures */
 .wall { margin-bottom: 1.625rem; }
@@ -465,7 +472,7 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
 .record .loan-current { color: var(--ink); font-size: var(--t-s); padding-left: .5rem; border-left: 3px solid var(--gild); }
 .loan-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 1rem; }
 .loan-form .field { margin: .5rem 0; }
-.record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .75rem 0; }
+.record-actions { display: flex; flex-wrap: wrap; align-items: center; }
 .record-links { display: inline-flex; flex-wrap: wrap; gap: .5rem 1rem; }
 .record-links:empty, .record-proposal:empty { display: none; }
 .record-proposal { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .75rem; }
@@ -516,7 +523,7 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .cover-choice { display: flex; flex-direction: column; align-items: center; gap: .25rem; height: auto; padding: .375rem; font-size: var(--t-xs); }
 .cover-choice img { width: 64px; height: auto; }
 .cover-choice small { max-width: 5.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.record-estimation { margin: .75rem 0 0; font-size: var(--t-s); }
+.record-estimation { font-size: var(--t-s); }
 .record-estimation p { color: var(--ink); }
 .record-estimation .note { color: var(--muted); }
 .record-estimation details { margin-top: .5rem; }
@@ -638,7 +645,7 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .rpg-pages { margin: 1rem 0; }
 
 /* Fiche (S20) : intitulés visibles ; états JdR cumulables présentés en cases, distincts du statut. */
-.record .record-label { margin: .25rem 0 0; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; color: var(--muted); }
+.record .record-label { margin: 0; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; color: var(--muted); }
 details.record-review > summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; color: var(--accent); }
 .stars { align-items: center; flex-wrap: wrap; gap: 0; }
 /* S42 (D27) : étoiles serrées, lues comme une note ; cibles de 36 × 44 px ; « Retirer la note » à l'écart. */
@@ -646,13 +653,61 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
 .stars button.star[aria-pressed="true"] { box-shadow: none; }
 .stars button.link { margin-left: 1rem; }
 
-/* Fiche : couverture plus grande, blocs séparés par un filet (S21). */
-.record .record-cover { width: 5rem; height: 7.5rem; } /* S39 bis : assez grande pour que la couverture touchée s'y reconnaisse */
+/* Fiche en notice (S47) : cartouche, puis strates séparées par un filet. */
+.record .record-cover { width: 6.75rem; height: auto; aspect-ratio: 2 / 3; box-shadow: var(--object); }
+.record .record-cover[data-music="true"], .strip-cover[data-music="true"] { aspect-ratio: 1; }
+.record-cover.plate { font: italic 500 var(--t-l)/1.1 var(--serif); font-variant-numeric: lining-nums; }
+.record-cover.plate small { font: 600 var(--t-xl)/1 var(--serif); font-variant-numeric: lining-nums; }
+.record-text .record-label { margin: 0 0 .125rem; }
+.record h2 { hyphens: auto; }
+.record > p { padding-bottom: var(--s-3); }
+:is(.record-cover, .strip-cover).plate > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; max-width: 100%; overflow: hidden; hyphens: auto; }
+.record-text h2 + p:not(.record-subtitle) { margin-top: .25rem; }
+.record-reading .record-label { margin-top: .25rem; }
+.record .record-subtitle { margin: 0 0 .25rem; font: italic 500 var(--t-name)/1.25 var(--serif); font-variant-numeric: lining-nums; color: var(--ink); }
+.record-part { padding: var(--s-4) 0; border-top: 1px solid var(--rule); }
+.record-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s-4); }
+.record-head > .note { display: inline-flex; align-items: center; gap: .25rem; margin: 0; }
+.record .record-head .record-label { margin: 0; }
+.record-head .icon { width: 1rem; height: 1rem; color: var(--accent); }
+.record-own > :is(.record-reading, .record-review, .record-listen, .record-wish, .record-gift, .record-borrow) { margin-top: var(--s-2); }
+.record-actions { margin: var(--s-3) 0 0; gap: var(--s-2); }
+.record-actions > :is(button, a.button), .record-loan > button { padding: 0 .9375rem; }
 .record-actions .record-loan { margin: 0; }
 .record-actions .record-loan:has(form) { flex-basis: 100%; }
-.record > .record-reading, .record > .record-review, .record > .record-estimation {
-  padding-top: .75rem; border-top: 1px solid var(--rule);
+/* Étoiles et « Écrire un avis » sur une ligne ; ouvert, l'avis prend toute la largeur. */
+div.record-review { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); }
+div.record-review > .stars { margin-left: -.375rem; }
+div.record-review > details { margin: 0; }
+div.record-review > :is(p, details[open]) { flex-basis: 100%; }
+
+/* Bande de la série ou de la gamme : elle défile de côté ; les manquants gardent leur place. */
+.record-strip {
+  position: relative; display: flex; gap: var(--s-3); margin: var(--s-2) -1.5rem 0; padding: 6px 1.5rem var(--s-1); overflow-x: auto; list-style: none; scrollbar-width: none;
 }
+.record-strip::-webkit-scrollbar { display: none; }
+.record-strip li { flex: none; }
+.record-strip li > * { display: block; min-height: 0; padding: 0; border: 0; border-radius: var(--r); background: none; text-align: center; }
+.strip-cover { display: flex; width: 4rem; height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--r); box-shadow: var(--object); }
+.strip-cover.plate { padding: .25rem; font-size: var(--t-s); line-height: 1.05; }
+.strip-cover.plate.is-number { font: 600 var(--t-xl)/1 var(--serif); font-variant-numeric: lining-nums; }
+.strip-cover.plate::before { margin-bottom: .125rem; }
+.record-strip small { display: block; margin-top: .25rem; font-size: var(--t-xs); line-height: 1.3; color: var(--muted); }
+.record-strip .is-current.is-current .strip-cover { opacity: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
+.record-strip .is-current small { color: var(--ink); font-weight: 500; }
+.strip-missing { align-items: center; justify-content: center; border: 1px dashed var(--muted); box-shadow: none; font: italic 500 var(--t-l) var(--serif); color: var(--muted); }
+.record-strip [data-possession="wishlist"] .strip-cover { opacity: .5; outline: 1px dashed var(--muted); outline-offset: 2px; }
+@media (hover: hover) { .record-strip button:hover { background: none; } .record-strip button:hover .strip-cover { transform: translateY(-2px); } .record-strip button:hover .strip-missing { color: var(--accent); border-color: var(--accent); } }
+.strip-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-4); }
+
+/* Notice complète : trois rubriques. */
+.record-full > details { margin: 0; }
+.record-full > details > summary { display: flex; align-items: center; justify-content: space-between; width: auto; padding: 0; min-height: 2.75rem; }
+.record-full > details > summary::before { order: 1; width: 1.25rem; height: 1.25rem; margin: 0; }
+.record-notice { display: grid; gap: var(--s-4); }
+.record-notice h4 { margin: var(--s-2) 0 var(--s-1); font: italic 500 var(--t-name)/1.3 var(--serif); }
+.record-full .record-links { display: flex; margin-top: var(--s-2); font-size: var(--t-s); }
+.record-full .record-links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 
 /* Grand écran (S21) : outils sur deux lignes ; la fiche ouverte devient une colonne à droite, collée sous l'en-tête. */
 @media (min-width: 64rem) {
@@ -664,7 +719,7 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
   .search > .filters-line { order: 3; }
 
   #view:has(> .record:not([hidden])) {
-    display: grid; grid-template-columns: minmax(0, 1fr) clamp(26rem, 32vw, 36rem); column-gap: 2.5rem; align-items: start;
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(28rem, 34vw, 38rem); column-gap: 2.5rem; align-items: start;
   }
   #view:has(> .record[data-mode="edit"]) { grid-template-columns: minmax(0, 1fr) clamp(30rem, 42vw, 46rem); }
   #view:has(> .record:not([hidden])) > * { grid-column: 1; }
@@ -674,17 +729,10 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
     border: 1px solid var(--rule); border-radius: var(--r-float); box-shadow: var(--float);
   }
   #view > .record[data-mode="edit"] { max-height: calc(100vh - var(--head) - 2rem); }
-  .record .record-summary { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1.25rem; margin-bottom: .5rem; }
-  .record .record-text { padding-right: 2rem; } /* place des boutons de fermeture et de passage */
-  .record .record-tools { position: absolute; top: .75rem; right: .75rem; }
-  .record .record-steps { flex-direction: column; } /* S45 : sous le ×, sans prendre la largeur du titre */
-  .record .record-step { height: 2.25rem; }
-  .record .record-cover {
-    width: 9.5rem; height: auto; aspect-ratio: 2 / 3; font-size: var(--t-3xl);
-    box-shadow: var(--object);
-  }
-  .record h2 { font-size: var(--t-xl); margin-bottom: .5rem; }
-  .record .record-text p { font-size: var(--t-s); margin-bottom: .25rem; }
+  .record .record-cover { width: 9.5rem; }
+  .record-summary { gap: 1.25rem; padding-bottom: 1.25rem; }
+  .record .record-text h2 { font-size: var(--t-2xl); }
+  .record .record-tools { top: -.875rem; right: -.875rem; }
   .record dl { grid-template-columns: 1fr; }
 }
 
@@ -915,7 +963,7 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .trust-list, .trust-notices { list-style: none; margin: .5rem 0; padding: 0; }
 .trust-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem 0 .5rem .75rem; border-left: 3px solid var(--gild); }
 .trust-list li + li { margin-top: .5rem; }
-.trust-field { flex: 0 0 5rem; font-weight: 500; }
+.trust-field { flex: 1 0 100%; font-weight: 500; }
 .trust-value { display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: .25rem .75rem; text-align: left; font-size: var(--t-s); line-height: 1.3; }
 .trust-value small, .trust-covers small { color: var(--muted); font-size: var(--t-xs); }
 .trust-covers { margin: .25rem 0 .75rem; }

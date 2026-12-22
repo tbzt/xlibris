@@ -377,9 +377,16 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Liste lue sur la page de gamme Philibert (en vente) et à la BnF (épuisé), à la demande, avec source et date ; page de gamme ; manquants vers la wishlist. Le GRoG est écarté (décision de l'utilisateur, 2026-12-22).
   - Préalables : accord de l'utilisateur sur l'extension du relais aux pages de gamme, puis redéploiement ; pagination et conditions générales de Philibert à vérifier ; exemple réel dans `docs/samples/`. Décider du sort de la lecture page par page du GRoG, encore admise par le relais.
 - [ ] **S49 — Téléphone et Bilan** : en-tête sur une ligne, Affichage et Filtres en icônes, « À rendre » en raccourci, filtres en feuille ; Bilan raconté.
-- [ ] **S48 — Le meuble** : planche à chant, porte-étiquettes à la place des plaques, place réservée pour les manquants ; mur aux formats réels, cimaise, trois tailles ; file du Scanner accordée.
-- [ ] **S47 — La notice** : fiche en strates (cartouche, mon exemplaire, dans la gamme ou la série, sources, notice repliée), téléphone et ordinateur.
-  - S47 à S49 suivent la maquette du 2026-12-22 (`docs/revue-design-6.md` § 9).
+- [ ] **S48 — Le meuble** (maquette : `docs/revue-design-6.md` § 9) : planche à chant, porte-étiquettes à la place des plaques, place réservée pour les manquants ; mur aux formats réels, cimaise, trois tailles ; file du Scanner accordée.
+- [x] **S47 — La notice** (2026-12-22, version 1.37.0) : la fiche se lit comme une notice, d'après la maquette (`docs/revue-design-6.md` § 9). Aucun changement de données.
+  - Cartouche : couverture plus grande (plaque titrée sans image), surtitre (série ou gamme, tome, sans répéter le titre), titre, sous-titre, auteurs, édition, objet ; volume précédent, suivant et fermer sur la ligne de la poignée.
+  - Mon exemplaire (« En wishlist », « Mon emprunt ») : statut, étoiles et avis, puis « Ouvrir le PDF » en action principale, Modifier, Prêter.
+  - Dans la série ou la gamme : bande de couvertures qui ouvrent leur fiche ; les tomes manquants gardent leur place et s'ajoutent à la wishlist d'un geste, annulable (`js/companions.js`). Au-delà de 12 manquants, le compte seul. Pour une gamme, aucun manque annoncé avant S55.
+  - Sources : désaccords toujours visibles, le reste replié. Notice complète en trois rubriques, repliée sur téléphone, ouverte sur ordinateur.
+  - La fiche se redessine quand sa série change (ajout, annulation), pas seulement quand le volume change.
+  - Tests : 6 nouveaux (`tests/s47.test.mjs`), 250 en tout.
+  - Vérifié (Chrome sans interface, store simulé, 375 px et ordinateur, trois thèmes) : BD, JdR, disque, emprunt, wishlist, consultation, titre très long, tomes manquants, désaccord tranché, annulation, Modifier, ouverture depuis le mur, 200 % de texte ; aucun débordement ni erreur.
+  - **Non vérifié** : vrai téléphone (glisser la bande sans changer de volume, tirer la feuille), vraies couvertures dans la bande, longue série, lecteur d'écran, Firefox, Firestore réel.
 - [x] **S46 — Fondations du design** (2026-12-22, version 1.36.0), d'après la revue design n° 6 et la maquette validée par l'utilisateur. Styles et rendu ; aucun changement de données.
   - Jetons en tête de `css/base.css` : texte, espacements, angles, élévation, mouvement, icônes. Tailles (17), angles (7), ombres et durées ramenés à ces valeurs. Les espacements existants n'ont pas tous été convertis : les écrans refaits en S47 à S49 prendront les jetons.
   - Écart assumé avec la revue : cran le plus petit à .75 rem (et non .6875), notes à .875 (et non .8125) pour la lisibilité ; un huitième cran, `--t-name` (1.125), pour les noms et intitulés en Cormorant.

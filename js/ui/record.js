@@ -1,12 +1,12 @@
-// Fiche d'un item. Ordre (S20) : résumé, statut de lecture, actions (Modifier, Prêter), note et avis,
-// estimations ; détails, prêts passés et provenance dépliables.
+// Fiche d'un item, en notice (S47) : cartouche ; mon exemplaire (statut, note, actions) ; la série ou la gamme ;
+// l'estimation ; les sources ; la notice complète, repliée.
 
 import { ageText, durationText, playersText } from '../games.js';
 import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
-import { ACTIVITY_LABELS, activityOfType, categoryPath, peopleLabel, statusLabelsFor } from '../catalog.js';
+import { ACTIVITY_LABELS, activityOfType, categoryOf, categoryPath, peopleLabel, statusLabelsFor } from '../catalog.js';
 import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
-import { disagreements, otherCovers, settleField } from '../evidence.js';
+import { disagreements, otherCovers, settleField, trustSummary } from '../evidence.js';
 import { compareToSources, noticesOf, replaceNotice } from '../recheck.js';
 import { FIELD_LABELS, applyCompletion, completionFor, describeFields } from '../completion.js';
 import { correctionList, coverChoices, disagreementList, noticeList, trustSentence } from './trust-view.js';
@@ -18,7 +18,9 @@ import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibra
 import {
   addItems, cancelGift, canEditLibrary, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getUser, reserveGift, restoreItem, saveItem, saveReading,
 } from '../store.js';
-import { formatNumbers, seriesHoldings, tomeNumber, wishlistTome } from '../series.js';
+import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
+import { companions, headingOf, sameName } from '../companions.js';
+import { describeItem, spineTitle } from '../spine.js';
 import { coverImage } from './cover.js';
 import { el, icon } from './dom.js';
 import { renderEditForm } from './record-edit.js';
@@ -48,13 +50,29 @@ function scopeTag(kind) {
 
 const sourceLabel = (name) => (name === 'manuel' ? 'Saisie manuelle' : SOURCE_LABELS[name] ?? name);
 
-function cover(item, color) {
-  const image = coverImage(item, { className: 'cover record-cover' });
-  if (image) return image;
-  const plate = el('div', { className: 'cover record-cover', 'aria-hidden': 'true' }, item.meta.titre.trim().charAt(0));
-  plate.style.backgroundColor = color;
-  return plate;
+/** Plaque de cuir titrée (comme sur le mur), quand aucune image n'est connue. */
+function plate(className, color, title, detail) {
+  const node = el('div', { className: `${className} plate`, 'aria-hidden': 'true' }, el('span', {}, title), detail ? el('small', {}, detail) : '');
+  node.style.backgroundColor = color;
+  return node;
 }
+
+function cover(item, color) {
+  const node = coverImage(item, { className: 'cover record-cover' }) ?? plate('cover record-cover', color, item.meta.titre, item.meta.tome);
+  node.dataset.music = String(isMusic(item)); // couverture carrée
+  return node;
+}
+
+/** « papier », mais « PDF », « CD ». */
+const supportWord = (label) => (label === label.toLocaleUpperCase('fr') ? label : label.toLocaleLowerCase('fr'));
+
+/** Strate de la fiche : intitulé à gauche, précision à droite, contenu dessous. */
+const strate = (className, title, side, ...children) => el('section', { className: `record-part ${className}` },
+  el('div', { className: 'record-head' }, el('h3', { className: 'record-label' }, ...[title].flat()), side ? el('span', { className: 'note' }, ...[side].flat()) : ''),
+  ...children);
+
+/** « Mon exemplaire », selon ce que l'on en a. */
+const ownTitle = ({ possession }) => ({ wishlist: 'En wishlist', emprunte: 'Mon emprunt' }[possession] ?? (sharedLibrary() ? 'L\'exemplaire' : 'Mon exemplaire'));
 
 /** Texte long (plus de 400 caractères) : son premier paragraphe, la suite repliée sous « Lire la suite ». */
 function longText(text) {
@@ -69,56 +87,65 @@ function longText(text) {
     el('details', { className: 'long-rest' }, el('summary', {}, 'Lire la suite'), el('p', {}, rest)));
 }
 
-function details(item) {
+/** Notice complète : l'œuvre, cette édition, mon exemplaire (S47). Une rubrique vide n'est pas montrée. */
+function notice(item) {
   const { meta, univers, possession, lecture, jdr, ids, manuel, etiquettes, souhait, supports } = item;
   const music = isMusic(item);
   const statuses = statusLabelsFor(item);
-  const rows = {
-    // S27 : rayon et catégorie (« Livres › Roman »), support.
-    Catégorie: categoryPath(item),
-    Support: supports?.map((support) => SUPPORT_LABELS[support]).filter(Boolean).join(', '),
-    Possession: POSSESSION_LABELS[possession],
-    Envie: possession === 'wishlist' && WISH_LABELS[souhait?.envie],
-    'Prix visé': possession === 'wishlist' && souhait?.prixVise != null && `${souhait.prixVise.toLocaleString('fr')} €`,
-    'Vu chez': possession === 'wishlist' && souhait?.lien
-      && el('a', { href: souhait.lien, target: '_blank', rel: 'noopener noreferrer' }, siteOf(souhait.lien) ?? souhait.lien),
-    // S42 (revue design n° 4, D26) : statut, dates et états JdR sont déjà des commandes de la fiche (readingBlock) ;
-    // Détails ne les redit que pour un volume sans ces commandes (musique : aucune).
-    [ACTIVITY_LABELS[activityOfType(item.type)]]: !statuses && statuses?.[lecture?.statut],
-    'Commencé le': !statuses && lecture?.debut && formatDay(lecture.debut),
-    'Terminé le': !statuses && lecture?.fin && formatDay(lecture.fin),
-    'États JdR': item.type !== 'jdr' && joinLabels(jdr?.etats, RPG_STATE_LABELS),
-    Genre: meta.genre,
-    Styles: meta.styles?.join(', '),
-    Label: music ? meta.editeur : null,
-    [peopleLabel(item)]: meta.auteurs?.join(', '),
-    Série: meta.serie,
-    Tome: meta.tome,
-    Gamme: meta.gamme,
-    'Titre original': meta.titreOriginal, // S50
-    Joueurs: playersText(meta), // S35 : jeux
-    Durée: durationText(meta),
-    Âge: ageText(meta),
-    Mécanismes: meta.mecanismes?.join(', '),
-    'Système de jeu': meta.systeme, // S34
-    'Type d\'ouvrage': meta.typeOuvrage,
-    Collection: meta.collection,
-    Édition: meta.edition,
-    Univers: univers?.valeur && `${univers.valeur}${univers.deduit ? ' (déduit)' : ''}`,
-    Langue: meta.langue,
-    'Prix d\'origine': meta.prixInitial && `${meta.prixInitial.montant.toLocaleString('fr')} ${meta.prixInitial.devise}`,
-    ISBN: ids?.isbn,
-    EAN: ids?.ean,
-    État: manuel?.etat,
-    'Prix payé': manuel?.prixPaye != null && `${manuel.prixPaye.toLocaleString('fr')} €`,
-    'Acheté le': manuel?.dateAchat && formatDay(manuel.dateAchat),
-    Emplacement: manuel?.emplacement,
-    Étiquettes: etiquettes?.join(', '),
-    Notes: longText(manuel?.notes), // S34 : une description de page peut être longue
+  const parts = {
+    'L\'œuvre': {
+      Catégorie: categoryPath(item), // S27 : rayon et catégorie (« Livres › Roman »)
+      [peopleLabel(item)]: meta.auteurs?.join(', '),
+      Série: meta.serie,
+      Tome: meta.tome,
+      Gamme: meta.gamme,
+      'Titre original': meta.titreOriginal, // S50
+      Univers: univers?.valeur && `${univers.valeur}${univers.deduit ? ' (déduit)' : ''}`,
+      Genre: meta.genre,
+      Styles: meta.styles?.join(', '),
+      'Système de jeu': meta.systeme, // S34
+      Joueurs: playersText(meta), // S35 : jeux
+      Durée: durationText(meta),
+      Âge: ageText(meta),
+      Mécanismes: meta.mecanismes?.join(', '),
+    },
+    'Cette édition': {
+      [music ? 'Label' : 'Éditeur']: meta.editeur,
+      Collection: meta.collection,
+      Édition: meta.edition,
+      'Type d\'ouvrage': meta.typeOuvrage,
+      Année: meta.annee,
+      Pages: meta.pages,
+      Langue: meta.langue,
+      ISBN: ids?.isbn,
+      EAN: ids?.ean,
+      'Prix d\'origine': meta.prixInitial && `${meta.prixInitial.montant.toLocaleString('fr')} ${meta.prixInitial.devise}`,
+    },
+    [ownTitle(item)]: {
+      Possession: POSSESSION_LABELS[possession],
+      Support: supports?.map((support) => SUPPORT_LABELS[support]).filter(Boolean).join(', '),
+      Envie: possession === 'wishlist' && WISH_LABELS[souhait?.envie],
+      'Prix visé': possession === 'wishlist' && souhait?.prixVise != null && `${souhait.prixVise.toLocaleString('fr')} €`,
+      'Vu chez': possession === 'wishlist' && souhait?.lien
+        && el('a', { href: souhait.lien, target: '_blank', rel: 'noopener noreferrer' }, siteOf(souhait.lien) ?? souhait.lien),
+      // S42 (revue design n° 4, D26) : statut, dates et états JdR sont déjà des commandes de la fiche (readingBlock) ;
+      // ils ne sont redits que pour un volume sans ces commandes.
+      'Commencé le': !statuses && lecture?.debut && formatDay(lecture.debut),
+      'Terminé le': !statuses && lecture?.fin && formatDay(lecture.fin),
+      'États JdR': item.type !== 'jdr' && joinLabels(jdr?.etats, RPG_STATE_LABELS),
+      État: manuel?.etat,
+      Emplacement: manuel?.emplacement,
+      'Prix payé': manuel?.prixPaye != null && `${manuel.prixPaye.toLocaleString('fr')} €`,
+      'Acheté le': manuel?.dateAchat && formatDay(manuel.dateAchat),
+      Étiquettes: etiquettes?.join(', '),
+      Notes: longText(manuel?.notes), // S34 : une description de page peut être longue
+    },
   };
-  return el('dl', {}, ...Object.entries(rows)
-    .filter(([, value]) => value)
-    .map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, value))));
+  return el('div', { className: 'record-notice' }, ...Object.entries(parts).map(([title, rows]) => {
+    const known = Object.entries(rows).filter(([, value]) => value);
+    return known.length ? el('div', {}, el('h4', {}, title),
+      el('dl', {}, ...known.map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, value))))) : '';
+  }));
 }
 
 // Noms des champs dans la provenance ; les identifiants techniques sont réunis sous « identifiant ».
@@ -150,16 +177,18 @@ function trustLink(item, root) {
     className: 'link trust-link',
     onclick: () => {
       const block = root.querySelector('.record-trust');
-      block.open = true;
-      block.scrollIntoView({ block: 'nearest' });
-      block.querySelector('summary').focus({ preventScroll: true });
+      const details = block.querySelector('details');
+      if (covers) details.open = true; // les couvertures sont dans le détail, les désaccords toujours visibles
+      block.scrollIntoView({ block: 'start' });
+      (conflicts ? block.querySelector('button') : details.querySelector('summary')).focus({ preventScroll: true });
     },
   }, capitalize([conflicts && countOf(conflicts, 'désaccord entre sources', 'désaccords entre sources'), covers && (item.meta.couvertureUrl ? countOf(covers, 'autre couverture', 'autres couvertures') : countOf(covers, 'couverture proposée', 'couvertures proposées'))].filter(Boolean).join(' · ')));
 }
 
 /**
- * Bloc « Sources » (S53) : ce qui est confirmé, en désaccord (à trancher d'un geste), les autres couvertures, l'origine de
- * chaque champ, et la comparaison à la demande — qui permet aussi de changer de notice si ce n'est pas le bon ouvrage.
+ * Bloc « Sources » (S53, S47) : les désaccords, à trancher d'un geste, toujours visibles ; dessous, repliés, ce qui est
+ * confirmé, les autres couvertures, l'origine de chaque champ, et la comparaison à la demande — qui permet aussi de
+ * changer de notice si ce n'est pas le bon ouvrage.
  */
 function trustBlock(item, rerender, editable) {
   const code = item.ids?.isbn ?? item.ids?.ean;
@@ -204,10 +233,9 @@ function trustBlock(item, rerender, editable) {
   if (completion.fields?.couvertureUrl) delete completion.fields.couvertureUrl; // choisie plus haut, en image
   const missing = completion.status === 'found' && Object.keys(completion.fields).length ? describeFields(completion.fields) : '';
 
-  const block = el('details', { className: 'record-trust', open: trustOpen === item.id },
-    el('summary', {}, 'Sources'),
+  const block = el('details', { open: trustOpen === item.id },
+    el('summary', {}, 'Détail des sources'),
     trustSentence(item) && el('p', {}, trustSentence(item)),
-    disagreementList(item, pick),
     correctionList(item),
     coverChoices(item, pickCover),
     provenance(item),
@@ -223,7 +251,10 @@ function trustBlock(item, rerender, editable) {
         save(replaceNotice(item, notice, compared.groups, today()), `Notice remplacée : « ${notice.candidate.fields.meta.titre} ».`);
       })) : '');
   block.addEventListener('toggle', () => { trustOpen = block.open ? item.id : (trustOpen === item.id ? null : trustOpen); });
-  return block;
+  const conflicts = disagreements(item).length;
+  const { confirme } = trustSummary(item);
+  const state = conflicts ? countOf(conflicts, 'désaccord') : confirme ? [icon('check'), ` ${countOf(confirme, 'champ confirmé', 'champs confirmés')}`] : '';
+  return strate('record-trust', 'Sources', state, disagreementList(item, pick), block);
 }
 
 function loanHistory({ prets }) {
@@ -316,7 +347,8 @@ function readingBlock(item, rerender) {
   const dates = [debut && `commencé le ${formatDay(debut)}`, fin && `${current === 'abandonne' ? 'abandonné' : 'terminé'} le ${formatDay(fin)}`]
     .filter(Boolean).join(', ');
   const block = el('div', { className: 'record-reading' },
-    el('p', { className: 'record-label', id: labelId('reading') }, activity, scopeTag('personnel')),
+    // « Lu », « En cours » se comprennent seuls ; nommé quand d'autres choix les entourent.
+    el('p', { className: item.type === 'jdr' || item.possession === 'wishlist' || sharedLibrary() ? 'record-label' : 'visually-hidden', id: labelId('reading') }, activity, scopeTag('personnel')),
     el('div', { className: 'choices segmented', role: 'group', 'aria-labelledby': labelId('reading') },
       ...Object.entries(statuses).map(([value, label]) => el('button', {
         type: 'button',
@@ -341,32 +373,45 @@ function readingBlock(item, rerender) {
 }
 
 /**
- * État de la série (S23) : tomes possédés, en wishlist, manquants entre 1 et le plus grand connu ;
- * ajout des manquants en wishlist d'un geste (annulable). Rien pour un volume hors série ou sans numéro.
+ * La série ou la gamme du volume (S23, en bande depuis S47) : chaque volume ouvre sa fiche ; dans une série numérotée,
+ * les tomes manquants ont leur place, à ajouter en wishlist d'un geste (annulable). Rien pour un volume seul.
  */
-function seriesBlock(item) {
-  if (!item.meta.serie?.trim() || tomeNumber(item.meta.tome) == null) return null;
-  const [state] = seriesHoldings(getItems(), [item]);
-  if (!state || (state.possedes.length + state.wishlist.length < 2 && !state.manquants.length)) return null;
-  const parts = [
-    state.possedes.length && `${state.possedes.length > 1 ? 'tomes' : 'tome'} ${formatNumbers(state.possedes)} ${state.possedes.length > 1 ? 'possédés' : 'possédé'}`,
-    state.wishlist.length && `${formatNumbers(state.wishlist)} en wishlist`,
-  ].filter(Boolean).join(', ');
-  const block = el('div', { className: 'record-series' },
-    el('p', {}, el('span', { className: 'record-label' }, state.serie), ' : ', parts, state.manquants.length ? '' : '.'),
-    state.manquants.length ? el('p', {}, el('strong', {}, `Il vous manque ${state.manquants.length > 1 ? 'les tomes' : 'le tome'} ${formatNumbers(state.manquants)}.`)) : '');
-  if (state.manquants.length && canEditLibrary()) {
-    const label = state.manquants.length > 1 ? `Ajouter les ${state.manquants.length} en wishlist` : `Ajouter le tome ${state.manquants[0]} en wishlist`;
-    const button = el('button', { type: 'button' }, label);
-    button.addEventListener('click', () => {
-      const ids = addItems(state.manquants.map((number) => wishlistTome(item, number, today())));
-      button.disabled = true;
-      button.textContent = state.manquants.length > 1 ? `${state.manquants.length} tomes ajoutés en wishlist` : 'Ajouté en wishlist';
-      offerUndoAdd(`${state.serie} : ${button.textContent.toLowerCase()}.`, ids);
-    });
-    block.append(button);
-  }
-  return block;
+function companionsBlock(item, { colorOf, onOpen }) {
+  const found = companions(getItems(), item);
+  if (!found) return null;
+  const { kind, nom, entries, holdings } = found;
+  const editable = canEditLibrary();
+  const wish = (numbers) => {
+    const ids = addItems(numbers.map((number) => wishlistTome(item, number, today())));
+    offerUndoAdd(`${nom} : ${numbers.length > 1 ? `${numbers.length} tomes ajoutés` : `tome ${numbers[0]} ajouté`} en wishlist.`, ids);
+  };
+  const caption = (tome) => (kind === 'serie' && tome ? el('small', { 'aria-hidden': 'true' }, tomeNumber(tome) == null ? tome : `t. ${tomeNumber(tome)}`) : '');
+  const place = ({ item: other, manquant }) => {
+    if (manquant) {
+      const face = el('span', { className: 'strip-cover strip-missing', 'aria-hidden': 'true' }, '?');
+      return el('li', {}, editable
+        ? el('button', { type: 'button', 'aria-label': `Ajouter le tome ${manquant} en wishlist`, title: 'Manquant : ajouter en wishlist', onclick: () => wish([manquant]) }, face, caption(manquant))
+        : el('span', { role: 'img', 'aria-label': `Tome ${manquant} manquant` }, face, caption(manquant)));
+    }
+    const face = coverImage(other, { className: 'strip-cover', loading: 'lazy' })
+      ?? plate('strip-cover', colorOf(other), sameName(other.meta.titre, nom) ? other.meta.sousTitre || other.meta.tome || other.meta.titre : spineTitle(other));
+    face.dataset.music = String(isMusic(other));
+    if (/^\d+$/.test(face.textContent)) face.classList.add('is-number');
+    const props = { 'data-possession': other.possession, title: describeItem(other) };
+    return el('li', {}, other.id === item.id
+      ? el('span', { ...props, role: 'img', 'aria-label': `Ce volume : ${describeItem(other)}`, className: 'is-current' }, face, caption(other.meta.tome))
+      : el('button', { ...props, type: 'button', 'aria-label': describeItem(other), onclick: () => onOpen(other.id) }, face, caption(other.meta.tome)));
+  };
+
+  const owned = entries.filter(({ item: other }) => other?.possession === 'possede').length;
+  const wished = entries.filter(({ item: other }) => other?.possession === 'wishlist').length;
+  const side = [owned && countOf(owned, kind === 'serie' ? 'tome' : 'volume'), wished && `${wished} en wishlist`].filter(Boolean).join(', ');
+  const missing = holdings?.manquants ?? [];
+  return strate('record-companions', `Dans la ${kind === 'serie' ? 'série' : 'gamme'}`, side,
+    entries.length > 1 ? el('ul', { className: 'record-strip' }, ...entries.map(place)) : '',
+    missing.length ? el('div', { className: 'strip-note' },
+      el('p', {}, `Il vous manque ${missing.length > 1 ? 'les tomes' : 'le tome'} ${formatNumbers(missing)}.`),
+      editable ? el('button', { type: 'button', className: 'link', onclick: () => wish(missing) }, missing.length > 1 ? `Ajouter les ${missing.length} en wishlist` : 'Ajouter en wishlist') : '') : '');
 }
 
 /**
@@ -461,9 +506,9 @@ function reviewBlock(item, rerender, { justFinished = false } = {}) {
   if (!shown) {
     return el('details', { className: 'record-review' }, el('summary', {}, 'Noter', scopeTag('personnel')), stars, review);
   }
-  // S42 (D27) : « Ma note » toujours nommée, comme « Lecture » au-dessus ; étoiles groupées à gauche (css/shelf.css).
+  // Étoiles et avis sur une ligne (S47) ; le groupe reste nommé « Ma note » pour les lecteurs d'écran.
   return el('div', { className: 'record-review' },
-    el('p', { className: 'record-label', id: `stars-${item.id}` }, 'Ma note', sharedLibrary() ? scopeTag('personnel') : ''),
+    sharedLibrary() ? el('p', { className: 'record-label' }, 'Ma note', scopeTag('personnel')) : '',
     justFinished ? el('p', { className: 'note' }, 'Terminé : une note, un mot pour s\'en souvenir ?') : '',
     stars,
     review);
@@ -569,7 +614,7 @@ function wishlistBlock(item, rerender) {
     }
   });
   return el('div', { className: 'record-wish' },
-    el('p', { className: 'record-label', id: labelId }, 'En wishlist', scopeTag('commun')),
+    el('p', { className: 'visually-hidden', id: labelId }, 'Envie'),
     envie,
     known.length || souhait.lien ? el('p', { className: 'note' },
       known.join(''), known.length && souhait.lien ? ' · ' : '',
@@ -588,7 +633,7 @@ function estimationBlock(item, rerender) {
   if (!isMusic(item)) return null;
   const keys = currentKeys();
   const status = el('p', { className: 'note', role: 'status' });
-  const block = el('div', { className: 'record-estimation' });
+  const block = strate('record-estimation', 'Cote', '');
   const estimation = item.estimation?.methode === 'discogs' ? item.estimation : null;
   const comparable = estimation?.comparables?.find(({ url, prix, date }) => url && prix != null && date);
 
@@ -700,7 +745,7 @@ function manualEstimationBlock(item, rerender) {
     }
   });
 
-  return el('div', { className: 'record-estimation' },
+  return strate('record-estimation', 'Valeur', '',
     ...summary,
     el('details', {},
       el('summary', {}, comparables.length ? 'Relever une autre annonce' : 'Estimer la valeur'),
@@ -787,8 +832,9 @@ export function renderRecord(root, item, options) {
   const justFinished = options.justFinished ?? (root.dataset.finished === item.id && FINISHED.includes(item.lecture?.statut));
   root.dataset.finished = justFinished ? item.id : '';
   const rerender = (next, extra = {}) => renderRecord(root, next, { ...options, justFinished: false, ...extra });
-  const title = [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ');
-  const facts = [meta.auteurs?.join(', '), meta.editeur, meta.annee, meta.pages && `${meta.pages}\u00a0p.`].filter(Boolean).join(' · ');
+  const { surtitre, titre, sousTitre } = headingOf(item, categoryOf(item).label);
+  const edition = [meta.editeur, meta.annee].filter(Boolean).join(', ');
+  const object = [meta.pages && `${meta.pages}\u00a0pages`, supports.map((support) => supportWord(SUPPORT_LABELS[support])).join(' et ')].filter(Boolean).join(', ');
   const works = worksBlocks(item, rerender);
 
   const editable = canEditLibrary();
@@ -800,40 +846,52 @@ export function renderRecord(root, item, options) {
     el('div', { className: 'record-summary' },
       cover(item, color),
       el('div', { className: 'record-text' },
-        el('h2', { tabIndex: -1 }, title),
-        el('p', {}, facts),
-        el('p', {}, supports.map((support) => SUPPORT_LABELS[support]).join(' + ')),
-        editable ? trustLink(item, root) : '',
-        pdf?.lien && el('p', {}, el('a', { href: pdf.lien, target: '_blank', rel: 'noopener noreferrer' }, `Ouvrir le PDF${pdf.service ? ` (${pdf.service})` : ''}`))),
+        el('p', { className: 'record-label', id: 'record-place' }, capitalize(surtitre)),
+        el('h2', { tabIndex: -1, 'aria-describedby': 'record-place' }, titre),
+        sousTitre && el('p', { className: 'record-subtitle' }, sousTitre),
+        ...[meta.auteurs?.join(', '), edition, capitalize(object)].filter(Boolean).map((line) => el('p', {}, line)),
+        editable ? trustLink(item, root) : ''),
       el('div', { className: 'record-tools' },
-        el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, icon('close')),
-        stepButtons(options.steps?.()))),
+        stepButtons(options.steps?.()),
+        el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, icon('close')))),
     editable ? '' : el('p', { className: 'note' }, `En consultation (« ${getLibrary()?.nom ?? ''} ») : seuls vos statuts de lecture sont modifiables.`),
-    editable && wishlistBlock(item, rerender) || (item.possession === 'wishlist' ? el('p', {}, el('strong', {}, 'En wishlist.')) : ''),
-    giftBlock(item, rerender) ?? '',
-    borrowBlock(item, rerender) ?? '',
-    readingBlock(item, rerender) ?? '',
-    listenBlock(item, rerender) ?? '',
-    seriesBlock(item) ?? '',
-    el('div', { className: 'record-actions' },
-      editable ? el('button', {
-        type: 'button',
-        onclick: () => {
-          root.dataset.mode = 'edit';
-          renderEditForm(root, item, { onDone: rerender, onDeleted: onClose });
-        },
-      }, 'Modifier') : '',
-      loanBlock(item, rerender) ?? '',
-      works.links),
-    reviewBlock(item, rerender, { justFinished }),
-    works.proposal,
+    strate('record-own', [ownTitle(item), item.possession === 'wishlist' ? scopeTag('commun') : ''].filter(Boolean), '',
+      editable && wishlistBlock(item, rerender) || '',
+      giftBlock(item, rerender) ?? '',
+      borrowBlock(item, rerender) ?? '',
+      readingBlock(item, rerender) ?? '',
+      listenBlock(item, rerender) ?? '',
+      reviewBlock(item, rerender, { justFinished }),
+      el('div', { className: 'record-actions' },
+        // Une seule action principale : en wishlist et pour un emprunt, c'est « Je l'ai acheté » ou « Rendu ».
+        pdf?.lien && el('a', {
+          className: item.possession === 'possede' ? 'button primary' : 'button',
+          href: pdf.lien, target: '_blank', rel: 'noopener noreferrer', title: pdf.service ?? '',
+        }, 'Ouvrir le PDF'),
+        editable ? el('button', {
+          type: 'button',
+          onclick: () => {
+            root.dataset.mode = 'edit';
+            renderEditForm(root, item, { onDone: rerender, onDeleted: onClose });
+          },
+        }, 'Modifier') : '',
+        loanBlock(item, rerender) ?? '')),
+    companionsBlock(item, options) ?? '',
     editable && estimationBlock(item, rerender) || '',
     editable && manualEstimationBlock(item, rerender) || '',
-    // Grand écran : la fiche a la place de montrer les détails d'emblée.
-    el('details', { open: wideScreen.matches }, el('summary', {}, 'Détails', scopeTag('commun')), details(item)),
-    loanHistory(item) ?? '',
     trustBlock(item, rerender, editable) ?? '',
+    el('section', { className: 'record-part record-full' },
+      works.proposal,
+      // Grand écran : la fiche a la place de montrer la notice d'emblée.
+      el('details', { open: wideScreen.matches },
+        el('summary', {}, el('span', {}, el('span', { className: 'record-label' }, 'Notice complète'), scopeTag('commun'))), notice(item)),
+      loanHistory(item) ?? '',
+      works.links),
   );
+  // La bande s'ouvre sur ce volume, pas sur le tome 1.
+  const strip = root.querySelector('.record-strip');
+  const current = strip?.querySelector('.is-current');
+  if (current) strip.scrollLeft = current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
   root.hidden = false;
   restoreFocus();
 }

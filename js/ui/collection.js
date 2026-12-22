@@ -20,6 +20,7 @@ import { renderList } from './list-view.js';
 import { closeQuickMenu, openQuickMenu } from './quick-menu.js';
 import { queueScanSearch } from './scan.js';
 import { renderRecord } from './record.js';
+import { companionsKey } from '../companions.js';
 import { renderShelves } from './shelf-view.js';
 import { canTransition, plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
@@ -396,6 +397,7 @@ export function renderCollection(root) {
 
   let selectedId = null;
   let recordItem = null; // volume affiché dans la fiche, pour ne la redessiner que s'il change
+  let recordCompanions = ''; // … ou si sa série ou sa gamme change (S47)
   let colorOf = () => '';
   let shown = { items: null, vue: null, rangement: null, tablettes: null, folds: null };
   const foldSignature = (keys) => keys.join('\n');
@@ -419,10 +421,15 @@ export function renderCollection(root) {
       return;
     }
     markerFor(id)?.setAttribute('aria-expanded', 'true');
-    if (item === recordItem || record.dataset.mode === 'edit') return; // pas de redessin pendant une saisie
+    if (record.dataset.mode === 'edit') return; // pas de redessin pendant une saisie
+    const companionsNow = companionsKey(getItems(), item);
+    if (item === recordItem && companionsNow === recordCompanions) return;
+    recordCompanions = companionsNow;
     if (recordItem?.id !== id) delete record.dataset.sheet; // autre volume : mi-hauteur
     recordItem = item;
-    renderRecord(record, item, { color: colorOf(item), onClose: close, steps: () => neighbours(id) });
+    renderRecord(record, item, {
+      color: colorOf(item), colorOf: (other) => colorOf(other), onClose: close, steps: () => neighbours(id), onOpen: openCompanion,
+    });
   }
 
   // ——— S45 : d'un volume à l'autre sans fermer la fiche ———
@@ -440,6 +447,14 @@ export function renderCollection(root) {
     const index = ids.indexOf(id);
     if (index < 0) return null; // le volume a quitté l'affichage (filtre)
     return { previous: shortTitle(ids[index - 1]), next: shortTitle(ids[index + 1]), go: stepRecord };
+  }
+  /** Volume de la même série ou gamme, touché dans la fiche (S47) : la feuille garde sa hauteur, comme d'un voisin à l'autre. */
+  function openCompanion(id) {
+    const { sheet } = record.dataset;
+    select(id);
+    if (sheet) record.dataset.sheet = sheet;
+    record.scrollTop = 0;
+    keepInView(id);
   }
   /** Ouvre la fiche du volume voisin ; false s'il n'y en a pas. */
   function stepRecord(direction) {
