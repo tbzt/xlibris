@@ -54,6 +54,7 @@ const template = `
     </div>
     <p id="family-status" role="status"></p>
     <p id="showcase-entry"></p>
+    <p><a href="#/florileges">Florilèges</a> <span class="note">— des volumes réunis à la main, à garder pour vous ou à montrer par un lien.</span></p>
     </details>
   </section>
 

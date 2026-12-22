@@ -5,6 +5,7 @@
 // étiquette, note, avis, photo personnelle, réservation de cadeau, courriel ou identifiant de compte.
 
 import { categoryOf } from './catalog.js';
+import { anthologyItems } from './anthology.js';
 import { WISH_LABELS, compareWish } from './wish.js';
 
 export const SHOWCASE_FORMAT = 1;
@@ -14,6 +15,8 @@ const BYTES_MAX = 900_000; // un document Firestore tient en 1 Mio
 
 /** Champs publics d'un volume. prixVise et lien : seulement si l'utilisateur l'a coché. */
 export const PUBLIC_FIELDS = ['titre', 'sousTitre', 'tome', 'auteurs', 'editeur', 'annee', 'categorie', 'rang', 'envie', 'couverture', 'prixVise', 'lien'];
+/** Florilège (S66) : ni envie, ni prix, ni lien, ni catégorie ; le mot écrit pour ce volume. */
+export const ANTHOLOGY_FIELDS = ['titre', 'sousTitre', 'tome', 'auteurs', 'editeur', 'annee', 'couverture', 'mot'];
 
 /**
  * Couverture publiable : celles du Catalogue général de la BnF, sous Licence Ouverte (source et date à citer). Les autres
@@ -65,6 +68,15 @@ export function publicVolume(item, { prix = false, liens = false } = {}) {
   return Object.fromEntries(PUBLIC_FIELDS.map((field) => [field, volume[field]]).filter(([, value]) => value != null && value !== ''));
 }
 
+/** Un volume d'un florilège → ses champs publics. Rien ne dit s'il est possédé, souhaité ou emprunté. */
+export function anthologyVolume({ meta }, mot = '') {
+  const volume = {
+    titre: meta.titre, sousTitre: meta.sousTitre, tome: meta.tome, auteurs: meta.auteurs?.length ? [...meta.auteurs] : null,
+    editeur: meta.editeur, annee: meta.annee, couverture: publicCover(meta.couvertureUrl), mot,
+  };
+  return Object.fromEntries(ANTHOLOGY_FIELDS.map((field) => [field, volume[field]]).filter(([, value]) => value != null && value !== ''));
+}
+
 /** Volumes en wishlist, dans l'ordre de la vitrine : par catégorie, puis par envie. */
 export const wishes = (items) => items.filter(({ possession }) => possession === 'wishlist')
   .sort((a, b) => categoryOf(a).rank - categoryOf(b).rank || compareWish(a, b) || a.meta.titre.localeCompare(b.meta.titre, 'fr', { numeric: true }));
@@ -77,10 +89,22 @@ export function buildShowcase(items, { titre, prix = false, liens = false, exclu
   const name = String(titre ?? '').replace(/\s+/g, ' ').trim();
   if (!name) throw new Error('Donnez un titre à la vitrine.');
   if (name.length > TITLE_MAX) throw new Error(`Titre trop long (${TITLE_MAX} caractères au plus).`);
-  const volumes = wishes(items).filter(({ id }) => !exclus.includes(id)).map((item) => publicVolume(item, { prix, liens }));
+  return finish(name, wishes(items).filter(({ id }) => !exclus.includes(id)).map((item) => publicVolume(item, { prix, liens })), date);
+}
+
+/**
+ * Document public d'un florilège : son ordre, ses mots, sa présentation. La présentation est la première entrée de volumes,
+ * seule sans titre : la forme du document admise par les règles Firestore (version 5) ne change pas.
+ */
+export function buildAnthologyShowcase(anthology, items, date) {
+  const volumes = anthologyItems(anthology, items).map((item) => anthologyVolume(item, anthology.mots?.[item.id]));
+  return finish(anthology.titre, volumes, date, anthology.presentation);
+}
+
+function finish(name, volumes, date, presentation = '') {
   if (!volumes.length) throw new Error('Aucun volume à montrer.');
   if (volumes.length > VOLUMES_MAX) throw new Error(`Une vitrine montre ${VOLUMES_MAX} volumes au plus.`);
-  const showcase = { format: SHOWCASE_FORMAT, titre: name, publieLe: date, volumes };
+  const showcase = { format: SHOWCASE_FORMAT, titre: name, publieLe: date, volumes: presentation ? [{ presentation }, ...volumes] : volumes };
   if (new TextEncoder().encode(JSON.stringify(showcase)).length > BYTES_MAX) throw new Error('Vitrine trop lourde : retirez quelques volumes.');
   return showcase;
 }
@@ -102,10 +126,11 @@ export function readShowcase(data) {
   if (data?.format !== SHOWCASE_FORMAT || typeof data.titre !== 'string' || !Array.isArray(data.volumes)) return null;
   const text = (value) => (typeof value === 'string' && value.trim() ? value : null);
   const volumes = data.volumes.filter((volume) => text(volume?.titre)).map((volume) => ({
-    titre: volume.titre, sousTitre: text(volume.sousTitre), tome: text(volume.tome), editeur: text(volume.editeur), categorie: text(volume.categorie) ?? 'Volumes',
+    titre: volume.titre, mot: text(volume.mot), sousTitre: text(volume.sousTitre), tome: text(volume.tome), editeur: text(volume.editeur), categorie: text(volume.categorie) ?? 'Volumes',
     auteurs: Array.isArray(volume.auteurs) ? volume.auteurs.filter(text) : [], annee: Number.isFinite(volume.annee) ? volume.annee : null,
     envie: Object.hasOwn(WISH_LABELS, volume.envie) ? volume.envie : null, couverture: publicCover(volume.couverture),
     prixVise: Number.isFinite(volume.prixVise) ? volume.prixVise : null, lien: volume.lien ? publicLink(volume.lien) : null,
   }));
-  return { titre: data.titre, publieLe: /^\d{4}-\d{2}-\d{2}$/.test(data.publieLe) ? data.publieLe : null, volumes };
+  const presentation = text(data.volumes.find((entry) => entry && !text(entry.titre))?.presentation);
+  return { titre: data.titre, presentation, publieLe: /^\d{4}-\d{2}-\d{2}$/.test(data.publieLe) ? data.publieLe : null, volumes };
 }

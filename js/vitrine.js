@@ -6,7 +6,7 @@ import { doc, getDoc, getFirestore } from 'https://www.gstatic.com/firebasejs/13
 import { firebaseConfig } from './firebase-config.js';
 import { isShowcaseId, readShowcase } from './showcase.js';
 import { el } from './ui/dom.js';
-import { showcaseView } from './ui/showcase-view.js';
+import { isWishlist, showcaseView } from './ui/showcase-view.js';
 
 const root = document.getElementById('showcase');
 const say = (title, text) => root.replaceChildren(el('h1', {}, title), el('p', {}, text));
@@ -23,7 +23,7 @@ async function open() {
   const showcase = readShowcase(snapshot.data());
   if (!showcase) return say('Cette liste n\'est plus en ligne', 'Elle a été fermée par la personne qui l\'avait partagée.');
   document.title = showcase.titre;
-  root.replaceChildren(showcaseView(showcase), el('p', { className: 'note showcase-foot' },
+  root.replaceChildren(showcaseView(showcase), !isWishlist(showcase) ? '' : el('p', { className: 'note showcase-foot' },
     'Une envie d\'offrir ? Dites-le à un proche de cette personne : cette page ne sait pas ce qui est déjà acheté.'));
 }
 

@@ -14,7 +14,7 @@ import { NO_GENRE, NO_PLACE, filterItems, knownEditions, knownGenres, knownPlace
 import { suggestNext, suggestible } from '../next-read.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
-import { addItems, canEditLibrary, getItems, getLibrary, getSettings, putItems, saveSettings, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getAnthologies, getItems, getLibrary, getSettings, putItems, saveSettings, subscribe } from '../store.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { createBulkBar } from './bulk-bar.js';
 import { el, icon } from './dom.js';
@@ -226,6 +226,7 @@ export function renderCollection(root) {
   const filtersSheet = createSheet('Filtres', { onClose: () => showFilters(false), footer: el('div', { className: 'sheet-foot' }, showFound) });
   const libraryPicker = el('div', { className: 'library-picker' });
   const stopLibraryPicker = mountLibraryPicker(libraryPicker, 'library-select-collection');
+  const anthologiesLink = el('a', { className: 'shortcut-link', href: '#/florileges' }); // S66
   const form = el('form', { id: 'collection-search', className: 'search', 'aria-label': 'Affichage et filtres' },
     el('div', { className: 'view-bar' },
       choiceField('Ranger par', 'rangement', ARRANGEMENT_LABELS),
@@ -236,7 +237,8 @@ export function renderCollection(root) {
       libraryPicker,
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
       el('span', { className: 'pinned-tags', style: 'display: contents' }), // étiquettes épinglées (S26)
-      el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?')),
+      el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?'),
+      anthologiesLink),
     // S39 (revue design n° 3, D1) : « Tout replier / déplier » sur la ligne des filtres, plus sur une ligne à eux.
     el('div', { className: 'filters-line' },
       filtersToggle, filtersPanel, el('div', { className: 'fold-slot' })),
@@ -811,6 +813,9 @@ export function renderCollection(root) {
         el('span', { className: 'shortcut-count' }, total.toLocaleString('fr')), old && el('span', { className: 'visually-hidden' }, `, ${old}`)].filter(Boolean));
       if (SHORTCUTS[Number(button.dataset.shortcut)].onlyIfAny) button.hidden = !total && !shortcutActive(values);
     }
+    const anthologies = getAnthologies().length;
+    anthologiesLink.hidden = !anthologies;
+    anthologiesLink.replaceChildren('Florilèges ', el('span', { className: 'shortcut-count' }, anthologies.toLocaleString('fr')));
     showPinnedTags(all);
     showOldLoans(all);
     showNextRead(all);

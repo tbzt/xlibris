@@ -11,6 +11,7 @@ Préalable : règles **v5** (S64 ; v4 suffit pour tout sauf la vitrine) (`firest
 - [ ] **Inventaire** : totaux, tableau par type, impression (aperçu noir sur blanc, en-têtes répétés).
 - [ ] **Entretien → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
 - [ ] **Entretien → Tomes manquants** : ajout en wishlist d'un tome manquant.
+- [ ] **Florilèges** (S66) : maintenir l'appui sur un volume, en cocher d'autres → « Florilège » → nouveau ; Composer (ordre, mots, présentation) ; « Montrer par un lien » → ouvrir en navigation privée ; retrouver le florilège sur l'autre appareil.
 - [ ] **Ouverture et bibliothèque affichée** (S65), sur l'application installée : fermer complètement, rouvrir → le logo s'anime sans saut ni changement de taille gênant, puis s'efface ; changer de bibliothèque depuis les raccourcis de la Collection.
 - [ ] **Règles version 5, second compte** (S64) : la wishlist partagée et les cadeaux réservés marchent toujours ; « Fermer la vitrine » → l'adresse ne s'ouvre plus.
 - [x] (2026-12-22, règles publiées, confirmé par l'utilisateur sur son téléphone et en ligne) **Vitrine** (S64) : publier `firestore.rules` version 5 dans la console ; Wishlist → « Partager … par un lien » → Publier ; ouvrir l'adresse en navigation privée ; vérifier qu'un volume possédé n'y est pas.

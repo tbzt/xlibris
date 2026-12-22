@@ -1058,3 +1058,8 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 @media (max-width: 40rem) {
   .search .shortcuts .library-picker:not([hidden]) { display: block; flex: none; padding-right: .75rem; border-right: 1px solid var(--rule); }
 }
+
+/* Lien vers les florilèges, au bout des raccourcis (S66) */
+.shortcut-link { display: inline-flex; align-items: center; gap: .25rem; flex: none; min-height: 2.75rem; color: var(--muted); text-decoration: none; font-size: var(--t-s); white-space: nowrap; }
+.shortcut-link[hidden] { display: none; }
+@media (hover: hover) { .shortcut-link:hover { color: var(--ink); } }

@@ -58,7 +58,7 @@ test('Lecture par un visiteur : le contenu est relu, rien d\'actif ne passe', ()
   const showcase = buildShowcase([full()], { titre: 'X', prix: true, liens: true }, D);
   assert.equal(readShowcase(showcase).volumes[0].titre, 'Lanternes');
   const forged = readShowcase({ format: 1, titre: 'X', publieLe: 'n\'importe', volumes: [{ titre: 'A', lien: 'javascript:alert(1)', couverture: 'https://espion.example/x.gif', auteurs: 'x', envie: 9 }, { titre: 3 }, null] });
-  assert.deepEqual([forged.publieLe, forged.volumes], [null, [{ titre: 'A', sousTitre: null, tome: null, editeur: null, categorie: 'Volumes', auteurs: [], annee: null, envie: null, couverture: null, prixVise: null, lien: null }]]);
+  assert.deepEqual([forged.publieLe, forged.volumes], [null, [{ titre: 'A', mot: null, sousTitre: null, tome: null, editeur: null, categorie: 'Volumes', auteurs: [], annee: null, envie: null, couverture: null, prixVise: null, lien: null }]]);
   for (const data of [undefined, null, {}, { format: 2, titre: 'X', volumes: [] }]) assert.equal(readShowcase(data), null);
 });
 

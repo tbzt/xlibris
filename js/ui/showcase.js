@@ -10,33 +10,17 @@ import { formatDay } from './view-helpers.js';
 const today = () => new Date().toISOString().slice(0, 10);
 const addressOf = (id) => new URL(`vitrine.html#${id}`, location.href.split('#')[0]).toString();
 
-export function renderShowcase(root) {
-  const library = getLibrary();
-  const back = el('p', {}, el('a', { href: '#/' }, 'Retour à la collection'));
-  if (library?.proprietaire !== getUser()?.uid) {
-    root.replaceChildren(el('h1', {}, 'Vitrine'), el('p', {}, `« ${library?.nom ?? ''} » appartient à quelqu'un d'autre : seul son propriétaire peut en publier la wishlist.`), back);
-    return () => {};
-  }
-
-  const saved = getShowcase(library.id);
-  const options = { titre: saved?.titre ?? 'Mes envies', prix: saved?.prix ?? false, liens: saved?.liens ?? false, exclus: new Set(saved?.exclus ?? []) };
+/**
+ * Mise en ligne d'une vitrine, commune à la wishlist (S64) et aux florilèges (S66). key : sa clé dans l'espace personnel ;
+ * build() : document public, ou une erreur lisible ; choices() : choix à garder ; changed : phrase quand le contenu a changé.
+ */
+export function createShowcasePanel({ key, build, choices = () => ({}), changed }) {
   let message = '';
   let busy = false;
-  let unfolded = false;
-
-  const title = el('input', { id: 'show-title', value: options.titre, maxLength: TITLE_MAX, autocomplete: 'off', oninput: () => { options.titre = title.value; message = ''; refresh(); } });
-  const check = (id, label, key) => {
-    const box = el('input', { type: 'checkbox', id, checked: options[key], onchange: () => { options[key] = box.checked; message = ''; refresh(); } });
-    return el('div', { className: 'check' }, box, el('label', { htmlFor: id }, label));
-  };
-  const list = el('ul', { className: 'showcase-choice local-list' });
-  const chooser = el('details', { ontoggle: () => { unfolded = chooser.open; } }, el('summary', {}), list);
   const live = el('div');
   const status = el('p', { role: 'status' });
   const preview = el('div', { className: 'showcase-preview' });
   const main = el('button', { type: 'button', className: 'primary' });
-
-  const build = () => buildShowcase(getItems(), { ...options, exclus: [...options.exclus] }, today());
 
   async function run(waiting, action) {
     if (busy) return;
@@ -54,8 +38,8 @@ export function renderShowcase(root) {
 
   main.addEventListener('click', () => run('Envoi…', async () => {
     const showcase = build();
-    const already = Boolean(getShowcase(library.id));
-    await publishShowcase(library.id, showcase, { titre: showcase.titre, prix: options.prix, liens: options.liens, exclus: [...options.exclus], publieLe: showcase.publieLe, empreinte: fingerprint(showcase) });
+    const already = Boolean(getShowcase(key));
+    await publishShowcase(key, showcase, { ...choices(), titre: showcase.titre, publieLe: showcase.publieLe, empreinte: fingerprint(showcase) });
     return already ? 'Vitrine mise à jour.' : 'Vitrine publiée : son adresse est ci-dessus.';
   }));
 
@@ -76,7 +60,7 @@ export function renderShowcase(root) {
     const close = el('button', { type: 'button', className: 'danger', onclick: () => {
       if (!confirm('Fermer la vitrine ? L\'adresse ne s\'ouvrira plus. Si vous en publiez une autre, elle aura une nouvelle adresse.')) return;
       run('Fermeture…', async () => {
-        await revokeShowcase(library.id);
+        await revokeShowcase(key);
         return 'Vitrine fermée : son adresse ne s\'ouvre plus.';
       });
     } }, 'Fermer la vitrine');
@@ -87,11 +71,8 @@ export function renderShowcase(root) {
   }
 
   function refresh() {
-    const all = wishes(getItems());
-    const record = getShowcase(library.id);
-    const shown = all.filter(({ id }) => !options.exclus.has(id)).length;
+    const record = getShowcase(key);
     live.replaceChildren(published(record));
-    chooser.firstChild.textContent = `Volumes montrés : ${shown} sur ${all.length}`;
     let current = null;
     let problem = '';
     try {
@@ -102,8 +83,43 @@ export function renderShowcase(root) {
     const same = current && record?.empreinte === fingerprint(current);
     main.disabled = busy || !current || same;
     main.textContent = !record ? 'Publier cette vitrine' : same ? 'Vitrine à jour' : 'Mettre à jour la vitrine';
-    status.textContent = message || problem || (record && !same ? 'Votre wishlist ou vos choix ont changé depuis : les visiteurs voient encore l\'ancienne version.' : '');
-    preview.replaceChildren(current ? showcaseView(readShowcase(current), { heading: 'h2' }) : el('p', { className: 'note' }, all.length ? problem : 'La wishlist de cette bibliothèque est vide.'));
+    status.textContent = message || problem || (record && !same ? changed : '');
+    preview.replaceChildren(current ? showcaseView(readShowcase(current), { heading: 'h2' }) : el('p', { className: 'note' }, problem));
+  }
+
+  return { live, actions: el('div', {}, el('div', { className: 'actions' }, main), status), preview, refresh, busy: () => busy, forget: () => { message = ''; } };
+}
+
+export function renderShowcase(root) {
+  const library = getLibrary();
+  const back = el('p', {}, el('a', { href: '#/' }, 'Retour à la collection'));
+  if (library?.proprietaire !== getUser()?.uid) {
+    root.replaceChildren(el('h1', {}, 'Vitrine'), el('p', {}, `« ${library?.nom ?? ''} » appartient à quelqu'un d'autre : seul son propriétaire peut en publier la wishlist.`), back);
+    return () => {};
+  }
+
+  const saved = getShowcase(library.id);
+  const options = { titre: saved?.titre ?? 'Mes envies', prix: saved?.prix ?? false, liens: saved?.liens ?? false, exclus: new Set(saved?.exclus ?? []) };
+  let unfolded = false;
+
+  const title = el('input', { id: 'show-title', value: options.titre, maxLength: TITLE_MAX, autocomplete: 'off', oninput: () => { options.titre = title.value; panel.forget(); refresh(); } });
+  const check = (id, label, key) => {
+    const box = el('input', { type: 'checkbox', id, checked: options[key], onchange: () => { options[key] = box.checked; panel.forget(); refresh(); } });
+    return el('div', { className: 'check' }, box, el('label', { htmlFor: id }, label));
+  };
+  const list = el('ul', { className: 'showcase-choice local-list' });
+  const chooser = el('details', { ontoggle: () => { unfolded = chooser.open; } }, el('summary', {}), list);
+  const panel = createShowcasePanel({
+    key: library.id,
+    build: () => buildShowcase(getItems(), { ...options, exclus: [...options.exclus] }, today()),
+    choices: () => ({ prix: options.prix, liens: options.liens, exclus: [...options.exclus] }),
+    changed: 'Votre wishlist ou vos choix ont changé depuis : les visiteurs voient encore l\'ancienne version.',
+  });
+
+  function refresh() {
+    const all = wishes(getItems());
+    chooser.firstChild.textContent = `Volumes montrés : ${all.filter(({ id }) => !options.exclus.has(id)).length} sur ${all.length}`;
+    panel.refresh();
   }
 
   /** Liste à cocher, redessinée seulement quand la wishlist change : le focus reste en place. */
@@ -114,7 +130,7 @@ export function renderShowcase(root) {
     if (key === shownKey) return;
     shownKey = key;
     list.replaceChildren(...all.map(({ id, meta }) => {
-      const box = el('input', { type: 'checkbox', id: `show-${id}`, checked: !options.exclus.has(id), onchange: () => { options.exclus[box.checked ? 'delete' : 'add'](id); message = ''; refresh(); } });
+      const box = el('input', { type: 'checkbox', id: `show-${id}`, checked: !options.exclus.has(id), onchange: () => { options.exclus[box.checked ? 'delete' : 'add'](id); panel.forget(); refresh(); } });
       return el('li', {}, box, el('label', { htmlFor: box.id }, `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}${meta.sousTitre ? ` — ${meta.sousTitre}` : ''}`));
     }));
     chooser.open = unfolded;
@@ -124,21 +140,21 @@ export function renderShowcase(root) {
     el('p', {}, el('a', { href: '#/' }, 'Retour à la collection')),
     el('h1', { tabIndex: -1 }, 'Vitrine de la wishlist'),
     el('p', {}, `Une page à part, lisible sans compte par toute personne qui en a l'adresse. Elle montre une copie de la wishlist de « ${library.nom} » : titre, auteur, éditeur, année, catégorie et envie. Rien d'autre de votre bibliothèque n'y est.`),
-    live,
+    panel.live,
     el('div', { className: 'showcase-form' },
       el('div', { className: 'field' }, el('label', { htmlFor: title.id }, 'Titre, visible de tous'), title),
       check('show-price', 'Montrer mes prix visés', 'prix'),
       check('show-links', 'Montrer les liens « vu chez »', 'liens'),
       chooser),
-    el('div', { className: 'actions' }, main), status,
+    panel.actions,
     el('p', { className: 'note' }, 'La vitrine ne change que lorsque vous la mettez à jour. La fermer la retire aussitôt, mais une copie qu\'un visiteur aurait enregistrée ne peut pas être reprise.'),
     el('h2', {}, 'Ce que verra un visiteur'),
-    preview);
+    panel.preview);
   showList();
   refresh();
   return subscribe(() => {
     showList();
-    if (!busy) refresh();
+    if (!panel.busy()) refresh();
   });
 }
 

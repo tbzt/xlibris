@@ -1,5 +1,6 @@
 // Format de sauvegarde JSON. Les clés API en sont volontairement absentes.
 
+import { isAnthology } from './anthology.js';
 import { migrateItem } from './catalog.js';
 import { overlayItem } from './libraries.js';
 import { cleanReaders } from './readers.js';
@@ -20,9 +21,9 @@ const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.lengt
  * les lectures des autres dans cette bibliothèque (S61).
  * Les items portent les statuts de lecture de la personne qui exporte ; à l'import, ils deviennent ceux de qui importe.
  */
-export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [], personnes = [], lecteur = '', autresLectures = [] } = {}) {
+export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {} } = {}) {
   return JSON.stringify(
-    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file, personnes, lecteur, autresLectures },
+    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file, personnes, lecteur, autresLectures, florileges },
     null,
     2,
   );
@@ -89,6 +90,7 @@ export function parseBackup(text) {
     settings: isObject(data.settings) ? data.settings : null,
     gammes: Object.fromEntries(Object.entries(isObject(data.gammes) ? data.gammes : {}).filter(([id, range]) => isDocumentId(id) && isRange(range))),
     file: (Array.isArray(data.file) ? data.file : []).filter(isEntry),
+    florileges: Object.fromEntries(Object.entries(isObject(data.florileges) ? data.florileges : {}).filter(([id, anthology]) => isDocumentId(id) && isAnthology(anthology))),
     personnes,
     lecteur: typeof data.lecteur === 'string' && knownReader(data.lecteur) ? data.lecteur : null, // null : ancien fichier
     autresLectures: (Array.isArray(data.autresLectures) ? data.autresLectures : []).filter((record) => isObject(record) && byId.has(record.item)

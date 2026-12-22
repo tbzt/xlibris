@@ -43,6 +43,7 @@ import { ME, cleanReaders, mergeReaders, readerKey, readerName, readerOf, rename
 import { pinnedTags } from './search.js';
 import { foldedShelves } from './folding.js';
 import { migrateItem } from './catalog.js';
+import { anthologiesOf } from './anthology.js';
 import { newShowcaseId } from './showcase.js';
 import { packOperations, sizeOf } from './batches.js';
 
@@ -94,6 +95,7 @@ const state = {
   invitationsEnvoyees: [], // invitations envoyées par ce compte (bibliothèques possédées)
   reservations: new Map(), // réservations de cadeaux de la bibliothèque affichée (jamais lues par son propriétaire)
   gammes: new Map(), // listes de gammes lues dans les sources (users/{uid}/gammes, S55), toutes bibliothèques
+  florileges: new Map(), // florilèges de ce compte (users/{uid}/florileges, S66), toutes bibliothèques
   vitrines: new Map(), // vitrines publiées par ce compte, par bibliothèque (users/{uid}/vitrines, S64)
   rafale: [], // codes scannés en rafale ou hors ligne (users/{uid}/rafale), toutes bibliothèques
   items: [], // volumes affichés : rawItems + lectures personnelles
@@ -372,6 +374,10 @@ function startSync(user) {
     update({ gammes: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
   }, (error) => update({ error: describe(error) }));
 
+  const stopAnthologies = onSnapshot(collection(db, 'users', uid, 'florileges'), (snapshot) => {
+    update({ florileges: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
+  }, (error) => update({ error: describe(error) }));
+
   const stopShowcases = onSnapshot(collection(db, 'users', uid, 'vitrines'), (snapshot) => {
     update({ vitrines: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
   }, (error) => update({ error: describe(error) }));
@@ -425,6 +431,7 @@ function startSync(user) {
     stopReadings();
     stopReaders();
     stopShowcases();
+    stopAnthologies();
     stopReceived();
     stopSent();
     stopLibraries();
@@ -444,7 +451,7 @@ onAuthStateChanged(auth, (user) => {
   readersLoaded = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [], gammes: new Map(), vitrines: new Map(),
+    reservations: new Map(), rafale: [], gammes: new Map(), vitrines: new Map(), florileges: new Map(),
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -609,6 +616,7 @@ export function getPersonalData(libraryId = state.libraryId) {
   return {
     gammes: Object.fromEntries(state.gammes),
     file: state.rafale,
+    florileges: Object.fromEntries([...state.florileges].filter(([, { bibliotheque }]) => bibliotheque === libraryId)), // S66
     lecteur,
     personnes: state.readers.personnes,
     autresLectures: [...state.lectures.values()].filter((record) => record.bibliotheque === libraryId && (record.lecteur ?? ME) !== lecteur),
@@ -689,7 +697,7 @@ export function putItems(items, reader = undefined) {
  * Restaure une sauvegarde (S59) : écrit d'abord, retire ensuite, une fois les écritures confirmées par le serveur ; une panne en
  * route ne laisse donc jamais moins de volumes qu'avant. removed : volumes à retirer ; photosRemoved : photos seules à retirer.
  */
-export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [], lecteur, personnes = [], autresLectures = [], lecturesRemoved = [] }) {
+export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [], lecteur, personnes = [], autresLectures = [], lecturesRemoved = [], florileges = {}, florilegesRemoved = [] }) {
   const personal = (name, id) => doc(db, 'users', state.user.uid, name, id);
   const { libraryId } = state;
   // S61 : les personnes du fichier d'abord ; les statuts des volumes vont à celle dont ils sont, pas à celle affichée.
@@ -701,6 +709,7 @@ export async function restoreBackup({ items, photos = {}, removed = [], photosRe
     putPhotos(photos),
     commitInBatches([
       ...Object.entries(gammes).map(([id, range]) => weighed((batch) => batch.set(personal('gammes', id), range), range)),
+      ...Object.entries(florileges).map(([id, anthology]) => ({ id, next: { ...anthology, bibliotheque: libraryId } })).map(({ id, next }) => weighed((batch) => batch.set(personal('florileges', id), next), next)),
       ...file.map((entry) => weighed((batch) => batch.set(personal('rafale', entry.code), entry), entry)),
     ]),
   ]);
@@ -716,6 +725,7 @@ export async function restoreBackup({ items, photos = {}, removed = [], photosRe
         const { item, lecteur: reader } = state.lectures.get(key) ?? {};
         return [(batch) => batch.delete(readingRef(key)), ...(item && state.settings.partageLectures ? [(batch) => batch.delete(sharedReadingRef(libraryId, item, reader))] : [])];
       }),
+      ...florilegesRemoved.map((id) => (batch) => batch.delete(personal('florileges', id))),
       ...gammesRemoved.map((id) => (batch) => batch.delete(personal('gammes', id))),
       ...fileRemoved.map((code) => (batch) => batch.delete(personal('rafale', code))),
     ]),
@@ -767,11 +777,14 @@ export async function deleteLibrary(id) {
     getDocs(collection(db, 'libraries', id, 'photos')),
   ]);
   const readingKeys = [...state.lectures.keys()].filter((key) => key.startsWith(`${id}__`));
-  if (state.vitrines.has(id)) await revokeShowcase(id); // sa vitrine ne survit pas à la bibliothèque (S64)
+  // Ses vitrines ne survivent pas à la bibliothèque (S64), ses florilèges non plus (S66).
+  const anthologies = [...state.florileges].filter(([, { bibliotheque }]) => bibliotheque === id).map(([key]) => key);
+  for (const key of [id, ...anthologies.map(anthologyShowcaseKey)]) if (state.vitrines.has(key)) await revokeShowcase(key);
   await commitInBatches([
     ...items.docs.map((document) => (batch) => batch.delete(document.ref)),
     ...photos.docs.map((document) => (batch) => batch.delete(document.ref)),
     ...readingKeys.map((key) => (batch) => batch.delete(readingRef(key))),
+    ...anthologies.map((key) => (batch) => batch.delete(doc(db, 'users', state.user.uid, 'florileges', key))),
   ]);
   await track(deleteDoc(doc(db, 'libraries', id)));
   if (state.settings.bibliotheque === id) selectLibrary(mainLibraryId(state.user.uid));
@@ -1027,4 +1040,29 @@ export async function revokeShowcase(libraryId) {
     batch.delete(showcaseOwnerRef(known.id));
     batch.delete(doc(db, 'users', state.user.uid, 'vitrines', libraryId));
   });
+}
+
+// --- Florilèges (S66) : espace personnel, déjà couvert par les règles ---
+
+export const getAnthologies = (libraryId = state.libraryId) => anthologiesOf(state.florileges, libraryId);
+export function getAnthology(id) {
+  const anthology = state.florileges.get(id);
+  return anthology ? { ...anthology, id } : null;
+}
+/** Clé de la vitrine d'un florilège, à côté de celles des wishlists (une par bibliothèque). */
+export const anthologyShowcaseKey = (id) => `florilege-${id}`;
+export const newAnthologyId = () => doc(collection(db, 'users', state.user.uid, 'florileges')).id;
+
+/** Enregistre un florilège ({ id, … }). */
+export function saveAnthology({ id, ...anthology }) {
+  update({ florileges: new Map(state.florileges).set(id, anthology) }); // affichage immédiat, même hors ligne
+  return track(setDoc(doc(db, 'users', state.user.uid, 'florileges', id), anthology));
+}
+
+/** Supprime un florilège ; ses volumes restent dans la bibliothèque. Sa vitrine doit être fermée d'abord (revokeShowcase). */
+export function deleteAnthology(id) {
+  const florileges = new Map(state.florileges);
+  florileges.delete(id);
+  update({ florileges });
+  return track(deleteDoc(doc(db, 'users', state.user.uid, 'florileges', id)));
 }

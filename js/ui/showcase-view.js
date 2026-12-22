@@ -18,7 +18,7 @@ function face({ titre, tome, couverture }) {
 }
 
 function entry(volume) {
-  const { titre, sousTitre, tome, auteurs, editeur, annee, envie, prixVise, lien } = volume;
+  const { titre, sousTitre, tome, auteurs, editeur, annee, envie, prixVise, lien, mot } = volume;
   return el('li', {},
     el('div', { className: 'show-face' }, face(volume)),
     el('div', { className: 'show-text' },
@@ -27,17 +27,23 @@ function entry(volume) {
       sousTitre ? el('p', { className: 'show-subtitle' }, sousTitre) : '',
       auteurs.length ? el('p', {}, auteurs.join(', ')) : '',
       editeur || annee ? el('p', { className: 'note' }, [editeur, annee].filter(Boolean).join(', ')) : '',
+      mot ? el('p', { className: 'show-word' }, mot) : '',
       prixVise != null ? el('p', { className: 'note' }, `Prix visé : ${prixVise.toLocaleString('fr')} €`) : '',
       lien ? el('p', {}, el('a', { href: lien, target: '_blank', rel: 'noopener noreferrer nofollow' }, `Vu chez ${siteOf(lien) ?? 'ce site'}`)) : ''));
 }
 
+/** Wishlist, ou florilège (S66) ? Le second ne dit ni catégorie ni envie. */
+export const isWishlist = ({ volumes }) => volumes.some(({ envie, categorie }) => envie || categorie !== 'Volumes');
+
 /** Vitrine (readShowcase) → élément ; level : niveau du titre, selon la page qui l'accueille. */
-export function showcaseView({ titre, publieLe, volumes }, { heading = 'h1' } = {}) {
+export function showcaseView({ titre, publieLe, presentation, volumes }, { heading = 'h1' } = {}) {
   const groups = [...new Set(volumes.map(({ categorie }) => categorie))].map((name) => [name, volumes.filter(({ categorie }) => categorie === name)]);
+  const wishlist = isWishlist({ volumes });
   const free = volumes.some(({ couverture }) => couverture);
   return el('article', { className: 'showcase' },
     el('header', {}, el(heading, {}, titre),
-      el('p', { className: 'note' }, `${countOf(volumes.length, 'envie')}${publieLe ? `, au ${day(publieLe)}` : ''}.`)),
+      presentation ? el('p', { className: 'show-intro' }, presentation) : '',
+      el('p', { className: 'note' }, `${countOf(volumes.length, wishlist ? 'envie' : 'titre')}${publieLe ? `, au ${day(publieLe)}` : ''}.`)),
     el('div', { className: 'show-groups' }, ...groups.map(([name, members]) => el('section', { className: members.length > 2 || groups.length === 1 ? 'is-wide' : '' },
       groups.length > 1 ? el('h2', {}, name) : '', el('ul', {}, ...members.map(entry))))),
     free ? el('p', { className: 'note show-credit' }, 'Couvertures : Bibliothèque nationale de France, Catalogue général, Licence Ouverte.') : '');

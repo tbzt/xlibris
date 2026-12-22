@@ -9,12 +9,16 @@ import { CATEGORIES, RAYON_LABELS, isMusicType } from '../catalog.js';
 import { genreSuggestions } from '../genre.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { knownPlaces, knownTags } from '../search.js';
-import { canEditLibrary, deleteItems, getItems, getPhoto, putItems, restoreItems, saveReadings } from '../store.js';
+import { addToAnthology, newAnthology, removeFromAnthology } from '../anthology.js';
+import {
+  canEditLibrary, deleteAnthology, deleteItems, getAnthologies, getItems, getLibrary, getPhoto, newAnthologyId, putItems, restoreItems, saveAnthology, saveReadings,
+} from '../store.js';
 import { el, icon } from './dom.js';
 import { offerUndo } from './undo.js';
 import { plural } from './view-helpers.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
+const now = () => new Date().toISOString();
 
 // Actions de la ligne, dans l'ordre d'usage ; seul le statut (personnel) reste en consultation.
 const ACTIONS = [
@@ -24,9 +28,10 @@ const ACTIONS = [
   ['type', 'Catégorie'],
   ['place', 'Emplacement'],
   ['possession', 'Possession'],
+  ['florilege', 'Florilège'], // S66
   ['delete', 'Supprimer'],
 ];
-const READ_ONLY = ['statut'];
+const READ_ONLY = ['statut', 'florilege']; // personnels : possibles dans une bibliothèque en consultation
 const SUGGESTIONS = 12; // genres, emplacements proposés d'un geste
 
 /** Option d'un panneau : pressée quand toute la sélection a déjà cette valeur, « mixed » quand une partie l'a. */
@@ -240,6 +245,39 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
             .map(([value, text]) => option(text, { pressed: shared === value, onclick: () => run('possession', value) })),
             atHome ? option(`Rendus aujourd'hui (${atHome})`, { className: 'quiet', onclick: () => run('giveBack', '') }) : ''),
           el('p', { className: 'note' }, 'Passer en « Possédé » note l\'achat du jour ; « Emprunté » : à la médiathèque, à rendre dans trois semaines ; « Attendu » : commandé ce jour. Un volume attendu passé en « Possédé » est arrivé.'),
+        ];
+      }
+      case 'florilege': {
+        const ids = selected.map(({ id }) => id);
+        const keep = (before, after, text) => {
+          saveAnthology(after);
+          offerUndo(text, () => (before ? saveAnthology(before) : deleteAnthology(after.id)));
+          refresh();
+        };
+        const attempt = (action) => {
+          try {
+            status.textContent = '';
+            action();
+          } catch (error) {
+            status.textContent = error.message;
+          }
+        };
+        const known = getAnthologies();
+        return [
+          known.length ? el('div', { className: 'bulk-options' }, ...known.map((anthology) => {
+            const inside = ids.filter((id) => anthology.volumes.includes(id)).length;
+            const every = inside === ids.length;
+            return option(anthology.titre, {
+              pressed: every ? true : inside ? 'mixed' : false,
+              onclick: () => attempt(() => keep(anthology, (every ? removeFromAnthology : addToAnthology)(anthology, ids, now()),
+                every ? `Retiré de « ${anthology.titre} ».` : `${plural(ids.length - inside, 'volume')} ajouté${ids.length - inside > 1 ? 's' : ''} à « ${anthology.titre} ».`)),
+            });
+          })) : el('p', { className: 'note' }, 'Un florilège réunit des volumes de tous rayons, dans l\'ordre et avec les mots que vous choisissez.'),
+          freeEntry('Nouveau florilège', 'Pour découvrir le jeu de rôle…', 'Créer', (value) => attempt(() => {
+            const anthology = { ...newAnthology(getLibrary().id, value, ids, now()), id: newAnthologyId() };
+            keep(null, anthology, `Florilège « ${anthology.titre} » créé.`);
+          })),
+          known.length ? el('p', {}, el('a', { href: '#/florileges' }, 'Voir les florilèges')) : '',
         ];
       }
       case 'delete':

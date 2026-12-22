@@ -42,3 +42,26 @@
 .showcase-preview .showcase header h2 { font-size: var(--t-2xl); }
 .showcase-form .field { margin: var(--s-3) 0; }
 #show-title, #show-address { box-sizing: border-box; width: 100%; max-width: 32rem; }
+
+/* Florilège (S66) */
+.showcase .show-intro { margin: var(--s-3) 0 0; max-width: 60ch; font: 500 var(--t-l)/1.4 var(--serif); white-space: pre-line; }
+.show-text .show-word { margin: var(--s-2) 0 0; padding-left: .75rem; border-left: 2px solid var(--gild); white-space: pre-line; }
+.anthology-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--s-4); margin: var(--s-4) 0; padding: 0; list-style: none; }
+.anthology-index a { display: flex; gap: var(--s-3); align-items: flex-start; min-height: 5rem; text-decoration: none; }
+.anthology-index .strip-cover { flex: none; width: 4rem; height: auto; }
+.anthology-index h2 { margin: 0; }
+.anthology-index p { margin: 0; }
+.anthology-intro { max-width: 60ch; font: 500 var(--t-l)/1.4 var(--serif); white-space: pre-line; }
+.anthology-list { margin: var(--s-4) 0; padding: 0; list-style: none; }
+.anthology-list > li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: var(--s-2) var(--s-4); padding: var(--s-4) 0; border-top: 1px solid var(--rule); }
+.anthology-list .strip-cover { width: 100%; height: auto; }
+.anthology-list h3 { margin: 0; }
+.anthology-list h3 a { text-decoration: none; }
+.anthology-list p { margin: 0; overflow-wrap: anywhere; }
+.anthology-word { margin-top: var(--s-2) !important; padding-left: .75rem; border-left: 2px solid var(--gild); white-space: pre-line; }
+.anthology-tools { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.anthology-tools textarea { flex: 1 1 100%; box-sizing: border-box; min-height: 4rem; }
+.anthology-form textarea, .anthology-tools textarea { padding: .5rem .75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
+.anthology-tools button { min-width: 2.75rem; }
+.anthology-form :is(input, textarea) { box-sizing: border-box; width: 100%; max-width: 40rem; }
+.anthology-tools [aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 500; }

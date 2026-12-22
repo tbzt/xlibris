@@ -110,7 +110,8 @@ export function renderBackupPanel(root) {
       const gammes = Object.fromEntries(Object.entries(backup.gammes).filter(([id]) => wanted(id)));
       const queued = new Set(before.file.map(({ code }) => code));
       const file = backup.file.filter(({ code }) => !queued.has(code));
-      await restoreBackup({ items: backup.items, photos: backup.photos, removed: plan.retires, gammes, file, lecteur: backup.lecteur ?? undefined, personnes: backup.personnes, autresLectures: backup.autresLectures });
+      const florileges = Object.fromEntries(Object.entries(backup.florileges).filter(([id]) => mode === 'replace' || !Object.hasOwn(before.florileges, id)));
+      await restoreBackup({ florileges, items: backup.items, photos: backup.photos, removed: plan.retires, gammes, file, lecteur: backup.lecteur ?? undefined, personnes: backup.personnes, autresLectures: backup.autresLectures });
       if (mode === 'replace' && backup.settings) saveSettings({ ...backup.settings, bibliotheque: library.id });
 
       const touched = new Set([...backup.items.map(({ id }) => id), ...plan.retires]);
@@ -125,6 +126,8 @@ export function renderBackupPanel(root) {
           photosRemoved: Object.keys(backup.photos).filter((id) => here.has(id) && !before.photos[id]),
           gammes: Object.fromEntries(Object.keys(gammes).filter((id) => before.gammes[id]).map((id) => [id, before.gammes[id]])),
           gammesRemoved: Object.keys(gammes).filter((id) => !before.gammes[id]),
+          florileges: Object.fromEntries(Object.keys(florileges).filter((id) => before.florileges[id]).map((id) => [id, before.florileges[id]])),
+          florilegesRemoved: Object.keys(florileges).filter((id) => !before.florileges[id]),
           fileRemoved: file.map(({ code }) => code),
           lecteur: before.lecteur,
           autresLectures: before.autresLectures.filter(({ item }) => touched.has(item)),
@@ -191,7 +194,7 @@ export function renderBackupPanel(root) {
   }
 
   root.replaceChildren(
-    el('p', { className: 'note' }, 'Un fichier par bibliothèque : volumes, photos de couverture, vos lectures, vos listes de gammes et la file du Scanner. Les clés des sources n\'y sont pas. Les commandes, prix et avis y figurent : gardez-le pour vous.'),
+    el('p', { className: 'note' }, 'Un fichier par bibliothèque : volumes, photos de couverture, vos lectures, vos listes de gammes, vos florilèges et la file du Scanner. Les clés des sources n\'y sont pas. Les commandes, prix et avis y figurent : gardez-le pour vous.'),
     last,
     el('div', { className: 'actions' }, exportButton, allButton, importButton, input),
     status, preview);
