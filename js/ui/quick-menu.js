@@ -58,8 +58,9 @@ export function openQuickMenu(anchor, item, { onOpenRecord, onChoose = () => {},
         role: 'menuitemradio',
         'aria-checked': String(current === value),
         onclick: done(() => {
-          saveReading(setReadingStatus(item, current === value ? null : value, today()));
-          offerUndo(current === value ? `${meta.titre} : statut « ${label} » retiré.` : `${meta.titre} : ${label.toLowerCase()}.`, () => saveReading(item));
+          const next = setReadingStatus(item, current === value ? null : value, today());
+          saveReading(next);
+          offerUndo(current === value ? `${meta.titre} : statut « ${label} » retiré.` : `${meta.titre} : ${label.toLowerCase()}${['lu', 'abandonne'].includes(value) && !next.lecture.fin ? ', sans date' : ''}.`, () => saveReading(item));
         }),
       }, label));
     }

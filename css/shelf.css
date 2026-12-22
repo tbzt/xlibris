@@ -553,6 +553,8 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .estimate-form input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; }
 .record-reading { margin: .75rem 0 0; display: grid; gap: .375rem; }
 .record-reading .note { margin: 0; }
+.reading-dates button.link { position: relative; min-height: 0; padding: 0; vertical-align: baseline; }
+.reading-dates button.link::after { content: ""; position: absolute; inset: -.75rem -.25rem; } /* 44 px à toucher */
 .record-bought { margin: .75rem 0 0; }
 .record-bought .field-row { align-items: center; flex-wrap: wrap; }
 .record-bought input, .wish-form input {

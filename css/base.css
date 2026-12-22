@@ -367,6 +367,7 @@ section:has(> p.clear-note) > :empty { display: none; }
 
 /* Bandeau « Annuler » (S20) : au-dessus de la fiche et, sur téléphone, des onglets. */
 .undo-bar {
+  min-width: min(18rem, calc(100vw - 2rem)); /* un message court garde « Annuler » sur sa ligne */
   position: fixed; z-index: 6; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
   display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 1rem; width: max-content; max-width: calc(100vw - 2rem);
   padding: .25rem 1rem; background: var(--ink); color: var(--bg); border-radius: var(--r-float); box-shadow: var(--float);

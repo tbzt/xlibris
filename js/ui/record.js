@@ -13,7 +13,7 @@ import { correctionList, coverChoices, disagreementList, noticeList, trustSenten
 import { quoteTrend, refreshQuote } from '../market.js';
 import { findForItem, handles as wikidataHandles } from '../sources/wikidata.js';
 import { addComparable, removeComparable, searchLinks, valueReason } from '../estimation.js';
-import { isMusic, listenedRecently, markBought, markListened, setReadingStatus, toggleFavorite, toggleRpgState } from '../reading.js';
+import { dateReading, isMusic, listenedRecently, markBought, markListened, setReadingStatus, toggleFavorite, toggleRpgState } from '../reading.js';
 import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
   addItems, cancelGift, canEditLibrary, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getUser, reserveGift, restoreItem, saveItem, saveReading,
@@ -340,6 +340,12 @@ function readingBlock(item, rerender) {
   const { debut, fin } = item.lecture ?? {};
   const dates = [debut && `commencé le ${formatDay(debut)}`, fin && `${current === 'abandonne' ? 'abandonné' : 'terminé'} le ${formatDay(fin)}`]
     .filter(Boolean).join(', ');
+  // S56 : une lecture terminée avant d'être cataloguée n'a pas de date ; elle ne compte dans le Bilan d'aucune année.
+  const done = FINISHED.includes(current);
+  const dated = !done ? '' : fin
+    ? el('button', { type: 'button', className: 'link', onclick: () => save(dateReading(item, null), 'Date de lecture retirée.') }, 'Retirer la date')
+    : el('button', { type: 'button', className: 'link', onclick: () => save(dateReading(item, today()), 'Lecture datée d\'aujourd\'hui.') }, 'Dater d\'aujourd\'hui');
+  const undated = activityOfType(item.type) === 'lecture' ? 'Sans date, hors du Bilan annuel.' : 'Sans date.';
   const block = el('div', { className: 'record-reading' },
     // « Lu », « En cours » se comprennent seuls ; nommé quand d'autres choix les entourent.
     el('p', { className: item.type === 'jdr' || item.possession === 'wishlist' || sharedLibrary() ? 'record-label' : 'visually-hidden', id: labelId('reading') }, activity, scopeTag('personnel')),
@@ -350,7 +356,7 @@ function readingBlock(item, rerender) {
         onclick: () => save(setReadingStatus(item, current === value ? null : value, today()),
           current === value ? `Statut « ${label} » retiré.` : `${activity} : ${label.toLowerCase()}.`),
       }, label))),
-    dates ? el('p', { className: 'note' }, dates.charAt(0).toUpperCase() + dates.slice(1), '.') : '');
+    dates || done ? el('p', { className: 'note reading-dates' }, dates ? `${dates.charAt(0).toUpperCase()}${dates.slice(1)}. ` : `${undated} `, dated) : '');
   if (item.type === 'jdr') {
     const etats = item.jdr?.etats ?? [];
     // États cumulables : présentés en cases à cocher, pour ne pas les confondre avec le statut (S20).

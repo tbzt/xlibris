@@ -51,11 +51,11 @@ test('Catégorie : supports du nouveau rayon, sinon celui par défaut', () => {
   assert.throws(() => applyBulk(items, 'type', 'inconnu', DATE), /« a » : Catégorie inconnue/);
 });
 
-test('Statut : dates tenues, disques laissés', () => {
+test('Statut en masse : sans date (S56), disques laissés', () => {
   const items = [item('a'), item('b', 'album', { supports: ['cd'] }), item('c', 'film', { supports: ['dvd'] })];
   const result = applyBulk(items, 'statut', 'lu', DATE);
   assert.equal(result.unchanged, 1);
-  assert.deepEqual(afters(result).map(({ id, lecture }) => [id, lecture.statut, lecture.fin]), [['a', 'lu', DATE], ['c', 'lu', DATE]]);
+  assert.deepEqual(afters(result).map(({ id, lecture }) => [id, lecture.statut, lecture.fin]), [['a', 'lu', null], ['c', 'lu', null]]);
   const back = afters(applyBulk(afters(result), 'statut', '', DATE));
   assert.deepEqual(back.map(({ lecture }) => lecture.statut), [null, null]);
 });

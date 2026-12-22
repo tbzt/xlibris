@@ -56,7 +56,7 @@ export function borrow(item, { lieu = DEFAULT_LENDER, depuis, retour } = {}, tod
 export function readOnSite(item, { lieu = DEFAULT_LENDER } = {}, today) {
   const borrowed = borrow(item, { lieu, depuis: today, retour: today }, today);
   const returned = { ...borrowed, emprunt: { ...borrowed.emprunt, rendu: today } };
-  return isMusicType(item.type) ? returned : setReadingStatus(returned, 'lu', today);
+  return isMusicType(item.type) ? returned : setReadingStatus(returned, 'lu', today, { dated: true });
 }
 
 /** Rendu à la médiathèque ce jour-là ; le volume reste dans la collection (historique des lectures). */

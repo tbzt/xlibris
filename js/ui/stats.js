@@ -1,17 +1,18 @@
 // Bilan annuel : lectures, ajouts, achats ; état actuel de la pile et de la wishlist.
 
-import { statYears, yearStats } from '../reading.js';
+import { dateReading, doubtfulReadings, statYears, yearStats } from '../reading.js';
 import { readingKey, readingsAsItems } from '../libraries.js';
 import { MONTH_NAMES, collectionHistory, enrichReadings, monthlySpending, readingTops, yearStory } from '../insights.js';
 import { borrowedBy, familyYearStats, familyYears, loanDuration } from '../family.js';
 import {
-  getAllLibrariesItems, getFamilyReadings, getItems, getLibraries, getLibrary, getReadings, getSettings, getUser, subscribe,
+  getAllLibrariesItems, getFamilyReadings, getItems, getLibraries, getLibrary, getReadings, getSettings, getUser, saveReadings, subscribe,
 } from '../store.js';
 import { createColorLookup } from '../spine.js';
 import { agree, capitalize, countOf } from '../words.js';
 import { queueRecordOpen } from './collection.js';
 import { el } from './dom.js';
 import { periodShelf } from './shelf-view.js';
+import { offerUndo } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -130,7 +131,45 @@ function familySection(family, year) {
         `${item.meta.titre}${item.meta.tome ? `, tome ${item.meta.tome}` : ''} — « ${library.nom} », depuis le ${formatDay(pret.depuis)} (${loanDuration(pret.depuis, today)})`)))) : '');
 }
 
+/**
+ * Lectures datées du jour du catalogage (S56) : proposées, cochées, à sortir du Bilan de l'année d'un geste annulable.
+ * state : { open, kept } — décochées et panneau ouvert, gardés quand l'écran se redessine.
+ */
+function doubtfulBlock(items, year, state) {
+  const doubtful = doubtfulReadings(items, year);
+  if (!doubtful.length) return '';
+  const picked = () => doubtful.filter(({ id }) => !state.kept.has(id));
+  const submit = el('button', {
+    type: 'button',
+    onclick: () => {
+      const before = picked();
+      saveReadings(before.map((item) => dateReading(item, null)));
+      offerUndo(`${countOf(before.length, 'lecture')} sans date, hors du Bilan ${year}.`, () => saveReadings(before));
+    },
+  });
+  const refresh = () => {
+    const count = picked().length;
+    submit.disabled = !count;
+    submit.textContent = count ? `Retirer la date de ${countOf(count, 'lecture')}` : 'Aucune lecture cochée';
+  };
+  refresh();
+  const days = [...new Set(doubtful.map(({ lecture }) => lecture.fin))];
+  const list = (day) => doubtful.filter(({ lecture }) => lecture.fin === day).map((item) => {
+    const box = el('input', {
+      type: 'checkbox', id: `doubtful-${item.id}`, checked: !state.kept.has(item.id),
+      onchange: () => { state.kept[box.checked ? 'delete' : 'add'](item.id); refresh(); },
+    });
+    return el('li', {}, box, el('label', { htmlFor: box.id }, `${item.meta.titre}${item.meta.tome ? `, tome ${item.meta.tome}` : ''}`));
+  });
+  return el('details', { className: 'doubtful', open: state.open, ontoggle: (event) => { state.open = event.target.open; } },
+    el('summary', {}, `Lus avant d'être catalogués ? ${countOf(doubtful.length, 'lecture')} à vérifier`),
+    el('p', { className: 'note' }, 'Ces livres ont été marqués « Lu » au moment de leur ajout, ou à plusieurs le même jour. Laissez cochés ceux que vous aviez lus avant : ils restent « Lus », sans date, et sortent de ce bilan.'),
+    ...days.flatMap((day) => [el('h3', {}, formatDay(day)), el('ul', { className: 'local-list' }, ...list(day))]),
+    el('div', { className: 'actions' }, submit));
+}
+
 export function renderStats(root) {
+  const doubt = { open: false, kept: new Set() };
   const currentYear = new Date().getFullYear();
   let year = currentYear;
   // Bilan familial : seulement si une bibliothèque compte d'autres membres ; lu une fois à l'ouverture.
@@ -178,6 +217,7 @@ export function renderStats(root) {
         el('h2', { id: 'stats-reading', className: 'visually-hidden' }, `Lectures ${year}`),
         el('p', { className: 'story' }, headline),
         story.length ? el('p', { className: 'story-more' }, story.join(' ')) : '',
+        doubtfulBlock(items, year, doubt),
         yearShelf(stats.titresLus, byKey, items),
         topsBlock(tops),
         stats.titresLus.length ? el('details', {}, el('summary', {}, `Liste des lectures terminées en ${year}`),
@@ -190,10 +230,10 @@ export function renderStats(root) {
         historyTable(collectionHistory(items))),
       el('section', { 'aria-labelledby': 'stats-now' },
         el('h2', { id: 'stats-now' }, `Aujourd'hui${libraryName}`),
-        figures([[stats.pile, 'à lire'], [stats.enCours, 'en cours', several ? 'toutes bibliothèques' : ''], [stats.wishlist, 'en wishlist']])
+        figures([[stats.lusSansDate, 'lus, sans date'], [stats.pile, 'à lire'], [stats.enCours, 'en cours', several ? 'toutes bibliothèques' : ''], [stats.wishlist, 'en wishlist']])
           || el('p', { className: 'note' }, 'Ni pile à lire, ni lecture en cours, ni wishlist.')),
       shared ? familySection(family, year) : '',
-      el('p', { className: 'note' }, 'Les dates de lecture se mettent à jour quand vous changez le statut d\'un volume ; elles restent modifiables dans « Modifier ».'));
+      el('p', { className: 'note' }, 'Une lecture suivie (à lire, en cours) est datée du jour où vous la marquez « Lu ». Un livre marqué « Lu » directement n\'a pas de date : il ne compte dans aucune année. Tout se corrige sur sa fiche.'));
   }
 
   render();

@@ -462,14 +462,19 @@ export function saveItem(item) {
 }
 
 /** Lecture personnelle seule (statut, dates, états JdR) : possible aussi dans une bibliothèque en consultation. */
-export function saveReading(item) {
-  const operations = readingOperations(item);
+export const saveReading = (item) => saveReadings([item]);
+
+/** Plusieurs lectures d'un coup (S56) : une seule écriture groupée, un seul affichage. */
+export function saveReadings(items) {
+  const operations = items.flatMap((item) => readingOperations(item));
   if (operations.length) commitInBatches(operations);
-  const key = readingKey(state.libraryId, item.id);
-  const record = readingRecord(state.libraryId, item, now());
   const lectures = new Map(state.lectures);
-  if (record) lectures.set(key, record);
-  else lectures.delete(key);
+  for (const item of items) {
+    const key = readingKey(state.libraryId, item.id);
+    const record = readingRecord(state.libraryId, item, now());
+    if (record) lectures.set(key, record);
+    else lectures.delete(key);
+  }
   update({ lectures, items: overlaid(state.rawItems, lectures) }); // affichage immédiat, même hors ligne
 }
 

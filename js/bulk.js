@@ -78,7 +78,7 @@ function withCategory(item, type, date) {
 }
 
 /** Un volume → sa version après l'action (le même objet s'il n'y a rien à changer). */
-function applyOne(item, action, value, date) {
+function applyOne(item, action, value, date, several) {
   switch (action) {
     case 'genre': {
       const genre = String(value ?? '').replace(/\s+/g, ' ').trim();
@@ -101,7 +101,8 @@ function applyOne(item, action, value, date) {
       return withCategory(item, value, date);
     case 'statut': {
       if (isMusicType(item.type) || (item.lecture?.statut ?? '') === (value ?? '')) return item; // pas de statut pour un disque
-      return setReadingStatus(item, value || null, date);
+      // S56 : plusieurs volumes d'un coup, c'est du catalogage : seules les lectures en cours se terminent aujourd'hui.
+      return setReadingStatus(item, value || null, date, several ? { dated: item.lecture?.statut === 'en_cours' } : {});
     }
     case 'possession': {
       if (item.possession === value) return item;
@@ -133,7 +134,7 @@ export function applyBulk(items, action, value, date) {
   for (const item of items) {
     let after;
     try {
-      after = applyOne(item, action, value, date);
+      after = applyOne(item, action, value, date, items.length > 1);
     } catch (error) {
       throw new Error(`« ${item.meta.titre} » : ${error.message}`);
     }

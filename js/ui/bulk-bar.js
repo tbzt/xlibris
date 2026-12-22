@@ -9,7 +9,7 @@ import { CATEGORIES, RAYON_LABELS, isMusicType } from '../catalog.js';
 import { genreSuggestions } from '../genre.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { knownPlaces, knownTags } from '../search.js';
-import { canEditLibrary, deleteItems, getItems, getPhoto, putItems, saveReading, savePhoto } from '../store.js';
+import { canEditLibrary, deleteItems, getItems, getPhoto, putItems, saveReadings, savePhoto } from '../store.js';
 import { el, icon } from './dom.js';
 import { offerUndo } from './undo.js';
 import { plural } from './view-helpers.js';
@@ -134,10 +134,11 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
     const before = changed.map(({ before: item }) => item);
     const after = changed.map(({ after: item }) => item);
     const named = ['genre', 'place', 'tagAdd', 'tagRemove'].includes(action) && value.trim() ? ` « ${value.trim()} »` : '';
-    const text = `${BULK_ACTIONS[action]}${named} : ${plural(after.length, 'volume')}${unchanged ? ` (${unchanged} déjà à jour)` : ''}.`;
+    const undated = action === 'statut' ? after.filter(({ lecture }) => ['lu', 'abandonne'].includes(lecture.statut) && !lecture.fin).length : 0;
+    const text = `${BULK_ACTIONS[action]}${named} : ${plural(after.length, 'volume')}${unchanged ? ` (${unchanged} déjà à jour)` : ''}${undated ? `, ${undated === after.length ? '' : `${undated} `}sans date` : ''}.`;
     if (action === 'statut') {
-      after.forEach(saveReading); // lecture personnelle : possible aussi en consultation
-      offerUndo(text, () => before.forEach(saveReading));
+      saveReadings(after); // lecture personnelle : possible aussi en consultation
+      offerUndo(text, () => saveReadings(before));
     } else {
       const maj = new Date().toISOString();
       putItems(after.map((item) => ({ ...item, dates: { ...item.dates, maj } })));
