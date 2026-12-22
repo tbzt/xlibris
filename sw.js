@@ -4,7 +4,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.51.0';
+const VERSION = '1.52.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -51,6 +51,8 @@ const APP_FILES = [
   'js/next-read.js',
   'js/firebase-config.js',
   'js/insights.js',
+  'js/culture.js',
+  'js/ui/culture-map.js',
   'js/isbn.js',
   'js/item-edit.js',
   'js/keys.js',
@@ -168,21 +170,39 @@ const isAppFile = (url) => url.origin === self.location.origin
   && url.pathname.startsWith(scopePath())
   && !/\/(docs|tests|worker)\//.test(url.pathname.slice(scopePath().length - 1));
 
-async function networkFirst(request) {
+/**
+ * D'où vient la page de chaque onglet (S67) : 'reseau' ou 'copie'. Ses modules suivent la même voie. Auparavant, chaque fichier
+ * décidait seul après 4 s : sur un réseau lent, le jour d'une mise à jour, un module ancien pouvait se mêler aux nouveaux.
+ */
+const origins = new Map();
+
+async function networkFirst(request, { clientId = '', pageId = '' } = {}) {
   const cache = await caches.open(CACHE);
+  const origin = origins.get(clientId);
+  const copy = async () => await cache.match(request, { ignoreSearch: true })
+    ?? (request.mode === 'navigate' ? await cache.match('./') ?? await cache.match('index.html') : undefined);
+  const settle = (from) => {
+    if (!pageId) return;
+    origins.set(pageId, from);
+    if (origins.size > 20) origins.delete(origins.keys().next().value);
+  };
+  if (origin === 'copie') {
+    const cached = await copy();
+    if (cached) return cached;
+  }
   try {
-    const response = await Promise.race([
-      // no-cache : revalidation auprès du serveur (réponse 304 légère), pour ne jamais mêler deux versions des modules.
-      fetch(request, { cache: 'no-cache' }),
-      new Promise((_, reject) => { setTimeout(() => reject(new Error('délai')), NETWORK_TIMEOUT_MS); }),
-    ]);
+    // no-cache : revalidation auprès du serveur (réponse 304 légère), pour ne jamais mêler deux versions des modules.
+    const wanted = fetch(request, { cache: 'no-cache' });
+    const response = await (origin === 'reseau' ? wanted // la page est neuve : on attend ses modules, même lents
+      : Promise.race([wanted, new Promise((_, reject) => { setTimeout(() => reject(new Error('délai')), NETWORK_TIMEOUT_MS); })]));
+    settle('reseau');
     if (response.ok) await cache.put(request, response.clone());
     return response;
   } catch (error) {
-    const cached = await cache.match(request, { ignoreSearch: true })
-      ?? (request.mode === 'navigate' ? await cache.match('./') ?? await cache.match('index.html') : undefined);
-    if (cached) return cached;
-    throw error;
+    const cached = await copy();
+    if (!cached) throw error;
+    settle('copie');
+    return cached;
   }
 }
 
@@ -200,5 +220,5 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (PINNED.some((prefix) => request.url.startsWith(prefix))) event.respondWith(cacheFirst(request));
-  else if (isAppFile(url)) event.respondWith(networkFirst(request));
+  else if (isAppFile(url)) event.respondWith(networkFirst(request, { clientId: event.clientId, pageId: request.mode === 'navigate' ? event.resultingClientId : '' }));
 });

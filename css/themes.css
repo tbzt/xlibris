@@ -38,6 +38,10 @@
   --card: #EBE3D5;
   --accent: #7E5B1C; /* 4,85:1 sur --card (AA) ; #8A6420 n'atteignait que 4,2:1 */
   --shadow: rgb(60 40 20 / .45);
+  /* Carte culturelle (S67) : trois teintes vérifiées ensemble (daltonisme, contraste sur --bg) ; l'éditeur est un contour. */
+  --map-auteur: #8F2440;
+  --map-ensemble: #2F6DB5;
+  --map-univers: #A87508;
 }
 
 :root[data-theme="acajou"] {
@@ -53,6 +57,9 @@
   --accent: #D2AE66;
   --ribbon: #D9474D; /* signet lisible sur fond sombre (3,85:1) */
   --shadow: rgb(0 0 0 / .7);
+  --map-auteur: #D4566A;
+  --map-ensemble: #4F8FDB;
+  --map-univers: #BF8F1E;
 }
 
 :root[data-theme="nuit"] {
@@ -68,6 +75,9 @@
   --accent: #B9C7DE;
   --ribbon: #D9474D; /* 4,27:1 */
   --shadow: rgb(0 0 0 / .8);
+  --map-auteur: #D4566A;
+  --map-ensemble: #4F8FDB;
+  --map-univers: #BF8F1E;
 }
 
 /* Impression (inventaire, S16) : encre noire sur papier blanc, quel que soit le thème. */

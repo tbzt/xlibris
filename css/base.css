@@ -461,3 +461,33 @@ a.bookmarklet {
   .shortcuts .library-picker select { max-width: min(11rem, 60vw); font: 500 var(--t-s)/1.2 var(--sans); }
   .library-row > :is(p, .actions) { grid-column: 1 / -1; justify-content: flex-start; } /* le nom sur sa ligne, les boutons dessous */
 }
+
+/* Carte culturelle du Bilan (S67) */
+.culture .segmented { margin: var(--s-3) 0; }
+.culture-canvas { position: relative; min-height: 20rem; margin: var(--s-3) 0; }
+.culture-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.culture-canvas line { stroke: var(--muted); opacity: .45; transition: opacity var(--fast); }
+.culture-canvas.has-choice line { opacity: .12; }
+.culture-canvas.has-choice line.is-near { stroke: var(--accent); opacity: 1; }
+.culture-canvas .culture-node {
+  position: absolute; display: grid; justify-items: center; align-content: start; gap: .125rem; box-sizing: border-box; max-width: 7rem; min-width: 2.75rem; min-height: 2.75rem;
+  padding: .25rem .25rem 0; border: 0; background: none; color: var(--ink); font: 500 var(--t-xs)/1.2 var(--sans); text-align: center; transition: opacity var(--fast);
+}
+.culture-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; padding: 0 .125rem; background: color-mix(in srgb, var(--bg) 80%, transparent); }
+.culture-canvas.has-choice .culture-node:not(.is-near) { opacity: .4; }
+.culture-node[aria-pressed="true"] .culture-name { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: .2em; }
+@media (hover: hover) { .culture-canvas .culture-node:hover { background: none; opacity: 1; } .culture-node:hover .culture-name { text-decoration: underline; } }
+/* Une forme par type, cernée du fond pour se détacher des traits. */
+.map-mark { flex: none; display: inline-block; box-sizing: border-box; width: var(--size, 14px); height: var(--size, 14px); box-shadow: 0 0 0 2px var(--bg); vertical-align: -.125em; }
+.map-mark.is-auteur { background: var(--map-auteur); border-radius: 50%; box-shadow: 0 0 0 2px var(--bg); }
+.map-mark.is-ensemble { background: var(--map-ensemble); border-radius: var(--r); }
+.map-mark.is-univers { background: var(--map-univers); transform: rotate(45deg) scale(.82); }
+.map-mark.is-editeur { background: var(--bg); border: 2px solid var(--ink); border-radius: 50%; }
+.culture-legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0 0 var(--s-3); padding: 0; list-style: none; font-size: var(--t-s); color: var(--muted); }
+.culture-legend li { display: inline-flex; align-items: center; gap: .5rem; }
+.culture-detail { min-height: 3rem; padding-left: .75rem; border-left: 2px solid var(--rule); }
+.culture-detail :is(h3, p) { margin: 0 0 .25rem; }
+.culture-detail button.link { min-height: 0; padding: 0; }
+.table-scroll { position: relative; overflow-x: auto; }
+@media (forced-colors: active) { .map-mark { forced-color-adjust: none; } }
+@media print { .culture { display: none; } }

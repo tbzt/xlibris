@@ -1,0 +1,177 @@
+// Carte culturelle (S67) : auteurs, séries ou gammes, univers et éditeurs reliés par les volumes qu'ils ont en commun. Fonctions
+// pures, sans hasard : les mêmes volumes donnent la même carte.
+//
+// Un lien ne dit qu'une chose : « ces deux noms sont sur les mêmes volumes ». Rien n'est supposé (ni influence, ni parenté).
+
+import { RAYON_LABELS, rayonOf } from './catalog.js';
+import { nameKey } from './ranges.js';
+
+export const NODE_TYPES = { auteur: 'Auteur ou artiste', ensemble: 'Série ou gamme', univers: 'Univers', editeur: 'Éditeur ou label' };
+const AUTHORS_PER_VOLUME = 3; // un collectif relierait tout le monde à tout le monde
+const NOBODY = new Set(['collectif', 'anonyme', 'divers', 'various', 'various artists', 'staff', 'inconnu']);
+
+/** Noms portés par un volume, et les liens entre eux : la série au centre quand il y en a une, sinon l'auteur. */
+function namesOf({ meta = {}, univers }) {
+  const name = (type, nom) => (nom?.trim() && nameKey(nom) && !NOBODY.has(nameKey(nom)) ? { id: `${type}|${nameKey(nom)}`, type, nom: nom.trim() } : null);
+  const auteurs = (meta.auteurs ?? []).slice(0, AUTHORS_PER_VOLUME).map((nom) => name('auteur', nom)).filter(Boolean);
+  const ensemble = name('ensemble', meta.gamme ?? '') ?? name('ensemble', meta.serie ?? '');
+  const monde = name('univers', univers?.valeur ?? '');
+  const editeur = name('editeur', meta.editeur ?? '');
+  const pairs = [];
+  const centre = ensemble ? [ensemble] : auteurs;
+  if (ensemble) pairs.push(...auteurs.map((auteur) => [auteur, ensemble]));
+  for (const other of [monde, editeur]) if (other) pairs.push(...centre.map((node) => [node, other]));
+  return { names: [...auteurs, ensemble, monde, editeur].filter(Boolean), pairs };
+}
+
+const linkKey = (a, b) => [a, b].sort().join('\u0000');
+
+/** Tous les noms et tous les liens : { nodes: Map id → nœud, links: Map clé → { a, b, nombre } }. */
+function fullGraph(volumes) {
+  const nodes = new Map();
+  const links = new Map();
+  for (const volume of volumes) {
+    const { names, pairs } = namesOf(volume);
+    for (const { id, type, nom } of new Map(names.map((entry) => [entry.id, entry])).values()) {
+      const node = nodes.get(id) ?? { id, type, noms: new Map(), volumes: [], rayons: new Set() };
+      node.noms.set(nom, (node.noms.get(nom) ?? 0) + 1);
+      node.volumes.push(volume);
+      node.rayons.add(rayonOf(volume));
+      nodes.set(id, node);
+    }
+    for (const key of new Set(pairs.map(([a, b]) => linkKey(a.id, b.id)))) {
+      const [a, b] = key.split('\u0000');
+      links.set(key, { a, b, nombre: (links.get(key)?.nombre ?? 0) + 1 });
+    }
+  }
+  return { nodes, links };
+}
+
+/**
+ * Carte de limit noms au plus : les plus présents, reliés entre eux. Les auteurs prennent la
+ * moitié de la place au plus, les éditeurs un quart. { nodes: [{ id, type, nom, nombre, rayons, volumes, voisins: [id] }], links, masques } — masques : noms
+ * reliés qui n'ont pas trouvé place.
+ */
+export function cultureGraph(volumes, limit = 24) {
+  const { nodes, links } = fullGraph(volumes);
+  const neighbours = new Map([...nodes.keys()].map((id) => [id, []]));
+  for (const { a, b } of links.values()) {
+    neighbours.get(a).push(b);
+    neighbours.get(b).push(a);
+  }
+  const ranked = [...nodes.values()].filter(({ id }) => neighbours.get(id).length)
+    .sort((a, b) => b.volumes.length - a.volumes.length || neighbours.get(b.id).length - neighbours.get(a.id).length || a.id.localeCompare(b.id));
+  const chosen = new Set();
+  // Sans plafond, auteurs et éditeurs, présents sur presque tout, ne laisseraient ni série ni univers.
+  const most = { auteur: Math.ceil(limit * 0.45), editeur: Math.ceil(limit / 4) };
+  const count = { auteur: 0, editeur: 0, ensemble: 0, univers: 0 };
+  const fits = (node) => !chosen.has(node.id) && count[node.type] < (most[node.type] ?? limit);
+  // Les noms présents sur plusieurs volumes d'abord ; ensuite, ceux qu'un lien rattache à la carte.
+  while (chosen.size < limit) {
+    const next = ranked.find((node) => fits(node) && node.volumes.length > 1)
+      ?? ranked.find((node) => fits(node) && neighbours.get(node.id).some((id) => chosen.has(id)))
+      ?? (chosen.size ? null : ranked[0]);
+    if (!next) break;
+    chosen.add(next.id);
+    count[next.type] += 1;
+  }
+  // Un nom resté seul fait entrer son voisin le plus présent, ou sort si la carte est pleine.
+  for (const id of [...chosen]) {
+    if (neighbours.get(id).some((other) => chosen.has(other))) continue;
+    const partner = ranked.find((node) => neighbours.get(id).includes(node.id));
+    if (chosen.size < limit && partner) chosen.add(partner.id);
+    else chosen.delete(id);
+  }
+  const shown = ranked.filter(({ id }) => chosen.has(id));
+  return {
+    nodes: shown.map(({ id, type, noms, volumes: members, rayons }) => ({
+      id, type, nombre: members.length, rayons: Object.keys(RAYON_LABELS).filter((rayon) => rayons.has(rayon)), volumes: members,
+      nom: [...noms].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr'))[0][0],
+      voisins: neighbours.get(id).filter((other) => chosen.has(other)),
+    })),
+    links: [...links.values()].filter(({ a, b }) => chosen.has(a) && chosen.has(b)),
+    masques: ranked.length - shown.length,
+  };
+}
+
+/** Noms qui passent d'un rayon à l'autre (« Shadowrun » : jeux de rôle et romans) ; les éditeurs n'étonneraient personne. */
+export const bridges = ({ nodes }, n = 3) => nodes.filter(({ type, rayons }) => type !== 'editeur' && rayons.length > 1).slice(0, n)
+  .map(({ id, nom, rayons }) => ({ id, nom, rayons: rayons.map((rayon) => RAYON_LABELS[rayon]) }));
+
+/**
+ * Place les noms dans un cadre. boxes : Map id → { width, height } (place réelle de chaque étiquette). Ressorts sur les liens,
+ * répulsion, puis écartement des étiquettes jusqu'à ce qu'aucune n'en recouvre une autre. Retour : { places: Map id →
+ * { x, y } (centre), height } ; la hauteur grandit s'il le faut, jamais la largeur.
+ */
+export function layoutGraph({ nodes, links }, boxes, { width, height, gap = 8 }) {
+  const count = nodes.length;
+  const points = nodes.map(({ id }, index) => {
+    const angle = index * 2.399963; // spirale régulière : départ étalé, toujours le même
+    const radius = Math.sqrt((index + 0.5) / count);
+    return { id, x: width / 2 + Math.cos(angle) * radius * width * 0.4, y: height / 2 + Math.sin(angle) * radius * height * 0.4, ...boxes.get(id) };
+  });
+  const byId = new Map(points.map((point) => [point.id, point]));
+  // L'attraction vers le centre équilibre la répulsion pour que la carte remplisse le cadre, large ou haut, sans s'y coller.
+  const side = Math.sqrt(width * height);
+  const ideal = (side / Math.sqrt(Math.max(1, count))) * 0.4;
+  const [towardX, towardY] = [0.235 * (side / width) ** 2, 0.235 * (side / height) ** 2];
+  const clamp = (bottom) => {
+    for (const point of points) {
+      point.x = Math.min(width - point.width / 2, Math.max(point.width / 2, point.x));
+      point.y = Math.min(bottom - point.height / 2, Math.max(point.height / 2, point.y));
+    }
+  };
+  for (let step = 0; step < 300; step += 1) {
+    const heat = 1 - step / 300;
+    const moves = points.map((point) => ({ x: (width / 2 - point.x) * towardX, y: (height / 2 - point.y) * towardY }));
+    for (let i = 0; i < count; i += 1) {
+      for (let j = i + 1; j < count; j += 1) {
+        const dx = points[i].x - points[j].x || 0.1;
+        const dy = points[i].y - points[j].y || 0.1;
+        const push = (ideal * ideal) / (dx * dx + dy * dy) * 0.3;
+        moves[i].x += dx * push; moves[i].y += dy * push;
+        moves[j].x -= dx * push; moves[j].y -= dy * push;
+      }
+    }
+    for (const { a, b } of links) {
+      const [i, j] = [points.indexOf(byId.get(a)), points.indexOf(byId.get(b))];
+      const dx = points[j].x - points[i].x;
+      const dy = points[j].y - points[i].y;
+      const distance = Math.hypot(dx, dy) || 1;
+      const pull = ((distance - ideal * 2) / distance) * 0.08;
+      moves[i].x += dx * pull; moves[i].y += dy * pull;
+      moves[j].x -= dx * pull; moves[j].y -= dy * pull;
+    }
+    points.forEach((point, index) => {
+      const length = Math.hypot(moves[index].x, moves[index].y) || 1;
+      const most = Math.min(length, 30 * heat + 1);
+      point.x += (moves[index].x / length) * most;
+      point.y += (moves[index].y / length) * most;
+    });
+    clamp(height);
+  }
+  let bottom = height;
+  const row = Math.max(...points.map((point) => point.height)) + gap;
+  for (let pass = 0; pass < 400; pass += 1) {
+    let touching = false;
+    for (let i = 0; i < count; i += 1) {
+      for (let j = i + 1; j < count; j += 1) {
+        const [one, two] = [points[i], points[j]];
+        const overX = (one.width + two.width) / 2 + gap - Math.abs(one.x - two.x);
+        const overY = (one.height + two.height) / 2 + gap - Math.abs(one.y - two.y);
+        if (overX <= 0.01 || overY <= 0.01) continue;
+        touching = true;
+        const [axis, over] = overX < overY && pass < 200 ? ['x', overX] : ['y', overY]; // la largeur est comptée : on finit par descendre
+        const side = one[axis] < two[axis] || (one[axis] === two[axis] && i < j) ? -1 : 1;
+        one[axis] += (side * over) / 2;
+        two[axis] -= (side * over) / 2;
+      }
+    }
+    if (!touching) break;
+    if (pass % 20 === 19) bottom += row / 2;
+    clamp(bottom);
+  }
+  const top = Math.min(...points.map((point) => point.y - point.height / 2));
+  for (const point of points) point.y -= top;
+  return { places: new Map(points.map(({ id, x, y }) => [id, { x, y }])), height: Math.max(...points.map((point) => point.y + point.height / 2)) };
+}

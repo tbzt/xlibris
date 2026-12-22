@@ -10,7 +10,8 @@ import {
 } from '../store.js';
 import { createColorLookup } from '../spine.js';
 import { agree, capitalize, countOf } from '../words.js';
-import { queueRecordOpen } from './collection.js';
+import { queueCollectionSearch, queueRecordOpen } from './collection.js';
+import { cultureMap } from './culture-map.js';
 import { el } from './dom.js';
 import { periodShelf } from './shelf-view.js';
 import { offerUndo } from './undo.js';
@@ -94,12 +95,12 @@ function historyTable({ years, sansDate }) {
   if (!years.length) return '';
   return el('details', {},
     el('summary', {}, 'La collection d\'année en année'),
-    el('table', { className: 'family-table' },
+    el('div', { className: 'table-scroll' }, el('table', { className: 'family-table' },
       el('caption', { className: 'visually-hidden' }, 'Volumes possédés et prix payés, par année d\'achat ou d\'ajout'),
       el('thead', {}, el('tr', {}, ...['Année', 'Entrés', 'Dépensé', 'Volumes (cumul)', 'Dépensé (cumul)'].map((label) => el('th', { scope: 'col' }, label)))),
       el('tbody', {}, ...years.toReversed().map(({ annee, entres, depense, volumes, depenseCumulee }) => el('tr', {},
         el('th', { scope: 'row' }, String(annee)), el('td', {}, String(entres)), el('td', {}, euros(depense)),
-        el('td', {}, String(volumes)), el('td', {}, euros(depenseCumulee)))))),
+        el('td', {}, String(volumes)), el('td', {}, euros(depenseCumulee))))))),
     el('p', { className: 'note' }, `Datés par l'achat, sinon par l'ajout dans l'application ; seuls les prix payés saisis comptent.${sansDate ? ` ${plural(sansDate, 'volume')} sans date, compté${sansDate > 1 ? 's' : ''} dès le départ.` : ''}`));
 }
 
@@ -116,7 +117,7 @@ function familySection(family, year) {
   const sharing = getSettings().partageLectures;
   return el('section', { 'aria-labelledby': 'stats-family' },
     el('h2', { id: 'stats-family' }, `Famille ${year}`),
-    members.length ? el('table', { className: 'family-table' },
+    members.length ? el('div', { className: 'table-scroll' }, el('table', { className: 'family-table' },
       el('caption', { className: 'visually-hidden' }, `Lectures terminées en ${year}, par membre`),
       el('thead', {}, el('tr', {},
         el('th', { scope: 'col' }, 'Membre'), el('th', { scope: 'col' }, 'Terminés'), el('th', { scope: 'col' }, 'Pages'))),
@@ -125,7 +126,7 @@ function familySection(family, year) {
           el('ol', { className: 'record-list' }, ...titres.map(({ titre, tome, fin, bibliotheque }) => el('li', {},
             `${titre}${tome ? `, tome ${tome}` : ''} (${formatDay(fin)}${libraryNames.size > 1 ? `, ${libraryNames.get(bibliotheque) ?? ''}` : ''})`))))),
         el('td', {}, String(lus)),
-        el('td', {}, pages.toLocaleString('fr')))))) : el('p', {}, `Aucune lecture terminée en ${year} parmi les membres qui partagent leurs lectures.`),
+        el('td', {}, pages.toLocaleString('fr'))))))) : el('p', {}, `Aucune lecture terminée en ${year} parmi les membres qui partagent leurs lectures.`),
     el('p', { className: 'note' }, sharing
       ? 'Vos lectures sont visibles des membres de vos bibliothèques (Réglages → Famille).'
       : 'Vos lectures ne sont pas partagées : les autres membres ne les voient pas. Pour les partager : Réglages → Famille.'),
@@ -174,6 +175,7 @@ function doubtfulBlock(items, year, state) {
 
 export function renderStats(root) {
   const doubt = { open: false, kept: new Set() };
+  const map = { mode: 'annee', choisi: null, enListe: false }; // carte culturelle (S67)
   const currentYear = new Date().getFullYear();
   let year = currentYear;
   let reader = getLibraryReader().id; // S61 : le Bilan de la personne dont la bibliothèque affichée porte les lectures
@@ -208,6 +210,7 @@ export function renderStats(root) {
     const spending = monthlySpending(items, year);
     const several = getLibraries().length > 1;
     const libraryName = several ? ` — ${getLibrary()?.nom ?? ''}` : '';
+    const here = new Set(items.map(({ id }) => id));
     const [headline, ...story] = yearStory(stats, tops, currentYear, name);
 
     root.replaceChildren(
@@ -242,6 +245,11 @@ export function renderStats(root) {
         stats.titresLus.length ? el('details', {}, el('summary', {}, `Liste des lectures terminées en ${year}`),
           el('ol', { className: 'record-list' }, ...stats.titresLus.map(({ meta, lecture, possession }) => el('li', {},
             `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}${meta.auteurs?.length ? ` — ${meta.auteurs[0]}` : ''} (${formatDay(lecture.fin)}${possession === 'emprunte' ? ', médiathèque' : ''})`)))) : ''), // S33 (R1)
+      // S67 : ce que les lectures de l'année, ou les volumes possédés, ont en commun.
+      cultureMap(map, {
+        annee: { label: `Lu en ${year}`, volumes: stats.titresLus.map((reading) => byKey.get(reading.id) ?? reading) },
+        tout: { label: 'Toute la bibliothèque', volumes: items.filter(({ possession }) => possession === 'possede') },
+      }, { hrefOf: ({ id }) => (here.has(id) ? '#/' : null), onOpen: ({ id }) => queueRecordOpen(id), onSearch: queueCollectionSearch }),
       el('section', { 'aria-labelledby': 'stats-collection' },
         el('h2', { id: 'stats-collection' }, `Collection ${year}${libraryName}`),
         el('p', { className: 'story-more' }, collectionStory(stats)),

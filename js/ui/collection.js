@@ -182,6 +182,12 @@ export function queueRecordOpen(id) {
   recordToOpen = id;
 }
 
+/** Nom cherché depuis un autre écran (S67, carte culturelle) : posé seul, sans les filtres laissés la dernière fois. */
+let searchToRun = null;
+export function queueCollectionSearch(text) {
+  searchToRun = text;
+}
+
 /**
  * S44 (revue UX n° 6, C4) : recherche, filtres, tri, piles dépliées et défilement, gardés en mémoire quand on change
  * d'écran ; un passage au Scanner ne fait plus tout recommencer. Oubliés au rechargement ou en changeant de bibliothèque.
@@ -1126,6 +1132,11 @@ export function renderCollection(root) {
 
   // S44 (C4) : retour sur la Collection, telle qu'on l'avait laissée.
   const library = getLibrary()?.id ?? null;
+  if (searchToRun) {
+    kept = null;
+    queryInput.value = searchToRun;
+    searchToRun = null;
+  }
   if (kept?.library === library) {
     refreshDynamicFilters(form, getItems()); // les choix d'abord, pour pouvoir y remettre les valeurs
     for (const [name, value] of Object.entries(kept.fields)) form.elements[name].value = value;
