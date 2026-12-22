@@ -8,7 +8,10 @@ import { borrowedBy, familyYearStats, familyYears, loanDuration } from '../famil
 import {
   getAllLibrariesItems, getFamilyReadings, getItems, getItemsReadBy, getLibraries, getLibraryReader, getLibrary, getReaders, getReadings, getSettings, getUser, saveReadings, subscribe,
 } from '../store.js';
-import { createColorLookup } from '../spine.js';
+import { createColorLookup, describeItem, spineTitle } from '../spine.js';
+import { readBySalle, toCloth } from '../style.js';
+import { trueRatio } from '../cover-ratio.js';
+import { coverImage, plate } from './cover.js';
 import { agree, capitalize, countOf } from '../words.js';
 import { queueCollectionSearch, queueRecordOpen } from './collection.js';
 import { cultureMap } from './culture-map.js';
@@ -66,6 +69,31 @@ function yearShelf(read, byKey, items) {
     hrefOf: ({ id }) => (here.has(id) ? '#/' : null),
     onPick: queueRecordOpen,
   }, 'Lectures terminées, par mois');
+}
+
+/**
+ * L'année au Cabinet (S69) : le nombre de lectures, puis une bande par salle où les couvertures tiennent lieu de barres.
+ * Le mois est écrit sous la première lecture qu'il a vue finir ; les dates exactes restent dans la liste repliée.
+ */
+function yearHall({ year, lus, titresLus }, story, name, byKey, items) {
+  const here = new Set(items.map(({ id }) => id));
+  const colorOf = createColorLookup([...items, ...titresLus]);
+  const face = ({ volume, mois }) => {
+    const image = coverImage(volume, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(volume)), spineTitle(volume), volume.meta.tome);
+    image.style.setProperty('--ratio', trueRatio(volume));
+    const label = describeItem({ ...volume, lecture: null }); // toutes sont lues
+    return el('li', {},
+      here.has(volume.id) ? el('a', { href: '#/', 'aria-label': label, title: label, onclick: () => queueRecordOpen(volume.id) }, image) : el('span', { role: 'img', 'aria-label': label, title: label }, image),
+      el('small', {}, mois ? MONTHS[mois - 1] : ''));
+  };
+  return el('div', { className: 'year-hall' },
+    el('div', { className: 'year-count' },
+      el('p', {}, el('span', { className: 'year-number' }, lus.toLocaleString('fr')), ' ',
+        el('span', { className: 'year-words' }, `${agree(lus, 'lecture terminée', 'lectures terminées')} ${name ? `par ${name} ` : ''}en ${year}`)),
+      story.length ? el('p', { className: 'story-more' }, story.join(' ')) : ''),
+    el('div', { className: 'year-bands' }, ...readBySalle(titresLus, (reading) => byKey.get(reading.id) ?? reading).map(({ salle, nom, volumes }) => el('section', { className: 'year-band', 'data-salle': salle },
+      el('h3', {}, el('span', { className: 'band-count' }, volumes.length.toLocaleString('fr')), ' ', el('span', {}, nom)),
+      el('ul', {}, ...volumes.map(face))))));
 }
 
 /** Ajouts et achats de l'année, en une phrase ou deux. */
@@ -213,6 +241,7 @@ export function renderStats(root) {
     const libraryName = several ? ` — ${getLibrary()?.nom ?? ''}` : '';
     const here = new Set(items.map(({ id }) => id));
     const [headline, ...story] = yearStory(stats, tops, currentYear, name);
+    const hall = getSettings().style === 'cabinet' && stats.lus > 0; // S69
 
     root.replaceChildren(
       el('h1', {}, 'Bilan'),
@@ -238,10 +267,10 @@ export function renderStats(root) {
       }, String(value)))) || '',
       el('section', { 'aria-labelledby': 'stats-reading' },
         el('h2', { id: 'stats-reading', className: 'visually-hidden' }, `Lectures ${year}`),
-        el('p', { className: 'story' }, headline),
-        story.length ? el('p', { className: 'story-more' }, story.join(' ')) : '',
+        hall ? yearHall(stats, story, name, byKey, items) : el('p', { className: 'story' }, headline),
+        !hall && story.length ? el('p', { className: 'story-more' }, story.join(' ')) : '',
         reader === getLibraryReader().id ? doubtfulBlock(items, year, doubt) : '',
-        yearShelf(stats.titresLus, byKey, items),
+        hall ? '' : yearShelf(stats.titresLus, byKey, items),
         topsBlock(tops),
         stats.titresLus.length ? el('details', {}, el('summary', {}, `Liste des lectures terminées en ${year}`),
           el('ol', { className: 'record-list' }, ...stats.titresLus.map(({ meta, lecture, possession }) => el('li', {},

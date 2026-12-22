@@ -9,7 +9,9 @@ import { searchRange } from '../sources/bnf.js';
 import { findRangeOfProduct, isProductUrl, rangeUrl, readRangePage } from '../sources/philibertrange.js';
 import { pageSearchLinks } from '../sources/productpage.js';
 import { compareItems, coverRatio, createColorLookup, describeItem, spineTitle } from '../spine.js';
-import { addItem, canEditLibrary, getItems, getRange, saveRange, subscribe } from '../store.js';
+import { trueRatio } from '../cover-ratio.js';
+import { addItem, canEditLibrary, getItems, getRange, getSettings, saveRange, subscribe } from '../store.js';
+import { toCloth } from '../style.js';
 import { capitalize, countOf } from '../words.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
@@ -56,7 +58,8 @@ export function renderRange(root) {
   let message = ''; // résultat de la dernière lecture
   let address = null; // saisie en cours dans le champ d'adresse
   let busy = false;
-  let view = 'manques'; // ou 'chronologie' (S62)
+  const hung = () => getSettings().style === 'cabinet'; // S69 : la gamme accrochée par année, couvertures et vides
+  let view = hung() ? 'chronologie' : 'manques'; // (S62)
   const open = new Set(); // rubriques et lignes dépliées, gardées d'un dessin à l'autre
 
   const keepOpen = (key, node, byDefault = false) => {
@@ -225,15 +228,16 @@ export function renderRange(root) {
 
   const titleOf = ({ titre, sousTitre }) => [titre, sousTitre].filter(Boolean).join(' : ');
 
+  const wishButton = (volume, model, ...content) => el('button', {
+    type: 'button', className: 'range-wish', 'aria-label': `Ajouter « ${volume.titre} » en wishlist`, title: 'Ajouter en wishlist',
+    onclick: () => {
+      const added = addItem(wishlistVolume(volume, name, model));
+      offerUndoAdd(`« ${volume.titre} » ajouté en wishlist.`, [added]);
+    },
+  }, icon('heart'), ...content);
+
   function missingRow({ volume }, comparison, editable) {
-    const model = comparison.chezMoi[0];
-    const wish = el('button', {
-      type: 'button', className: 'range-wish', 'aria-label': `Ajouter « ${volume.titre} » en wishlist`, title: 'Ajouter en wishlist',
-      onclick: () => {
-        const added = addItem(wishlistVolume(volume, name, model));
-        offerUndoAdd(`« ${volume.titre} » ajouté en wishlist.`, [added]);
-      },
-    }, icon('heart'));
+    const wish = wishButton(volume, comparison.chezMoi[0]);
     // Rapprochement manqué (titres trop différents) : l'utilisateur dit lequel de ses volumes c'est.
     const choice = comparison.horsListe.length && el('select', { 'aria-label': `Lequel de vos volumes est « ${volume.titre} » ?` },
       el('option', { value: '' }, 'Je l\'ai déjà, c\'est…'),
@@ -284,6 +288,35 @@ export function renderRange(root) {
     return el('div', { className: 'range-extent' }, el('p', {}, text), canEditLibrary() ? (extent === 'complete'
       ? el('button', { type: 'button', className: 'link', onclick: mark(null, 'Liste notée partielle.') }, 'Elle est partielle')
       : el('button', { type: 'button', className: 'link', onclick: mark(today(), 'Liste notée complète.') }, 'Elle est complète')) : '');
+  }
+
+  /**
+   * La gamme accrochée (style Cabinet, S69) : par année, la couverture de ce qu'on a, un cadre vide au nom de ce qui manque.
+   * Toucher une couverture ouvre la fiche ; toucher un cadre corrige l'ouvrage, le cœur l'ajoute en wishlist.
+   */
+  function hanging(comparison, editable) {
+    const colorOf = createColorLookup(getItems());
+    const WORDS = { wishlist: 'Wishlist', attendu: 'Attendu', emprunte: 'Emprunté' };
+    const frame = ({ type, etat, item, volume }) => {
+      const kind = type && RANGE_TYPES[type];
+      if (!item) {
+        const title = titleOf(volume);
+        const text = [el('span', {}, title), el('small', {}, etat === 'autre' ? 'Autre édition chez vous' : kind || 'Manque')];
+        return el('li', { 'data-state': etat },
+          editable ? el('button', { type: 'button', className: 'frame-empty', 'aria-label': `Corriger « ${title} »${etat === 'manque' ? ', manquant' : ''}`, onclick: () => openForm(volume) }, ...text) : el('span', { className: 'frame-empty' }, ...text),
+          editable && etat === 'manque' ? wishButton(volume, comparison.chezMoi[0], el('span', { 'aria-hidden': 'true' }, 'Wishlist')) : '');
+      }
+      const title = item.meta.sousTitre && rangeId(item.meta.titre) === id ? item.meta.sousTitre : spineTitle(item);
+      const image = coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), title);
+      image.style.setProperty('--ratio', trueRatio(item));
+      return el('li', { 'data-state': etat },
+        el('a', { href: '#/', 'aria-label': `Ouvrir la fiche : ${describeItem(item)}`, onclick: () => queueRecordOpen(item.id) }, image),
+        WORDS[etat] ? el('span', { className: 'status-word', 'aria-hidden': 'true' }, WORDS[etat]) : '',
+        el('p', { className: 'frame-title', 'aria-hidden': 'true' }, title), kind && kind !== title ? el('small', {}, kind) : '');
+    };
+    return el('section', { 'aria-labelledby': 'range-timeline' }, el('h2', { id: 'range-timeline', className: 'visually-hidden' }, 'Chronologie'),
+      el('ol', { className: 'range-hanging' }, ...rangeTimeline(comparison).map(({ annee, entrees }) => el('li', {},
+        el('h3', {}, annee ? String(annee) : 'Sans date'), el('ul', {}, ...entrees.map(frame))))));
   }
 
   /** La gamme par année de parution : ce qu'on a, ce qui manque, dans le même fil. */
@@ -355,18 +388,19 @@ export function renderRange(root) {
     const count = (possession) => chezMoi.filter((item) => item.possession === possession).length;
     const focused = root.contains(document.activeElement) && document.activeElement.id;
     // Une ligne ajoutée ou mise de côté quitte la liste : la suivante reprend le focus.
-    const place = [...root.querySelectorAll('.range-row')].indexOf(document.activeElement.closest('.range-row'));
+    const rows = '.range-row, .range-hanging ul > li';
+    const place = [...root.querySelectorAll(rows)].indexOf(document.activeElement.closest(rows));
     const sources = sourcesPart(range, chezMoi);
     root.replaceChildren(el('div', { className: 'range-page' },
       el('p', { className: 'range-back' }, el('a', { href: '#/gamme' }, icon('previous'), 'Toutes les gammes')),
       el('h1', { tabIndex: -1 }, name),
       el('p', {}, `${[countOf(count('possede'), 'volume possédé', 'volumes possédés', { none: 'Aucun volume possédé' }), count('wishlist') && `${count('wishlist')} en wishlist`, count('attendu') && countOf(count('attendu'), 'attendu')].filter(Boolean).join(', ')}. ${rangeSentence(name)}`),
       connue || chezMoi.length > 1 ? views() : '',
-      view === 'chronologie' ? timeline(comparison, range, editable) : chezMoi.length ? el('section', { 'aria-labelledby': 'range-owned' }, el('h2', { id: 'range-owned' }, 'Dans votre bibliothèque'), owned(chezMoi)) : '',
+      view === 'chronologie' ? (hung() ? hanging(comparison, editable) : timeline(comparison, range, editable)) : chezMoi.length ? el('section', { 'aria-labelledby': 'range-owned' }, el('h2', { id: 'range-owned' }, 'Dans votre bibliothèque'), owned(chezMoi)) : '',
       connue && view === 'manques' ? missing(comparison, range, editable) : '',
       sources));
     if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
-    else if (place >= 0) ([...root.querySelectorAll('.range-row')].at(place)?.querySelector(':scope > button') ?? root.querySelector('h1')).focus({ preventScroll: true });
+    else if (place >= 0) ([...root.querySelectorAll(rows)].at(place)?.querySelector(':scope > :is(button, a)') ?? root.querySelector('h1')).focus({ preventScroll: true });
   }
 
   render();

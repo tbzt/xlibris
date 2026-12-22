@@ -161,6 +161,17 @@ function verdictCard({ kind, text, label, found, series = [], suggestion = null 
     action);
 }
 
+/** Code-barres dessiné (S69), décoratif : largeurs fixes, aucun vrai code. */
+function barcode() {
+  const node = el('span', { className: 'barcode', 'aria-hidden': 'true' });
+  node.append(...[2, 1, 3, 1, 1, 4, 2, 1, 1, 2, 3, 1, 2, 4, 1, 1, 2, 1, 3].map((width) => {
+    const bar = el('i');
+    bar.style.flexGrow = width;
+    return bar;
+  }));
+  return node;
+}
+
 /** Explication technique repliée (S25, revue UX U6) : le geste reste visible, le « pourquoi » attend qu'on le demande. */
 const why = (...content) => el('details', { className: 'why' }, el('summary', {}, 'Pourquoi ?'), ...content.map((text) => el('p', { className: 'note' }, text)));
 
@@ -192,6 +203,10 @@ export function renderScan(root) {
 
   const video = el('video', { className: 'scan-video', hidden: true, 'aria-label': 'Image de la caméra' });
   const cameraButton = el('button', { type: 'button', className: 'primary' }, 'Activer la caméra');
+  // S69 : au style Cabinet, le viseur ouvre l'écran, avec un code-barres dessiné tant que la caméra dort.
+  const staged = getSettings().style === 'cabinet';
+  const heading = el('h1', {}, 'Scanner');
+  const viewfinder = staged && hasCamera() ? el('div', { className: 'viewfinder' }, barcode(), video, cameraButton) : null;
   const photoInput = el('input', { type: 'file', id: 'scan-photo', accept: 'image/*', className: 'visually-hidden' });
   const pdfInput = el('input', { type: 'file', id: 'scan-pdf', accept: 'application/pdf,.pdf', className: 'visually-hidden' });
   const pdfBox = el('div', { className: 'scan-pdf' });
@@ -253,6 +268,7 @@ export function renderScan(root) {
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.value === mode()));
     setContext();
     const adding = mode() === 'ajouter';
+    if (staged) heading.textContent = adding ? 'Montrez le code' : 'Déjà chez vous\u00a0?';
     orderEntry.hidden = !adding || !canEditLibrary();
     queryLabel.textContent = adding ? `ISBN ou code-barres (disque, film, jeu), titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code-barres ou titre (et numéro de tome)';
     query.placeholder = adding ? 'ISBN ou titre, auteur' : 'ISBN ou titre'; // S40 (D10) : l'exemple était coupé
@@ -1317,17 +1333,17 @@ export function renderScan(root) {
   });
 
   root.replaceChildren(
-    el('h1', {}, 'Scanner'),
+    heading, viewfinder ?? '',
     getLibraries().length > 1 ? el('p', { className: 'note' }, `Bibliothèque : ${getLibrary()?.nom ?? ''}${canEditLibrary() ? '' : ' (en consultation : vérification seulement)'} — à changer en haut de l'écran. Le mode Vérifier consulte toutes vos bibliothèques.`) : '',
     el('div', { className: 'choices segmented scan-modes', role: 'group', 'aria-label': 'Mode' }, ...modeButtons),
     el('div', { className: 'scan-inputs' },
-      hasCamera() ? cameraButton : null,
+      hasCamera() && !viewfinder ? cameraButton : null,
       el('label', { htmlFor: 'scan-photo', className: 'button' }, ...twoLabels('Lire une photo', 'Photo')),
       photoInput,
       el('label', { htmlFor: 'scan-pdf', className: 'button' }, ...twoLabels('Importer un PDF', 'PDF')),
       pdfInput,
       clipButton),
-    video, form, orderEntry, status, pdfBox, result, queueBox);
+    viewfinder ? '' : video, form, orderEntry, status, pdfBox, result, queueBox);
   showMode();
   // Lancé depuis l'icône (appui long) : la caméra s'ouvre d'elle-même ; sans caméra, le champ de saisie prend le focus.
   if (searched) {

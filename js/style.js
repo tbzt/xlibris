@@ -79,6 +79,25 @@ export function facesOf(items) {
   return faces;
 }
 
+/**
+ * Lectures de l'année par salle (Bilan du Cabinet, S69) : [{ salle, nom, volumes: [{ volume, mois }] }], la salle la plus lue
+ * d'abord ; dans une salle, de la première à la dernière lecture. mois (1 à 12) n'est donné qu'à la première lecture du mois.
+ * read : lectures terminées, la plus récente d'abord (yearStats) ; volumeOf(lecture) : le volume, avec sa couverture.
+ */
+export function readBySalle(read, volumeOf = (reading) => reading) {
+  const salles = new Map();
+  for (const reading of read.toReversed()) {
+    const salle = salleOf(reading.type);
+    if (!salles.has(salle)) salles.set(salle, []);
+    const volumes = salles.get(salle);
+    const month = Number(reading.lecture.fin.slice(5, 7));
+    volumes.push({ volume: volumeOf(reading), month, mois: volumes.at(-1)?.month === month ? null : month });
+  }
+  const order = Object.keys(SALLES);
+  return [...salles].sort((a, b) => b[1].length - a[1].length || order.indexOf(a[0]) - order.indexOf(b[0]))
+    .map(([salle, volumes]) => ({ salle, nom: SALLES[salle], volumes: volumes.map(({ volume, mois }) => ({ volume, mois })) }));
+}
+
 const channels = (hex) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
 const luminance = (rgb) => rgb.map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
   .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);

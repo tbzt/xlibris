@@ -66,7 +66,7 @@ test('Contrastes des salles et des cadres : 4,5:1 au moins dans chaque ambiance'
     for (const name of names) {
       const t = { ...read(base), ...read(`:root[data-theme="${name}"]`) };
       const pairs = [['--ink', '--bg'], ['--muted', '--bg'], ['--ink', '--card'], ['--muted', '--card'], ['--accent', '--bg'], ['--chrome-ink', '--chrome'], ['--chrome-muted', '--chrome'],
-        ...(t['--livres'] ? [...Object.keys(SALLES), 'neutre'].flatMap((salle) => [[`--${salle}-ink`, `--${salle}`], [`--${salle}-soft`, `--${salle}`]]).concat([['--signal-ink', '--signal']])
+        ...(t['--livres'] ? [...Object.keys(SALLES), 'neutre'].flatMap((salle) => [[`--${salle}-ink`, `--${salle}`], [`--${salle}-soft`, `--${salle}`]]).concat([['--signal-ink', '--signal'], ['--scan-ink', '--scan'], ['--scan-soft', '--scan'], ['--scan-ink', '--scan-field'], ['--scan-soft', '--scan-field']])
           : [['--case-ink', '--case'], ['--case-soft', '--case'], ['--case-soft', '--niche'], ['--niche', '--tag']])];
       for (const [ink, ground] of pairs) assert.ok(contrast(t[ink], t[ground]) >= 4.5, `${name} : ${ink} sur ${ground} = ${contrast(t[ink], t[ground]).toFixed(2)}`);
     }
