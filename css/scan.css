@@ -131,7 +131,7 @@ span.search-cover { border: 1px dashed var(--rule); border-radius: var(--r); }
 .queue-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-3); padding-bottom: var(--s-2); }
 .queue-head .scan-actions { margin: 0; }
 .queue-head .fold-count { font: 400 var(--t-s)/1 var(--sans); letter-spacing: 0; }
-.queue-section h3 { margin: 0; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; color: var(--muted); }
+.queue-section h3 { margin: 0; font: var(--label); font-variant: var(--caps); letter-spacing: var(--caps-space); color: var(--muted); }
 .queue-section > .note { margin: 0 0 .25rem; }
 .queue-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .queue-entry { display: flex; align-items: flex-start; gap: .75rem; padding: .625rem 0; border-bottom: 1px solid var(--rule); }

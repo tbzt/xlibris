@@ -24,6 +24,13 @@
   --dot-velin: #F3EDE2;
   --dot-acajou: #5A3626;
   --dot-nuit: #1E2A40;
+  --dot-couleur: #7A1C31;
+  --dot-clair: #F5DC9A;
+  --dot-rayonnage: #2C4B3D;
+  /* Dessins des trois styles dans les Réglages (S68) */
+  --look-classique: #F3EDE2; --look-classique-1: #6B2737; --look-classique-2: #8C7458;
+  --look-rayonnage: #F2ECDD; --look-rayonnage-1: #2C4B3D; --look-rayonnage-2: #B98A58;
+  --look-cabinet: #7A1C31; --look-cabinet-1: #1C3F7C; --look-cabinet-2: #FFD43A;
 }
 
 :root[data-theme="velin"] {
@@ -78,6 +85,70 @@
   --map-auteur: #D4566A;
   --map-ensemble: #4F8FDB;
   --map-univers: #BF8F1E;
+}
+
+/* ——— Styles Cabinet et Bibliothèque (S68). Contrastes calculés : tests/s68.test.mjs. ——— */
+:root:is([data-style="cabinet"], [data-style="rayonnage"]) {
+  --spine-ink: #F7F3EA;
+  /* Toiles des dos sans couverture lisible : plus franches que les cuirs, encre claire à 4,5:1 au moins. */
+  --leather-0: #A32B3A; --leather-1: #2F6B4C; --leather-2: #2C5C94; --leather-3: #8A5F12; --leather-4: #5A6068; --leather-5: #A4502A; --leather-6: #74447A;
+}
+
+/* Cabinet : os et encre autour, jaune pour signaler ; une salle par famille d'objets (fond, encre, encre atténuée). */
+:root[data-theme^="cabinet"] {
+  color-scheme: light;
+  --bg: #F4F1EA; --ink: #17140F; --muted: #5B554A; --rule: #CFC8BA; --card: #E8E3D8; --tag: #F4F1EA; --accent: #17140F;
+  --shelf: #17140F; --plank-top: #17140F; --shadow: rgb(0 0 0 / 0);
+  --chrome: #17140F; --chrome-ink: #F4F1EA; --chrome-muted: #CFC9BD;
+  --signal: #FFD43A; --signal-ink: #1A1503; --gild: #B98A00; --to-read: #B98A00; --ribbon: #C2382E;
+  --map-auteur: #8F2440; --map-ensemble: #2F6DB5; --map-univers: #A87508;
+  --livres: #7A1C31; --livres-ink: #FBF1EA; --livres-soft: #E9C3BD;
+  --bd: #1C3F7C; --bd-ink: #F0F4FB; --bd-soft: #BCCDEC;
+  --jdr: #14483A; --jdr-ink: #EEF6EF; --jdr-soft: #B2D3C2;
+  --musique: #E0A526; --musique-ink: #201503; --musique-soft: #4B3508;
+  --films: #C9CFCB; --films-ink: #17201D; --films-soft: #414C48;
+  --jeux: #A23F1D; --jeux-ink: #FFF3EA; --jeux-soft: #FFD3BE;
+  --neutre: #17140F; --neutre-ink: #F4F1EA; --neutre-soft: #CFC9BD;
+}
+:root[data-theme="cabinet-clair"] {
+  --livres: #F0D3CF; --livres-ink: #5C1022; --livres-soft: #7A3040;
+  --bd: #CDDCF2; --bd-ink: #142F61; --bd-soft: #34507F;
+  --jdr: #CFE2D3; --jdr-ink: #0E3A2E; --jdr-soft: #2F5A4B;
+  --musique: #F5DC9A; --musique-ink: #3B2604; --musique-soft: #5F4513;
+  --films: #DFE3DF; --films-ink: #17201D; --films-soft: #48534F;
+  --jeux: #F6D2BE; --jeux-ink: #5E210A; --jeux-soft: #7A3A20;
+  --neutre: #E8E3D8; --neutre-ink: #17140F; --neutre-soft: #5B554A;
+}
+:root[data-theme="cabinet-nuit"] {
+  color-scheme: dark;
+  --bg: #14120F; --ink: #E9E4D8; --muted: #A8A294; --rule: #3A362E; --card: #221F19; --tag: #14120F; --accent: #E9E4D8;
+  --shelf: #E9E4D8; --plank-top: #E9E4D8; --chrome: #0B0A08; --chrome-ink: #E9E4D8; --gild: #F0C25A; --to-read: #F0C25A; --ribbon: #E0625A;
+  --map-auteur: #D4566A; --map-ensemble: #4F8FDB; --map-univers: #BF8F1E;
+  --livres: #1F1114; --livres-ink: #F0A9AE; --livres-soft: #C79498;
+  --bd: #10182A; --bd-ink: #A9C4F5; --bd-soft: #91A5C8;
+  --jdr: #0F1D18; --jdr-ink: #A3D8BD; --jdr-soft: #8BB09D;
+  --musique: #221A0B; --musique-ink: #F0C25A; --musique-soft: #C2A562;
+  --films: #181B1A; --films-ink: #D3DAD6; --films-soft: #A3ACA8;
+  --jeux: #23140D; --jeux-ink: #F5B08F; --jeux-soft: #C99579;
+  --neutre: #1C1914; --neutre-ink: #E9E4D8; --neutre-soft: #A8A294;
+}
+
+/* Bibliothèque : un mur clair, un meuble peint, une table de bois. */
+:root[data-theme^="rayonnage"] {
+  color-scheme: light;
+  --bg: #F2ECDD; --ink: #26221B; --muted: #655D4E; --rule: #D8CFBB; --card: #FFFAF0; --tag: #F7F2E4; --accent: #2C4B3D;
+  --shelf: #16291F; --plank-top: #3F6654; --shadow: rgb(20 30 20 / .4);
+  --chrome: #1A3026; --chrome-ink: #F7F2E4; --chrome-muted: #C9D6CB;
+  --case: #2C4B3D; --niche: #213A2F; --case-ink: #F7F2E4; --case-soft: #C9D6CB;
+  --wood: #B98A58; --wood-edge: #8F6638; --gild: #B98A58; --to-read: #B98A58; --ribbon: #D9512C;
+  --map-auteur: #8F2440; --map-ensemble: #2F6DB5; --map-univers: #A87508;
+}
+:root[data-theme="rayonnage-nuit"] {
+  color-scheme: dark;
+  --bg: #1B1D1A; --ink: #E8E2D3; --muted: #A9A493; --rule: #3A3E37; --card: #262925; --tag: #E9E2CF; --accent: #A9CDB8;
+  --shelf: #0B120E; --plank-top: #37584A; --chrome: #101A15; --case: #16241D; --niche: #0F1A15;
+  --wood: #7D5C38; --wood-edge: #5A4126; --ribbon: #F07A55;
+  --map-auteur: #D4566A; --map-ensemble: #4F8FDB; --map-univers: #BF8F1E;
 }
 
 /* Impression (inventaire, S16) : encre noire sur papier blanc, quel que soit le thème. */

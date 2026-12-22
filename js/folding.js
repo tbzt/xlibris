@@ -49,7 +49,7 @@ export function byRayon(groups) {
 }
 
 /** Catégorie qui répète son rayon, seule dans celui-ci : affichée sans titre. */
-export const repeatsRayon = (members) => members.length === 1 && members[0].name.toLowerCase() === members[0].rayon?.toLowerCase();
+export const repeatsRayon = (members) => members.length === 1 && (Boolean(members[0].salle) || members[0].name.toLowerCase() === members[0].rayon?.toLowerCase()); // salle (S68) : son titre suffit
 
 /** En-tête de rayon : nombre de catégories et de volumes. */
 export const rayonCount = (groups) => {

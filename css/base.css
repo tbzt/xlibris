@@ -5,7 +5,8 @@
 
   /* Texte : Inter agit, Cormorant nomme. --t-name : noms et intitulés en Cormorant, dont l'œil est petit. */
   --t-xs: .75rem; --t-s: .875rem; --t-m: 1rem; --t-name: 1.125rem; --t-l: 1.25rem; --t-xl: 1.625rem; --t-2xl: 2.25rem; --t-3xl: 3rem;
-  --label: 600 var(--t-name)/1.25 var(--serif); /* intitulé : avec font-variant small-caps et .06em */
+  --label: 600 var(--t-name)/1.25 var(--serif); /* intitulé : toujours avec --caps et --caps-space */
+  --caps: small-caps lining-nums; --caps-space: .06em;
 
   --s-1: .25rem; --s-2: .5rem; --s-3: .75rem; --s-4: 1rem; --s-5: 1.5rem; --s-6: 2rem; --s-7: 3rem;
 
@@ -141,7 +142,30 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
 .theme-option::before { content: ""; width: 1rem; height: 1rem; border-radius: 50%; border: 1px solid var(--muted); }
 .theme-option[data-pick-theme="velin"]::before { background: var(--dot-velin); }
 .theme-option[data-pick-theme="acajou"]::before { background: var(--dot-acajou); }
-.theme-option[data-pick-theme="nuit"]::before { background: var(--dot-nuit); }
+.theme-option[data-pick-theme$="nuit"]::before { background: var(--dot-nuit); }
+.theme-option[data-pick-theme="cabinet"]::before { background: var(--dot-couleur); }
+.theme-option[data-pick-theme="cabinet-clair"]::before { background: var(--dot-clair); }
+.theme-option[data-pick-theme="rayonnage"]::before { background: var(--dot-rayonnage); }
+/* Choix du style (S68) : un petit dessin par style, puis ses ambiances. */
+.style-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 9rem)); gap: .75rem; margin: .5rem 0 1rem; }
+.style-option { display: grid; gap: .5rem; min-height: 0; padding: .375rem .375rem .625rem; font-size: var(--t-s); text-align: center; overflow-wrap: anywhere; }
+.style-option[aria-pressed="true"] { font-weight: 500; border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
+.style-option:focus-visible { outline-offset: 3px; }
+.style-preview { position: relative; display: flex; align-items: flex-end; gap: 6%; height: 4.5rem; padding: 0 12%; overflow: hidden; background: var(--look); }
+.style-preview i { flex: 1; height: 58%; background: var(--look-1); }
+.style-preview i:nth-child(even) { height: 48%; }
+[data-pick-style="classique"] { --look: var(--look-classique); --look-1: var(--look-classique-1); }
+[data-pick-style="classique"] .style-preview { border-bottom: .5rem solid var(--look-classique-2); }
+[data-pick-style="rayonnage"] { --look: var(--look-rayonnage); --look-1: var(--look-classique-1); }
+[data-pick-style="rayonnage"] .style-preview { padding-bottom: 1.875rem; }
+[data-pick-style="rayonnage"] .style-preview::after { content: ""; position: absolute; inset: auto 0 0; height: 1.5rem; background: var(--look-rayonnage-1); border-top: .375rem solid var(--look-rayonnage-2); box-sizing: content-box; }
+[data-pick-style="rayonnage"] .style-preview i { height: 70%; } [data-pick-style="rayonnage"] .style-preview i:nth-child(n + 4) { height: 16%; }
+[data-pick-style="cabinet"] { --look: var(--look-cabinet); --look-1: var(--look-cabinet-2); }
+[data-pick-style="cabinet"] .style-preview { padding: 0 0 1.25rem 45%; }
+[data-pick-style="cabinet"] .style-preview::after { content: ""; position: absolute; inset: auto 0 0; height: 1.25rem; background: var(--look-cabinet-1); }
+[data-pick-style="cabinet"] .style-preview i { height: 82%; } [data-pick-style="cabinet"] .style-preview i:nth-child(n + 2) { display: none; }
+/* Le style se choisit aussi dans « Affichage », sur téléphone seulement (la barre du grand écran est pleine). */
+@media (min-width: 40.01rem) { .view-choice[data-choice="style"] { display: none; } }
 
 .sync { flex-basis: 100%; order: 3; margin: 0; font-size: var(--t-xs); color: var(--muted); }
 .sync:empty { display: none; }

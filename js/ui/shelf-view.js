@@ -9,7 +9,11 @@ import { describeItem, spineArtist, spineSize, spineTitle } from '../spine.js';
 import { normalize } from '../search.js';
 import { seriesId, withReserved } from '../series.js';
 import { el } from './dom.js';
-import { byRayon, foldSection, foldTag, foldTools, hasRayons, rayonCount, repeatsRayon, syncFolds } from './fold-view.js';
+import { trueRatio } from '../cover-ratio.js';
+import { facesOf, toCloth } from '../style.js';
+import { coverImage } from './cover.js';
+import { byRayon, foldSection, foldTag, foldTools, hasRayons, rayonTotal, repeatsRayon, syncFolds } from './fold-view.js';
+import { tableTop } from './showpiece.js';
 import { plural, transitionName } from './view-helpers.js';
 
 const SPINE_GAP = 3; // px, comme column-gap de .shelf ul
@@ -20,18 +24,22 @@ const TAG_PADDING = 24;
 const BAY_MAX = 240; // px : une travée tient sur un téléphone
 
 function spine(item, ctx, { withArtist = true } = {}) {
-  const { width, height } = spineSize(item);
-  const common = { className: 'spine', 'aria-label': describeItem(item), 'data-status': item.lecture?.statut ?? '', 'data-possession': item.possession ?? '' };
+  const isFace = Boolean(ctx.faces?.has(item.id)); // S68 : tourné de face, comme chez un libraire
+  const { width: thickness, height } = spineSize(item);
+  const width = isFace ? Math.round(height * trueRatio(item)) : thickness;
+  const common = { className: isFace ? 'spine spine-face' : 'spine', 'aria-label': describeItem(item), 'data-status': item.lecture?.statut ?? '', 'data-possession': item.possession ?? '' };
   const button = el(...(ctx.hrefOf // Bilan : le dos mène à la fiche, ou à rien si le volume n'est pas dans la bibliothèque affichée
     ? (ctx.hrefOf(item) ? ['a', { ...common, href: ctx.hrefOf(item), onclick: () => ctx.onPick(item.id) }] : ['span', { ...common, role: 'img' }])
     : ['button', {
       ...common, type: 'button', 'aria-expanded': String(item.id === ctx.selectedId), 'aria-controls': 'record', 'data-id': item.id, onclick: () => ctx.onPick(item.id),
     }]),
-  // Disque : l'artiste est sur l'étiquette de sa suite ; seul, il précède le titre, en plus petit (S33, R6).
-  el('span', { className: 'spine-title' },
-    ...(withArtist && spineArtist(item) ? [el('span', { className: 'spine-artist' }, spineArtist(item)), ' — '] : []), spineTitle(item)),
-  el('span', { className: 'spine-volume' }, item.meta.tome));
-  button.style.setProperty('--leather', ctx.colorOf(item));
+  ...(isFace ? [coverImage(item, { loading: 'lazy' })] : [
+    // Disque : l'artiste est sur l'étiquette de sa suite ; seul, il précède le titre, en plus petit (S33, R6).
+    el('span', { className: 'spine-title' },
+      ...(withArtist && spineArtist(item) ? [el('span', { className: 'spine-artist' }, spineArtist(item)), ' — '] : []), spineTitle(item)),
+    el('span', { className: 'spine-volume' }, item.meta.tome),
+  ]));
+  button.style.setProperty('--leather', (ctx.style ?? 'classique') === 'classique' ? ctx.colorOf(item) : toCloth(ctx.colorOf(item)));
   Object.assign(button.style, { width: `${width}px`, height: `${height}px`, viewTransitionName: transitionName(item.id, ctx.animate, 'dos') });
   return { node: button, width };
 }
@@ -153,17 +161,19 @@ function shelfSection(group, ctx, level, bare = false) {
  * se partagent alors une rangée (S21) : --fill donne la largeur que réclament leurs dos.
  * Rangement par rayon (S38) : les catégories d'un rayon sous un en-tête qui les replie toutes.
  */
-export function renderShelves(container, groups, ctx) {
+export function renderShelves(container, groups, options) {
+  const ctx = { ...options, faces: options.style === 'rayonnage' ? facesOf(groups.flatMap(({ items }) => items)) : null };
   const body = (members, { withRayon, level }) => (ctx.continuous && members.length > 1
     ? el('div', { className: 'groups-continuous' }, continuousShelf(members, ctx, { withRayon }))
     : el('div', { className: 'groups' }, ...members.map((group) => shelfSection(group, ctx, level, level === 3 && repeatsRayon(members)))));
   const parts = hasRayons(groups)
     ? byRayon(groups).map(({ rayon, groups: members }) => foldSection({
-      key: ctx.folding?.rayonKeyOf(rayon), className: 'rayon', level: 2, label: [rayon], count: rayonCount(members),
+      key: ctx.folding?.rayonKeyOf(rayon), className: 'rayon', level: 2, label: [rayon], count: rayonTotal(members, ctx), salle: members[0].salle,
       content: [body(members, { withRayon: false, level: 3 })],
     }, ctx))
     : [body(groups, { withRayon: true, level: 2 })];
   const view = el('div', { className: 'folding-view' }, foldTools(groups, ctx), ...parts);
   if (ctx.folding) syncFolds(view, ctx.folding.folded);
-  container.replaceChildren(view);
+  const table = ctx.style === 'rayonnage' && ctx.folding ? tableTop(groups.flatMap(({ items }) => items), ctx) : '';
+  container.replaceChildren(...[table, view].filter(Boolean));
 }

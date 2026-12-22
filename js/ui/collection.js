@@ -14,6 +14,7 @@ import { NO_GENRE, NO_PLACE, filterItems, knownEditions, knownGenres, knownPlace
 import { suggestNext, suggestible } from '../next-read.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
+import { STYLE_LABELS, intoSalles, themeOf } from '../style.js';
 import { addItems, canEditLibrary, getAnthologies, getItems, getLibrary, getSettings, putItems, saveSettings, subscribe } from '../store.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { createBulkBar } from './bulk-bar.js';
@@ -131,10 +132,11 @@ const hexCache = new Map();
 function toHex(color) {
   const name = color.match(/^var\((--[\w-]+)\)$/)?.[1];
   if (!name) return color;
-  if (!hexCache.has(name)) {
-    hexCache.set(name, getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+  const key = `${document.documentElement.dataset.style} ${name}`; // les toiles changent avec le style (S68)
+  if (!hexCache.has(key)) {
+    hexCache.set(key, getComputedStyle(document.documentElement).getPropertyValue(name).trim());
   }
-  return hexCache.get(name);
+  return hexCache.get(key);
 }
 
 const filterField = ({ name, label, options, initial, dynamic }) => (dynamic
@@ -238,7 +240,8 @@ export function renderCollection(root) {
       choiceField('Ranger par', 'rangement', ARRANGEMENT_LABELS),
       choiceField('Vue', 'vue', VIEW_LABELS),
       choiceField('Tablettes', 'meuble', { continues: 'Continues', separees: 'Séparées' }),
-      choiceField('Taille', 'murTaille', { petite: 'Petite', moyenne: 'Moyenne', grande: 'Grande' })),
+      choiceField('Taille', 'murTaille', { petite: 'Petite', moyenne: 'Moyenne', grande: 'Grande' }),
+      choiceField('Style', 'style', STYLE_LABELS)), // S68 : téléphone ; sur grand écran, dans les Réglages
     el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
       libraryPicker,
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
@@ -459,12 +462,13 @@ export function renderCollection(root) {
   let recordItem = null; // volume affiché dans la fiche, pour ne la redessiner que s'il change
   let recordCompanions = ''; // … ou si sa série ou sa gamme change (S47)
   let colorOf = () => '';
-  let shown = { items: null, vue: null, rangement: null, meuble: null, murTaille: null, folds: null };
+  let shown = { items: null, vue: null, rangement: null, meuble: null, murTaille: null, theme: null, folds: null };
   const foldSignature = (keys) => keys.join('\n');
   const expanded = new Set(); // piles du mur dépliées
   const sort = { column: 'titre', descending: false };
 
-  const markerFor = (id) => content.querySelector(`[data-id="${CSS.escape(id)}"]`);
+  let viaHero = null; // S68 : volume ouvert depuis sa grande couverture ou la table, et non depuis sa place
+  const markerFor = (id) => (viaHero === id && content.querySelector(`[data-hero="${CSS.escape(id)}"]`)) || content.querySelector(`[data-id="${CSS.escape(id)}"]`);
 
   function select(id) {
     const before = selectedId;
@@ -780,7 +784,7 @@ export function renderCollection(root) {
   function update() {
     const all = getItems();
     const { vue, rangement, meuble, murTaille } = getSettings();
-    shown = { items: all, vue, rangement, meuble, murTaille, folds: foldSignature(getSettings().etageresRepliees) };
+    shown = { items: all, vue, rangement, meuble, murTaille, theme: themeOf(getSettings()), folds: foldSignature(getSettings().etageresRepliees) };
 
     for (const button of form.querySelectorAll('[data-setting]')) {
       button.setAttribute('aria-pressed', String(getSettings()[button.dataset.setting] === button.dataset.value));
@@ -839,6 +843,7 @@ export function renderCollection(root) {
 
     const ctx = {
       all,
+      style: getSettings().style, // S68
       colorOf,
       selectedId,
       animate: found.length <= MAX_ANIMATED,
@@ -861,7 +866,17 @@ export function renderCollection(root) {
       },
       expanded,
       sort,
+      onHero: (id) => {
+        if (picking) togglePick(id);
+        else if (id === selectedId) close();
+        else {
+          viaHero = id;
+          openRecord(id);
+        }
+      },
+      onPile: () => setFilters(SHORTCUTS.find(({ values }) => values.statut === 'pile').values),
       onPick: (id) => {
+        viaHero = null;
         if (!picking) {
           if (id === selectedId) close();
           else openRecord(id);
@@ -890,7 +905,8 @@ export function renderCollection(root) {
     } else if (vue === 'liste') {
       renderList(content, found, ctx);
     } else {
-      const groups = arrangeItems(found, rangement, (item) => toHex(colorOf(item)));
+      const arranged = arrangeItems(found, rangement, (item) => toHex(colorOf(item)));
+      const groups = getSettings().style !== 'classique' && rangement === 'type' ? intoSalles(arranged) : arranged;
       (vue === 'mur' ? renderWall : renderShelves)(content, groups, ctx);
     }
     form.querySelector('.fold-slot').replaceChildren(content.querySelector('.folding-view > .shelf-tools') ?? '');
@@ -1160,7 +1176,7 @@ export function renderCollection(root) {
   const unsubscribe = subscribe(() => {
     const { vue, rangement, meuble, murTaille } = getSettings();
     const items = getItems();
-    if (vue !== shown.vue || rangement !== shown.rangement || meuble !== shown.meuble || murTaille !== shown.murTaille) {
+    if (vue !== shown.vue || rangement !== shown.rangement || meuble !== shown.meuble || murTaille !== shown.murTaille || themeOf(getSettings()) !== shown.theme) {
       // Le bouton pressé disparaît parfois (rangement masqué en liste) : le focus reste dans la barre.
       const focused = document.activeElement?.dataset?.setting;
       withTransition(() => {

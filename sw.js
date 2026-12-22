@@ -4,13 +4,15 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.52.0';
+const VERSION = '1.53.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 
 const APP_FILES = [
   './',
   'css/base.css',
+  'css/cabinet.css',
+  'css/rayonnage.css',
   'css/fonts.css',
   'css/scan.css',
   'css/shelf.css',
@@ -21,6 +23,14 @@ const APP_FILES = [
   'fonts/cormorant-garamond-latin.woff2',
   'fonts/inter-latin-ext.woff2',
   'fonts/inter-latin.woff2',
+  'fonts/piazzolla-latin.woff2',
+  'fonts/piazzolla-latin-ext.woff2',
+  'fonts/instrument-sans-latin.woff2',
+  'fonts/instrument-sans-latin-ext.woff2',
+  'fonts/literata-latin.woff2',
+  'fonts/literata-latin-ext.woff2',
+  'fonts/source-sans-3-latin.woff2',
+  'fonts/source-sans-3-latin-ext.woff2',
   'icons/apple-touch-icon.png',
   'icons/favicon-48.png',
   'icons/icon-192.png',
@@ -87,6 +97,9 @@ const APP_FILES = [
   'js/sources/wikidata.js',
   'js/sources/wikidatagames.js',
   'js/spine.js',
+  'js/style.js',
+  'js/cover-ratio.js',
+  'js/ui/showpiece.js',
   'js/spreadsheet.js',
   'js/store.js',
   'js/triage.js',

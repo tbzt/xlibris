@@ -2,6 +2,8 @@
 // l'estimation ; les sources ; la notice complète, repliée.
 
 import { ageText, durationText, playersText } from '../games.js';
+import { learnRatio, trueRatio } from '../cover-ratio.js';
+import { salleOf } from '../style.js';
 import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
 import { ACTIVITY_LABELS, activityOfType, categoryOf, categoryPath, peopleLabel, statusLabelsFor } from '../catalog.js';
 import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
@@ -58,7 +60,14 @@ const sourceLabel = (name) => (name === 'manuel' ? 'Saisie manuelle' : SOURCE_LA
 
 function cover(item, color) {
   const node = coverImage(item, { className: 'cover record-cover' }) ?? plate('cover record-cover', color, item.meta.titre, item.meta.tome);
-  node.style.setProperty('--ratio', coverRatio(item));
+  const styled = document.documentElement.dataset.style !== 'classique'; // S68 : proportions vraies, hors du Classique
+  node.style.setProperty('--ratio', styled ? trueRatio(item) : coverRatio(item));
+  if (styled && node.tagName === 'IMG') {
+    node.addEventListener('load', () => {
+      learnRatio(item, node);
+      node.style.setProperty('--ratio', trueRatio(item));
+    });
+  }
   return node;
 }
 
@@ -978,6 +987,7 @@ export function renderRecord(root, item, options) {
   const works = worksBlocks(item, rerender);
 
   const editable = canEditLibrary();
+  root.dataset.salle = salleOf(item.type); // S68 : couleur de la fiche au style Cabinet
   const restoreFocus = keepFocus(root);
   delete root.dataset.mode;
   root.replaceChildren(

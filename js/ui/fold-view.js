@@ -9,10 +9,22 @@
 // ctx.folding (collection.js) : { keyOf(group), rayonKeyOf(rayon), folded: Set, onFold(key), onFoldAll(keys, fold) },
 // absent pendant une recherche ou un filtre (tout déplié, aucun résultat caché).
 
-import { byRayon, hasRayons, rayonCount, repeatsRayon } from '../folding.js';
+import { byRayon, hasRayons as rayons, rayonCount, repeatsRayon } from '../folding.js';
+import { plural } from './view-helpers.js';
 import { el } from './dom.js';
 
-export { byRayon, hasRayons, rayonCount, repeatsRayon };
+export { byRayon, repeatsRayon };
+
+/** S68 : une salle s'annonce même seule (sa couleur dit où l'on est) ; un rayon du Classique, non. */
+export const hasRayons = (groups) => rayons(groups) || Boolean(groups[0]?.salle);
+
+/** Total d'un rayon : catégories et volumes ; hors du Classique, les volumes seulement (le nombre seul est écrit au Cabinet). */
+export function rayonTotal(groups, ctx) {
+  if (ctx.style === 'classique' || !ctx.style) return rayonCount(groups);
+  const total = groups.reduce((sum, { items }) => sum + items.length, 0);
+  if (ctx.style === 'rayonnage') return plural(total, 'volume');
+  return el('span', {}, total.toLocaleString('fr'), el('span', { className: 'visually-hidden' }, ` volume${total > 1 ? 's' : ''}`));
+}
 
 const FOLDED_FILL = '220px'; // largeur réclamée par une partie repliée : elle partage une rangée avec d'autres
 const FOLD_DURATION = 320; // ms, comme la transition de .fold-body
@@ -40,7 +52,7 @@ function foldButton(key, label, ctx) {
  * Section repliable : en-tête (titre de niveau level, compte à droite) et corps.
  * Sans ctx.folding (recherche), un simple titre et un corps fixe.
  */
-export function foldSection({ key, className, level, label, count, content, fill, bare = false }, ctx) {
+export function foldSection({ key, className, level, label, count, content, fill, salle, bare = false }, ctx) {
   // Seule catégorie d'un rayon, au même nom (« Films › Films ») : pas de second titre, le rayon suffit.
   if (bare) return el('section', { className: `${className} fold-bare` }, ...content);
   const heading = el(`h${level}`, {}, ...(ctx.folding ? [foldButton(key, label, ctx)] : label));
@@ -50,6 +62,7 @@ export function foldSection({ key, className, level, label, count, content, fill
     el('div', { className: `shelf-head${level === 2 && className.includes('rayon') ? ' rayon-head' : ''}` }, heading, el('span', { className: 'fold-total' }, count)),
     body);
   if (ctx.folding) section.dataset.foldSection = key;
+  if (salle) section.dataset.salle = salle; // S68 : couleur de la salle (css/cabinet.css)
   if (fill) {
     section.dataset.fill = fill;
     section.style.setProperty('--fill', fill);

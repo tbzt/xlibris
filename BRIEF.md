@@ -145,7 +145,9 @@ Référence : maquette téléphone sur le canevas « Bibliothèque — cabinet d
 
 **Typographie** : Cormorant Garamond (titres, dos, chiffres de cote, en petites capitales ou italique) ; Inter (interface).
 
-**Thèmes** (`data-theme`), transition animée ~0,4 s :
+**Styles** (`data-style`, S68) : Classique (cette section), Bibliothèque (`css/rayonnage.css` : meuble peint, « Sur la table », Literata et Source Sans 3) et Cabinet (`css/cabinet.css` : une salle de couleur par famille d'objets, Piazzolla et Instrument Sans). Chaque style a ses ambiances (`js/style.js`). Dans les deux nouveaux : angles droits ou presque, ni dorure ni ombre portée, couvertures jamais rognées et à la taille relative de leur format ; au Cabinet, le jaune ne sert qu'à signaler et la couleur désigne toujours une famille d'objets.
+
+**Thèmes du Classique** (`data-theme`), transition animée ~0,4 s :
 
 | Jeton | vélin | acajou | nuit |
 |---|---|---|---|

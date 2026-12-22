@@ -61,6 +61,7 @@ function navigate({ moveFocus = true } = {}) {
   forgetLayers(); // S45 : menus, panneaux, sélection de la vue quittée
   setLeaveGuard(null);
   cleanup?.();
+  view.dataset.screen = hash.slice(2) || 'collection'; // S68 : les styles composent chaque écran
   view.onkeydown = null; // raccourcis posés par la vue précédente
   cleanup = route.render(view) ?? null;
   if (moveFocus) {

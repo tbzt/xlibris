@@ -1,28 +1,48 @@
+import { AMBIANCES, STYLE_LABELS, themeOf } from '../style.js';
 import { getSettings, saveSettings } from '../store.js';
 import { el } from './dom.js';
 
-const THEME_LABELS = { velin: 'Vélin', acajou: 'Acajou', nuit: 'Nuit' };
+let mounted = null; // sélecteur des Réglages, quand il est affiché
 
-/** Applique le thème enregistré à la page et au sélecteur. */
+/** Applique le style et l'ambiance enregistrés à la page et au sélecteur. */
 export function applyTheme() {
-  const { theme } = getSettings();
-  document.documentElement.dataset.theme = theme;
-  for (const button of document.querySelectorAll('[data-pick-theme]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.pickTheme === theme));
-  }
-  // Barre d'état du téléphone (application installée) : couleur de fond du thème, lue dans css/themes.css.
-  const background = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  const settings = getSettings();
+  const root = document.documentElement;
+  const theme = themeOf(settings);
+  root.dataset.style = settings.style;
+  root.dataset.theme = theme;
+  if (mounted?.isConnected) fill(mounted, settings);
+  // Barre d'état du téléphone (application installée) : couleur du haut de la page, lue dans css/themes.css.
+  const styles = getComputedStyle(root);
+  const color = (styles.getPropertyValue('--chrome').trim() || styles.getPropertyValue('--bg').trim());
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta && background) meta.content = background;
+  if (meta && color) meta.content = color;
 }
 
-/** Choix du thème (Réglages, S20) : pastille de couleur et nom de chaque thème. */
+/** Les boutons restent en place (le focus aussi) ; seules les ambiances changent avec le style. */
+function fill(root, settings) {
+  for (const button of root.querySelectorAll('[data-pick-style]')) button.setAttribute('aria-pressed', String(button.dataset.pickStyle === settings.style));
+  const list = root.querySelector('#ambiance-choices');
+  if (list.dataset.style !== settings.style) {
+    const { setting, labels } = AMBIANCES[settings.style];
+    list.dataset.style = settings.style;
+    list.replaceChildren(...Object.entries(labels).map(([theme, label]) => el('button', {
+      type: 'button', className: 'theme-option', 'data-pick-theme': theme, onclick: () => saveSettings({ ...getSettings(), [setting]: theme }), // le store appelle applyTheme via app.js
+    }, label)));
+  }
+  for (const button of list.children) button.setAttribute('aria-pressed', String(button.dataset.pickTheme === themeOf(settings)));
+}
+
+/** Petit dessin de chaque style : on choisit une allure, pas un mot. Décoratif, le nom est écrit. */
+const preview = () => el('span', { className: 'style-preview', 'aria-hidden': 'true' }, ...Array.from({ length: 5 }, () => el('i')));
+
+/** Choix du style, puis de son ambiance (Réglages, S20 ; styles, S68). */
 export function mountThemePicker(root) {
-  root.append(...Object.entries(THEME_LABELS).map(([theme, label]) => el('button', {
-    type: 'button',
-    className: 'theme-option',
-    'data-pick-theme': theme,
-    onclick: () => saveSettings({ ...getSettings(), theme }), // le store appelle applyTheme via app.js
-  }, label)));
+  root.replaceChildren(
+    el('div', { className: 'style-choices', role: 'group', 'aria-label': 'Style' }, ...Object.entries(STYLE_LABELS).map(([style, label]) => el('button', {
+      type: 'button', className: 'style-option', 'data-pick-style': style, onclick: () => saveSettings({ ...getSettings(), style }),
+    }, preview(), label))),
+    el('div', { id: 'ambiance-choices', className: 'choices segmented', role: 'group', 'aria-label': 'Ambiance' }));
+  mounted = root;
   applyTheme();
 }

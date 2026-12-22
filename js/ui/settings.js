@@ -34,7 +34,7 @@ const template = `
   <p id="account-status" role="status"></p>
 
   <h2>Apparence</h2>
-  <div id="theme-choices" class="choices segmented" role="group" aria-label="Thème"></div>
+  <div id="theme-choices"></div>
 
   <!-- S40 (revue design n° 3, D13) : Compte et Apparence ouverts ; le reste replié, titre et flèche seulement. -->
   <section id="libraries-section" aria-labelledby="libraries-title" hidden>

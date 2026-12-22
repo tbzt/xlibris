@@ -106,7 +106,7 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
    ombre), puis la place des étiquettes, qui débordent du chant. Le dégradé répète la planche, quel que soit le nombre de rangées. */
 .shelf { margin-bottom: var(--s-4); }
 .shelf-head { display: flex; flex-wrap: wrap; column-gap: .5rem; justify-content: space-between; align-items: baseline; }
-.shelf-head h2 { margin: 0; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; }
+.shelf-head h2 { margin: 0; font: var(--label); font-variant: var(--caps); letter-spacing: var(--caps-space); }
 .shelf-head span { font-size: var(--t-xs); color: var(--muted); }
 .shelf ul {
   --plank: 10px; --under: calc(1.5rem - 4px);
@@ -135,7 +135,7 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
 .shelf .shelf-tag {
   position: relative; flex: 0 1 auto; min-width: 0; height: 1.5rem; margin: 0; padding: 0 .5rem; box-sizing: border-box;
   border: 1px solid var(--shelf); border-radius: var(--r); background: var(--tag); color: var(--ink);
-  font: 600 var(--t-m)/calc(1.5rem - 2px) var(--serif); font-variant: small-caps lining-nums; letter-spacing: .06em;
+  font: 600 var(--t-m)/calc(1.5rem - 2px) var(--serif); font-variant: var(--caps); letter-spacing: var(--caps-space);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .shelf .run-tag { border-color: transparent; background: var(--bg); font: italic 500 var(--t-m)/calc(1.5rem - 2px) var(--serif); font-variant: lining-nums; letter-spacing: 0; }
@@ -295,7 +295,7 @@ a.spine { text-decoration: none; }
   .sheet .view-bar { flex-direction: column; flex-wrap: nowrap; gap: var(--s-4); margin: 0; }
   .view-bar .view-label {
     position: static; width: auto; height: auto; overflow: visible; clip-path: none;
-    display: block; margin-bottom: .25rem; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; color: var(--muted);
+    display: block; margin-bottom: .25rem; font: var(--label); font-variant: var(--caps); letter-spacing: var(--caps-space); color: var(--muted);
   }
   .view-bar .view-choice .choices { display: flex; }
   .search { margin: 0 0 .5rem; }
@@ -521,7 +521,7 @@ a.spine { text-decoration: none; }
 .edit-group > summary::-webkit-details-marker { display: none; }
 .edit-group > summary::after { content: ""; align-self: center; flex: none; width: 1.125rem; height: 1.125rem; margin-left: auto; mask: var(--i-chevron) center / contain no-repeat; background: var(--muted); transition: transform var(--mid) var(--ease); }
 .edit-group:not([open]) > summary::after { transform: rotate(-90deg); }
-.group-title { flex: none; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; color: var(--muted); }
+.group-title { flex: none; font: var(--label); font-variant: var(--caps); letter-spacing: var(--caps-space); color: var(--muted); }
 .group-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-s); }
 .edit-group[open] .group-summary { display: none; }
 .edit-group > fieldset { padding-bottom: 1rem; }
@@ -644,7 +644,7 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .quick-menu > [aria-checked="true"]::before { content: ""; flex: none; display: inline-block; width: 1rem; height: 1rem; margin-right: .375rem; vertical-align: -.1875em; mask: var(--i-check) center / contain no-repeat; background: var(--accent); }
 .quick-menu > :is(button, a):hover, .quick-menu > :is(button, a):focus-visible { background: var(--bg); outline: 2px solid var(--accent); outline-offset: -2px; }
 .next-read { margin: 0 0 1rem; padding: .5rem .75rem; border-left: 3px solid var(--to-read); background: var(--card); }
-.next-read h2 { margin: 0 0 .25rem; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; }
+.next-read h2 { margin: 0 0 .25rem; font: var(--label); font-variant: var(--caps); letter-spacing: var(--caps-space); }
 .next-read ul { margin: 0; padding-left: 1.1rem; }
 .next-read li { margin: .125rem 0; }
 .next-read .actions { margin-top: .375rem; }
@@ -685,7 +685,7 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .rpg-pages { margin: 1rem 0; }
 
 /* Fiche (S20) : intitulés visibles ; états JdR cumulables présentés en cases, distincts du statut. */
-.record .record-label { margin: 0; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; color: var(--muted); }
+.record .record-label { margin: 0; font: var(--label); font-variant: var(--caps); letter-spacing: var(--caps-space); color: var(--muted); }
 details.record-review > summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; color: var(--accent); }
 .stars { align-items: center; flex-wrap: wrap; gap: 0; }
 /* S42 (D27) : étoiles serrées, lues comme une note ; cibles de 36 × 44 px ; « Retirer la note » à l'écart. */
@@ -828,7 +828,7 @@ div.record-review > :is(p, details[open]) { flex-basis: 100%; }
 /* Rangement par rayon (S27) : le rayon en surtitre du groupe */
 .shelf-head h2 .kicker {
   display: block;
-  font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em;
+  font: var(--label); font-variant: var(--caps); letter-spacing: var(--caps-space);
   color: var(--muted);
 }
 
@@ -879,7 +879,7 @@ div.record-review > :is(p, details[open]) { flex-basis: 100%; }
 .bulk-option.quiet { border-style: dashed; color: var(--muted); }
 .bulk-rayons { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .75rem 2rem; }
 .bulk-rayon .kicker, .bulk-panel .kicker {
-  display: block; margin-bottom: .375rem; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; color: var(--muted);
+  display: block; margin-bottom: .375rem; font: var(--label); font-variant: var(--caps); letter-spacing: var(--caps-space); color: var(--muted);
 }
 .bulk-entry { display: flex; gap: .5rem; margin-top: .75rem; max-width: 26rem; }
 .bulk-entry input {
@@ -938,7 +938,7 @@ body:has(.bulk-bar:not([hidden])) .undo-bar { bottom: calc(var(--bulk-height, 3r
 .shelf-fold[aria-expanded="false"] > .fold-mark { transform: rotate(-90deg); }
 .shelf-head :is(h2, h3) .shelf-fold { flex-wrap: wrap; }
 .shelf-head :is(h2, h3) .shelf-fold .kicker { flex-basis: 100%; order: -1; padding-left: 1.5rem; }
-.shelf-head h3 { margin: 0; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; }
+.shelf-head h3 { margin: 0; font: var(--label); font-variant: var(--caps); letter-spacing: var(--caps-space); }
 .fold-total { transition: color var(--mid); }
 
 /* Partie repliée : son titre posé sur sa planche, sans le vide de ses rangées. */

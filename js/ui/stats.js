@@ -61,6 +61,7 @@ function yearShelf(read, byKey, items) {
   if (!groups.length) return '';
   const here = new Set(items.map(({ id }) => id));
   return periodShelf(groups, {
+    style: getSettings().style, // S68
     colorOf: createColorLookup([...items, ...read]),
     hrefOf: ({ id }) => (here.has(id) ? '#/' : null),
     onPick: queueRecordOpen,
