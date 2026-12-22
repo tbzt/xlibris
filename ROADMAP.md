@@ -378,12 +378,13 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Page des visiteurs : `vitrine.html#identifiant`, sans compte, hors des moteurs de recherche ; ne charge ni l'application ni la connexion Google (SDK « firestore-lite » de Firebase, même version épinglée).
   - Copie à part (`js/showcase.js`) : liste blanche de champs, relue à l'arrivée ; un test glisse un mot secret dans chaque champ privé et vérifie qu'aucun ne sort. Liens nettoyés de leur suivi. Ni nom, ni courriel, ni identifiant de compte dans la partie publique.
   - Couvertures : celles de la BnF seulement (Licence Ouverte, source citée) ; plaque titrée pour les autres.
-  - Règles Firestore **version 5** : lecture d'un document dont on a l'identifiant (128 bits au hasard), jamais de liste ; écriture par le seul compte qui l'a publié. **À publier par l'utilisateur** dans la console Firebase ; d'ici là, publier répond que la règle manque.
+  - Règles Firestore **version 5** : lecture d'un document dont on a l'identifiant (128 bits au hasard), jamais de liste ; écriture par le seul compte qui l'a publié. Publiées par l'utilisateur le 2026-12-22.
   - Fermer retire l'adresse ; une nouvelle vitrine a une nouvelle adresse. Supprimer une bibliothèque ferme d'abord sa vitrine.
   - Limites : la page ne dit pas ce qui est déjà réservé ou acheté ; les visites comptent dans le quota gratuit de Firebase (un document lu par visite). Restent pour plus tard : vitrine d'une sélection composée à la main, carte culturelle, récit annuel, essai d'OCR.
   - Tests : 7 nouveaux (`tests/s64.test.mjs`) ; 323 en tout.
   - Vérifié (Chrome sans interface, vrai `store.js` sur Firebase simulé) : 375 et 1 280 px, 200 % de texte, clair et sombre ; publier, modifier, fermer, page du visiteur. La vraie page se charge et répond « injoignable » tant que la règle n'est pas publiée.
-  - **Non vérifié** : les règles version 5 elles-mêmes (relues, jamais exécutées : l'émulateur Firebase demande Java, absent ici), lecture publique réelle, téléphone, lecteur d'écran.
+  - Règles publiées, vitrine confirmée par l'utilisateur sur son téléphone et en ligne le 2026-12-22.
+  - **Non vérifié** : refus prévus par les règles (écriture par un autre compte, liste des vitrines), fermeture réelle, second compte, lecteur d'écran.
 - [x] **S63 — Entretien en diagnostic** (2026-12-22, version 1.48.0), quatrième des cinq évolutions retenues après S58.
   - « À regarder » (`js/diagnosis.js`), en tête de l'Entretien, sans aucune requête et dans l'ordre de gravité : peut-être un autre ouvrage ; code illisible ; titre à vérifier ; tomes incohérents ; sources en désaccord ; incomplets que les recherches groupées ne trouveront pas (sans code, ou cherchés en vain), jusque-là jamais signalés. Volumes possédés seulement.
   - Chaque ligne ouvre la fiche. « C'est normal » l'éteint pour cette anomalie, annulable (`verifie`) ; corriger le titre ou le code la réexamine.
