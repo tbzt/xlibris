@@ -11,6 +11,7 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 - [ ] **Inventaire** : totaux, tableau par type, impression (aperçu noir sur blanc, en-têtes répétés).
 - [ ] **Entretien → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
 - [ ] **Entretien → Tomes manquants** : ajout en wishlist d'un tome manquant.
+- [ ] **Gammes corrigées** (S62), sur une vraie gamme : ajouter un ouvrage épuisé, corriger une année, relire la BnF → vos valeurs restent ; Chronologie ; « Elle est complète ».
 - [ ] **À chacun ses lectures** (S61), tous les appareils à jour : Réglages → Bibliothèques → bibliothèque de votre fils → « Les lectures notées ici sont » → son prénom → attribuer les lectures déjà notées ; Bilan « Moi » puis son prénom ; le marquer « Lu » sur un autre livre.
 - [ ] **Historique** (S60), après avoir ouvert l'application en ligne sur chaque appareil : un livre lu → « Relu aujourd'hui » → « Lu 2 fois » ; un disque écouté deux jours différents → « 2 jours d'écoute » ; retrouvés sur l'autre appareil.
 - [ ] **Sauvegarde** (S59), **sur une bibliothèque d'essai** : Réglages → Bibliothèques → en créer une, l'afficher, y ajouter deux volumes dont un avec photo ; Sauvegarde → « Exporter » ; supprimer un volume, puis « Restaurer un fichier… » → aperçu → « Fusionner » : volume et photo revenus ; « Remplacer », puis « Revenir à l'état d'avant ». Exporter ensuite la vraie bibliothèque : aucun volume ni photo signalé ?

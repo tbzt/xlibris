@@ -5,8 +5,13 @@
 // Gamme enregistrée (users/{uid}/gammes/{id}) :
 // { nom, volumes: [{ cle, titre, sousTitre?, ligne?, editeur?, annee?, langue?, isbn?, ean?, prix?, accessoire?, vus: { source: { date, url? } } }],
 //   lectures: { philibert: { nom, url, date, pages, suite? }, bnf: { date, lus, total } }, ecartes: [cle], remis: [cle], liens: { cle: id } }
+//
+// Saisies de l'utilisateur (S62), à part de ce que donnent les sources : une relecture ne les touche jamais.
+// corrections: { cle: { champ: valeur, ou null pour l'effacer } } ; ouvrage ajouté à la main : vus.vous ; etendue: { date } si
+// l'utilisateur juge la liste complète.
 
 import { normalize } from './search.js';
+import { parseCode } from './isbn.js';
 import { splitEdition } from './words.js';
 
 /** Clé de comparaison d'un nom : sans accents, ponctuation ni article en tête (« L'Appel de Cthulhu » = « Appel de Cthulhu »). */
@@ -84,6 +89,139 @@ export function mergeReading(range, { source, date, volumes, lecture = {} }, nom
   return { ...range, nom: range?.nom ?? nom, volumes: next, lectures: { ...range?.lectures, [source]: { ...lecture, date } } };
 }
 
+// --- Saisies de l'utilisateur (S62) ---
+
+export const RANGE_TYPES = {
+  base: 'Livre de base', supplement: 'Supplément', scenario: 'Scénario, campagne', ecran: 'Écran', accessoire: 'Accessoire', autre: 'Autre',
+};
+/** Champs que l'utilisateur peut corriger ou saisir. */
+export const RANGE_FIELDS = ['titre', 'sousTitre', 'type', 'edition', 'editeur', 'annee', 'langue', 'isbn'];
+
+const TYPE_WORDS = [
+  ['ecran', /\becrans?\b/],
+  ['base', /\blivres? (de base|de regles|des regles|du joueur|des joueurs)\b|\bmanuel (du|des) (joueurs?|gardien|investigateurs?|meneur|conteur)\b|\b(regles|boite) de base\b|\bboite d initiation\b|\bkit d initiation\b/],
+  ['scenario', /\bscenarios?\b|\bcampagnes?\b|\baventures?\b/],
+  ['accessoire', /\bcartes\b|\bpions?\b|\bcarnet\b|\bfeuilles? de personnage\b/],
+];
+/** Type probable d'après les mots du titre ; null le plus souvent : c'est à l'utilisateur de le dire. */
+export function guessType({ titre, sousTitre, accessoire }) {
+  if (accessoire) return 'accessoire';
+  const text = nameKey([titre, sousTitre].filter(Boolean).join(' '));
+  return TYPE_WORDS.find(([, words]) => words.test(text))?.[0] ?? null;
+}
+
+/** Type d'un volume de la bibliothèque : son champ « Type d'ouvrage » s'il se reconnaît, sinon son titre. */
+export function typeOfItem({ meta }) {
+  const own = nameKey(meta.typeOuvrage);
+  return Object.keys(RANGE_TYPES).find((type) => own && nameKey(RANGE_TYPES[type]).split(' ')[0] === own.split(' ')[0]) ?? guessType(meta.typeOuvrage ? { titre: meta.typeOuvrage } : meta) ?? guessType(meta);
+}
+
+const isBlank = (value) => value == null || value === '';
+
+/** Volumes de la liste tels qu'on les montre : valeurs des sources, puis corrections. corriges : champs de l'utilisateur. */
+export function rangeVolumes(range) {
+  return (range?.volumes ?? []).map((volume) => {
+    const changes = range.corrections?.[volume.cle] ?? {};
+    const next = { edition: splitEdition(volume.ligne ?? '').edition, ...volume, ...changes };
+    for (const field of Object.keys(next)) if (isBlank(next[field])) delete next[field];
+    if (!next.type) next.type = guessType(next);
+    else next.typeSaisi = true;
+    return { ...next, corriges: Object.keys(changes) };
+  });
+}
+
+function cleanFields(fields) {
+  const clean = Object.fromEntries(RANGE_FIELDS.filter((field) => field in fields).map((field) => {
+    const value = typeof fields[field] === 'string' ? fields[field].replace(/\s+/g, ' ').trim() : fields[field];
+    return [field, isBlank(value) ? null : value];
+  }));
+  if ('titre' in clean && !clean.titre) throw new Error('Indiquez un titre.');
+  if (clean.annee != null) {
+    clean.annee = Number(clean.annee);
+    if (!Number.isInteger(clean.annee) || clean.annee < 1970 || clean.annee > 2100) throw new Error('Année illisible : quatre chiffres, par exemple 2009.');
+  }
+  if (clean.type != null && !Object.hasOwn(RANGE_TYPES, clean.type)) throw new Error('Type inconnu.');
+  if (clean.isbn != null) {
+    const code = parseCode(clean.isbn);
+    if (code?.kind !== 'isbn') throw new Error('ISBN illisible : vérifiez les chiffres.');
+    clean.isbn = code.isbn13;
+  }
+  return clean;
+}
+
+/** Ajoute un ouvrage que les sources n'ont pas ; refuse un doublon de la liste. */
+export function addVolume(range, nom, fields, date) {
+  const values = Object.fromEntries(Object.entries({ titre: '', ...cleanFields({ titre: '', ...fields }) }).filter(([, value]) => value != null));
+  const same = rangeVolumes(range).find((volume) => sameVolume(volume, values, false));
+  if (same) throw new Error(`« ${same.titre} » est déjà dans la liste.`);
+  const cle = newKey(values);
+  if (range?.volumes?.some((volume) => volume.cle === cle)) throw new Error('Cet ouvrage est déjà dans la liste.');
+  return {
+    ...range, corrections: { ...range?.corrections, [cle]: values }, // à l'abri d'une source qui connaîtrait l'ouvrage plus tard
+    nom: range?.nom ?? nom, volumes: [...(range?.volumes ?? []), { ...values, cle, vus: { vous: { date } } }], lectures: range?.lectures ?? {},
+  };
+}
+
+/** Corrige un ouvrage : seul ce qui diffère des sources est gardé, à part ; null efface une valeur fausse. */
+export function correctVolume(range, cle, fields) {
+  const base = range.volumes.find((volume) => volume.cle === cle);
+  if (!base) throw new Error('Ouvrage absent de la liste.');
+  const known = { ...base, edition: base.edition ?? splitEdition(base.ligne ?? '').edition };
+  const wanted = { ...range.corrections?.[cle], ...cleanFields(fields) };
+  const changes = Object.fromEntries(Object.entries(wanted).filter(([field, value]) => (isBlank(value) ? !isBlank(known[field]) : base.vus?.vous || value !== known[field])));
+  const { [cle]: ignored, ...others } = range.corrections ?? {};
+  return { ...range, corrections: Object.keys(changes).length ? { ...others, [cle]: changes } : others };
+}
+
+/** Retire un ouvrage ajouté à la main ; un ouvrage donné par une source se met de côté, il reviendrait à la relecture. */
+export function removeVolume(range, cle) {
+  if (Object.keys(range.volumes.find((volume) => volume.cle === cle)?.vus ?? {}).join() !== 'vous') throw new Error('Cet ouvrage vient d\'une source : mettez-le de côté.');
+  const { [cle]: ignored, ...corrections } = range.corrections ?? {};
+  return { ...range, corrections, volumes: range.volumes.filter((volume) => volume.cle !== cle) };
+}
+
+/**
+ * Ce qu'on sait de l'étendue : 'inconnue' (aucune liste), 'partielle' (le cas ordinaire : aucune source n'est complète),
+ * 'complete' (l'utilisateur l'a dit) ou 'revoir' (des ouvrages sont apparus depuis).
+ */
+export function rangeExtent(range) {
+  if (!range?.volumes?.length) return 'inconnue';
+  if (!range.etendue) return 'partielle';
+  const known = new Set(range.etendue.cles ?? []);
+  return range.volumes.every(({ cle }) => known.has(cle)) ? 'complete' : 'revoir';
+}
+export function markComplete(range, date) {
+  const { etendue, ...rest } = range;
+  return date ? { ...rest, etendue: { date, cles: range.volumes.map(({ cle }) => cle) } } : rest;
+}
+
+/**
+ * La gamme dans l'ordre de parution (S62) : [{ annee | null, entrees: [{ titre, sousTitre, type, etat, item?, volume? }] }].
+ * etat : possession du volume, 'autre' (une autre édition est là) ou 'manque'. Les ouvrages mis de côté n'y sont pas.
+ */
+export function rangeTimeline({ presents, autresEditions, manquants, horsListe }) {
+  const entries = [];
+  const shown = new Set();
+  const own = (item, volume) => {
+    if (shown.has(item.id)) return;
+    shown.add(item.id);
+    entries.push({ annee: item.meta.annee ?? volume?.annee ?? null, type: typeOfItem(item) ?? volume?.type ?? null, etat: item.possession, item, volume });
+  };
+  for (const { volume, item } of presents) own(item, volume);
+  for (const item of horsListe) own(item);
+  for (const { volume, item } of autresEditions) {
+    own(item);
+    entries.push({ annee: volume.annee ?? null, type: volume.type, etat: 'autre', volume });
+  }
+  for (const { volume } of manquants) entries.push({ annee: volume.annee ?? null, type: volume.type, etat: 'manque', volume });
+  const titleOf = ({ item, volume }) => (item ? [item.meta.titre, item.meta.sousTitre] : [volume.titre, volume.sousTitre]).filter(Boolean).join(' ');
+  const rank = ({ type }) => (type ? Object.keys(RANGE_TYPES).indexOf(type) : 99);
+  const years = [...new Set(entries.map(({ annee }) => annee))].sort((a, b) => (a ?? 9999) - (b ?? 9999));
+  return years.map((annee) => ({
+    annee, entrees: entries.filter((entry) => entry.annee === annee).sort((a, b) => rank(a) - rank(b) || titleOf(a).localeCompare(titleOf(b), 'fr', { numeric: true })),
+  }));
+}
+
 const inRange = (id) => (item) => Boolean(item.meta.gamme?.trim()) && rangeId(item.meta.gamme) === id;
 
 /** Titres sous lesquels un volume de la bibliothèque peut figurer dans une liste. */
@@ -115,7 +253,7 @@ export function compareRange(range, items, name) {
   const result = { id, nom: name, connue: Boolean(range?.volumes?.length), chezMoi, manquants: [], autresEditions: [], presents: [], ecartes: [], horsListe: [] };
   const matched = new Set();
   const pageName = range?.lectures?.philibert?.nom;
-  for (const volume of range?.volumes ?? []) {
+  for (const volume of rangeVolumes(range)) {
     const linked = items.find((item) => item.id === range.liens?.[volume.cle]);
     const owned = linked ? { item: linked, exact: true } : findOwned(volume, items, members, name);
     if (owned) matched.add(owned.item.id);
@@ -152,14 +290,16 @@ export function rangesOf(items) {
 }
 
 /** Volume de wishlist d'après une entrée de liste (sans id : addItem le donne) ; la provenance nomme les sources lues. */
-export function wishlistVolume(volume, name, modele) {
-  const { titre, sousTitre, editeur, annee, langue, isbn, ean, prix, ligne, vus = {} } = volume;
-  const { edition } = splitEdition(ligne ?? '');
-  const meta = { titre, sousTitre, gamme: name, editeur, annee, langue, edition, prixInitial: prix ? { montant: prix, devise: 'EUR', source: 'philibert' } : null };
+export function wishlistVolume(volume, name, modele, date = new Date().toISOString().slice(0, 10)) {
+  const { titre, sousTitre, editeur, annee, langue, isbn, ean, prix, edition = splitEdition(volume.ligne ?? '').edition, corriges = [], vus = {} } = volume;
+  const typeOuvrage = volume.typeSaisi ? RANGE_TYPES[volume.type] : null; // S62 : un type seulement deviné n'entre pas dans la fiche
+  const meta = { titre, sousTitre, gamme: name, editeur, annee, langue, edition, typeOuvrage, prixInitial: prix ? { montant: prix, devise: 'EUR', source: 'philibert' } : null };
   const ids = { isbn, ean, pageUrl: vus.philibert?.url };
   const clean = (object) => Object.fromEntries(Object.entries(object).filter(([, value]) => value != null && value !== ''));
   const champs = [...Object.keys(clean(meta)).filter((field) => field !== 'gamme'), ...Object.keys(clean(ids))];
-  const [main, ...others] = Object.keys(vus);
+  const mine = champs.filter((field) => corriges.includes(field === 'typeOuvrage' ? 'type' : field)); // S62
+  const given = champs.filter((field) => !mine.includes(field));
+  const [main, ...others] = Object.keys(vus).filter((source) => source !== 'vous');
   return {
     type: 'jdr',
     possession: 'wishlist',
@@ -169,6 +309,6 @@ export function wishlistVolume(volume, name, modele) {
     lecture: { statut: null },
     ...(modele?.univers ? { univers: { ...modele.univers } } : {}),
     ...(vus.philibert?.url ? { souhait: { lien: vus.philibert.url } } : {}),
-    sources: [{ nom: main, date: vus[main].date, champs }, ...others.map((nom) => ({ nom, date: vus[nom].date, champs: [], accord: ['titre'] }))],
+    sources: [...(main ? [{ nom: main, date: vus[main].date, champs: given }] : []), ...(mine.length ? [{ nom: 'manuel', date: vus.vous?.date ?? date, champs: mine }] : []), ...others.map((nom) => ({ nom, date: vus[nom].date, champs: [], accord: ['titre'] }))],
   };
 }

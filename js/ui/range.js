@@ -2,7 +2,9 @@
 // « #/gamme » : toutes les gammes ; « #/gamme?nom=… » : l'une d'elles. Une page ou une requête par geste.
 
 import { getRelay } from '../keys.js';
-import { compareRange, mergeReading, rangeId, rangesOf, stillListed, wishlistVolume } from '../ranges.js';
+import {
+  RANGE_TYPES, addVolume, compareRange, correctVolume, markComplete, mergeReading, rangeExtent, rangeId, rangeTimeline, rangesOf, removeVolume, stillListed, wishlistVolume,
+} from '../ranges.js';
 import { searchRange } from '../sources/bnf.js';
 import { findRangeOfProduct, isProductUrl, rangeUrl, readRangePage } from '../sources/philibertrange.js';
 import { pageSearchLinks } from '../sources/productpage.js';
@@ -12,10 +14,12 @@ import { capitalize, countOf } from '../words.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
+import { createSheet } from './sheet.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { formatDay } from './view-helpers.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
+const LANGUAGES = { fr: 'Français', en: 'Anglais', de: 'Allemand', es: 'Espagnol', it: 'Italien' };
 const SOURCE_NAMES = { philibert: 'Philibert', bnf: 'BnF' };
 const euros = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });
 
@@ -26,8 +30,9 @@ const askedName = () => new URLSearchParams(location.hash.split('?')[1] ?? '').g
 export function rangeSentence(name) {
   const range = getRange(rangeId(name));
   const { connue, manquants } = compareRange(range, getItems(), name);
-  if (!connue) return 'Étendue inconnue : aucune liste lue.';
-  const from = [range.lectures.philibert && 'Philibert', range.lectures.bnf && 'la BnF'].filter(Boolean).join(' et ');
+  if (!connue) return 'Étendue inconnue : aucune liste.';
+  if (rangeExtent(range) === 'complete') return manquants.length ? `${countOf(manquants.length, 'manquant')} : liste complète selon vous.` : 'Gamme complète, selon vous.';
+  const from = [range.lectures.philibert && 'Philibert', range.lectures.bnf && 'la BnF', range.volumes.some(({ vus }) => vus.vous) && 'vos ajouts'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' et $1');
   return manquants.length ? `${countOf(manquants.length, 'manquant')} d'après ${from}.` : `Rien ne manque d'après ${from}.`;
 }
 
@@ -51,6 +56,7 @@ export function renderRange(root) {
   let message = ''; // résultat de la dernière lecture
   let address = null; // saisie en cours dans le champ d'adresse
   let busy = false;
+  let view = 'manques'; // ou 'chronologie' (S62)
   const open = new Set(); // rubriques et lignes dépliées, gardées d'un dessin à l'autre
 
   const keepOpen = (key, node, byDefault = false) => {
@@ -127,6 +133,65 @@ export function renderRange(root) {
     }, `« ${volume.titre} » ${aside ? 'mis de côté' : 'remis dans la liste'}.`);
   }
 
+  // ——— Saisie (S62) : ajouter un ouvrage que les sources n'ont pas, corriger ce qu'elles disent ———
+
+  /** Feuille de saisie ; volume : ouvrage à corriger, ou null pour en ajouter un. */
+  function openForm(volume = null) {
+    const field = (key, label, props = {}) => {
+      const input = el('input', { id: `range-${key}`, autocomplete: 'off', value: volume?.[key] ?? '', ...props });
+      return { input, node: el('div', { className: 'order-field' }, el('label', { htmlFor: input.id }, label), input) };
+    };
+    const choice = (key, label, options, none) => {
+      const input = el('select', { id: `range-${key}` }, el('option', { value: '' }, none),
+        ...Object.entries(options).map(([value, text]) => el('option', { value, selected: volume?.[key] === value }, text)));
+      return { input, node: el('div', { className: 'order-field' }, el('label', { htmlFor: input.id }, label), input) };
+    };
+    const languages = volume?.langue && !LANGUAGES[volume.langue] ? { ...LANGUAGES, [volume.langue]: volume.langue } : LANGUAGES;
+    const fields = {
+      titre: field('titre', 'Titre, sans le nom de la gamme'),
+      sousTitre: field('sousTitre', 'Sous-titre'),
+      type: choice('type', 'Type', RANGE_TYPES, 'À préciser'),
+      edition: field('edition', 'Édition', { placeholder: 'ex. 2e édition' }),
+      editeur: field('editeur', 'Éditeur'),
+      annee: field('annee', 'Année', { inputMode: 'numeric', placeholder: 'ex. 2009' }),
+      langue: choice('langue', 'Langue', languages, 'Non précisée'),
+      isbn: field('isbn', 'ISBN', { inputMode: 'numeric' }),
+    };
+    const problem = el('p', { className: 'add-problem', role: 'alert', hidden: true });
+    const byHand = volume?.vus.vous && Object.keys(volume.vus).length === 1;
+    const close = () => sheet.toggle(false);
+    const act = (make, text) => () => {
+      try {
+        const next = make();
+        close();
+        store(next, text);
+      } catch (error) {
+        problem.textContent = error.message;
+        problem.hidden = false;
+      }
+    };
+    const values = () => Object.fromEntries(Object.entries(fields).map(([key, { input }]) => [key, input.value]));
+    const titleNow = () => fields.titre.input.value.trim();
+    const submit = () => act(() => (volume ? correctVolume(getRange(id), volume.cle, values()) : addVolume(getRange(id), name, values(), today())),
+      volume ? `« ${titleNow()} » corrigé.` : `« ${titleNow()} » ajouté à la liste.`)();
+    const sheet = createSheet(volume ? 'Corriger un ouvrage' : 'Ajouter un ouvrage', { onClose: () => sheet.node.remove() });
+    sheet.body.append(el('form', { className: 'range-form', onsubmit: (event) => { event.preventDefault(); submit(); } },
+      volume?.corriges.length && !byHand ? el('p', { className: 'note' }, 'Vos corrections restent quand la liste est relue.') : '',
+      el('div', { className: 'order-fields' }, ...Object.values(fields).map(({ node }) => node)),
+      volume && !volume.typeSaisi && volume.type ? el('p', { className: 'note' }, 'Type deviné d\'après le titre : enregistrer le confirme.') : '',
+      problem,
+      el('div', { className: 'actions' },
+        el('button', { className: 'primary' }, volume ? 'Enregistrer' : 'Ajouter à la liste'),
+        byHand ? el('button', { type: 'button', className: 'danger', onclick: act(() => removeVolume(getRange(id), volume.cle), `« ${volume.titre} » retiré de la liste.`) }, 'Retirer de la liste')
+          : volume?.corriges.length ? el('button', { type: 'button', onclick: act(() => {
+            const { [volume.cle]: ignored, ...corrections } = getRange(id).corrections;
+            return { ...getRange(id), corrections };
+          }, 'Valeurs des sources rétablies.') }, 'Revenir aux sources') : '')));
+    root.append(sheet.node);
+    sheet.toggle(true);
+    fields.titre.input.focus();
+  }
+
   // ——— Rendu ———
 
   /** Volumes de la bibliothèque, en couvertures ; toucher ouvre la fiche. */
@@ -150,8 +215,10 @@ export function renderRange(root) {
       ? [volume.prix && `${euros(volume.prix)}, `, volume.vus.philibert.url ? link(volume.vus.philibert.url, 'Philibert') : 'Philibert']
       : [`plus en liste chez Philibert (vu le ${formatDay(volume.vus.philibert.date)})`]);
     const parts = [
-      volume.ligne && rangeId(volume.ligne) !== id && volume.ligne, volume.editeur, volume.annee, shop,
+      volume.type && RANGE_TYPES[volume.type] + (volume.typeSaisi ? '' : ' ?'),
+      volume.ligne && rangeId(volume.ligne) !== id ? volume.ligne : volume.edition, volume.editeur, volume.annee, volume.langue && volume.langue !== 'fr' && (LANGUAGES[volume.langue] ?? volume.langue), shop,
       volume.vus.bnf && (volume.vus.bnf.url ? link(volume.vus.bnf.url, 'BnF') : 'BnF'),
+      volume.vus.vous ? 'ajouté par vous' : volume.corriges?.length > 0 && 'corrigé par vous',
     ].filter(Boolean);
     return el('p', { className: 'note' }, ...parts.flatMap((part, index) => [index ? ' · ' : '', ...[part].flat().filter(Boolean)]));
   }
@@ -176,8 +243,8 @@ export function renderRange(root) {
     });
     return el('li', { className: 'range-row' },
       el('div', {}, el('p', { className: 'range-title' }, titleOf(volume)), facts(volume),
-        editable ? keepOpen(volume.cle, el('details', { className: 'range-fix' }, el('summary', {}, 'Pas un manque ?'),
-          el('div', { className: 'actions' }, choice || '', el('button', { type: 'button', onclick: () => setAside(volume, true) }, 'Mettre de côté')))) : ''),
+        editable ? keepOpen(volume.cle, el('details', { className: 'range-fix' }, el('summary', {}, 'Corriger, écarter'),
+          el('div', { className: 'actions' }, choice || '', el('button', { type: 'button', onclick: () => openForm(volume) }, 'Corriger'), el('button', { type: 'button', onclick: () => setAside(volume, true) }, 'Mettre de côté')))) : ''),
       editable ? wish : '');
   }
 
@@ -192,9 +259,9 @@ export function renderRange(root) {
       ? keepOpen(key, el('details', { className: 'range-group' }, el('summary', {}, `${title} (${entries.length})`), list(entries)), byDefault) : '');
     return el('section', { 'aria-labelledby': 'range-missing' },
       el('h2', { id: 'range-missing' }, 'Il vous manque'),
-      manquants.length ? '' : el('p', {}, 'Rien, d\'après les listes lues.'),
+      manquants.length ? '' : el('p', {}, 'Rien, d\'après cette liste.'),
       group('sold', 'En vente chez Philibert', sold, true),
-      group('older', 'Plus anciens ou introuvables en boutique', older, !sold.length),
+      group('older', 'Pas vus en vente', older, !sold.length),
       autresEditions.length ? keepOpen('editions', el('details', { className: 'range-group' }, el('summary', {}, `Vous en avez une autre édition (${autresEditions.length})`),
         el('ul', { className: 'range-list' }, ...autresEditions.map(({ volume, item }) => el('li', { className: 'range-row' }, el('div', {},
           el('p', { className: 'range-title' }, titleOf(volume)), facts(volume),
@@ -204,8 +271,45 @@ export function renderRange(root) {
           editable ? el('button', { type: 'button', 'aria-label': `Remettre « ${volume.titre} » dans la liste`, onclick: () => setAside(volume, false) }, 'Remettre') : ''))))) : '');
   }
 
+  /** Complète, partielle, à revoir : l'utilisateur seul peut dire qu'une liste est complète. */
+  function extentPart(range) {
+    const extent = rangeExtent(range);
+    if (extent === 'inconnue') return '';
+    const text = {
+      partielle: 'Liste partielle : des ouvrages peuvent y manquer.',
+      complete: `Liste complète selon vous, le ${formatDay(range.etendue?.date ?? today())}.`,
+      revoir: 'Vous l\'aviez dite complète ; des ouvrages y sont apparus depuis.',
+    }[extent];
+    const mark = (date, label) => () => store(markComplete(getRange(id), date), label);
+    return el('div', { className: 'range-extent' }, el('p', {}, text), canEditLibrary() ? (extent === 'complete'
+      ? el('button', { type: 'button', className: 'link', onclick: mark(null, 'Liste notée partielle.') }, 'Elle est partielle')
+      : el('button', { type: 'button', className: 'link', onclick: mark(today(), 'Liste notée complète.') }, 'Elle est complète')) : '');
+  }
+
+  /** La gamme par année de parution : ce qu'on a, ce qui manque, dans le même fil. */
+  function timeline(comparison, range, editable) {
+    const STATES = { possede: 'possédé', wishlist: 'en wishlist', attendu: 'attendu', emprunte: 'emprunté', autre: 'autre édition chez vous', manque: 'manque' };
+    const line = ({ type, etat, item, volume }) => {
+      const title = item ? [item.meta.sousTitre && rangeId(item.meta.titre) === id ? item.meta.sousTitre : item.meta.titre, item.meta.tome && `tome ${item.meta.tome}`].filter(Boolean).join(', ') : titleOf(volume);
+      const sale = volume?.vus.philibert && stillListed(range, volume, 'philibert') && 'en vente chez Philibert';
+      const about = [type && RANGE_TYPES[type] !== title && RANGE_TYPES[type], item ? item.meta.edition : volume.edition, item ? item.meta.editeur : volume.editeur, STATES[etat], !item && sale].filter(Boolean).join(' · ');
+      return el('li', { 'data-state': etat },
+        item ? el('a', { className: 'range-title', href: '#/', onclick: () => queueRecordOpen(item.id) }, title)
+          : editable ? el('button', { type: 'button', className: 'range-title link', 'aria-label': `Corriger « ${title} »`, onclick: () => openForm(volume) }, title) : el('span', { className: 'range-title' }, title),
+        el('span', { className: 'note' }, about));
+    };
+    return el('section', { 'aria-labelledby': 'range-timeline' }, el('h2', { id: 'range-timeline' }, 'Chronologie'),
+      el('ol', { className: 'range-timeline' }, ...rangeTimeline(comparison).map(({ annee, entrees }) => el('li', {},
+        el('h3', {}, annee ? String(annee) : 'Sans date'), el('ul', {}, ...entrees.map(line))))));
+  }
+
+  const views = () => el('div', { className: 'choices segmented', role: 'group', 'aria-label': 'Vue' }, ...[['manques', 'Ce qui manque'], ['chronologie', 'Chronologie']].map(([value, label]) => el('button', {
+    type: 'button', id: `range-view-${value}`, 'aria-pressed': String(view === value), onclick: () => { view = value; render(); },
+  }, label)));
+
   function sourcesPart(range, chezMoi) {
     const { philibert, bnf } = range?.lectures ?? {};
+    const added = (range?.volumes ?? []).filter(({ vus }) => vus.vous).length;
     const relay = getRelay();
     // Adresse proposée : la page déjà lue, sinon la page produit d'un volume de la gamme, qui mène à elle.
     const product = chezMoi.find((item) => isProductUrl(item.ids?.pageUrl))?.ids.pageUrl;
@@ -227,15 +331,18 @@ export function renderRange(root) {
       readShop(url);
     });
     return el('section', { 'aria-labelledby': 'range-sources' },
-      el('h2', { id: 'range-sources' }, 'D\'où vient la liste'),
-      philibert || bnf ? el('ul', { className: 'record-list' },
+      el('h2', { id: 'range-sources' }, 'La liste et ses sources'),
+      philibert || bnf || added ? el('ul', { className: 'record-list' },
         philibert ? el('li', {}, link(philibert.url, `Philibert, « ${philibert.nom} »`), ` : ${countOf(philibert.lus, 'article')}, lus le ${formatDay(philibert.date)}${philibert.suite ? ' ; la liste continue' : ''}.`) : '',
-        bnf ? el('li', {}, `Catalogue de la BnF : ${countOf(bnf.lus, 'volume')}, lus le ${formatDay(bnf.date)}.`) : '') : '',
-      el('p', { className: 'note' }, 'Philibert donne ce qui est en vente, la BnF surtout les titres anciens. Un volume absent des deux peut exister.'),
+        bnf ? el('li', {}, `Catalogue de la BnF : ${countOf(bnf.lus, 'volume retenu', 'volumes retenus')}${bnf.total > bnf.lus ? ` sur ${bnf.total} notices` : ''}, lus le ${formatDay(bnf.date)}.`) : '',
+        added ? el('li', {}, `Vous : ${countOf(added, 'ouvrage ajouté', 'ouvrages ajoutés')}.`) : '') : '',
+      extentPart(range),
+      el('p', { className: 'note' }, 'Philibert donne ce qui est en vente, la BnF surtout les titres anciens. Entre les deux, beaucoup d\'ouvrages épuisés manquent : ajoutez ceux que vous connaissez.'),
       el('p', { role: 'status', className: message ? 'range-message' : 'visually-hidden' }, message),
       el('div', { className: 'actions' },
         philibert?.suite && relay ? el('button', { type: 'button', className: 'primary', disabled: busy, onclick: () => readShop(philibert.suite) }, 'Lire la suite de la liste') : '',
-        el('button', { type: 'button', className: range?.volumes ? '' : 'primary', disabled: busy, onclick: readBnf }, bnf ? 'Relire à la BnF' : 'Chercher à la BnF')),
+        el('button', { type: 'button', className: range?.volumes ? '' : 'primary', disabled: busy, onclick: readBnf }, bnf ? 'Relire à la BnF' : 'Chercher à la BnF'),
+        canEditLibrary() ? el('button', { type: 'button', id: 'range-add', onclick: () => openForm() }, 'Ajouter un ouvrage') : ''),
       relay ? form : el('p', { className: 'note' }, 'Pour lire aussi Philibert : adresse du relais à indiquer dans ', el('a', { href: '#/reglages' }, 'Réglages'), ' → Avancé.'));
   }
 
@@ -254,8 +361,9 @@ export function renderRange(root) {
       el('p', { className: 'range-back' }, el('a', { href: '#/gamme' }, icon('previous'), 'Toutes les gammes')),
       el('h1', { tabIndex: -1 }, name),
       el('p', {}, `${[countOf(count('possede'), 'volume possédé', 'volumes possédés', { none: 'Aucun volume possédé' }), count('wishlist') && `${count('wishlist')} en wishlist`, count('attendu') && countOf(count('attendu'), 'attendu')].filter(Boolean).join(', ')}. ${rangeSentence(name)}`),
-      chezMoi.length ? el('section', { 'aria-labelledby': 'range-owned' }, el('h2', { id: 'range-owned' }, 'Dans votre bibliothèque'), owned(chezMoi)) : '',
-      connue ? missing(comparison, range, editable) : '',
+      connue || chezMoi.length > 1 ? views() : '',
+      view === 'chronologie' ? timeline(comparison, range, editable) : chezMoi.length ? el('section', { 'aria-labelledby': 'range-owned' }, el('h2', { id: 'range-owned' }, 'Dans votre bibliothèque'), owned(chezMoi)) : '',
+      connue && view === 'manques' ? missing(comparison, range, editable) : '',
       sources));
     if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
     else if (place >= 0) ([...root.querySelectorAll('.range-row')].at(place)?.querySelector(':scope > button') ?? root.querySelector('h1')).focus({ preventScroll: true });
@@ -263,6 +371,7 @@ export function renderRange(root) {
 
   render();
   return subscribe(() => {
+    if (root.querySelector('dialog[open]')) return; // saisie en cours (S62)
     if (!root.contains(document.activeElement) || !['INPUT', 'SELECT'].includes(document.activeElement.tagName)) render();
   });
 }

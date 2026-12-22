@@ -256,7 +256,7 @@ p > button.link, .loan-reminder button.link { font-weight: inherit; text-decorat
 .bar-value { display: block; font-size: var(--t-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Bibliothèques */
-.library-picker select { min-height: 2.75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); padding: 0 .5rem; max-width: 16rem; }
+.library-picker select { min-height: 2.75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); padding: 0 .5rem; max-width: min(16rem, calc(100vw - 6rem)); }
 .library-list { list-style: none; padding: 0; margin: .5rem 0 1rem; }
 .library-row { padding: .5rem 0; border-bottom: 1px solid var(--rule); }
 /* S40 (D13) : nom à gauche, « affichée » et boutons à droite, alignés ; le reste (renommer, partage) dessous. */
