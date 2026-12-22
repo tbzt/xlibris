@@ -19,7 +19,7 @@
   <h2>Détail</h2>
   <table id="detail"></table>
   <script type="module">
-    import { buildItem, consistentPicks, detectedKind, groupBySource, mergeCandidates } from '../js/merge.js';
+    import { buildItem, consistentPicks, defaultPicks, detectedKind, groupBySource, mergeCandidates } from '../js/merge.js';
     import { currentKeys, sourcesForCode } from '../js/sources/index.js';
     import { normalize } from '../js/search.js';
 
@@ -34,14 +34,14 @@
       return line;
     };
 
-    /** Fiche que proposerait le Scanner (premier candidat de chaque source), sans aucune saisie ; type par défaut : livre. */
+    /** Fiche que proposerait le Scanner sans aucune saisie ; type par défaut : livre. */
     async function catalogue({ isbn, attendu, titre, origine }) {
       const keys = currentKeys();
       const sources = sourcesForCode('isbn', keys).filter(({ name }) => !wanted || wanted.includes(name));
       const outcomes = await Promise.allSettled(sources.map((source) => source.lookupByCode(isbn, keys)));
       const errors = sources.filter((_, index) => outcomes[index].status === 'rejected').map(({ name }) => name);
       const groups = groupBySource(outcomes.flatMap(({ value }) => value ?? []));
-      const first = Object.fromEntries(Object.entries(groups).map(([source, list]) => [source, list[0]]));
+      const first = defaultPicks(groups);
       const type = detectedKind(first) ?? 'livre';
       const { picks } = consistentPicks(first, type);
       const found = Object.keys(picks);

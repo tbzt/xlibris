@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<record>
+  <leader>     cam0 22        450 </leader>
+  <controlfield tag="001">052042928</controlfield>
+  <controlfield tag="002">10,12,18,27,35,46,49,58,61,67,74,102,107</controlfield>
+  <controlfield tag="003">https://www.sudoc.fr/052042928</controlfield>
+  <controlfield tag="004">20000608</controlfield>
+  <controlfield tag="005">20251210182657.000</controlfield>
+  <controlfield tag="006">9999</controlfield>
+  <controlfield tag="007">422182101</controlfield>
+  <controlfield tag="008">Aax3</controlfield>
+  <datafield tag="010" ind1="#" ind2="#">
+    <subfield code="a">978-2-266-09971-4</subfield>
+    <subfield code="b">broché</subfield>
+    <subfield code="d">7,20 EUR</subfield>
+  </datafield>
+  <datafield tag="010" ind1="#" ind2="#">
+    <subfield code="a">978-2-266-21187-1</subfield>
+    <subfield code="b">2012</subfield>
+    <subfield code="b">broché</subfield>
+  </datafield>
+  <datafield tag="010" ind1="#" ind2="#">
+    <subfield code="a">2-266-09971-X</subfield>
+    <subfield code="b">broché</subfield>
+    <subfield code="d">45 FRF</subfield>
+  </datafield>
+  <datafield tag="020" ind1="#" ind2="#">
+    <subfield code="a">FR</subfield>
+    <subfield code="b">00050961</subfield>
+  </datafield>
+  <datafield tag="021" ind1="#" ind2="#">
+    <subfield code="a">FR</subfield>
+    <subfield code="b">DL 00-15819 (D4)</subfield>
+  </datafield>
+  <datafield tag="033" ind1="#" ind2="#">
+    <subfield code="a">http://catalogue.bnf.fr/ark:/12148/cb371061127</subfield>
+    <subfield code="2">BNF</subfield>
+    <subfield code="d">20180717</subfield>
+  </datafield>
+  <datafield tag="034" ind1=" " ind2=" ">
+    <subfield code="a">OCoLC</subfield>
+    <subfield code="0">468096604</subfield>
+  </datafield>
+  <datafield tag="035" ind1="#" ind2="#">
+    <subfield code="a">ubs40263</subfield>
+  </datafield>
+  <datafield tag="035" ind1="#" ind2="#">
+    <subfield code="a">frBN025423129</subfield>
+  </datafield>
+  <datafield tag="035" ind1="#" ind2="#">
+    <subfield code="a">FRBNF371061120000002</subfield>
+    <subfield code="z">FRBNF37106112</subfield>
+    <subfield code="d">20180717</subfield>
+  </datafield>
+  <datafield tag="035" ind1="#" ind2="#">
+    <subfield code="1">10</subfield>
+    <subfield code="a">972784</subfield>
+  </datafield>
+  <datafield tag="035" ind1="#" ind2="#">
+    <subfield code="1">18</subfield>
+    <subfield code="a">02-0059861</subfield>
+  </datafield>
+  <datafield tag="035" ind1="#" ind2="#">
+    <subfield code="1">35</subfield>
+    <subfield code="a">ALP000672175</subfield>
+  </datafield>
+  <datafield tag="035" ind1="#" ind2="#">
+    <subfield code="1">74</subfield>
+    <subfield code="a">ALP372372</subfield>
+  </datafield>
+  <datafield tag="073" ind1="#" ind2="0">
+    <subfield code="a">9782266099714</subfield>
+  </datafield>
+  <datafield tag="073" ind1="#" ind2="1">
+    <subfield code="a">9782266211871</subfield>
+  </datafield>
+  <datafield tag="100" ind1="#" ind2="#">
+    <subfield code="a">20000608d2000    m  y0frey50      ba</subfield>
+  </datafield>
+  <datafield tag="101" ind1="1" ind2="#">
+    <subfield code="a">fre</subfield>
+    <subfield code="c">eng</subfield>
+    <subfield code="2">639-2</subfield>
+  </datafield>
+  <datafield tag="102" ind1="#" ind2="#">
+    <subfield code="a">FR</subfield>
+  </datafield>
+  <datafield tag="104" ind1="#" ind2="#">
+    <subfield code="a">m</subfield>
+    <subfield code="b">y</subfield>
+    <subfield code="c">y</subfield>
+    <subfield code="d">ba</subfield>
+    <subfield code="e">0</subfield>
+    <subfield code="f">fre</subfield>
+  </datafield>
+  <datafield tag="105" ind1="#" ind2="#">
+    <subfield code="a">y   z   000ay</subfield>
+  </datafield>
+  <datafield tag="106" ind1="#" ind2="#">
+    <subfield code="a">r</subfield>
+  </datafield>
+  <datafield tag="181" ind1="#" ind2="#">
+    <subfield code="6">z01</subfield>
+    <subfield code="c">txt</subfield>
+    <subfield code="2">rdacontent</subfield>
+  </datafield>
+  <datafield tag="181" ind1="#" ind2="1">
+    <subfield code="6">z01</subfield>
+    <subfield code="a">i#</subfield>
+    <subfield code="b">xxxe##</subfield>
+  </datafield>
+  <datafield tag="182" ind1="#" ind2="#">
+    <subfield code="6">z01</subfield>
+    <subfield code="c">n</subfield>
+    <subfield code="2">rdamedia</subfield>
+  </datafield>
+  <datafield tag="182" ind1="#" ind2="1">
+    <subfield code="6">z01</subfield>
+    <subfield code="a">n</subfield>
+  </datafield>
+  <datafield tag="183" ind1="#" ind2="#">
+    <subfield code="6">z01</subfield>
+    <subfield code="a">nga</subfield>
+    <subfield code="2">RDAfrCarrier</subfield>
+  </datafield>
+  <datafield tag="200" ind1="1" ind2="#">
+    <subfield code="a">Les annales du Disque-Monde</subfield>
+    <subfield code="h">[7]</subfield>
+    <subfield code="i">Pyramides</subfield>
+    <subfield code="f">Terry Pratchett</subfield>
+    <subfield code="g">traduit par Patrick Couton</subfield>
+  </datafield>
+  <datafield tag="214" ind1="#" ind2="0">
+    <subfield code="a">Paris</subfield>
+    <subfield code="c">Pocket</subfield>
+    <subfield code="d">DL 2000</subfield>
+  </datafield>
+  <datafield tag="215" ind1="#" ind2="#">
+    <subfield code="a">1 volume (312 pages)</subfield>
+    <subfield code="c">couverture illustrée en couleurs</subfield>
+    <subfield code="d">18 cm</subfield>
+  </datafield>
+  <datafield tag="225" ind1="0" ind2="#">
+    <subfield code="a">Pocket</subfield>
+    <subfield code="i">Science-fiction</subfield>
+    <subfield code="e">fantasy</subfield>
+  </datafield>
+  <datafield tag="305" ind1="#" ind2="#">
+    <subfield code="a">Autres tirages : 2012, 2016, 2025</subfield>
+  </datafield>
+  <datafield tag="308" ind1="#" ind2="#">
+    <subfield code="a">Numérotation dans la collection principale : &quot;Presses pocket&quot;, ISSN 0244-6405, n°5738</subfield>
+  </datafield>
+  <datafield tag="330" ind1="#" ind2="#">
+    <subfield code="a">Teppicymon XCXVII est mort et il a un peu de mal à se faire à cette idée. Son fils va lui succéder et lui aussi a quelque difficulté à s&apos;adapter à la nouvelle situation. Pas facile d&apos;hériter du trône quand on est encore un ado et qu&apos;on vient d&apos;achever ses études à la Guilde des Assassins. Vous voilà soudain responsable du lever du soleil comme de l&apos;abondance des récoltes. Et les ennuis vous guettent. Sans compter que la Grande Pyramide a précipité le royaume dans une faille spatiotemporelle !</subfield>
+    <subfield code="2">4e de couverture</subfield>
+  </datafield>
+  <datafield tag="410" ind1="#" ind2="#">
+    <subfield code="0">039592537</subfield>
+    <subfield code="t">Presses pocket. Science fiction</subfield>
+    <subfield code="x">0398-3749</subfield>
+  </datafield>
+  <datafield tag="410" ind1="#" ind2="#">
+    <subfield code="0">001017004</subfield>
+    <subfield code="t">Presses pocket (Paris)</subfield>
+    <subfield code="x">0244-6405</subfield>
+    <subfield code="v">5738</subfield>
+  </datafield>
+  <datafield tag="454" ind1="#" ind2="#">
+    <subfield code="t">Pyramids</subfield>
+  </datafield>
+  <datafield tag="517" ind1="#" ind2="#">
+    <subfield code="a">Pyramides</subfield>
+  </datafield>
+  <datafield tag="579" ind1=" " ind2=" ">
+    <subfield code="1">0499</subfield>
+    <subfield code="3">20529958X</subfield>
+    <subfield code="t">Pyramids</subfield>
+  </datafield>
+  <datafield tag="608" ind1="#" ind2="#">
+    <subfield code="3">098902245</subfield>
+    <subfield code="a">Fantasy anglaise</subfield>
+    <subfield code="3">086305646</subfield>
+    <subfield code="z">20e siècle</subfield>
+    <subfield code="2">rameau</subfield>
+  </datafield>
+  <datafield tag="608" ind1="#" ind2="#">
+    <subfield code="3">146088433</subfield>
+    <subfield code="a">Littérature humoristique</subfield>
+    <subfield code="2">rameau</subfield>
+  </datafield>
+  <datafield tag="675" ind1="#" ind2="#">
+    <subfield code="a">823</subfield>
+    <subfield code="v">Éd. 1967</subfield>
+  </datafield>
+  <datafield tag="676" ind1="#" ind2="#">
+    <subfield code="a">800</subfield>
+  </datafield>
+  <datafield tag="700" ind1="#" ind2="1">
+    <subfield code="3">031894100</subfield>
+    <subfield code="a">Pratchett</subfield>
+    <subfield code="b">Terry</subfield>
+    <subfield code="f">1948-2015</subfield>
+    <subfield code="4">070</subfield>
+  </datafield>
+  <datafield tag="701" ind1="#" ind2="1">
+    <subfield code="3">028825780</subfield>
+    <subfield code="a">Couton</subfield>
+    <subfield code="b">Patrick</subfield>
+    <subfield code="f">1947-...</subfield>
+    <subfield code="4">730</subfield>
+  </datafield>
+  <datafield tag="801" ind1="#" ind2="3">
+    <subfield code="a">FR</subfield>
+    <subfield code="b">Abes</subfield>
+    <subfield code="c">20251210</subfield>
+    <subfield code="g">AFNOR</subfield>
+  </datafield>
+  <datafield tag="801" ind1="#" ind2="3">
+    <subfield code="a">FR</subfield>
+    <subfield code="b">BN</subfield>
+    <subfield code="c">20000919</subfield>
+    <subfield code="g">AFNOR</subfield>
+  </datafield>
+  <datafield tag="801" ind1="#" ind2="3">
+    <subfield code="a">FR</subfield>
+    <subfield code="b">Electre</subfield>
+    <subfield code="c">20000605</subfield>
+    <subfield code="g">AFNOR</subfield>
+  </datafield>
+</record>

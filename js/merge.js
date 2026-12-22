@@ -6,15 +6,15 @@ import { normalize } from './search.js';
 
 /** Ordre de confiance des sources par type ; une source absente de la liste passe après. */
 export const SOURCE_PRIORITY = {
-  livre: ['bnf', 'openlibrary', 'googlebooks'],
-  bd: ['bnf', 'openlibrary', 'googlebooks'],
+  livre: ['bnf', 'sudoc', 'openlibrary', 'googlebooks', 'inventaire'],
+  bd: ['bnf', 'sudoc', 'openlibrary', 'googlebooks', 'inventaire'],
   // Page de la boutique de l'éditeur (adresse collée, S17) : après la BnF, avant les bases généralistes.
-  jdr: ['bnf', 'grog', 'blackbook', 'openlibrary', 'googlebooks', 'philibert', 'page'],
-  comics: ['openlibrary', 'bnf', 'googlebooks'],
+  jdr: ['bnf', 'grog', 'blackbook', 'sudoc', 'openlibrary', 'googlebooks', 'philibert', 'page', 'inventaire'],
+  comics: ['openlibrary', 'bnf', 'sudoc', 'googlebooks', 'inventaire'],
   cd: ['discogs', 'musicbrainz'],
   vinyle: ['discogs', 'musicbrainz'],
-  manga: ['bnf', 'openlibrary', 'googlebooks'],
-  livrejeu: ['bnf', 'openlibrary', 'googlebooks'],
+  manga: ['bnf', 'sudoc', 'openlibrary', 'googlebooks', 'inventaire'],
+  livrejeu: ['bnf', 'sudoc', 'openlibrary', 'googlebooks', 'inventaire'],
   // S31 : films et séries d'après la BnF ; un DVD de concert peut aussi être connu de Discogs.
   film: ['bnf', 'discogs', 'musicbrainz'],
   serie: ['bnf', 'discogs', 'musicbrainz'],
@@ -35,10 +35,13 @@ export function detectedKind(picks) {
 }
 
 /**
- * Exceptions par champ. Couverture : les images de Cover Art Archive et d'Open Library autorisent la lecture
- * de leurs pixels (teinte du dos), pas celles de Discogs ni de Google Books.
+ * Exceptions par champ. Couverture : d'abord les images dont les pixels se lisent (teinte du dos), pas celles de Discogs ni
+ * de Google Books. S51 : celles de la BnF sont les plus sûres (demandées par notice) mais son service est annoncé « en version
+ * bêta », adresses susceptibles de changer ; une fiche garde l'adresse, les sources stables passent donc devant.
  */
-const FIELD_PRIORITY = { couvertureUrl: ['musicbrainz', 'openlibrary'] };
+const FIELD_PRIORITY = { couvertureUrl: ['musicbrainz', 'openlibrary', 'inventaire', 'bnf'] };
+/** Année : le Sudoc en dernier (S51) ; sa notice peut décrire un retirage (Watchmen de 1987 daté de 2005). */
+const FIELD_LAST = { annee: ['sudoc'] };
 
 const META_FIELDS = [
   'titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition',
@@ -55,19 +58,48 @@ export function groupBySource(candidates) {
 
 const significantWords = (title) => new Set(normalize(title ?? '').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2));
 
+/** Mots du titre et de la série d'un candidat ; vide si la source ne donne pas de titre. */
+const titleWords = ({ fields }) => significantWords([fields.meta?.titre, fields.meta?.serie].filter(Boolean).join(' '));
+const shareWord = (a, b) => [...a].some((word) => b.has(word));
+
 /**
- * Écarte les candidats dont le titre ne partage aucun mot avec celui de la source prioritaire :
- * une base peut attribuer un ISBN au mauvais livre (Google Books : « Superman Kal » pour Watchmen).
+ * Notice à retenir pour chaque source qui en a plusieurs pour le même code (S51) : la première dont le titre s'accorde avec le
+ * plus d'autres sources ; à égalité, la première. La BnF attribue l'ISBN 9782344036846 à « Lewis & Clark » et à « L'appel du
+ * Pacifique » : les autres sources confirment le second. groups : { [source]: [candidats] } → { [source]: indice }.
+ */
+export function agreeingChoice(groups) {
+  const entries = Object.entries(groups).filter(([, list]) => list?.length);
+  return Object.fromEntries(entries.map(([source, list]) => {
+    const others = entries.filter(([other]) => other !== source).map(([, candidates]) => candidates.map(titleWords));
+    const scores = list.map((item) => others.filter((candidates) => candidates.some((words) => shareWord(titleWords(item), words))).length);
+    return [source, Math.max(0, scores.indexOf(Math.max(...scores)))];
+  }));
+}
+
+/** Candidat retenu par source, sans choix de l'utilisateur. */
+export function defaultPicks(groups) {
+  const choice = agreeingChoice(groups);
+  return Object.fromEntries(Object.entries(choice).map(([source, index]) => [source, groups[source][index]]));
+}
+
+/**
+ * Écarte les candidats dont le titre ne partage aucun mot avec celui de la référence : une base peut attribuer un ISBN au
+ * mauvais livre (Google Books : « Superman Kal » pour Watchmen). La référence est la source prioritaire, sauf si elle est
+ * seule de son avis face à deux autres au moins qui s'accordent (S51). Le nom de la série compte comme titre : une source
+ * peut nommer un tome « One Piece » et une autre « Opération régicide ».
+ * trusted : source dont l'utilisateur a choisi la notice ; elle sert toujours de référence.
  * Retourne { picks, rejected: [source…] }.
  */
-export function consistentPicks(picks, type) {
+export function consistentPicks(picks, type, { trusted = null } = {}) {
   const order = [...new Set([...priorityOf(type), ...Object.keys(picks)])].filter((source) => picks[source]);
-  const reference = significantWords(picks[order[0]]?.fields.meta?.titre);
-  if (!reference.size) return { picks, rejected: [] };
-  const rejected = order.slice(1).filter((source) => {
-    const words = significantWords(picks[source].fields.meta?.titre);
-    return words.size > 0 && ![...words].some((word) => reference.has(word));
-  });
+  const words = Object.fromEntries(order.map((source) => [source, titleWords(picks[source])]));
+  const titled = order.filter((source) => words[source].size);
+  const agree = (a, b) => shareWord(words[a], words[b]);
+  const support = (source) => titled.filter((other) => other !== source && agree(source, other)).length;
+  const [first] = titled;
+  if (!first) return { picks, rejected: [] };
+  const reference = titled.includes(trusted) ? trusted : support(first) ? first : titled.find((source) => support(source) >= 1) ?? first;
+  const rejected = titled.filter((source) => source !== reference && !agree(reference, source));
   return { picks: Object.fromEntries(Object.entries(picks).filter(([source]) => !rejected.includes(source))), rejected };
 }
 
@@ -83,8 +115,11 @@ export function mergeCandidates(picks, type, date) {
   const given = new Map(order.map((source) => [source, []]));
 
   for (const field of META_FIELDS) {
-    const fieldOrder = [...new Set([...(FIELD_PRIORITY[field] ?? []), ...order])].filter((name) => picks[name]);
-    const source = fieldOrder.find((name) => picks[name].fields.meta?.[field] !== undefined);
+    const last = FIELD_LAST[field] ?? [];
+    const fieldOrder = [...new Set([...(FIELD_PRIORITY[field] ?? []), ...order.filter((name) => !last.includes(name)), ...last])].filter((name) => picks[name]);
+    // Un sous-titre qui répète le titre n'apprend rien (S51).
+    const repeats = (value) => field === 'sousTitre' && meta.titre && normalize(value) === normalize(meta.titre);
+    const source = fieldOrder.find((name) => picks[name].fields.meta?.[field] !== undefined && !repeats(picks[name].fields.meta[field]));
     if (!source) continue;
     meta[field] = picks[source].fields.meta[field];
     given.get(source).push(field);

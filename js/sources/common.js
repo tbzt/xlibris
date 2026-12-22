@@ -21,6 +21,21 @@ export async function fetchFrom(source, url, { as = 'json', method = 'GET', head
   return as === 'text' ? response.text() : response.json();
 }
 
+const IMAGE_TIMEOUT_MS = 5000;
+
+/**
+ * L'adresse si elle rend bien une image, sinon null (S51). Pour les services qui refusent HEAD ou répondent une page
+ * d'erreur ; une image lente ou absente ne retarde pas la fiche au-delà du délai, et ne la fait jamais échouer.
+ */
+export async function imageAt(url) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) });
+    return response.ok && response.headers.get('Content-Type')?.startsWith('image/') ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Retire les valeurs vides (null, '', [], objets vides), récursivement ; normalise les textes. */
 export function compact(value) {
   if (Array.isArray(value)) {

@@ -11,7 +11,10 @@
   <ol id="results"></ol>
   <script type="module">
     import { compact } from '../js/sources/common.js';
-    import { parseResponse, rangeFromParent } from '../js/sources/bnf.js';
+    import { parseResponse } from '../js/sources/bnf.js';
+    import { rangeFromParent } from '../js/sources/unimarc.js';
+
+    import { recordToFields as sudocFields } from '../js/sources/sudoc.js';
 
     const results = document.getElementById('results');
     const sample = (file) => fetch(`../docs/samples/${file}`).then((response) => response.text());
@@ -89,6 +92,21 @@
     await check('BnF : gamme d\'après l\'ensemble parent', async () => {
       const cases = ['"Star wars".', '[Recueil. Cthulhu Hack VF]', '[Recueil. jeux de rôles] / Les 12 singes', "L'appel de Cthulhu.", null];
       assertEqual(cases.map((title) => rangeFromParent(title).gamme), ['Star wars', 'Cthulhu Hack VF', null, "L'appel de Cthulhu", null]);
+    });
+
+    const xml = async (file) => new DOMParser().parseFromString(await sample(file), 'application/xml');
+    await check('Sudoc : notice qui réunit plusieurs tirages (Pyramides)', async () => {
+      const { meta, ids } = compact(sudocFields(await xml('sudoc-052042928.xml'), '9782266211871'));
+      assertEqual([meta.titre, meta.serie, meta.tome, meta.editeur, meta.auteurs], ['Pyramides', 'Les annales du Disque-Monde', '7', 'Pocket', ['Terry Pratchett']]);
+      assertEqual([meta.annee, meta.pages, meta.prixInitial], [undefined, undefined, undefined]); // ceux d'un autre tirage
+      assertEqual(ids.isbn, '9782266211871');
+      assertEqual(compact(sudocFields(await xml('sudoc-052042928.xml'), '9782266099714')).meta.prixInitial, { montant: 7.2, devise: 'EUR', source: 'sudoc' });
+    });
+
+    await check('Sudoc : tome d\'une suite, titre propre en 200 $i', async () => {
+      const { meta } = compact(sudocFields(await xml('sudoc-226127214.xml'), '9782344027523'));
+      assertEqual([meta.titre, meta.serie, meta.tome, meta.annee, meta.edition], ['Opération régicide', 'One piece', '86', 2018, undefined]);
+      assertEqual(meta.auteurs, ['Eiichirō Oda']); // traducteurs écartés
     });
 
     document.title = results.querySelector('.ko') ? 'ÉCHEC' : 'OK';

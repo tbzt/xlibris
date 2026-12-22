@@ -2,7 +2,7 @@
 
 Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, comics, jeux de rôle (papier et PDF), CD et vinyles. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et trois rangements visuels (étagère, mur de couvertures, liste).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.31.0.
+Site : https://tbzt.github.io/xlibris/ — version 1.32.0.
 
 ## Fonctions
 
@@ -28,7 +28,9 @@ Site : https://tbzt.github.io/xlibris/ — version 1.31.0.
 
 | Source | Pour | Clé |
 | --- | --- | --- |
-| BnF (SRU) | livres, BD, JdR français | aucune |
+| BnF (SRU, service Couvertures) | livres, BD, JdR français, couvertures | aucune |
+| Sudoc | livres, en relais de la BnF | aucune |
+| Inventaire | livres, JdR récents, couvertures | aucune |
 | Open Library | livres, couvertures | aucune |
 | Google Books | livres, couvertures | clé de l'utilisateur |
 | MusicBrainz, Cover Art Archive | CD, vinyles, pochettes | aucune |

@@ -5,8 +5,8 @@
 import { parseCode } from '../isbn.js';
 import { genreFromBnf } from '../genre.js';
 import { relevance } from '../ranking.js';
-import { splitEdition } from '../words.js';
-import { candidate, fetchFrom, languageFrom, yearFrom } from './common.js';
+import { candidate, fetchFrom, imageAt, languageFrom, yearFrom } from './common.js';
+import { authors, fieldsOf, first, isRoleplaying, names, pages, price, rangeFromParent, rawCoded, recueilName, valueOf } from './unimarc.js';
 
 export const name = 'bnf';
 export const handles = ['livre', 'bd', 'comics', 'jdr', 'film', 'serie'];
@@ -18,38 +18,6 @@ const MARC = 'info:lc/xmlns/marcxchange-v2';
 const SEARCH_LIMIT = 10;
 const SEARCH_POOL = 30;
 const VIDEO_SHARE = 5; // vidéos gardées dans une recherche mêlée (S31) // la BnF ne classe pas par pertinence : on trie localement un lot plus large
-// Rôles UNIMARC retenus comme auteurs : auteur (070), illustrateur (440), scénariste (690), rôle absent.
-// Les traducteurs (730), préfaciers, directeurs de publication (zone 702) sont écartés.
-const AUTHOR_ROLES = ['070', '440', '690', null];
-
-/** Retire les caractères de non-tri (« \x88Une \x89aventure ») et les espaces superflus. */
-const clean = (text) => text?.replace(/[\u0088\u0089\u0098\u009C]/g, '').replace(/\s+/g, ' ').trim() || null;
-
-/** Zones d'une étiquette : chacune est la liste de ses sous-zones { code, text }. */
-const fieldsOf = (record, tag) => [...record.getElementsByTagNameNS(MARC, 'datafield')]
-  .filter((field) => field.getAttribute('tag') === tag)
-  .map((field) => [...field.getElementsByTagNameNS(MARC, 'subfield')]
-    .map((sub) => ({ code: sub.getAttribute('code'), text: clean(sub.textContent) })));
-/** Zone codée lue telle quelle : les positions comptent, les blancs aussi (105 $a). */
-const rawCoded = (record, tag) => {
-  const field = [...record.getElementsByTagNameNS(MARC, 'datafield')].find((node) => node.getAttribute('tag') === tag);
-  const sub = field && [...field.getElementsByTagNameNS(MARC, 'subfield')].find((node) => node.getAttribute('code') === 'a');
-  return sub?.textContent ?? null;
-};
-const valueOf = (subfields, code) => subfields.find((sub) => sub.code === code)?.text ?? null;
-const first = (record, tag, code) => fieldsOf(record, tag).map((subs) => valueOf(subs, code)).find(Boolean) ?? null;
-
-const names = (record, tags, roles) => tags.flatMap((tag) => fieldsOf(record, tag))
-  .filter((subs) => roles.includes(valueOf(subs, '4')))
-  .map((subs) => [valueOf(subs, 'b'), valueOf(subs, 'a')].filter(Boolean).join(' '))
-  .filter(Boolean);
-// Les recueils (coffrets de JdR) n'ont souvent ni 700 ni 701 : les auteurs sont en 702, rôle explicite exigé
-// (docs/samples/bnf-recueil.xml : 070 auteurs, 651 directeur de publication écarté).
-const authors = (record) => {
-  const main = names(record, ['700', '701'], AUTHOR_ROLES);
-  return main.length ? main : names(record, ['702'], AUTHOR_ROLES.filter(Boolean));
-};
-
 // Vidéos (S31). Rôles UNIMARC : réalisateur (300) ; acteurs (005) et compositeur (230) écartés.
 const DIRECTOR_ROLES = ['300'];
 
@@ -98,42 +66,7 @@ export function videoToFields(record) {
   };
 }
 
-/** « [Recueil. Emysfer] », « [Recueil. Ptolus » → « Emysfer », « Ptolus » ; null pour un autre titre entre crochets. */
-export const recueilName = (title) => title?.match(/^\[Recueil\.\s*([^\]]+?)\s*\]?$/)?.[1] ?? null;
 const unbracket = (text) => text?.replace(/^\[|\]$/g, '').trim() || null;
-
-/** « 25 EUR », « 19,50 F » → { montant, devise }. */
-function price(text) {
-  const match = text?.match(/(\d+(?:[.,]\d+)?)\s*(EUR\b|€|FRF\b|F\b)/i);
-  if (!match) return null;
-  return { montant: Number(match[1].replace(',', '.')), devise: /^F/i.test(match[2]) ? 'FRF' : 'EUR', source: name };
-}
-
-/** « 1 vol. (332 p.) », « 1 volume/48 pages » → nombre de pages. */
-const pages = (text) => Number(text?.match(/(\d+)\s*(?:p\.|pages)/)?.[1]) || null;
-
-// Jeux de rôle (S50) : la BnF les décrit bien, mais pas dans les zones d'un livre ordinaire. Relevé du 2026-12-22 sur les
-// 887 notices de sujet « jeux de rôle (jeux) ».
-const RPG_PARENT = /^\[Recueil\.\s*jeux de rôles?\]/i; // rattachement des notices récentes : « [Recueil. Jeux de rôles] / Les 12 singes »
-
-/**
- * La notice décrit-elle un jeu de rôle ? Sujet « Jeux de rôle (jeux) » sans subdivision (avec : un livre sur le jeu de
- * rôle, « -- Histoire »), ou rattachement au recueil des jeux de rôle d'un éditeur.
- */
-const isRoleplaying = (record) => fieldsOf(record, '606').some((subs) => /^jeux de rôle \(jeux\)$/i.test(valueOf(subs, 'a') ?? '') && !valueOf(subs, 'x'))
-  || fieldsOf(record, '461').some((subs) => RPG_PARENT.test(valueOf(subs, 't') ?? ''));
-
-/**
- * Gamme d'un jeu de rôle : ensemble parent (zone 461), sans la ponctuation du catalogue ; la mention d'édition en est
- * détachée (« Shadowrun deuxième édition. » → gamme « Shadowrun », édition « deuxième édition »). La zone 225 seule n'est
- * pas lue comme gamme : c'est presque toujours une collection d'éditeur (« Guide Prima », « Mondes & héros »).
- */
-export function rangeFromParent(title) {
-  if (!title || RPG_PARENT.test(title)) return { gamme: null, edition: null };
-  const name = (recueilName(title.replace(/\s+\/.*$/, '')) ?? title).replace(/\s*\.$/, '').replace(/^"([^"]+)"$/, '$1').trim();
-  const { name: gamme, edition } = splitEdition(name);
-  return { gamme: gamme || null, edition };
-}
 
 /**
  * Une notice UNIMARC → champs meta / ids. Les notices « [Recueil. …] » (ensembles : coffrets de JdR, intégrales)
@@ -173,7 +106,7 @@ export function recordToFields(record) {
       annee: yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
       pages: pages(first(record, '215', 'a')),
       langue: languageFrom(first(record, '101', 'a')),
-      prixInitial: price(first(record, '010', 'd')),
+      prixInitial: price(first(record, '010', 'd'), name),
       // S22 : roman, essai, poésie… (cadre de classement 686, sinon zone 105 ; voir js/genre.js)
       genre: genreFromBnf({ classification: fieldsOf(record, '686').map((subs) => valueOf(subs, 'a')), coded: rawCoded(record, '105') }),
     },
@@ -194,6 +127,21 @@ export function parseResponse(xml) {
 const query = (cql, limit) => `${ENDPOINT}&maximumRecords=${limit}&query=${encodeURIComponent(cql)}`;
 const quoted = (text) => `"${text.replace(/["\\]/g, ' ')}"`;
 
+// Couvertures du Catalogue général (S51) : service officiel, CORS ouvert, sans clé, Licence Ouverte (source et date gardées dans
+// la provenance de la fiche). Annoncé « en version bêta », adresses susceptibles de changer (page lue le 2026-12-22).
+const COVERS = 'https://openapi.bnf.fr/couverture/image/image/recupererImage';
+const COVERS_CHECKED = 3;
+
+/**
+ * Couverture d'une notice, demandée par son ark et jamais par l'ISBN : le service a rendu une image pour l'ISBN
+ * 0000000000000 (essai du 2026-12-22). Sans couverture, il répond une erreur 500, comme l'annonce sa documentation.
+ */
+export const coverUrl = (ark) => `${COVERS}?idArk=${ark}&couverture=1&taille=originale&largeur=500&hauteur=500`;
+const withCovers = (records) => Promise.all(records.map(async (fields, index) => {
+  if (index >= COVERS_CHECKED || !fields.ids.bnfArk) return fields;
+  return { ...fields, meta: { ...fields.meta, couvertureUrl: await imageAt(coverUrl(fields.ids.bnfArk)) } };
+}));
+
 /** La BnF indexe l'ISBN tel qu'imprimé : un livre d'avant 2007 n'est connu que par son ISBN-10. */
 export async function lookupByCode(code) {
   const parsed = parseCode(code);
@@ -202,11 +150,11 @@ export async function lookupByCode(code) {
     // Vidéos (S31) : la zone 073 garde l'EAN imprimé ; un UPC (12 chiffres) est aussi essayé précédé de 0.
     const forms = [parsed.code, parsed.kind === 'upc' && `0${parsed.code}`].filter(Boolean).map((form) => `bib.ean all "${form}"`);
     const records = parseResponse(await fetchFrom(name, query(forms.join(' or '), SEARCH_LIMIT), { as: 'text' }));
-    return records.filter(({ type }) => type).map((fields) => candidate(name, 0.9, { ...fields, ids: { ...fields.ids, ean: fields.ids.ean ?? parsed.code } }));
+    return (await withCovers(records.filter(({ type }) => type))).map((fields) => candidate(name, 0.9, { ...fields, ids: { ...fields.ids, ean: fields.ids.ean ?? parsed.code } }));
   }
   const forms = [parsed.isbn13, parsed.isbn10].filter(Boolean).map((form) => `bib.isbn adj "${form}"`);
   const records = parseResponse(await fetchFrom(name, query(forms.join(' or '), SEARCH_LIMIT), { as: 'text' }));
-  return records.map((fields) => candidate(name, 0.9, { ...fields, ids: { ...fields.ids, isbn: parsed.isbn13 } }));
+  return (await withCovers(records)).map((fields) => candidate(name, 0.9, { ...fields, ids: { ...fields.ids, isbn: parsed.isbn13 } }));
 }
 
 /**

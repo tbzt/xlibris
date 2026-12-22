@@ -5,7 +5,7 @@
 // au retour du réseau ; l'utilisateur coche puis ajoute. Rien n'entre dans la bibliothèque sans son geste.
 
 import { parseCode } from './isbn.js';
-import { buildItem, consistentPicks, detectedKind, mergeCandidates } from './merge.js';
+import { buildItem, consistentPicks, defaultPicks, detectedKind, mergeCandidates } from './merge.js';
 
 export const BURST_STATES = { attente: 'en attente', trouve: 'trouvé', inconnu: 'inconnu des sources', erreur: 'erreur' };
 
@@ -31,7 +31,7 @@ export function newEntry(code, libraryId, date) {
  * avec la fiche fusionnée, code scanné compris.
  */
 export function resolveEntry(entry, groups, { type, date, failures = 0, total = Object.keys(groups).length }) {
-  const firstPicks = Object.fromEntries(Object.entries(groups).filter(([, list]) => list?.length).map(([source, list]) => [source, list[0]]));
+  const firstPicks = defaultPicks(groups);
   const essais = (entry.essais ?? 0) + 1;
   if (!Object.keys(firstPicks).length) {
     return { ...entry, essais, statut: total > 0 && failures >= total ? 'erreur' : 'inconnu', verifie: date };

@@ -325,11 +325,13 @@ La direction « catalogue raisonné » de `docs/revue-design-6.md` reste valable
 
 **Point de départ mesuré (S50, `tests/banc.html`)** : après l'étape 1, 90 ouvrages trouvés sur 100, mais 6 sur 16 parmi ceux du projet ; 30 couvertures sur 90 ; 30 JdR reconnus sur 33 (0 avant) ; 25 gammes justes sur 27 (0 avant).
 
+**Après l'étape 2 (S51)** : 94 ouvrages trouvés sur 100, dont 10 sur 16 parmi ceux du projet ; 66 couvertures sur 94. Le Sudoc, recommandé plus haut, n'apporte aucun ouvrage nouveau sur ce banc : le gain vient d'Inventaire. Les six ouvrages encore introuvables, tous tirés du projet et en grande partie des JdR récents, suggèrent que la suite passe par le GRoG, RPGGeek ou l'OCR, pas par un catalogue de plus.
+
 | Étape | Contenu | Critère de réussite |
 |---|---|---|
 | **0. Mesurer** | Banc d'essai ; champs que vous corrigez le plus, déjà lisibles dans la provenance « manuel » | Une base chiffrée |
 | **1. Ne plus perdre** (étapes 0 et 1 : faites en S50, 1.31.0) | A1, A2, A3, A6, A7, A9 | *Tir Tairngire* arrive typé JdR, gamme Shadowrun, sans saisie |
-| **2. Mieux couvrir** | Sudoc, Inventaire, couvertures BnF | Gain mesuré sur le banc, sans hausse des erreurs |
+| **2. Mieux couvrir** (faite en S51, 1.32.0) | Sudoc, Inventaire, couvertures BnF | Gain mesuré sur le banc, sans hausse des erreurs |
 | **3. File unique** | Sûr, à confirmer, à identifier (A4, A8) | 20 objets scannés à la suite, aucun perdu |
 | **4. Confiance** | Conflits, états, mauvaise correspondance (A5) | Aucun désaccord silencieux |
 | **5. Design** | Fondations et fiche en notice, déjà prévues | Contrastes et tests |

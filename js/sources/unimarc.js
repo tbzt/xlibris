@@ -1,0 +1,72 @@
+// Lecture d'une notice UNIMARC : outils communs à la BnF (réponse SRU, espace de noms marcxchange) et au Sudoc (sans espace de
+// noms). Extrait de bnf.js en S51. Échantillons : docs/samples/bnf-*.xml, sudoc-*.xml.
+
+import { splitEdition } from '../words.js';
+
+// Rôles UNIMARC retenus comme auteurs : auteur (070), illustrateur (440), scénariste (690), rôle absent.
+// Les traducteurs (730), préfaciers, directeurs de publication (zone 702) sont écartés.
+const AUTHOR_ROLES = ['070', '440', '690', null];
+
+/** Retire les caractères de non-tri (« \x88Une \x89aventure ») et les espaces superflus. */
+export const clean = (text) => text?.replace(/[\u0088\u0089\u0098\u009C]/g, '').replace(/\s+/g, ' ').trim() || null;
+
+/** Zones d'une étiquette : chacune est la liste de ses sous-zones { code, text }. */
+export const fieldsOf = (record, tag) => [...record.getElementsByTagNameNS('*', 'datafield')]
+  .filter((field) => field.getAttribute('tag') === tag)
+  .map((field) => [...field.getElementsByTagNameNS('*', 'subfield')]
+    .map((sub) => ({ code: sub.getAttribute('code'), text: clean(sub.textContent) })));
+/** Zone codée lue telle quelle : les positions comptent, les blancs aussi (105 $a). */
+export const rawCoded = (record, tag) => {
+  const field = [...record.getElementsByTagNameNS('*', 'datafield')].find((node) => node.getAttribute('tag') === tag);
+  const sub = field && [...field.getElementsByTagNameNS('*', 'subfield')].find((node) => node.getAttribute('code') === 'a');
+  return sub?.textContent ?? null;
+};
+export const valueOf = (subfields, code) => subfields.find((sub) => sub.code === code)?.text ?? null;
+export const first = (record, tag, code) => fieldsOf(record, tag).map((subs) => valueOf(subs, code)).find(Boolean) ?? null;
+
+export const names = (record, tags, roles) => tags.flatMap((tag) => fieldsOf(record, tag))
+  .filter((subs) => roles.includes(valueOf(subs, '4')))
+  .map((subs) => [valueOf(subs, 'b'), valueOf(subs, 'a')].filter(Boolean).join(' '))
+  .filter(Boolean);
+// Les recueils (coffrets de JdR) n'ont souvent ni 700 ni 701 : les auteurs sont en 702, rôle explicite exigé
+// (docs/samples/bnf-recueil.xml : 070 auteurs, 651 directeur de publication écarté).
+export const authors = (record) => {
+  const main = names(record, ['700', '701'], AUTHOR_ROLES);
+  return main.length ? main : names(record, ['702'], AUTHOR_ROLES.filter(Boolean));
+};
+
+/** « [Recueil. Emysfer] », « [Recueil. Ptolus » → « Emysfer », « Ptolus » ; null pour un autre titre entre crochets. */
+export const recueilName = (title) => title?.match(/^\[Recueil\.\s*([^\]]+?)\s*\]?$/)?.[1] ?? null;
+
+/** « 25 EUR », « 19,50 F » → { montant, devise }. */
+export function price(text, source) {
+  const match = text?.match(/(\d+(?:[.,]\d+)?)\s*(EUR\b|€|FRF\b|F\b)/i);
+  if (!match) return null;
+  return { montant: Number(match[1].replace(',', '.')), devise: /^F/i.test(match[2]) ? 'FRF' : 'EUR', source };
+}
+
+/** « 1 vol. (332 p.) », « 1 volume/48 pages » → nombre de pages. */
+export const pages = (text) => Number(text?.match(/(\d+)\s*(?:p\.|pages)/)?.[1]) || null;
+
+// Jeux de rôle (S50) : la BnF les décrit bien, mais pas dans les zones d'un livre ordinaire. Relevé du 2026-12-22 sur les
+// 887 notices de sujet « jeux de rôle (jeux) ».
+const RPG_PARENT = /^\[Recueil\.\s*jeux de rôles?\]/i; // rattachement des notices récentes : « [Recueil. Jeux de rôles] / Les 12 singes »
+
+/**
+ * La notice décrit-elle un jeu de rôle ? Sujet « Jeux de rôle (jeux) » sans subdivision (avec : un livre sur le jeu de
+ * rôle, « -- Histoire »), ou rattachement au recueil des jeux de rôle d'un éditeur.
+ */
+export const isRoleplaying = (record) => fieldsOf(record, '606').some((subs) => /^jeux de rôle \(jeux\)$/i.test(valueOf(subs, 'a') ?? '') && !valueOf(subs, 'x'))
+  || fieldsOf(record, '461').some((subs) => RPG_PARENT.test(valueOf(subs, 't') ?? ''));
+
+/**
+ * Gamme d'un jeu de rôle : ensemble parent (zone 461), sans la ponctuation du catalogue ; la mention d'édition en est
+ * détachée (« Shadowrun deuxième édition. » → gamme « Shadowrun », édition « deuxième édition »). La zone 225 seule n'est
+ * pas lue comme gamme : c'est presque toujours une collection d'éditeur (« Guide Prima », « Mondes & héros »).
+ */
+export function rangeFromParent(title) {
+  if (!title || RPG_PARENT.test(title)) return { gamme: null, edition: null };
+  const name = (recueilName(title.replace(/\s+\/.*$/, '')) ?? title).replace(/\s*\.$/, '').replace(/^"([^"]+)"$/, '$1').trim();
+  const { name: gamme, edition } = splitEdition(name);
+  return { gamme: gamme || null, edition };
+}

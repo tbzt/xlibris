@@ -3,7 +3,7 @@
 // chaque champ ajouté porte sa provenance ; l'utilisateur valide avant tout enregistrement.
 
 import { isMusicType } from './catalog.js';
-import { consistentPicks, mergeCandidates } from './merge.js';
+import { consistentPicks, defaultPicks, mergeCandidates } from './merge.js';
 import { normalize } from './search.js';
 
 const BOOK_FIELDS = ['auteurs', 'editeur', 'annee', 'pages', 'couvertureUrl', 'collection', 'serie', 'tome', 'langue', 'genre'];
@@ -50,7 +50,7 @@ const words = (title) => new Set(normalize(title ?? '').split(/[^\p{L}\p{N}]+/u)
  * mismatch : le titre trouvé ne partage aucun mot avec celui de la fiche (code mal saisi, base erronée) : rien n'est proposé.
  */
 export function completionFor(item, groups, date, { only = null } = {}) {
-  const firstPicks = Object.fromEntries(Object.entries(groups).filter(([, list]) => list?.length).map(([source, list]) => [source, list[0]]));
+  const firstPicks = defaultPicks(groups);
   if (!Object.keys(firstPicks).length) return { status: 'none' };
   const { picks } = consistentPicks(firstPicks, item.type);
   const merged = mergeCandidates(picks, item.type, date);

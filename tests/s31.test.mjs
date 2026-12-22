@@ -19,7 +19,7 @@ test('Support d\'après la zone 215 (échantillons réels)', () => {
 
 test('Codes : la BnF lit ISBN et EAN ; Open Library les ISBN seulement ; MusicBrainz les EAN', () => {
   const names = (kind) => sourcesForCode(kind, noKeys).map(({ name }) => name);
-  assert.deepEqual(names('isbn'), ['bnf', 'openlibrary']);
+  assert.deepEqual(names('isbn'), ['bnf', 'sudoc', 'openlibrary', 'inventaire']); // S51
   assert.deepEqual(names('ean'), ['bnf', 'musicbrainz', 'wikidata']); // S35 : jeux de société par Wikidata
   assert.deepEqual(names('upc'), ['bnf', 'musicbrainz', 'wikidata']);
 });

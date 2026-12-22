@@ -1,0 +1,84 @@
+// Sudoc, catalogue des bibliothèques universitaires (Abes), notices UNIMARC (S51). Échantillons : docs/samples/sudoc-*.
+// Sans clé, CORS ouvert pour les deux services utilisés : isbn2ppn (ISBN → numéros de notices) puis {ppn}.xml. La recherche
+// par titre (SRU) répond sans en-tête CORS : non utilisée. Licence Ouverte, source et date à garder (provenance).
+// Rôle : relayer la BnF quand elle ne connaît pas un livre ou ne répond pas.
+
+import { parseCode } from '../isbn.js';
+import { candidate, fetchFrom, languageFrom, yearFrom } from './common.js';
+import { authors, fieldsOf, first, isRoleplaying, pages, price, rangeFromParent, valueOf } from './unimarc.js';
+
+export const name = 'sudoc';
+export const handles = ['livre', 'bd', 'comics', 'manga', 'jdr'];
+export const codes = ['isbn'];
+
+const SERVICE = 'https://www.sudoc.fr';
+const MAX_RECORDS = 3;
+
+/** Réponse d'isbn2ppn → numéros de notices ; result est un objet pour une notice, une liste pour plusieurs. */
+export const ppnsFrom = (response) => [response?.sudoc?.query?.result ?? []].flat().map(({ ppn }) => ppn).filter(Boolean);
+
+const isbn13Of = (text) => parseCode(text ?? '')?.isbn13 ?? null;
+
+/**
+ * Notice → champs. Dans une suite, 200 $a est l'ensemble, $h le numéro et $i le titre propre (« One piece », « Tome [86] »,
+ * « Opération régicide »). Une même notice peut réunir plusieurs tirages : Pyramides (2000) porte aussi l'ISBN de la
+ * réédition de 2011. Son année et sa pagination ne sont alors pas reprises ; le prix, lui, est noté par ISBN.
+ */
+export function recordToFields(record, isbn13) {
+  const [title = []] = fieldsOf(record, '200');
+  const own = valueOf(title, 'i');
+  const head = valueOf(title, 'a');
+  if (!head) return null;
+  const numbers = fieldsOf(record, '010');
+  const printings = new Set(numbers.map((subs) => isbn13Of(valueOf(subs, 'a'))).filter(Boolean));
+  const mine = numbers.find((subs) => isbn13Of(valueOf(subs, 'a')) === isbn13) ?? [];
+  const shared = printings.size > 1;
+  const rpg = isRoleplaying(record);
+  const range = rpg ? rangeFromParent(first(record, '461', 't')) : { gamme: null, edition: null };
+  const coded = first(record, '100', 'a');
+  return {
+    ...(rpg ? { type: 'jdr' } : {}),
+    meta: {
+      titre: own ?? head,
+      sousTitre: valueOf(title, 'e'),
+      serie: own && !rpg ? head : null,
+      gamme: range.gamme ?? (own && rpg ? head : null),
+      tome: own ? valueOf(title, 'h')?.match(/\d+/)?.[0] : null,
+      // Zone 205 (« Nouvelle édition française ») : reprise pour un JdR seulement, où l'édition compte ; ailleurs, du bruit.
+      edition: rpg ? first(record, '205', 'a') ?? range.edition : null,
+      auteurs: authors(record),
+      editeur: first(record, '214', 'c') ?? first(record, '210', 'c'),
+      collection: first(record, '225', 'a'),
+      annee: shared ? null : yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
+      pages: shared ? null : pages(first(record, '215', 'a')),
+      langue: languageFrom(first(record, '101', 'a')),
+      titreOriginal: first(record, '454', 't'),
+      prixInitial: price(valueOf(mine, 'd'), name),
+    },
+    ids: { isbn: isbn13 },
+  };
+}
+
+export async function lookupByCode(code) {
+  const parsed = parseCode(code);
+  if (parsed?.kind !== 'isbn') return [];
+  const idsOf = async (isbn) => {
+    try {
+      return ppnsFrom(await fetchFrom(name, `${SERVICE}/services/isbn2ppn/${isbn}&format=text/json`));
+    } catch (error) {
+      if (error.status === 404) return []; // ISBN inconnu : le service répond 404
+      throw error;
+    }
+  };
+  const ppns = (await idsOf(parsed.isbn13)).slice(0, MAX_RECORDS);
+  const records = await Promise.all(ppns.map(async (ppn) => {
+    const document = new DOMParser().parseFromString(await fetchFrom(name, `${SERVICE}/${ppn}.xml`, { as: 'text' }), 'application/xml');
+    if (document.querySelector('parsererror')) throw new Error('sudoc : réponse XML illisible');
+    const fields = recordToFields(document, parsed.isbn13);
+    return fields && { ...fields, ids: { ...fields.ids, ppn } };
+  }));
+  return records.filter(Boolean).map((fields) => candidate(name, 0.85, fields));
+}
+
+/** Pas de recherche par titre depuis un navigateur (voir en tête). */
+export const search = async () => [];

@@ -5,7 +5,7 @@ import { createLayer } from './back-stack.js';
 import { ageText, durationText, playersText } from '../games.js';
 import { isPeriodical, parseCode } from '../isbn.js';
 import { currentLoan } from '../item-edit.js';
-import { asOtherEdition, attachPdf, buildItem, consistentPicks, detectedKind, groupBySource, mergeCandidates, withPdf, withPrintedPrice } from '../merge.js';
+import { agreeingChoice, asOtherEdition, attachPdf, buildItem, consistentPicks, detectedKind, groupBySource, mergeCandidates, withPdf, withPrintedPrice } from '../merge.js';
 import { cloudService, identifyPdf } from '../pdf.js';
 import { probablePublisher } from '../publisher.js';
 import { getRelay } from '../keys.js';
@@ -479,7 +479,9 @@ export function renderScan(root) {
   /** Proposition de fiche, redessinée à chaque réponse de source. */
   function renderProposal(state) {
     const done = state.pending.size === 0;
-    const allPicks = Object.fromEntries(Object.entries(state.groups).map(([source, list]) => [source, list[state.choice[source] ?? 0]]));
+    // S51 : à défaut de choix, la notice qui s'accorde avec les autres sources plutôt que la première.
+    const retained = { ...agreeingChoice(state.groups), ...state.choice };
+    const allPicks = Object.fromEntries(Object.entries(state.groups).map(([source, list]) => [source, list[retained[source]]]));
     if (state.kind === 'objet' && !state.objectChosen) {
       // Catégorie et support d'après la notice retenue, tant que l'utilisateur ne les a pas changés.
       state.objectType = detectedKind(allPicks) ?? state.objectType;
@@ -488,12 +490,12 @@ export function renderScan(root) {
       const proposed = detectedKind(allPicks);
       state.bookType = ADD_CHOICES.livre.some(([value]) => value === proposed) ? proposed : null;
     }
-    const { picks, rejected } = consistentPicks(allPicks, typeOf(state));
+    const { picks, rejected } = consistentPicks(allPicks, typeOf(state), { trusted: state.trusted });
     const progress = el('ul', { className: 'scan-sources note' }, ...state.sources.map(({ name }) => {
       const list = state.groups[name];
       let text = 'en cours…';
       if (state.errors[name]) text = state.errors[name];
-      else if (rejected.includes(name)) text = `écartée (titre sans rapport : « ${list[0].fields.meta.titre} »)`;
+      else if (rejected.includes(name)) text = `écartée (titre sans rapport : « ${allPicks[name].fields.meta.titre} »)`;
       else if (list) text = list.length === 1 ? '1 notice' : `${list.length} notices`;
       else if (!state.pending.has(name)) text = 'aucune notice';
       return el('li', {}, `${SOURCE_LABELS[name]} : ${text}`);
@@ -512,14 +514,17 @@ export function renderScan(root) {
     // Des notices indiscernables (mêmes année, éditeur, pages…) ne sont pas un vrai choix.
     const ambiguous = Object.entries(state.groups)
       .filter(([, list]) => new Set(list.map(editionLabel)).size > 1);
-    const editions = ambiguous.map(([source, list]) => el('fieldset', { className: 'scan-editions' },
-      el('legend', {}, `${list.length} ${state.kind !== 'objet' ? 'éditions portent cet ISBN' : isMusicType(resolveKind(typeOf(state)).type) ? 'pressages portent ce code' : 'éditions portent ce code'} (${SOURCE_LABELS[source]}) : le premier est retenu.`),
-      ...list.map((candidate, index) => {
-        const id = `edition-${source}-${index}`;
-        const radio = el('input', { type: 'radio', name: `edition-${source}`, id, checked: (state.choice[source] ?? 0) === index });
-        radio.addEventListener('change', () => { state.choice[source] = index; renderProposal(state); document.getElementById(id)?.focus(); });
-        return el('div', { className: 'radio' }, radio, el('label', { htmlFor: id }, editionLabel(candidate)));
-      })));
+    const editions = ambiguous.map(([source, list]) => {
+      const titles = new Set(list.map(({ fields }) => fields.meta.titre)); // S51 : deux ouvrages sous un même code
+      return el('fieldset', { className: 'scan-editions' },
+        el('legend', {}, `${list.length} ${state.kind !== 'objet' ? 'éditions portent cet ISBN' : isMusicType(resolveKind(typeOf(state)).type) ? 'pressages portent ce code' : 'éditions portent ce code'} (${SOURCE_LABELS[source]}) : ${retained[source] > 0 && state.choice[source] == null ? 'celle que confirment les autres sources est retenue' : 'une seule est retenue, à changer ici'}.`),
+        ...list.map((candidate, index) => {
+          const id = `edition-${source}-${index}`;
+          const radio = el('input', { type: 'radio', name: `edition-${source}`, id, checked: retained[source] === index });
+          radio.addEventListener('change', () => { state.choice[source] = index; state.trusted = source; renderProposal(state); document.getElementById(id)?.focus(); });
+          return el('div', { className: 'radio' }, radio, el('label', { htmlFor: id }, [titles.size > 1 && candidate.fields.meta.titre, editionLabel(candidate)].filter(Boolean).join(' — ')));
+        }));
+    });
 
     result.replaceChildren(el('article', { className: 'proposal' },
       sameWorkBox(sameWorkNote(typeOf(state), meta, state.code)) || '',
@@ -571,7 +576,7 @@ export function renderScan(root) {
       el('p', {}, outage
         ? `Recherche impossible : aucune source n'a répondu. ${navigator.onLine ? 'Réessayez dans un instant, ou saisissez' : 'Cet appareil est hors ligne. Saisissez'} le volume simplement.`
         : `Aucune source ne connaît ${state.label}. Cherchez le titre, ou saisissez-le simplement.`),
-      why('Les catalogues interrogés (BnF, Open Library, Google Books…) ignorent souvent les livres récents ou de petits éditeurs. Chercher par titre trouve une autre édition : on en reprend l\'œuvre (titre, auteurs, série) en gardant l\'ISBN scanné.'),
+      why('Les catalogues interrogés (BnF, Sudoc, Open Library, Inventaire…) ignorent souvent les livres récents ou de petits éditeurs. Chercher par titre trouve une autre édition : on en reprend l\'œuvre (titre, auteurs, série) en gardant l\'ISBN scanné.'),
       manualPage,
       publisher && el('div', {},
         el('p', { className: 'note' }, `Éditeur probable : ${publisher.editeur}. Il sera repris dans la fiche, modifiable.`),
@@ -686,7 +691,10 @@ export function renderScan(root) {
           if (candidates.length) state.groups[source.name] = candidates;
           if (preferred?.source === source.name) {
             const index = candidates.findIndex(({ fields }) => JSON.stringify(fields.ids) === JSON.stringify(preferred.fields.ids));
-            if (index > 0) state.choice[source.name] = index;
+            if (index >= 0) {
+              state.choice[source.name] = index;
+              state.trusted = source.name; // résultat choisi dans la recherche par titre
+            }
           }
         })
         .catch((error) => { state.errors[source.name] = error.message.replace(/^\w+ : /, ''); })

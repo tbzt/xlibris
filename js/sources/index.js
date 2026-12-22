@@ -2,8 +2,10 @@
 // Google Books n'est interrogé que si la clé de l'utilisateur est saisie (Réglages).
 
 import * as bnf from './bnf.js';
+import * as sudoc from './sudoc.js';
 import * as openlibrary from './openlibrary.js';
 import * as googlebooks from './googlebooks.js';
+import * as inventaire from './inventaire.js';
 import * as musicbrainz from './musicbrainz.js';
 import * as discogs from './discogs.js';
 import * as wikidatagames from './wikidatagames.js';
@@ -11,10 +13,10 @@ import { isPeriodical } from '../isbn.js';
 import { KEY_SERVICES, getKey } from '../keys.js';
 import { SITE_LABELS } from './productpage.js';
 
-const ALL_SOURCES = [bnf, openlibrary, googlebooks, discogs, musicbrainz, wikidatagames]; // S35 : jeux de société par Wikidata
+const ALL_SOURCES = [bnf, sudoc, openlibrary, googlebooks, inventaire, discogs, musicbrainz, wikidatagames]; // S35 : jeux de société par Wikidata
 const MUSIC = ['cd', 'vinyle'];
 
-export const SOURCE_LABELS = { bnf: 'BnF', openlibrary: 'Open Library', googlebooks: 'Google Books', musicbrainz: 'MusicBrainz', discogs: 'Discogs', wikidata: 'Wikidata', 'prefixe-isbn': 'Préfixe ISBN (déduit)', page: 'Page produit', tableur: 'Import d\'un tableur', ...SITE_LABELS };
+export const SOURCE_LABELS = { bnf: 'BnF', sudoc: 'Sudoc', inventaire: 'Inventaire', openlibrary: 'Open Library', googlebooks: 'Google Books', musicbrainz: 'MusicBrainz', discogs: 'Discogs', wikidata: 'Wikidata', 'prefixe-isbn': 'Préfixe ISBN (déduit)', page: 'Page produit', tableur: 'Import d\'un tableur', ...SITE_LABELS };
 
 /** Clés saisies sur cet appareil, à passer aux adaptateurs (interface BRIEF.md § 4). */
 export const currentKeys = () => Object.fromEntries(KEY_SERVICES.map(({ id }) => [id, getKey(id)]));
