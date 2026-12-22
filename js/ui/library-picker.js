@@ -1,12 +1,14 @@
-// Choix de la bibliothèque affichée, dans l'en-tête ; masqué tant qu'il n'y en a qu'une.
+// Choix de la bibliothèque affichée ; masqué tant qu'il n'y en a qu'une. S65 : sur téléphone, il tient lieu de titre dans
+// l'en-tête, et ouvre la ligne des raccourcis dans la Collection : plus de rangée à lui.
 
 import { ROLE_LABELS } from '../libraries.js';
 import { getLibraries, getLibrary, getStatus, getUser, selectLibrary, subscribe } from '../store.js';
 import { el } from './dom.js';
 
-export function mountLibraryPicker(root) {
-  const select = el('select', { id: 'library-select', onchange: () => selectLibrary(select.value) });
-  root.replaceChildren(el('label', { htmlFor: 'library-select', className: 'visually-hidden' }, 'Bibliothèque affichée'), select);
+/** id : un par endroit. Retourne la fonction qui le détache du store. */
+export function mountLibraryPicker(root, id = 'library-select') {
+  const select = el('select', { id, onchange: () => selectLibrary(select.value) });
+  root.replaceChildren(el('label', { htmlFor: id, className: 'visually-hidden' }, 'Bibliothèque affichée'), select);
   let shownKey = '';
 
   function render() {
@@ -22,5 +24,5 @@ export function mountLibraryPicker(root) {
     select.value = active;
   }
   render();
-  subscribe(render);
+  return subscribe(render);
 }

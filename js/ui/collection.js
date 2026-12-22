@@ -24,6 +24,7 @@ import { queueScanSearch } from './scan.js';
 import { renderRecord } from './record.js';
 import { companionsKey } from '../companions.js';
 import { countOf } from '../words.js';
+import { mountLibraryPicker } from './library-picker.js';
 import { createSheet } from './sheet.js';
 import { renderShelves } from './shelf-view.js';
 import { offerUndoAdd } from './undo.js';
@@ -223,6 +224,8 @@ export function renderCollection(root) {
       el('button', { type: 'reset' }, 'Réinitialiser')));
   const displaySheet = createSheet('Affichage', { onClose: () => displayLayer.sync(false) });
   const filtersSheet = createSheet('Filtres', { onClose: () => showFilters(false), footer: el('div', { className: 'sheet-foot' }, showFound) });
+  const libraryPicker = el('div', { className: 'library-picker' });
+  const stopLibraryPicker = mountLibraryPicker(libraryPicker, 'library-select-collection');
   const form = el('form', { id: 'collection-search', className: 'search', 'aria-label': 'Affichage et filtres' },
     el('div', { className: 'view-bar' },
       choiceField('Ranger par', 'rangement', ARRANGEMENT_LABELS),
@@ -230,6 +233,7 @@ export function renderCollection(root) {
       choiceField('Tablettes', 'meuble', { continues: 'Continues', separees: 'Séparées' }),
       choiceField('Taille', 'murTaille', { petite: 'Petite', moyenne: 'Moyenne', grande: 'Grande' })),
     el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
+      libraryPicker,
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
       el('span', { className: 'pinned-tags', style: 'display: contents' }), // étiquettes épinglées (S26)
       el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?')),
@@ -1157,6 +1161,7 @@ export function renderCollection(root) {
   return () => {
     kept = { library, fields: Object.fromEntries(new FormData(form)), expanded: [...expanded], sort: { ...sort }, scrollY: window.scrollY };
     unsubscribe();
+    stopLibraryPicker();
     stopBack();
     root.removeEventListener('reselect', onReselect);
     window.removeEventListener('beforeunload', onBeforeUnload);

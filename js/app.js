@@ -77,6 +77,14 @@ function showSync() {
   syncStatus.textContent = text;
 }
 
+/** Écran d'ouverture (S65) : effacé dès que l'on sait quoi montrer — la bibliothèque, la connexion ou un refus. */
+function dismissSplash() {
+  const splash = document.getElementById('splash');
+  if (!splash || getStatus() === 'loading') return;
+  splash.classList.add('is-done');
+  setTimeout(() => splash.remove(), 400);
+}
+
 // Une nouvelle vue n'est construite qu'au changement de compte, d'état ou de bibliothèque ;
 // les vues suivent elles-mêmes les changements d'items.
 let shown = '';
@@ -88,6 +96,7 @@ subscribe(() => {
     shown = current;
     navigate({ moveFocus: false });
   }
+  dismissSplash();
 });
 
 // S44 : le défilement est géré ici et par la Collection (retour là où on l'avait laissée), pas par le navigateur.

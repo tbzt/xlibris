@@ -97,8 +97,11 @@ export function readerPanel(library, status) {
     event.preventDefault();
     attempt(status, () => choose(addReader(name.value)));
   });
-  return el('div', { className: 'reader-panel' },
-    el('div', { className: 'field-row' }, el('label', { htmlFor: id }, 'Les lectures notées ici sont'), select),
+  // S65 : le seul endroit où cela se règle, replié en une ligne ; ailleurs, le prénom est seulement rappelé.
+  const key = `lecteur|${library.id}`;
+  return el('details', { className: 'reader-panel', open: open.has(key), ontoggle: (event) => { if (event.target === event.currentTarget) (event.currentTarget.open ? open.add(key) : open.delete(key)); } },
+    el('summary', {}, current.id ? `Qui lit ici : ${current.nom}` : 'Qui lit ici : moi'),
+    el('div', { className: 'field-row' }, el('label', { htmlFor: id }, 'Les lectures notées ici sont celles de'), select),
     form,
     ...[ME, ...readers.personnes.map((person) => person.id)].filter((reader) => reader !== current.id).map((reader) => transferList(library, reader, current, status)));
 }
