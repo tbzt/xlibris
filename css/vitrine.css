@@ -1,0 +1,44 @@
+/* Vitrine publique de la wishlist (S64) : page des visiteurs et aperçu. Couleurs : variables de thème uniquement. */
+.showcase-page { max-width: 64rem; margin: 0 auto; padding: var(--s-6) var(--s-5) var(--s-7); }
+.showcase header { padding-bottom: var(--s-4); border-bottom: 1px solid var(--accent); }
+.showcase header :is(h1, h2) { margin: 0; font: italic 500 var(--t-3xl)/1.1 var(--serif); overflow-wrap: anywhere; }
+.showcase header .note { margin: var(--s-2) 0 0; }
+/* Une petite catégorie partage sa rangée ; à partir de trois volumes, elle prend la largeur. */
+.show-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 var(--s-6); }
+.show-groups > section { min-width: 0; }
+.show-groups > .is-wide { grid-column: 1 / -1; }
+.showcase section > h2 { margin: var(--s-6) 0 var(--s-2); font: var(--label); font-variant: small-caps; letter-spacing: .06em; color: var(--muted); }
+.showcase ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--s-5); margin: var(--s-4) 0 0; padding: 0; list-style: none; }
+.showcase li { display: flex; gap: var(--s-4); min-width: 0; }
+.show-face { flex: 0 0 6rem; }
+.show-face img { display: block; width: 100%; height: auto; box-shadow: var(--object); }
+.show-plate {
+  display: grid; align-content: center; justify-items: center; gap: .25rem; box-sizing: border-box; width: 100%; aspect-ratio: 2 / 3; padding: .5rem;
+  overflow: hidden; background: var(--leather-1); color: var(--spine-ink); font: italic 500 var(--t-s)/1.15 var(--serif); text-align: center; hyphens: auto; box-shadow: var(--object);
+}
+.show-plate > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; }
+.show-plate small { font: 500 var(--t-l)/1 var(--serif); }
+.show-plate.tone-0 { background: var(--leather-0); }
+.show-plate.tone-1 { background: var(--leather-1); }
+.show-plate.tone-2 { background: var(--leather-2); }
+.show-plate.tone-3 { background: var(--leather-3); }
+.show-plate.tone-4 { background: var(--leather-4); }
+.show-plate.tone-5 { background: var(--leather-5); }
+.show-plate.tone-6 { background: var(--leather-6); }
+.show-text { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.show-text p, .show-text h3 { margin: 0 0 .125rem; }
+.show-text h3 { font: 500 var(--t-l)/1.2 var(--serif); font-variant-numeric: lining-nums; }
+.show-text .show-subtitle { font-style: italic; }
+.show-text a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.show-wish { font-size: var(--t-s); color: var(--muted); }
+.show-wish.wish-1 { color: var(--accent); font-weight: 500; }
+.show-credit { margin-top: var(--s-7); }
+.showcase-foot { margin: var(--s-6) 0 0; padding-top: var(--s-3); border-top: 1px solid var(--rule); }
+
+/* Réglage de la vitrine, dans l'application */
+.showcase-choice { margin: var(--s-3) 0; padding: 0; list-style: none; }
+.showcase-link { overflow-wrap: anywhere; }
+.showcase-preview { margin: var(--s-4) 0; padding: var(--s-4); border: 1px solid var(--rule); }
+.showcase-preview .showcase header h2 { font-size: var(--t-2xl); }
+.showcase-form .field { margin: var(--s-3) 0; }
+#show-title, #show-address { box-sizing: border-box; width: 100%; max-width: 32rem; }

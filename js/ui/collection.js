@@ -29,6 +29,7 @@ import { renderShelves } from './shelf-view.js';
 import { offerUndoAdd } from './undo.js';
 import { canTransition, plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
+import { showcaseLink } from './showcase.js';
 
 // S49 : peu de choix fixes → pastilles (boutons radio) ; choix tirés des volumes (dynamic) → liste.
 const FILTERS = [
@@ -974,7 +975,8 @@ export function renderCollection(root) {
     const old = form.elements.pret.value === 'oui' ? activeLoans(all, today).filter(({ ancien }) => ancien) : [];
     const due = form.elements.emprunt.value === 'a_rendre' ? dueBorrows(all, today) : [];
     const late = form.elements.possession.value === 'attendu' ? all.filter((item) => isLate(item, today)) : []; // S57
-    reminder.hidden = !old.length && !due.length && !late.length;
+    const share = form.elements.possession.value === 'wishlist' ? showcaseLink() : ''; // S64
+    reminder.hidden = !old.length && !due.length && !late.length && !share;
     if (reminder.hidden) return;
     const link = (item) => el('button', { type: 'button', className: 'link', onclick: () => select(item.id) }, item.meta.titre);
     const sentences = [];
@@ -992,6 +994,7 @@ export function renderCollection(root) {
     if (late.length) {
       sentences.push(el('span', {}, 'Pas encore arrivé : ', ...late.flatMap((item, index) => [index ? ', ' : '', link(item), ` (${deliveryText(item, today)})`]), '.'));
     }
+    if (share) sentences.push(share);
     if (old.length) {
       sentences.push(el('span', {},
         old.length > 1 ? `${old.length} prêts de plus de trois mois : ` : 'Prêt de plus de trois mois : ',

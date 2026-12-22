@@ -2,6 +2,7 @@ rules_version = '2';
 // Copie des règles publiées dans la console Firebase (Firestore Database → Règles).
 // Version 3 (S14, 2026-12-20) : bibliothèques, lectures personnelles, comptes autorisés, invitations et rôles.
 // Version 4 (S15, 2026-12-20) : réservations de cadeaux (cachées au propriétaire), lectures partagées (Bilan familial).
+// Version 5 (S64, 2026-12-22) : vitrines publiques de wishlist, lisibles sans compte par leur seule adresse.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -64,6 +65,34 @@ service cloud.firestore {
         && request.resource.data.role in ['lecteur', 'editeur'];
       allow delete: if allowed()
         && (resource.data.email == myEmail() || resource.data.proprietaire == request.auth.uid);
+    }
+
+    // Vitrine publique (S64) : copie d'une wishlist, à part des bibliothèques. Tout le monde peut lire UN document dont il a
+    // l'identifiant (128 bits tirés au hasard) ; personne ne peut en demander la liste. Le compte qui l'a publiée est noté dans
+    // le sous-document prive/proprietaire, jamais dans la partie publique.
+    match /vitrines/{id} {
+      function validShowcase() {
+        return request.resource.data.keys().hasOnly(['format', 'titre', 'publieLe', 'volumes'])
+          && request.resource.data.titre is string && request.resource.data.titre.size() > 0 && request.resource.data.titre.size() <= 80
+          && request.resource.data.volumes is list && request.resource.data.volumes.size() <= 1000;
+      }
+      allow get: if true;
+      allow list: if false;
+      allow create: if allowed() && id.matches('^[0-9a-f]{32}$') && validShowcase()
+        && getAfter(/databases/$(database)/documents/vitrines/$(id)/prive/proprietaire).data.uid == request.auth.uid;
+      allow update: if allowed() && validShowcase()
+        && get(/databases/$(database)/documents/vitrines/$(id)/prive/proprietaire).data.uid == request.auth.uid;
+      allow delete: if allowed()
+        && get(/databases/$(database)/documents/vitrines/$(id)/prive/proprietaire).data.uid == request.auth.uid;
+
+      match /prive/proprietaire {
+        // Posé une seule fois, avec la vitrine elle-même : on ne peut pas s'attribuer celle d'un autre.
+        allow create: if allowed()
+          && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid
+          && !exists(/databases/$(database)/documents/vitrines/$(id));
+        allow read, delete: if allowed() && resource.data.uid == request.auth.uid;
+        allow update: if false;
+      }
     }
 
     match /libraries/{lib} {

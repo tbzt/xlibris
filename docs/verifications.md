@@ -3,7 +3,7 @@
 Points que Claude ne peut pas vérifier seul : ils demandent un compte Google connecté, parfois un second compte,
 ou le téléphone. Cocher au fur et à mesure ; signaler tout écart (message affiché, capture) pour correction.
 
-Préalable : règles **v4** (`firestore.rules`) publiées dans la console Firebase (Firestore Database → Règles).
+Préalable : règles **v5** (S64 ; v4 suffit pour tout sauf la vitrine) (`firestore.rules`) publiées dans la console Firebase (Firestore Database → Règles).
 
 ## Compte principal
 
@@ -11,6 +11,7 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 - [ ] **Inventaire** : totaux, tableau par type, impression (aperçu noir sur blanc, en-têtes répétés).
 - [ ] **Entretien → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
 - [ ] **Entretien → Tomes manquants** : ajout en wishlist d'un tome manquant.
+- [ ] **Vitrine** (S64) : publier `firestore.rules` version 5 dans la console ; Wishlist → « Partager … par un lien » → Publier ; ouvrir l'adresse en navigation privée ; vérifier qu'un volume possédé n'y est pas ; « Fermer la vitrine » → l'adresse ne s'ouvre plus. Depuis le second compte, la wishlist et les cadeaux réservés marchent toujours.
 - [ ] **Diagnostic** (S63) : Entretien → « À regarder » sur la vraie collection : combien de lignes, et lesquelles sont de fausses alertes ? « C'est normal » puis Annuler ; « Fiches à compléter » → enregistrer → Annuler.
 - [ ] **Gammes corrigées** (S62), sur une vraie gamme : ajouter un ouvrage épuisé, corriger une année, relire la BnF → vos valeurs restent ; Chronologie ; « Elle est complète ».
 - [ ] **À chacun ses lectures** (S61), tous les appareils à jour : Réglages → Bibliothèques → bibliothèque de votre fils → « Les lectures notées ici sont » → son prénom → attribuer les lectures déjà notées ; Bilan « Moi » puis son prénom ; le marquer « Lu » sur un autre livre.

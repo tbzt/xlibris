@@ -78,6 +78,8 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
 
 Confort (S16) : `etiquettes: []` et `manuel.emplacement` (communs) ; `avis: { note: 1-5 | null, texte }` (personnel, gardé dans `users/{uid}/lectures`) ; `manuel.doublonVu` (exemplaire voulu, n'est plus signalé comme doublon).
 Cotes (S19) : `coteHistorique: [{ date, prix, devise, enVente }]` (relevés Discogs, un par jour). File du Scanner : `users/{uid}/rafale/{code}` = `{ code, kind: 'isbn' | 'objet' | 'sans-code', bibliotheque, ajoute, statut, essais, verifie?, type?, choix?, defaut?, fiche?, candidats?, refusee?, titre?, photo? }` (S52 : `code` vaut `objet-…` sans code-barres ; `candidats` garde les notices reçues).
+Vitrine (S64) : `vitrines/{id}` { format, titre, publieLe, volumes } public ; `vitrines/{id}/prive/proprietaire` { uid } ; `users/{uid}/vitrines/{bibliothèque}` { id, titre, prix, liens, exclus, publieLe, empreinte }.
+
 Diagnostic (S63) : `soupcon` { titre, date } et `verifie` { anomalie: jour }, communs, facultatifs.
 
 Personnes sans compte (S61) : `users/{uid}/settings/lecteurs` { personnes: [{ id, nom }], parBibliotheque } ; leurs lectures portent `lecteur` et la clé `{bibliothèque}__{volume}__{personne}`.

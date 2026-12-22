@@ -43,6 +43,7 @@ import { ME, cleanReaders, mergeReaders, readerKey, readerName, readerOf, rename
 import { pinnedTags } from './search.js';
 import { foldedShelves } from './folding.js';
 import { migrateItem } from './catalog.js';
+import { newShowcaseId } from './showcase.js';
 import { packOperations, sizeOf } from './batches.js';
 
 const SETTINGS_KEY = 'bibliotheque.ui'; // copie locale, pour afficher le bon thème avant la connexion
@@ -93,6 +94,7 @@ const state = {
   invitationsEnvoyees: [], // invitations envoyées par ce compte (bibliothèques possédées)
   reservations: new Map(), // réservations de cadeaux de la bibliothèque affichée (jamais lues par son propriétaire)
   gammes: new Map(), // listes de gammes lues dans les sources (users/{uid}/gammes, S55), toutes bibliothèques
+  vitrines: new Map(), // vitrines publiées par ce compte, par bibliothèque (users/{uid}/vitrines, S64)
   rafale: [], // codes scannés en rafale ou hors ligne (users/{uid}/rafale), toutes bibliothèques
   items: [], // volumes affichés : rawItems + lectures personnelles
   settings: cleanSettings(readLocalSettings()),
@@ -370,6 +372,10 @@ function startSync(user) {
     update({ gammes: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
   }, (error) => update({ error: describe(error) }));
 
+  const stopShowcases = onSnapshot(collection(db, 'users', uid, 'vitrines'), (snapshot) => {
+    update({ vitrines: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
+  }, (error) => update({ error: describe(error) }));
+
   const stopReaders = onSnapshot(doc(db, 'users', uid, 'settings', 'lecteurs'), (snapshot) => {
     const readers = cleanReaders(snapshot.data());
     readersLoaded = true;
@@ -418,6 +424,7 @@ function startSync(user) {
     stopRanges();
     stopReadings();
     stopReaders();
+    stopShowcases();
     stopReceived();
     stopSent();
     stopLibraries();
@@ -437,7 +444,7 @@ onAuthStateChanged(auth, (user) => {
   readersLoaded = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [], gammes: new Map(),
+    reservations: new Map(), rafale: [], gammes: new Map(), vitrines: new Map(),
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -760,6 +767,7 @@ export async function deleteLibrary(id) {
     getDocs(collection(db, 'libraries', id, 'photos')),
   ]);
   const readingKeys = [...state.lectures.keys()].filter((key) => key.startsWith(`${id}__`));
+  if (state.vitrines.has(id)) await revokeShowcase(id); // sa vitrine ne survit pas à la bibliothèque (S64)
   await commitInBatches([
     ...items.docs.map((document) => (batch) => batch.delete(document.ref)),
     ...photos.docs.map((document) => (batch) => batch.delete(document.ref)),
@@ -972,4 +980,51 @@ export function saveRange(id, range) {
   update({ gammes }); // affichage immédiat
   const ref = doc(db, 'users', state.user.uid, 'gammes', id);
   return track(range ? setDoc(ref, range) : deleteDoc(ref));
+}
+
+// --- Vitrine publique de la wishlist (S64) : copie lisible sans compte, à part de la bibliothèque ---
+//
+// vitrines/{id} : ce que tout le monde peut lire, donc sans le moindre identifiant ; vitrines/{id}/prive/proprietaire : { uid },
+// lu par les règles seulement ; users/{uid}/vitrines/{idBibliothèque} : identifiant et choix, pour retrouver et mettre à jour.
+
+/** Vitrine publiée pour une bibliothèque : { id, titre, prix, liens, exclus, publieLe, empreinte }, ou null. */
+export const getShowcase = (libraryId = state.libraryId) => state.vitrines.get(libraryId) ?? null;
+
+const showcaseRef = (id) => doc(db, 'vitrines', id);
+const showcaseOwnerRef = (id) => doc(db, 'vitrines', id, 'prive', 'proprietaire');
+
+/** Envoie tout ou rien, et attend la réponse du serveur : on ne dit pas « publié » ou « fermé » sans le savoir. */
+async function commitShowcase(fill) {
+  if (!navigator.onLine) throw new Error('Cet appareil est hors ligne : réessayez en ligne.');
+  const batch = writeBatch(db);
+  fill(batch);
+  try {
+    await batch.commit();
+  } catch (error) {
+    if (error.code === 'permission-denied') throw new Error('Firebase refuse : la règle « vitrines » n\'est sans doute pas encore publiée (fichier firestore.rules, version 5).');
+    throw new Error(describe(error));
+  }
+}
+
+/** Publie ou met à jour la vitrine d'une bibliothèque ; choices : choix gardés dans l'espace personnel. */
+export async function publishShowcase(libraryId, showcase, choices) {
+  const known = getShowcase(libraryId);
+  const id = known?.id ?? newShowcaseId();
+  await commitShowcase((batch) => {
+    if (!known) batch.set(showcaseOwnerRef(id), { uid: state.user.uid });
+    batch.set(showcaseRef(id), showcase);
+    batch.set(doc(db, 'users', state.user.uid, 'vitrines', libraryId), { ...choices, id });
+  });
+  return id;
+}
+
+/** Ferme la vitrine : l'adresse ne s'ouvre plus. */
+export async function revokeShowcase(libraryId) {
+  const known = getShowcase(libraryId);
+  if (!known) return;
+  await commitShowcase((batch) => {
+    batch.delete(showcaseRef(known.id));
+    batch.delete(showcaseOwnerRef(known.id));
+    batch.delete(doc(db, 'users', state.user.uid, 'vitrines', libraryId));
+  });
 }

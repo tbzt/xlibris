@@ -3,6 +3,7 @@
 import { APP_VERSION } from '../version.js';
 import { renderLibrariesSection } from './libraries-settings.js';
 import { renderSheetImport } from './sheet-import.js';
+import { showcaseLink } from './showcase.js';
 import { mountThemePicker } from './theme-picker.js';
 import { parseBackup } from '../backup.js';
 import { renderBackupPanel } from './backup-panel.js';
@@ -52,6 +53,7 @@ const template = `
       <label for="share-readings">Partager mes lectures avec les membres de mes bibliothèques</label>
     </div>
     <p id="family-status" role="status"></p>
+    <p id="showcase-entry"></p>
     </details>
   </section>
 
@@ -177,6 +179,7 @@ export function renderSettings(root) {
   const ready = getStatus() === 'ready';
   find('#libraries-section').hidden = !ready;
   find('#family-section').hidden = !ready;
+  if (ready) find('#showcase-entry').append(showcaseLink() || 'Vitrine publique de la wishlist : ajoutez d\'abord une envie à une de vos bibliothèques.'); // S64
   const share = find('#share-readings');
   share.checked = getSettings().partageLectures;
   share.addEventListener('change', () => report('#family-status', async () => {

@@ -11,6 +11,7 @@ import { renderSignIn } from './ui/sign-in.js';
 import { renderSourcesTest } from './ui/sources-test.js';
 import { queueScanLaunch, renderScan } from './ui/scan.js';
 import { renderStats } from './ui/stats.js';
+import { renderShowcase } from './ui/showcase.js';
 import { renderRange } from './ui/range.js';
 import { applyTheme } from './ui/theme-picker.js';
 import { forgetLayers, mayLeave, setLeaveGuard } from './ui/back-stack.js';
@@ -28,6 +29,7 @@ const routes = {
   '#/entretien': { title: 'Entretien', render: withAccount(renderMaintenance) },
   '#/inventaire': { title: 'Inventaire', render: withAccount(renderInventory) },
   '#/gamme': { title: 'Gamme', render: withAccount(renderRange) }, // S55 : « #/gamme?nom=… »
+  '#/vitrine': { title: 'Vitrine', render: withAccount(renderShowcase) }, // S64
   '#/reglages': { title: 'Réglages', render: renderSettings },
   '#/sources': { title: 'Essai des sources', render: renderSourcesTest },
 };
