@@ -4,12 +4,13 @@ import { APP_VERSION } from '../version.js';
 import { renderLibrariesSection } from './libraries-settings.js';
 import { renderSheetImport } from './sheet-import.js';
 import { mountThemePicker } from './theme-picker.js';
-import { createBackup, parseBackup } from '../backup.js';
+import { parseBackup } from '../backup.js';
+import { renderBackupPanel } from './backup-panel.js';
 import { KEY_SERVICES, getKey, getRelay, setKey, setRelay } from '../keys.js';
 import { bookmarkletHref } from '../pageclip.js';
 import { countOf } from '../words.js';
 import {
-  canEditLibrary, getAllPhotos, getItems, getLibrary, getSettings, getStatus, getUser, putItems, putPhotos, replaceItems, saveSettings, setReadingSharing, signIn,
+  canEditLibrary, deleteItems, getItems, getSettings, getStatus, getUser, putItems, setReadingSharing, signIn,
   signOut,
 } from '../store.js';
 
@@ -55,16 +56,7 @@ const template = `
   </section>
 
 <details class="settings-group"><summary><h2>Sauvegarde</h2></summary>
-  <p class="note" data-needs-account>Connectez-vous pour exporter ou importer.</p>
-  <p class="note">La sauvegarde porte sur la bibliothèque affichée, avec vos propres statuts de lecture.
-    « Fusionner » ajoute les items du fichier et met à jour ceux qui existent déjà.
-    « Remplacer » efface d'abord la bibliothèque affichée et reprend les réglages du fichier.</p>
-  <div class="actions">
-    <button type="button" id="export">Exporter</button>
-    <button type="button" data-import="merge">Importer et fusionner</button>
-    <button type="button" data-import="replace">Importer et remplacer</button>
-  </div>
-  <input id="backup-file" type="file" accept=".json,application/json" aria-label="Fichier de sauvegarde" hidden>
+  <div id="backup"></div>
   </details>
 
 <details class="settings-group"><summary><h2>Importer un tableur</h2></summary>
@@ -125,32 +117,6 @@ const template = `
   </details>
   <p class="note">Bibliothèque, version ${APP_VERSION}.</p>`;
 
-function download(text, filename) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-async function importBackup(text, mode) {
-  const { items, settings, photos } = parseBackup(text);
-  if (mode === 'replace') {
-    const current = getItems().length;
-    if (current && !confirm(`Remplacer ${current > 1 ? `les ${current} items` : 'l\'item'} de « ${getLibrary()?.nom} » par les ${items.length} du fichier ?`)) {
-      return 'Import annulé.';
-    }
-    replaceItems(items);
-    if (settings) saveSettings({ ...settings, bibliotheque: getSettings().bibliotheque });
-  } else {
-    putItems(items);
-  }
-  putPhotos(photos);
-  const photoCount = Object.keys(photos).length;
-  return `${countOf(items.length, 'item importé', 'items importés', { none: 'Aucun item importé' })}${photoCount ? `, ${countOf(photoCount, 'photo')}` : ''}.`;
-}
-
 async function loadDemo() {
   const response = await fetch('data/demo.json');
   if (!response.ok) throw new Error(`Jeu fictif introuvable (HTTP ${response.status}).`);
@@ -160,10 +126,9 @@ async function loadDemo() {
 }
 
 function removeDemo() {
-  const items = getItems();
-  const kept = items.filter((item) => !item.id.startsWith(DEMO_PREFIX));
-  replaceItems(kept);
-  return `${countOf(items.length - kept.length, 'item fictif retiré', 'items fictifs retirés', { none: 'Aucun item fictif à retirer' })}.`;
+  const demo = getItems().filter((item) => item.id.startsWith(DEMO_PREFIX));
+  if (demo.length) deleteItems(demo.map(({ id }) => id));
+  return `${countOf(demo.length, 'item fictif retiré', 'items fictifs retirés', { none: 'Aucun item fictif à retirer' })}.`;
 }
 
 function renderAccount(root, report) {
@@ -196,8 +161,6 @@ function renderAccount(root, report) {
 export function renderSettings(root) {
   root.innerHTML = template;
   const find = (selector) => root.querySelector(selector);
-  const fileInput = find('#backup-file');
-  let importMode = 'merge';
 
   async function report(selector, action) {
     const status = find(selector);
@@ -226,11 +189,11 @@ export function renderSettings(root) {
     }
   }));
   const detach = ready ? renderLibrariesSection(find('#libraries')) : () => {};
-  find('[data-needs-account]').hidden = ready;
-  for (const button of root.querySelectorAll('#export, [data-import], #demo-load, #demo-remove')) button.disabled = !ready;
-  // Bibliothèque en consultation : export possible, import et jeu fictif non.
+  renderBackupPanel(find('#backup'));
+  for (const button of root.querySelectorAll('#demo-load, #demo-remove')) button.disabled = !ready;
+  // Bibliothèque en consultation : pas de jeu fictif (ni de restauration : backup-panel.js).
   if (ready && !canEditLibrary()) {
-    for (const button of root.querySelectorAll('[data-import], #demo-load, #demo-remove')) button.disabled = true;
+    for (const button of root.querySelectorAll('#demo-load, #demo-remove')) button.disabled = true;
   }
 
   renderSheetImport(find('#sheet-import'), { enabled: ready && canEditLibrary() });
@@ -281,30 +244,6 @@ export function renderSettings(root) {
       button.setAttribute('aria-pressed', String(reveal));
     });
   }
-
-  find('#export').addEventListener('click', () => report('#data-status', async () => {
-    const items = getItems();
-    const photos = await getAllPhotos();
-    const day = new Date().toISOString().slice(0, 10);
-    const library = getLibrary();
-    const slug = library.nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    download(createBackup(items, getSettings(), photos, { nom: library.nom }), `${slug || 'bibliotheque'}-sauvegarde-${day}.json`);
-    const photoCount = Object.keys(photos).length;
-    return `${countOf(items.length, 'item exporté', 'items exportés', { none: 'Aucun item exporté' })}${photoCount ? `, ${countOf(photoCount, 'photo')}` : ''}.`;
-  }));
-
-  for (const button of root.querySelectorAll('[data-import]')) {
-    button.addEventListener('click', () => {
-      importMode = button.dataset.import;
-      fileInput.click();
-    });
-  }
-  fileInput.addEventListener('change', async () => {
-    const [file] = fileInput.files;
-    if (!file) return;
-    await report('#data-status', async () => importBackup(await file.text(), importMode));
-    fileInput.value = ''; // permet de choisir à nouveau le même fichier
-  });
 
   find('#demo-load').addEventListener('click', () => report('#data-status', loadDemo));
   find('#demo-remove').addEventListener('click', () => report('#data-status', removeDemo));

@@ -167,7 +167,7 @@ export function filterItems(items, { query = '', ...filters }) {
 }
 
 /** Forme canonique d'un code : ISBN-13, ou EAN-13 (un UPC-A reçoit le zéro initial). */
-function canonicalCode(value) {
+export function canonicalCode(value) {
   const parsed = parseCode(value);
   if (!parsed) return cleanCode(value);
   if (parsed.kind === 'isbn') return parsed.isbn13;

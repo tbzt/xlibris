@@ -40,5 +40,6 @@ test('items invalides refusés', () => {
     item({ pdf: { lien: 'javascript:alert(1)' } }),
   ];
   for (const value of invalid) assert.throws(() => parseBackup(backup(value)), /Import annulé/, JSON.stringify(value));
-  assert.throws(() => parseBackup(backup(item(), item())), /double/);
+  const twice = parseBackup(backup(item(), item()));
+  assert.deepEqual([twice.items.length, twice.refuses[0].raisons], [1, ['id en double']]);
 });

@@ -16,23 +16,38 @@ function unanimous(items) {
   return genres.size === 1 ? [...genres.values()][0] : null;
 }
 
+/** Volumes qui ont un genre, par catégorie et par série, gamme ou auteur (S59) : préparé une fois pour toute la bibliothèque. */
+export function genreIndex(items) {
+  const index = new Map();
+  for (const item of items) {
+    if (!item.meta.genre?.trim()) continue;
+    const { serie, gamme, auteurs = [] } = item.meta;
+    for (const entry of new Set([['serie', serie], ['gamme', gamme], ...auteurs.map((name) => ['auteur', name])]
+      .filter(([, name]) => key(name)).map(([field, name]) => `${item.type}|${field}|${key(name)}`))) {
+      if (!index.has(entry)) index.set(entry, []);
+      index.get(entry).push(item);
+    }
+  }
+  return index;
+}
+
 /**
  * Genre probable d'un volume sans genre : celui de sa série ou de sa gamme, sinon celui de son auteur (deux autres volumes au
  * moins), à condition que tous s'accordent. Retour : { genre, nombre, raison } ou null. sure : série ou gamme.
+ * index : genreIndex(items), à passer quand on interroge beaucoup de volumes.
  */
-export function deduceGenre(item, items) {
+export function deduceGenre(item, items, index = genreIndex(items)) {
   if (item.meta.genre?.trim()) return null;
-  const others = items.filter((other) => other.id !== item.id && sameKind(other, item) && other.meta.genre?.trim());
+  const others = (field, name) => (index.get(`${item.type}|${field}|${key(name)}`) ?? []).filter(({ id }) => id !== item.id);
   for (const [field, label] of [['serie', 'de la série'], ['gamme', 'de la gamme']]) {
-    const name = key(item.meta[field]);
-    if (!name) continue;
-    const family = others.filter(({ meta }) => key(meta[field]) === name);
+    if (!key(item.meta[field])) continue;
+    const family = others(field, item.meta[field]);
     const genre = unanimous(family);
     if (genre) return { genre, nombre: family.length, sure: true, raison: `${label} « ${item.meta[field].trim()} »` };
   }
   const author = item.meta.auteurs?.[0];
   if (!key(author)) return null;
-  const books = others.filter(({ meta }) => (meta.auteurs ?? []).some((name) => key(name) === key(author)));
+  const books = others('auteur', author);
   const genre = books.length >= AUTHOR_VOLUMES ? unanimous(books) : null;
   return genre ? { genre, nombre: books.length, sure: false, raison: `de ${author}` } : null;
 }

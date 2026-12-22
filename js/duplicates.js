@@ -5,7 +5,7 @@
 // signalé ; un nouvel exemplaire, non marqué, le fait réapparaître.
 
 import { isPeriodical } from './isbn.js';
-import { findByCode, normalize } from './search.js';
+import { canonicalCode, normalize } from './search.js';
 
 // Le code d'un magazine (977) est celui du titre, pas du numéro : il ne prouve pas un doublon (S50).
 const codeOf = ({ ids }) => [ids?.isbn, ids?.ean].find((code) => code && !isPeriodical(code)) ?? null;
@@ -16,9 +16,16 @@ const textKey = ({ type, meta }) => [type, meta.titre, meta.tome, meta.sousTitre
 export function findDuplicates(items) {
   const grouped = new Set();
   const groups = [];
+  // S59 : volumes par code, lus une fois ; comparer chaque volume à tous les autres prenait 5 s pour 3 000 volumes.
+  const byCode = new Map();
+  for (const item of items) {
+    for (const code of new Set([item.ids?.isbn, item.ids?.ean].filter(Boolean).map(canonicalCode))) {
+      if (code) byCode.set(code, [...(byCode.get(code) ?? []), item]);
+    }
+  }
   for (const item of items) {
     if (grouped.has(item.id) || !codeOf(item)) continue;
-    const same = findByCode(items, codeOf(item)).filter(({ id }) => !grouped.has(id));
+    const same = (byCode.get(canonicalCode(codeOf(item))) ?? []).filter(({ id }) => !grouped.has(id));
     if (same.length < 2) continue;
     for (const { id } of same) grouped.add(id);
     groups.push({ raison: 'code', items: same });

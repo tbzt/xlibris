@@ -2,33 +2,53 @@
 
 import { migrateItem } from './catalog.js';
 import { validateItem } from './schema.js';
-import { countOf } from './words.js';
 
 const FORMAT = 'bibliotheque';
-const VERSION = 1;
+const VERSION = 1; // S59 : gammes et file s'ajoutent sans changer de version ; une application plus ancienne les ignore
 
 const PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 700 && !id.includes('/') && id !== '.' && id !== '..' && !/^__.*__$/.test(id);
 
 /**
  * photos : { idItem: dataUrl } (vignettes de couverture), facultatif.
- * library : { nom } de la bibliothèque sauvegardée, facultatif (champ ajouté en S13, ignoré à la lecture).
+ * library : { id, nom } de la bibliothèque sauvegardée, facultatif (nom : S13 ; id : S59).
+ * personal : { gammes: { id: liste }, file: [entrée] } — listes de gammes et file du Scanner, propres à la personne (S59).
  * Les items portent les statuts de lecture de la personne qui exporte ; à l'import, ils deviennent ceux de qui importe.
  */
-export function createBackup(items, settings, photos = {}, library = null) {
+export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [] } = {}) {
   return JSON.stringify(
-    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos },
+    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file },
     null,
     2,
   );
 }
 
-/** Lit une sauvegarde. Lève une erreur si un seul item est invalide : pas d'import partiel. */
+const nameOf = (item, index) => (typeof item?.meta?.titre === 'string' && item.meta.titre.trim() ? `« ${item.meta.titre} »` : `Volume n° ${index + 1}`);
+
+/** Ce qu'une sauvegarde faite maintenant ne saurait pas restituer (S59) : volumes refusés à l'import, photos non lues. */
+export function backupProblems(items, photos = {}) {
+  return {
+    invalides: items.map((item, index) => ({ id: item.id, nom: nameOf(item, index), raisons: validateItem(item) })).filter(({ raisons }) => raisons.length),
+    photosAbsentes: items.filter((item) => item.manuel?.photoCouverture && !photos[item.id]).length,
+  };
+}
+
+const isRange = (range) => isObject(range) && typeof range.nom === 'string' && Array.isArray(range.volumes)
+  && range.volumes.every((volume) => isObject(volume) && typeof volume.cle === 'string' && typeof volume.titre === 'string' && isObject(volume.vus));
+const isEntry = (entry) => isObject(entry) && isDocumentId(entry.code) && typeof entry.statut === 'string' && typeof entry.ajoute === 'string';
+
+/**
+ * Lit une sauvegarde. S59 : un volume illisible est mis de côté et nommé (refuses), il n'empêche plus de retrouver les autres ;
+ * l'écran le dit avant tout enregistrement. Lève une erreur si le fichier n'est pas une sauvegarde ou si rien n'y est lisible.
+ * { items, settings, photos, gammes, file, refuses: [{ id, nom, raisons }], photosIgnorees, date, bibliotheque }
+ */
 export function parseBackup(text) {
   let data;
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error("Ce fichier n'est pas du JSON valide.");
+    throw new Error('Ce fichier n\'est pas du JSON valide : il est peut-être incomplet.');
   }
   if (data?.format !== FORMAT || !Array.isArray(data.items)) {
     throw new Error("Ce fichier n'est pas une sauvegarde de Bibliothèque.");
@@ -37,25 +57,44 @@ export function parseBackup(text) {
     throw new Error(`Version de sauvegarde non prise en charge : ${data.version}.`);
   }
 
-  const problems = [];
+  const items = [];
+  const refuses = [];
   const seen = new Set();
   data.items.forEach((item, index) => {
-    const errors = validateItem(item);
-    if (seen.has(item?.id)) errors.push('id en double');
-    seen.add(item?.id);
-    if (errors.length) problems.push(`Item ${index + 1} : ${errors.join(', ')}`);
-  });
-  const photos = data.photos ?? {};
-  if (typeof photos !== 'object' || Array.isArray(photos)) problems.push('Photos illisibles');
-  else {
-    for (const [id, photo] of Object.entries(photos)) {
-      if (!seen.has(id)) problems.push(`Photo sans item : ${id}`);
-      else if (typeof photo !== 'string' || !PHOTO.test(photo)) problems.push(`Photo invalide : ${id}`);
+    const raisons = validateItem(item);
+    if (seen.has(item?.id)) raisons.push('id en double');
+    if (raisons.length) refuses.push({ id: item?.id ?? null, nom: nameOf(item, index), raisons });
+    else {
+      seen.add(item.id);
+      items.push(migrateItem(item)); // S27 : cd, vinyle → album
     }
+  });
+  if (refuses.length && !items.length) {
+    throw new Error(`Import annulé, rien n'a été modifié. Aucun volume lisible : ${refuses[0].nom}, ${refuses[0].raisons.join(', ')}.`);
   }
-  if (problems.length) {
-    const more = problems.length > 5 ? `\n… et ${countOf(problems.length - 5, 'autre')}` : '';
-    throw new Error(`Import annulé, rien n'a été modifié.\n${problems.slice(0, 5).join('\n')}${more}`);
-  }
-  return { items: data.items.map(migrateItem), settings: data.settings ?? null, photos }; // S27 : cd, vinyle → album
+  const given = isObject(data.photos) ? Object.entries(data.photos) : [];
+  const photos = Object.fromEntries(given.filter(([id, photo]) => seen.has(id) && typeof photo === 'string' && PHOTO.test(photo)));
+  return {
+    items,
+    refuses,
+    photos,
+    photosIgnorees: given.length - Object.keys(photos).length,
+    settings: isObject(data.settings) ? data.settings : null,
+    gammes: Object.fromEntries(Object.entries(isObject(data.gammes) ? data.gammes : {}).filter(([id, range]) => isDocumentId(id) && isRange(range))),
+    file: (Array.isArray(data.file) ? data.file : []).filter(isEntry),
+    date: typeof data.date === 'string' && !Number.isNaN(Date.parse(data.date)) ? data.date : null,
+    bibliotheque: typeof data.bibliotheque?.nom === 'string' ? data.bibliotheque : null,
+  };
+}
+
+/**
+ * Ce que l'import changerait, avant de le faire (S59). mode : 'merge' (ajoute et met à jour) ou 'replace' (retire aussi ce que
+ * le fichier n'a pas). Un volume refusé mais présent dans la bibliothèque y reste : on ne perd pas la version en place.
+ * { ajoutes, misAJour, retires: [id] }
+ */
+export function planRestore(current, { items, refuses = [] }, mode) {
+  const here = new Set(current.map(({ id }) => id));
+  const kept = new Set([...items, ...refuses].map(({ id }) => id));
+  const misAJour = items.filter(({ id }) => here.has(id)).length;
+  return { ajoutes: items.length - misAJour, misAJour, retires: mode === 'replace' ? current.map(({ id }) => id).filter((id) => !kept.has(id)) : [] };
 }

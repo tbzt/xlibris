@@ -19,6 +19,7 @@ import {
   getDoc,
   getDocFromServer,
   getDocs,
+  getDocsFromServer,
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
@@ -41,10 +42,10 @@ import { newReservation, sharedReading, sharedReadingId } from './family.js';
 import { pinnedTags } from './search.js';
 import { foldedShelves } from './folding.js';
 import { migrateItem } from './catalog.js';
+import { packOperations, sizeOf } from './batches.js';
 
 const SETTINGS_KEY = 'bibliotheque.ui'; // copie locale, pour afficher le bon thème avant la connexion
 const SYNCED_KEY = 'bibliotheque.synchro.'; // + id de bibliothèque : date de la copie locale (Vérifier, S20)
-const BATCH_SIZE = 450; // Firestore limite un lot à 500 écritures
 
 const SETTING_VALUES = {
   theme: ['velin', 'acajou', 'nuit'],
@@ -174,15 +175,16 @@ function track(promise) {
   return promise;
 }
 
+/** Opération d'écriture avec la taille de son document (packOperations). */
+const weighed = (operation, data) => Object.assign(operation, { size: sizeOf(data) });
+
 /** Envoie les opérations par lots, dans l'ordre ; la promesse se résout quand tous les lots sont confirmés. */
 function commitInBatches(operations) {
-  const commits = [];
-  for (let start = 0; start < operations.length; start += BATCH_SIZE) {
+  return Promise.all(packOperations(operations).map((lot) => {
     const batch = writeBatch(db);
-    for (const operation of operations.slice(start, start + BATCH_SIZE)) operation(batch);
-    commits.push(track(batch.commit()));
-  }
-  return Promise.all(commits);
+    for (const operation of lot) operation(batch);
+    return track(batch.commit());
+  }));
 }
 
 const toRecord = ({ id, ...record }) => record;
@@ -214,8 +216,9 @@ function readingOperations(item) {
 /** Volume commun + lecture personnelle : deux documents, un seul lot. */
 function itemOperations(item, dates = item.dates) {
   const { shared } = splitItem(item);
+  const record = { ...toRecord(shared), ...(dates ? { dates } : {}) };
   return [
-    (batch) => batch.set(itemRef(item.id), { ...toRecord(shared), ...(dates ? { dates } : {}) }),
+    weighed((batch) => batch.set(itemRef(item.id), record), record),
     ...readingOperations(item),
   ];
 }
@@ -539,18 +542,28 @@ export function deletePhoto(id) {
   track(deleteDoc(photoRef(id)));
 }
 
-/** Toutes les photos { id: dataUrl } de la bibliothèque affichée, pour la sauvegarde. */
-export async function getAllPhotos() {
-  const snapshot = await getDocs(collection(db, ...libraryPath('photos')));
+/** Toutes les photos { id: dataUrl } d'une bibliothèque (celle affichée par défaut), pour la sauvegarde. */
+export async function getAllPhotos(libraryId = state.libraryId) {
+  const snapshot = await getDocs(collection(db, 'libraries', libraryId, 'photos'));
   return Object.fromEntries(snapshot.docs.map((document) => [document.id, document.data().data]));
 }
 
+/** Volumes d'une bibliothèque avec mes lectures, pour la sauvegarde (S59) ; une autre que celle affichée est lue au serveur. */
+export async function getLibraryItems(libraryId) {
+  if (libraryId === state.libraryId) return state.items;
+  const snapshot = await getDocsFromServer(collection(db, 'libraries', libraryId, 'items'));
+  return overlaid(snapshot.docs.map((document) => migrateItem({ ...document.data(), id: document.id })), state.lectures, libraryId);
+}
+
+/** Listes de gammes et file du Scanner, pour la sauvegarde (S59). */
+export const getPersonalData = () => ({ gammes: Object.fromEntries(state.gammes), file: state.rafale });
+
 /** Enregistre des photos { id: dataUrl } (import d'une sauvegarde). */
 export function putPhotos(photos) {
-  return commitInBatches(Object.entries(photos).map(([id, data]) => (batch) => {
+  return commitInBatches(Object.entries(photos).map(([id, data]) => weighed((batch) => {
     photoCache.set(photoKey(id), Promise.resolve(data));
     batch.set(photoRef(id), { data, date: now() });
-  }));
+  }, data)));
 }
 
 /** Enregistre les items tels quels (import, sauvegarde) ; un id déjà présent est remplacé. */
@@ -558,16 +571,32 @@ export function putItems(items) {
   return commitInBatches(items.flatMap((item) => itemOperations(item)));
 }
 
-/** Remplace toute la collection par items. */
-export function replaceItems(items) {
-  const kept = new Set(items.map(({ id }) => id));
-  const removed = state.items.filter(({ id }) => !kept.has(id));
-  return commitInBatches([
-    ...removed.map(({ id }) => (batch) => batch.delete(itemRef(id))),
-    ...removed.filter(({ manuel }) => manuel?.photoCouverture).map(({ id }) => (batch) => batch.delete(photoRef(id))),
-    ...removed.filter(({ id }) => state.lectures.has(readingKey(state.libraryId, id)))
-      .map(({ id }) => (batch) => batch.delete(readingRef(readingKey(state.libraryId, id)))),
-    ...items.flatMap((item) => itemOperations(item)),
+/**
+ * Restaure une sauvegarde (S59) : écrit d'abord, retire ensuite, une fois les écritures confirmées par le serveur ; une panne en
+ * route ne laisse donc jamais moins de volumes qu'avant. removed : volumes à retirer ; photosRemoved : photos seules à retirer.
+ */
+export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [] }) {
+  const personal = (name, id) => doc(db, 'users', state.user.uid, name, id);
+  const { libraryId } = state;
+  await Promise.all([
+    putItems(items),
+    putPhotos(photos),
+    commitInBatches([
+      ...Object.entries(gammes).map(([id, range]) => weighed((batch) => batch.set(personal('gammes', id), range), range)),
+      ...file.map((entry) => weighed((batch) => batch.set(personal('rafale', entry.code), entry), entry)),
+    ]),
+  ]);
+  if (state.libraryId !== libraryId) throw new Error('Bibliothèque changée pendant la restauration : les volumes du fichier sont enregistrés, rien n\'a été retiré.');
+  await Promise.all([
+    removed.length ? deleteItems(removed) : null,
+    commitInBatches([
+      ...photosRemoved.map((id) => (batch) => {
+        photoCache.delete(photoKey(id));
+        batch.delete(photoRef(id));
+      }),
+      ...gammesRemoved.map((id) => (batch) => batch.delete(personal('gammes', id))),
+      ...fileRemoved.map((code) => (batch) => batch.delete(personal('rafale', code))),
+    ]),
   ]);
 }
 

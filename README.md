@@ -2,7 +2,7 @@
 
 Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, comics, jeux de rôle (papier et PDF), CD et vinyles. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et trois rangements visuels (étagère, mur de couvertures, liste).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.43.0.
+Site : https://tbzt.github.io/xlibris/ — version 1.44.0.
 
 ## Fonctions
 
@@ -23,7 +23,7 @@ Site : https://tbzt.github.io/xlibris/ — version 1.43.0.
 - **Famille** : wishlist cadeaux (« Je l'offre » : réservation vue des autres membres, jamais du destinataire), prêt relié au compte d'un membre, rappel des prêts de plus de trois mois, Bilan familial pour les membres qui partagent leurs lectures (Réglages → Famille).
 - **Installable** : « Installer l'application » dans Chrome (bureau et Android) ; démarrage hors ligne grâce au service worker `sw.js`.
 - **Comptes autorisés** : seuls l'administrateur et les courriels Google qu'il inscrit (Réglages) peuvent se connecter.
-- **Sauvegarde** : export et import JSON de la bibliothèque affichée (photos comprises), depuis les Réglages.
+- **Sauvegarde** : export et import JSON de la bibliothèque affichée (photos, listes de gammes et file du Scanner comprises), avec aperçu et retour en arrière, depuis les Réglages.
 
 ## Sources de données
 

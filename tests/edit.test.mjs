@@ -64,8 +64,11 @@ test('sauvegarde : photos exportées, relues et vérifiées', () => {
   const photo = 'data:image/jpeg;base64,/9j/4AAQ';
   const { photos } = parseBackup(createBackup([item], {}, { x1: photo }));
   assert.deepEqual(photos, { x1: photo });
-  assert.throws(() => parseBackup(createBackup([item], {}, { autre: photo })), /Photo sans item/);
-  assert.throws(() => parseBackup(createBackup([item], {}, { x1: 'https://example.org/a.jpg' })), /Photo invalide/);
+  // S59 : une photo inutilisable est ignorée et comptée, elle n'empêche plus de restaurer les volumes.
+  for (const photos of [{ autre: photo }, { x1: 'https://example.org/a.jpg' }]) {
+    const read = parseBackup(createBackup([item], {}, photos));
+    assert.deepEqual([read.items.length, read.photos, read.photosIgnorees], [1, {}, 1]);
+  }
   assert.deepEqual(parseBackup(JSON.stringify({ format: 'bibliotheque', version: 1, items: [item] })).photos, {});
 });
 

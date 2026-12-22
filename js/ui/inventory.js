@@ -2,7 +2,7 @@
 // Entretien : tomes manquants, doublons, fiches à compléter, genres à trouver, cotes des disques.
 
 import { FIELD_LABELS, GENRE_SEARCH, SERIES_SEARCH, applyCompletion, codeOf, completionFor, describeFields, markSearched, toComplete } from '../completion.js';
-import { deduceGenre, withDeducedGenre } from '../deduce.js';
+import { deduceGenre, genreIndex, withDeducedGenre } from '../deduce.js';
 import { findDuplicates, markWanted } from '../duplicates.js';
 import { markManual } from '../item-edit.js';
 import { withVolume } from '../volume.js';
@@ -244,7 +244,8 @@ const PROPOSALS_SHOWN = 30;
 
 /** Ce que la bibliothèque dit d'elle-même (S54), sans interroger personne : genre des autres tomes, tome resté dans le titre. */
 function localProposals(items) {
-  const genres = items.map((item) => ({ item, found: deduceGenre(item, items) })).filter(({ found }) => found).map(({ item, found }) => ({
+  const index = genreIndex(items);
+  const genres = items.map((item) => ({ item, found: deduceGenre(item, items, index) })).filter(({ found }) => found).map(({ item, found }) => ({
     item,
     text: `${found.genre}, comme ${found.nombre > 1 ? `vos ${found.nombre} autres volumes` : 'votre autre volume'} ${found.raison}`,
     apply: (current) => withDeducedGenre(current, found, today()),
@@ -265,8 +266,7 @@ function localProposals(items) {
 }
 
 /** Propositions cochées, appliquées ensemble et annulables ensemble. */
-function localSection(items, editable, rerender) {
-  const proposals = localProposals(items);
+function localSection(proposals, editable, rerender) {
   const boxes = proposals.slice(0, PROPOSALS_SHOWN).map((proposal, index) => {
     const id = `local-${index}`;
     const box = el('input', { type: 'checkbox', id, checked: true });
@@ -403,8 +403,7 @@ function quotesSection(items, editable) {
 }
 
 /** Volumes en double : garder chacun exprès, ou en supprimer un. */
-function duplicatesSection(items, editable, rerender) {
-  const groups = findDuplicates(items);
+function duplicatesSection(groups, editable, rerender) {
   const deleteButton = (item) => {
     const button = el('button', { type: 'button', className: 'danger' }, 'Supprimer celui-ci');
     button.addEventListener('click', async () => { // annulable quelques secondes (S20)
@@ -462,14 +461,14 @@ function valueSection(items) {
 }
 
 /** Résumé en tête de l'Entretien : ce qui attend, avec un lien vers chaque section. */
-function maintenanceSummary(items) {
+function maintenanceSummary(items, { duplicates, proposals }) {
   const counts = [
     ['inventory-missing', missingTomes(items).length, 'série incomplète', 'séries incomplètes'],
-    ['inventory-duplicates', findDuplicates(items).length, 'doublon possible', 'doublons possibles'],
+    ['inventory-duplicates', duplicates.length, 'doublon possible', 'doublons possibles'],
     ['inventory-completion', toComplete(items, { mode: 'champs', today: today() }).length, 'fiche à compléter', 'fiches à compléter'],
     ['inventory-series', toComplete(items, { ...SERIES_SEARCH, mode: 'serie', today: today() }).length, 'série ou gamme à trouver', 'séries ou gammes à trouver'],
     ['inventory-genre', toComplete(items, { ...GENRE_SEARCH, mode: 'genre', today: today() }).length, 'genre à trouver', 'genres à trouver'],
-    ['inventory-local', localProposals(items).length, 'proposition d\'après vos volumes', 'propositions d\'après vos volumes'],
+    ['inventory-local', proposals.length, 'proposition d\'après vos volumes', 'propositions d\'après vos volumes'],
     ['inventory-value', toEstimate(items).length, 'volume de valeur à estimer', 'volumes de valeur à estimer'],
   ].filter(([, count]) => count);
   if (!counts.length) return el('p', {}, 'Rien n\'attend : pas de série incomplète, de doublon ni de fiche à compléter.');
@@ -490,13 +489,15 @@ export function renderMaintenance(root) {
   function render() {
     const items = getItems();
     const editable = canEditLibrary();
+    const duplicates = findDuplicates(items);
+    const proposals = localProposals(items);
     root.replaceChildren(
       el('h1', {}, 'Entretien'),
-      maintenanceSummary(items),
+      maintenanceSummary(items, { duplicates, proposals }),
       missingSection(items, editable),
       rangesSection(items),
-      duplicatesSection(items, editable, render),
-      localSection(items, editable, render),
+      duplicatesSection(duplicates, editable, render),
+      localSection(proposals, editable, render),
       completion,
       series,
       genres,
