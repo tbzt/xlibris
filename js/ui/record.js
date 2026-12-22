@@ -5,14 +5,18 @@ import { ageText, durationText, playersText } from '../games.js';
 import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
 import { ACTIVITY_LABELS, activityOfType, categoryPath, peopleLabel, statusLabelsFor } from '../catalog.js';
 import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
+import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
+import { disagreements, otherCovers, settleField } from '../evidence.js';
+import { compareToSources, noticesOf, replaceNotice } from '../recheck.js';
+import { FIELD_LABELS, applyCompletion, completionFor, describeFields } from '../completion.js';
+import { correctionList, coverChoices, disagreementList, noticeList, trustSentence } from './trust-view.js';
 import { quoteTrend, refreshQuote } from '../market.js';
 import { findForItem, handles as wikidataHandles } from '../sources/wikidata.js';
 import { addComparable, removeComparable, searchLinks, valueReason } from '../estimation.js';
 import { isMusic, listenedRecently, markBought, markListened, setReadingStatus, toggleFavorite, toggleRpgState } from '../reading.js';
 import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
-  addItems, cancelGift, canEditLibrary, getItems, getLibraries, getLibrary, getReservation, getSettings, getUser, reserveGift, saveItem, saveReading,
+  addItems, cancelGift, canEditLibrary, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getUser, reserveGift, restoreItem, saveItem, saveReading,
 } from '../store.js';
 import { formatNumbers, seriesHoldings, tomeNumber, wishlistTome } from '../series.js';
 import { coverImage } from './cover.js';
@@ -21,6 +25,7 @@ import { renderEditForm } from './record-edit.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { WISH_LABELS, siteOf, withWish } from '../wish.js';
 import { DUE_SOON_DAYS, borrow, daysBetween, dueText, extendBorrow, giveBackBorrowed, isAtHome } from '../borrow.js';
+import { capitalize, countOf } from '../words.js';
 import { formatDay } from './view-helpers.js';
 
 const wideScreen = window.matchMedia('(min-width: 64rem)');
@@ -116,11 +121,109 @@ function details(item) {
     .map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, value))));
 }
 
+// Noms des champs dans la provenance ; les identifiants techniques sont réunis sous « identifiant ».
+const PROVENANCE_LABELS = {
+  ...FIELD_LABELS, titre: 'titre', sousTitre: 'sous-titre', edition: 'édition', prixInitial: 'prix', systeme: 'système', typeOuvrage: 'type d\'ouvrage',
+  titreOriginal: 'titre original', notes: 'notes', mecanismes: 'mécanismes', univers: 'univers', joueursMin: 'joueurs', joueursMax: 'joueurs', dureeMin: 'durée', dureeMax: 'durée', ageMin: 'âge',
+};
+const fieldNames = (champs = []) => [...new Set(champs.map((field) => PROVENANCE_LABELS[field] ?? 'identifiant'))].join(', ');
+
+/** Ce que chaque source a donné, et ce qu'elle n'a fait que confirmer (S53). */
 function provenance({ sources }) {
-  if (!sources?.length) return null;
-  return el('details', {}, el('summary', {}, 'Provenance'),
-    el('ul', { className: 'record-list' }, ...sources.map(({ nom, date, champs }) => el('li', {},
-      `${sourceLabel(nom)}${date ? `, ${formatDay(date.slice(0, 10))}` : ''} : ${champs?.join(', ') || '—'}`))));
+  if (!sources?.length) return '';
+  return el('ul', { className: 'record-list' }, ...sources.map(({ nom, date, champs, accord }) => el('li', {},
+    `${sourceLabel(nom)}${date ? `, ${formatDay(date.slice(0, 10))}` : ''} : `,
+    [champs?.length ? fieldNames(champs) : '', accord?.length ? `confirme ${fieldNames(accord)}` : ''].filter(Boolean).join(' ; ') || '—')));
+}
+
+// Comparaison demandée depuis la fiche : gardée le temps de la visite, la fiche se redessinant à chaque enregistrement.
+let compared = null; // { id, groups, message }
+let trustOpen = null; // volume dont le bloc « Sources » est ouvert
+
+/** « 1 désaccord entre sources · 2 autres couvertures » : lien discret vers le bloc « Sources », rien s'il n'y a rien à voir. */
+function trustLink(item, root) {
+  const conflicts = disagreements(item).length;
+  const covers = otherCovers(item).length;
+  if (!conflicts && !covers) return '';
+  return el('button', {
+    type: 'button',
+    className: 'link trust-link',
+    onclick: () => {
+      const block = root.querySelector('.record-trust');
+      block.open = true;
+      block.scrollIntoView({ block: 'nearest' });
+      block.querySelector('summary').focus({ preventScroll: true });
+    },
+  }, capitalize([conflicts && countOf(conflicts, 'désaccord entre sources', 'désaccords entre sources'), covers && (item.meta.couvertureUrl ? countOf(covers, 'autre couverture', 'autres couvertures') : countOf(covers, 'couverture proposée', 'couvertures proposées'))].filter(Boolean).join(' · ')));
+}
+
+/**
+ * Bloc « Sources » (S53) : ce qui est confirmé, en désaccord (à trancher d'un geste), les autres couvertures, l'origine de
+ * chaque champ, et la comparaison à la demande — qui permet aussi de changer de notice si ce n'est pas le bon ouvrage.
+ */
+function trustBlock(item, rerender, editable) {
+  const code = item.ids?.isbn ?? item.ids?.ean;
+  if (!item.sources?.length && !(editable && code)) return null;
+  const save = (next, text) => {
+    // La photo personnelle disparaît si une autre couverture la remplace : elle revient avec « Annuler ».
+    const photo = item.manuel?.photoCouverture && !next.manuel?.photoCouverture ? getPhoto(item.id) : null;
+    saveItem(next);
+    photo?.then(() => deletePhoto(item.id));
+    offerUndo(text, async () => restoreItem(item, await photo));
+    rerender(next);
+  };
+  const pick = editable ? (field, valeur) => save(settleField(item, field, valeur, today()), `${capitalize(PROVENANCE_LABELS[field])} : votre choix est gardé.`) : null;
+  const pickCover = editable ? (url) => save(settleField(item, 'couvertureUrl', url, today()), 'Couverture changée.') : null;
+  const status = el('p', { className: 'note', role: 'status' }, compared?.id === item.id ? compared.message : '');
+  const notices = compared?.id === item.id ? noticesOf(compared.groups) : [];
+
+  const compare = el('button', { type: 'button' }, 'Comparer aux sources');
+  compare.addEventListener('click', async () => {
+    compare.disabled = true;
+    status.textContent = 'Les sources sont interrogées…';
+    try {
+      const groups = await lookupGroups(code);
+      const outcome = compareToSources(item, groups, today());
+      const message = {
+        none: 'Aucune source ne connaît ce code.',
+        mismatch: `Les sources donnent un autre ouvrage pour ce code : « ${outcome.titre} ». Rien n'a été changé.`,
+        found: 'Comparaison faite : aucune valeur n\'a été changée.',
+      }[outcome.status];
+      compared = { id: item.id, groups, message, other: outcome.status === 'mismatch' };
+      trustOpen = item.id;
+      if (outcome.item) saveItem(outcome.item);
+      rerender(outcome.item ?? item);
+    } catch (error) {
+      status.textContent = `Comparaison impossible : ${error.message}.`;
+      compare.disabled = false;
+    }
+  });
+
+  // Champs vides que les sources remplissent : proposés, jamais ajoutés d'office.
+  const completion = notices.length ? completionFor(item, compared.groups, today()) : { status: 'none' };
+  if (completion.fields?.couvertureUrl) delete completion.fields.couvertureUrl; // choisie plus haut, en image
+  const missing = completion.status === 'found' && Object.keys(completion.fields).length ? describeFields(completion.fields) : '';
+
+  const block = el('details', { className: 'record-trust', open: trustOpen === item.id },
+    el('summary', {}, 'Sources'),
+    trustSentence(item) && el('p', {}, trustSentence(item)),
+    disagreementList(item, pick),
+    correctionList(item),
+    coverChoices(item, pickCover),
+    provenance(item),
+    editable && code ? el('div', { className: 'actions' }, compare) : '',
+    status,
+    editable && missing ? el('div', { className: 'trust-missing' }, el('p', {}, `Champs vides à remplir : ${missing}.`),
+      el('button', { type: 'button', onclick: () => save(applyCompletion(item, completion), 'Champs ajoutés.') }, 'Remplir')) : '',
+    editable && notices.length ? el('details', { open: Boolean(compared.other) }, el('summary', {}, 'Ce n\'est pas le bon ouvrage ?'),
+      el('p', { className: 'note' }, 'Prenez la bonne notice : vos saisies, votre exemplaire, vos lectures et vos prêts sont gardés.'),
+      noticeList(notices, (notice) => {
+        trustOpen = item.id;
+        compared = { ...compared, message: '', other: false };
+        save(replaceNotice(item, notice, compared.groups, today()), `Notice remplacée : « ${notice.candidate.fields.meta.titre} ».`);
+      })) : '');
+  block.addEventListener('toggle', () => { trustOpen = block.open ? item.id : (trustOpen === item.id ? null : trustOpen); });
+  return block;
 }
 
 function loanHistory({ prets }) {
@@ -700,6 +803,7 @@ export function renderRecord(root, item, options) {
         el('h2', { tabIndex: -1 }, title),
         el('p', {}, facts),
         el('p', {}, supports.map((support) => SUPPORT_LABELS[support]).join(' + ')),
+        editable ? trustLink(item, root) : '',
         pdf?.lien && el('p', {}, el('a', { href: pdf.lien, target: '_blank', rel: 'noopener noreferrer' }, `Ouvrir le PDF${pdf.service ? ` (${pdf.service})` : ''}`))),
       el('div', { className: 'record-tools' },
         el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, '×'),
@@ -728,7 +832,7 @@ export function renderRecord(root, item, options) {
     // Grand écran : la fiche a la place de montrer les détails d'emblée.
     el('details', { open: wideScreen.matches }, el('summary', {}, 'Détails', scopeTag('commun')), details(item)),
     loanHistory(item) ?? '',
-    provenance(item) ?? '',
+    trustBlock(item, rerender, editable) ?? '',
   );
   root.hidden = false;
   restoreFocus();

@@ -15,7 +15,7 @@ import { ADD_CHOICES, isMusicType, kindLabel, rayonOfType, resolveKind } from '.
 import { POSSESSION_LABELS } from '../schema.js';
 import { rankCandidates } from '../ranking.js';
 import { findByCode } from '../search.js';
-import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
+import { SOURCE_LABELS, activeSources, currentKeys, sourcePhrase, sourcesForCode } from '../sources/index.js';
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
 import { verdictAcross } from '../libraries.js';
 import { BORROW_DAYS, addDays, borrow, knownLenders, readOnSite } from '../borrow.js';
@@ -23,15 +23,17 @@ import { leatherFromCover } from '../cover-color.js';
 import { markWanted } from '../duplicates.js';
 import { photoToDataUrl } from '../photo.js';
 import { formatNumbers } from '../series.js';
+import { settleField } from '../evidence.js';
 import { distinctions, triage } from '../triage.js';
 import { sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
 import {
   addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getItems, getItem, getLibraries, getLibrary, getSettings, getSync, putBurstEntry, saveItem, savePhoto, saveSettings, subscribe,
 } from '../store.js';
 import { queueRecordOpen } from './collection.js';
+import { coverChoices, disagreementList } from './trust-view.js';
 import { el } from './dom.js';
 import {
-  claimCode, dropEntry, enqueueCode, entryTitle, keepObject, mountQueuePanel, nextToConfirm, patchEntry, processQueue, queueEntries, queueEntry, settleEntry, sourceLabel,
+  claimCode, dropEntry, enqueueCode, entryTitle, keepObject, mountQueuePanel, nextToConfirm, patchEntry, processQueue, queueEntries, queueEntry, settleEntry,
 } from './queue-panel.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { capitalize } from '../words.js';
@@ -508,10 +510,13 @@ export function renderScan(root) {
     };
   }
 
+  /** Fiche fusionnée, avec les valeurs que l'utilisateur a préférées dans la carte (S53) : désaccord tranché, couverture. */
+  const settled = (state, merged) => Object.entries(state.prefere ?? {}).reduce((fiche, [field, valeur]) => settleField(fiche, field, valeur, today()), merged);
+
   /** Pourquoi cette fiche est proposée (S52) : sources d'accord, ou ce qui reste à vérifier. */
   function trust(state, merged, picks, rejected, allPicks) {
     if (state.pending.size || !state.code || Object.values(picks).some(({ otherEdition }) => otherEdition)) return '';
-    const { confirme, raisons } = triage({ statut: 'trouve', kind: state.kind === 'isbn' ? 'isbn' : 'objet', type: typeOf(state), candidats: state.groups, fiche: merged }, { label: sourceLabel });
+    const { confirme, raisons } = triage({ statut: 'trouve', kind: state.kind === 'isbn' ? 'isbn' : 'objet', type: typeOf(state), candidats: state.groups, fiche: merged }, { label: sourcePhrase });
     const doubts = raisons.filter((text) => !/éditions possibles/.test(text)); // les éditions sont listées plus bas
     return el('p', { className: `note proposal-trust${doubts.length ? ' is-doubtful' : ''}` }, doubts.length ? doubts.join(' ') : `${confirme}.`);
   }
@@ -574,7 +579,12 @@ export function renderScan(root) {
     }
 
     const merged = mergeCandidates(picks, typeOf(state), today());
-    const { meta } = merged;
+    const chosen = settled(state, merged);
+    const { meta } = chosen;
+    const prefer = (field, valeur) => {
+      state.prefere = { ...state.prefere, [field]: valeur };
+      renderProposal(state);
+    };
     const price = state.kind === 'objet' ? null
       : priceField(state, meta.prixInitial?.devise === 'EUR' ? euros(meta.prixInitial.montant) : '');
     const borrowed = Object.values(picks).find(({ otherEdition }) => otherEdition);
@@ -589,7 +599,7 @@ export function renderScan(root) {
         ...list.map((_, index) => {
           const id = `edition-${source}-${index}`;
           const radio = el('input', { type: 'radio', name: `edition-${source}`, id, checked: retained[source] === index });
-          radio.addEventListener('change', () => { state.choice[source] = index; state.trusted = source; renderProposal(state); document.getElementById(id)?.focus(); });
+          radio.addEventListener('change', () => { state.choice[source] = index; state.trusted = source; state.prefere = {}; renderProposal(state); document.getElementById(id)?.focus(); });
           return el('div', { className: 'radio' }, radio, el('label', { htmlFor: id }, labels[index]));
         }));
     });
@@ -609,8 +619,11 @@ export function renderScan(root) {
             ...(borrowed ? [`Aucune source ne connaît ce code ; ${SOURCE_LABELS[borrowed.source]} connaît une autre édition, dont on garde l'œuvre (${Object.keys(borrowed.fields.meta).join(', ')}). L'ISBN scanné est conservé, et la fiche garde la trace de chaque source.`] : [])))),
       // S41 (D19) : catégorie et prix sur une ligne, puis l'action principale ; les éditions possibles ensuite.
       el('div', { className: 'proposal-options' }, typeSelect(state), price?.node ?? ''),
-      addButtons((possession) => buildItem(withScannedCode(mergeCandidates(picks, typeOf(state), today()), state), { type: chosenType(state), possession }), price),
+      addButtons((possession) => buildItem(withScannedCode(settled(state, mergeCandidates(picks, typeOf(state), today())), state), { type: chosenType(state), possession }), price),
       ...editions,
+      // Les réponses complètes seulement : une liste qui change sous le doigt se touche mal.
+      done ? disagreementList(chosen, prefer) : '',
+      done ? coverChoices(chosen, (url) => prefer('couvertureUrl', url)) : '',
       photoChoice(meta.couvertureUrl),
       cardActions(state),
       progress));

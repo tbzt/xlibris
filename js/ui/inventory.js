@@ -4,15 +4,17 @@
 import { FIELD_LABELS, GENRE_SEARCH, applyCompletion, codeOf, completionFor, describeFields, toComplete } from '../completion.js';
 import { findDuplicates, markWanted } from '../duplicates.js';
 import { toEstimate } from '../estimation.js';
-import { parseCode } from '../isbn.js';
 import { STALE_DAYS, quotesOverview, refreshQuote, staleQuotes } from '../market.js';
-import { SOURCE_LABELS, currentKeys, sourcesForCode } from '../sources/index.js';
+import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
 import { formatNumbers, missingTomes, wishlistTome } from '../series.js';
 import { CATEGORY_LABELS, RAYON_LABELS, categoryOf, isMusicType } from '../catalog.js';
 import { SUPPORT_LABELS } from '../schema.js';
 import { addItems, canEditLibrary, getItems, getLibrary, saveItem, subscribe } from '../store.js';
 import { el } from './dom.js';
-import { deleteWithUndo, offerUndoAdd } from './undo.js';
+import { disagreements, settleField } from '../evidence.js';
+import { compareToSources } from '../recheck.js';
+import { disagreementList, disagreementText } from './trust-view.js';
+import { deleteWithUndo, offerUndo, offerUndoAdd } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
 import { agree, countOf } from '../words.js';
 
@@ -127,17 +129,6 @@ const PAUSE_MS = 1100; // MusicBrainz demande au plus une requête par seconde
 // Volumes déjà relancés pendant cette visite (rien trouvé, ou complément refusé), par section.
 const triedBy = { champs: new Set(), genre: new Set() };
 
-/** Interroge les sources pour un code ; retourne { [source]: [candidats] } (une source en erreur est ignorée). */
-async function lookupGroups(code) {
-  const parsed = parseCode(code);
-  if (!parsed) return {};
-  const value = parsed.kind === 'isbn' ? parsed.isbn13 : (parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code);
-  const keys = currentKeys();
-  const sources = sourcesForCode(parsed.kind === 'isbn' ? 'isbn' : 'ean', keys);
-  const outcomes = await Promise.allSettled(sources.map((source) => source.lookupByCode(value, keys)));
-  return Object.fromEntries(sources.map(({ name }, index) => [name, outcomes[index].value ?? []]));
-}
-
 /** Fiches à compléter : relance des sources par lots, proposition champ par champ, application validée. */
 // Deux usages du même déroulé : champs essentiels manquants, ou genre seul (S22).
 const COMPLETION_MODES = {
@@ -228,6 +219,74 @@ function completionSection(items, editable, mode = 'champs') {
     progress,
     results,
     explain(config.note, pending.length));
+}
+
+const CONFLICTS_SHOWN = 20;
+
+/** Désaccords entre sources (S53), à trancher d'un geste ; comparaison par lots des fiches jamais contrôlées. */
+function conflictsSection(items, editable, compare) {
+  const list = items.map((item) => ({ item, conflicts: disagreements(item) })).filter(({ conflicts }) => conflicts.length)
+    .sort((a, b) => titleOf(a.item).localeCompare(titleOf(b.item), 'fr', { numeric: true }));
+  const pick = (item) => (field, valeur) => {
+    saveItem(settleField(item, field, valeur, today()));
+    offerUndo(`${titleOf(item)} : votre choix est gardé.`, () => saveItem(item));
+  };
+  return el('section', { 'aria-labelledby': 'inventory-conflicts', className: 'no-print' },
+    el('h2', { id: 'inventory-conflicts' }, 'Désaccords entre sources'),
+    list.length ? el('ul', { className: 'missing-list' }, ...list.slice(0, CONFLICTS_SHOWN).map(({ item, conflicts }) => el('li', {},
+      el('strong', {}, titleOf(item)),
+      editable ? disagreementList(item, pick(item)) : el('span', { className: 'note' }, ` — ${conflicts.map(disagreementText).join(' ; ')}`))))
+      : el('p', { className: 'clear-note' }, 'Aucun désaccord connu.'),
+    list.length > CONFLICTS_SHOWN ? el('p', { className: 'note' }, `… et ${plural(list.length - CONFLICTS_SHOWN, 'autre fiche')}.`) : '',
+    editable ? compare : '',
+    explain('Quand deux catalogues se contredisent (année, éditeur, titre…), la fiche garde la valeur du plus fiable et note l\'autre. Rien ne presse : trancher ici fait de votre choix une saisie, qu\'aucune recherche ne remettra en cause.', list.length));
+}
+
+/** Bouton « Comparer 10 fiches aux sources » : note accords et désaccords des fiches jamais contrôlées, sans rien changer. */
+function compareBatch() {
+  const status = el('p', { className: 'note', role: 'status' });
+  const button = el('button', { type: 'button' });
+  const waiting = () => getItems().filter((item) => !item.controle && codeOf(item) && !tried.has(item.id) && !isMusicType(item.type));
+  const tried = new Set(); // ISBN inconnus des sources pendant cette visite
+  const label = () => {
+    const count = waiting().length;
+    button.hidden = !count;
+    button.textContent = `Comparer ${count > BATCH ? `${BATCH} fiches sur ${count.toLocaleString('fr')}` : plural(count, 'fiche')} aux sources`;
+  };
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    const batch = waiting().slice(0, BATCH);
+    const seen = { conflits: 0, autres: [] };
+    let done = 0;
+    for (const [index, { id }] of batch.entries()) {
+      const item = getItems().find((other) => other.id === id);
+      if (!item) continue;
+      status.textContent = `Comparaison ${index + 1} sur ${batch.length} : ${titleOf(item)}…`;
+      tried.add(id);
+      try {
+        const outcome = compareToSources(item, await lookupGroups(codeOf(item)), today());
+        if (outcome.status === 'mismatch') seen.autres.push(titleOf(item));
+        // La fiche a pu changer pendant la recherche : on note sur sa version actuelle.
+        const current = getItems().find((other) => other.id === id);
+        // Inconnue des sources : notée comme contrôlée, pour ne pas les redemander à chaque visite.
+        if (outcome.status === 'none' && current === item) saveItem({ ...item, controle: today() });
+        if (outcome.item && current === item) {
+          saveItem(outcome.item);
+          done += 1;
+          if (disagreements(outcome.item).length) seen.conflits += 1;
+        }
+      } catch {
+        tried.delete(id); // panne : à refaire
+      }
+      if (index < batch.length - 1) await new Promise((resolve) => { setTimeout(resolve, PAUSE_MS); });
+    }
+    button.disabled = false;
+    label();
+    status.textContent = `${plural(done, 'fiche')} comparée${done > 1 ? 's' : ''}, ${countOf(seen.conflits, 'avec un désaccord', 'avec un désaccord', { none: 'aucune avec un désaccord' })}.${seen.autres.length
+      ? ` Autre ouvrage selon les sources, à vérifier dans la fiche : ${seen.autres.join(' ; ')}.` : ''}`;
+  });
+  label();
+  return el('div', {}, el('div', { className: 'actions' }, button), status);
 }
 
 const QUOTE_BATCH = 20;
@@ -357,6 +416,7 @@ export function renderMaintenance(root) {
   const completion = completionSection(getItems(), canEditLibrary());
   const genres = completionSection(getItems(), canEditLibrary(), 'genre');
   const quotes = quotesSection(getItems(), canEditLibrary()) || el('span');
+  const compare = compareBatch();
   function render() {
     const items = getItems();
     const editable = canEditLibrary();
@@ -367,6 +427,7 @@ export function renderMaintenance(root) {
       duplicatesSection(items, editable, render),
       completion,
       genres,
+      conflictsSection(items, editable, compare),
       valueSection(items),
       quotes,
       el('p', { className: 'note' }, 'Liste imprimable des volumes possédés (assurance) : ', el('a', { href: '#/inventaire' }, 'Inventaire'), '.'));

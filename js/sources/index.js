@@ -9,7 +9,7 @@ import * as inventaire from './inventaire.js';
 import * as musicbrainz from './musicbrainz.js';
 import * as discogs from './discogs.js';
 import * as wikidatagames from './wikidatagames.js';
-import { isPeriodical } from '../isbn.js';
+import { isPeriodical, parseCode } from '../isbn.js';
 import { KEY_SERVICES, getKey } from '../keys.js';
 import { SITE_LABELS } from './productpage.js';
 
@@ -35,4 +35,20 @@ const codesOf = (source) => source.codes ?? (source.handles.some((type) => MUSIC
  */
 export function sourcesForCode(kind, keys = currentKeys(), code = null) {
   return activeSources(keys).filter((source) => codesOf(source).includes(kind) && (!isPeriodical(code) || source === bnf));
+}
+
+const ARTICLES = { bnf: 'la ', sudoc: 'le ', grog: 'le ' };
+/** Nom d'une source dans une phrase : « la BnF », « Open Library ». */
+export const sourcePhrase = (name) => `${ARTICLES[name] ?? ''}${SOURCE_LABELS[name] ?? name}`;
+
+/** Interroge les sources pour un code ; retourne { [source]: [candidats] } (une source en erreur est ignorée). */
+export async function lookupGroups(code) {
+  const parsed = parseCode(code);
+  if (!parsed) return {};
+  const value = parsed.kind === 'isbn' ? parsed.isbn13 : (parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code);
+  const keys = currentKeys();
+  const sources = sourcesForCode(parsed.kind, keys, parsed.code);
+  const outcomes = await Promise.allSettled(sources.map((source) => source.lookupByCode(value, keys)));
+  if (outcomes.length && outcomes.every(({ status }) => status === 'rejected')) throw new Error('aucune source n\'a répondu');
+  return Object.fromEntries(sources.map(({ name }, index) => [name, outcomes[index].value ?? []]));
 }

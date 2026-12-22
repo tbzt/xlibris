@@ -63,7 +63,7 @@ export function resolveEntry(entry, groups, { type, date, failures = 0, total = 
     // S52 : notices gardées, pour trier l'entrée et choisir une édition même hors ligne.
     candidats: Object.fromEntries(Object.entries(groups).filter(([, list]) => list?.length).map(([source, list]) => [source, list.slice(0, CANDIDATES_KEPT)])),
     ...(detected ? { type: detected } : {}),
-    fiche: { meta: merged.meta, ids: { [key]: entry.code, ...merged.ids }, sources: merged.sources },
+    fiche: { meta: merged.meta, ids: { [key]: entry.code, ...merged.ids }, sources: merged.sources, ...(merged.preuves ? { preuves: merged.preuves } : {}) },
   };
 }
 

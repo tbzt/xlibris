@@ -1,6 +1,7 @@
 // Fusion des candidats renvoyés par les sources, avec la provenance de chaque champ (BRIEF.md § 4).
 
 import { isMusicType, resolveKind } from './catalog.js';
+import { evidence } from './evidence.js';
 import { validateItem } from './schema.js';
 import { normalize } from './search.js';
 
@@ -148,15 +149,17 @@ export function mergeCandidates(picks, type, date) {
   const sources = order
     .filter((source) => given.get(source).length)
     .map((nom) => ({ nom, date, champs: given.get(nom) }));
-  return { meta, ids, sources, ...(notesFrom ? { notes: picks[notesFrom].fields.notes } : {}) };
+  // S53 : ce que les autres sources confirment ou contredisent n'est plus perdu.
+  const trust = evidence(picks, { meta, sources }, date);
+  return { meta, ids, sources: trust.sources, ...(Object.keys(trust.preuves).length ? { preuves: trust.preuves } : {}), ...(notesFrom ? { notes: picks[notesFrom].fields.notes } : {}) };
 }
 
 /** Item prêt pour store.addItem (sans id) ; lève une erreur si le modèle n'est pas respecté. */
-export function buildItem({ meta, ids, sources, notes }, { type: kind, possession }) {
+export function buildItem({ meta, ids, sources, notes, preuves }, { type: kind, possession }) {
   // S27 : « cd », « vinyle » → album avec ce support ; « film:dvd » → film en DVD ; sinon le support par défaut du rayon.
   const { type, supports } = resolveKind(kind);
   const music = isMusicType(type);
-  const item = { type, possession, supports, ids, meta, sources };
+  const item = { type, possession, supports, ids, meta, sources, ...(preuves ? { preuves } : {}) };
   if (!music) item.lecture = { statut: null }; // statuts de lecture masqués pour la musique (BRIEF.md § 3)
   if (notes) item.manuel = { notes };
   const errors = validateItem({ ...item, id: 'nouveau' });

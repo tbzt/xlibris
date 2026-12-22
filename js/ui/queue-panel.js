@@ -6,12 +6,14 @@ import { entryToItem, newEntry, newObject, resolveEntry, toResolve } from '../bu
 import { ADD_CHOICES, CATEGORY_LABELS, kindLabel } from '../catalog.js';
 import { isPeriodical } from '../isbn.js';
 import { findByCode } from '../search.js';
-import { SOURCE_LABELS, currentKeys, sourcesForCode } from '../sources/index.js';
+import { currentKeys, sourcePhrase, sourcesForCode } from '../sources/index.js';
 import {
   addItems, canEditLibrary, deleteBurstEntries, getBurst, getItems, getLibrary, getSettings, putBurstEntry,
 } from '../store.js';
 import { triage } from '../triage.js';
+import { disagreements } from '../evidence.js';
 import { el } from './dom.js';
+import { disagreementText } from './trust-view.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { plural } from './view-helpers.js';
 
@@ -103,10 +105,6 @@ export const entryTitle = ({ fiche, titre, code, kind }) => (fiche
   ? [fiche.meta.titre, fiche.meta.tome && `tome ${fiche.meta.tome}`].filter(Boolean).join(', ')
   : titre || (kind === 'sans-code' ? 'Objet photographié' : code));
 
-const ARTICLES = { bnf: 'la ', sudoc: 'le ', grog: 'le ' };
-/** Nom d'une source dans une phrase : « la BnF », « Open Library ». */
-export const sourceLabel = (name) => `${ARTICLES[name] ?? ''}${SOURCE_LABELS[name] ?? name}`;
-
 /**
  * Panneau de la file. onOpen(entry) : ouvre l'objet dans la carte du Scanner ; openCode() : code déjà ouvert, laissé hors de
  * la liste ; ownedNote(entry) : « vous l'avez déjà dans une autre édition », ou null. Retourne { render, showProgress }.
@@ -152,7 +150,9 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
           : el('button', { type: 'button', className: 'link queue-title', id: `queue-open-${entry.code}`, onclick: () => onOpen(entry) }, title),
         facts && el('span', { className: 'note' }, facts),
         ...raisons.map((text) => el('span', { className: 'queue-reason' }, text)),
-        !raisons.length && confirme ? el('span', { className: 'note' }, `${confirme}.`) : ''),
+        !raisons.length && confirme ? el('span', { className: 'note' }, `${confirme}.`) : '',
+        // S53 : un désaccord sur un détail n'empêche pas l'ajout ; il est dit ici, et reste à trancher dans la fiche.
+        ...(entry.fiche ? disagreements(entry.fiche).map((conflict) => el('span', { className: 'note' }, `${disagreementText(conflict)}.`)) : [])),
       el('div', { className: 'queue-actions' },
         type,
         etat === 'confirmer' ? el('button', { type: 'button', onclick: () => onOpen(entry) }, 'Trancher') : '',
@@ -183,7 +183,7 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
     const elsewhere = getBurst().length - all.length;
     const groups = { sur: [], confirmer: [], identifier: [], attente: [] };
     for (const entry of shown) {
-      const verdict = triage(entry, { label: sourceLabel, owned: ownedNote(entry) });
+      const verdict = triage(entry, { label: sourcePhrase, owned: ownedNote(entry) });
       groups[verdict.etat].push({ entry, verdict });
     }
     const section = (etat, title, hint, ...before) => (groups[etat].length ? el('section', { className: 'queue-section', 'aria-labelledby': `queue-head-${etat}` },

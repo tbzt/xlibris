@@ -2,6 +2,7 @@
 
 import { cloudService } from './pdf.js';
 import { parseRange, rangeText } from './games.js';
+import { COMPARED } from './evidence.js';
 import { validateItem } from './schema.js';
 import { normalize } from './search.js';
 
@@ -105,6 +106,12 @@ export function applyEdit(item, values, date) {
     ...ID_FIELDS.filter((field) => !sameValue(item.ids?.[field], next.ids?.[field])),
   ];
   next.sources = markManual(item.sources ?? [], changed, date);
+  // S53 : la valeur donnée par une source et corrigée ici reste connue (« corrigé par vous ; la BnF : … »).
+  for (const field of changed) {
+    const from = (item.sources ?? []).find(({ nom, champs }) => nom !== MANUAL_SOURCE && champs?.includes(field))?.nom;
+    if (!from || !COMPARED[field] || item.preuves?.[field] || item.meta[field] == null) continue;
+    next.preuves = { ...next.preuves, [field]: [{ source: from, valeur: item.meta[field] }] };
+  }
 
   const errors = validateItem(next);
   if (errors.length) throw new Error(`Modification refusée : ${errors.join(', ')}.`);

@@ -2,7 +2,7 @@
 
 Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, comics, jeux de rôle (papier et PDF), CD et vinyles. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et trois rangements visuels (étagère, mur de couvertures, liste).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.33.0.
+Site : https://tbzt.github.io/xlibris/ — version 1.34.0.
 
 ## Fonctions
 
@@ -10,6 +10,7 @@ Site : https://tbzt.github.io/xlibris/ — version 1.33.0.
 - **File** : tout objet scanné, photographié ou noté y reste jusqu'à son ajout, même sans réseau et sur tous vos appareils ; les sûrs s'ajoutent ensemble, les autres disent ce qu'il reste à trancher ou à identifier.
 - **Vérifier** en boutique : « déjà possédé / en wishlist / absent », depuis la copie locale, hors ligne compris.
 - **Fiches** : modification (champs corrigés notés « manuel » dans la provenance), couverture (sources, photo, adresse), prêts et historique, univers (suggestions, application à toute une série), lien vers le PDF dans votre cloud.
+- **Confiance** : chaque fiche dit ce que plusieurs sources confirment, ce sur quoi elles se contredisent et ce que vous avez corrigé ; désaccord tranché, couverture ou notice changée d'un geste.
 - **Lecture** : statut en un geste (à lire, en cours, lu, abandonné) avec dates, états des JdR, signets sur les dos, raccourcis, écran **Bilan** par année.
 - **Valeur** : disques, cote Discogs (prix le plus bas demandé, lien et date ; historique des relevés, évolution, actualisation groupée dans l'Inventaire) ; autres types, annonces relevées à la main (adresse, prix, date) et fourchette. Aucune estimation sans annonce sourcée.
 - **Vues** : étagère (dos générés), mur de couvertures (séries empilées), liste triable ; rangement par type, univers ou teinte ; trois thèmes (Vélin, Acajou, Nuit).

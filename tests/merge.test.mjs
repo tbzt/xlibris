@@ -20,7 +20,7 @@ test('la BnF prime pour un livre ; Open Library complète la couverture et son i
   assert.deepEqual(merged.ids, { isbn: '9782070360024', bnfArk: 'ark:/12148/cb35239866r', olid: 'OL1M' });
   assert.deepEqual(merged.sources, [
     { nom: 'bnf', date: '2026-12-19', champs: ['titre', 'auteurs', 'editeur', 'annee', 'pages', 'langue', 'isbn', 'bnfArk'] },
-    { nom: 'openlibrary', date: '2026-12-19', champs: ['couvertureUrl', 'olid'] },
+    { nom: 'openlibrary', date: '2026-12-19', champs: ['couvertureUrl', 'olid'], accord: ['titre', 'auteurs', 'editeur', 'annee', 'pages'] }, // S53 : ce qu'elle confirme
   ]);
 });
 
