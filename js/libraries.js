@@ -151,7 +151,7 @@ export function membersOf(library) {
 
 /**
  * Verdict du mode Vérifier sur toutes les bibliothèques. groups : [{ library, items }], la bibliothèque affichée en premier.
- * Ordre : possédé ici, possédé ailleurs, wishlist ici, wishlist ailleurs, emprunté à une médiathèque (S29), absent.
+ * Ordre : possédé ici, possédé ailleurs, attendu (S57 : déjà commandé), wishlist ici, wishlist ailleurs, emprunté à une médiathèque (S29), absent.
  */
 export function verdictAcross(groups, matchesOf) {
   const [active, ...others] = groups;
@@ -161,6 +161,8 @@ export function verdictAcross(groups, matchesOf) {
   const several = others.length > 0;
   if (here('possede')) return { kind: 'possede', text: 'Déjà possédé', found };
   if (elsewhere('possede')) return { kind: 'possede', text: `Déjà dans « ${elsewhere('possede').library.nom} »`, found };
+  if (here('attendu')) return { kind: 'attendu', text: 'Déjà commandé', found };
+  if (elsewhere('attendu')) return { kind: 'attendu', text: `Déjà commandé, dans « ${elsewhere('attendu').library.nom} »`, found };
   if (here('wishlist')) return { kind: 'wishlist', text: 'En wishlist', found };
   if (elsewhere('wishlist')) return { kind: 'wishlist', text: `Dans la wishlist de « ${elsewhere('wishlist').library.nom} »`, found };
   const borrowed = found.find(({ item }) => item.possession === 'emprunte')?.item;

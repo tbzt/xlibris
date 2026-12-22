@@ -3,6 +3,7 @@
 
 import { activeLoans, loanDuration } from '../family.js';
 import { dueBorrows, dueText } from '../borrow.js';
+import { deliveryText, isLate } from '../orders.js';
 import { ARRANGEMENT_LABELS, LIST_COLUMNS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
 import { leatherFromCover } from '../cover-color.js';
 import { foldAll, rayonKey, shelfKey, toggleFold } from '../folding.js';
@@ -93,6 +94,8 @@ const SHORTCUTS = [
   { label: 'Pile à lire', values: { possession: 'chez_moi', statut: 'pile' } },
   { label: 'En cours', values: { possession: '', statut: 'en_cours' } },
   { label: 'Wishlist', values: { possession: 'wishlist' } },
+  // S57 : commandés, pas encore arrivés ; point rouge si une livraison annoncée est passée.
+  { label: 'Attendus', values: { possession: 'attendu' }, onlyIfAny: true },
   { label: 'Prêtés', values: { possession: '', pret: 'oui' }, onlyIfAny: true }, // S33 (R10) : caché à zéro, comme Médiathèque
   // S29 : emprunts à la médiathèque encore à la maison ; le raccourci n'apparaît qu'avec des emprunts.
   // S33 (R1) : tous les emprunts, chez soi et rendus (lus sur place compris) ; ceux de la maison sont aussi sur l'étagère.
@@ -791,11 +794,13 @@ export function renderCollection(root) {
     filterCount.textContent = active || '';
     filtersToggle.setAttribute('aria-label', active ? `Filtres, ${countOf(active, 'posé')}` : 'Filtres');
     const oldLoans = activeLoans(all, new Date().toISOString().slice(0, 10)).filter(({ ancien }) => ancien).length;
+    const lateOrders = all.filter((item) => isLate(item, new Date().toISOString().slice(0, 10))).length;
     for (const button of form.querySelectorAll('[data-shortcut]')) {
       const { label, values, alert } = SHORTCUTS[Number(button.dataset.shortcut)];
       button.setAttribute('aria-pressed', String(shortcutActive(values)));
       const total = filterItems(all, values).length;
-      const old = values.pret === 'oui' && oldLoans ? `dont ${oldLoans.toLocaleString('fr')} depuis plus de trois mois` : '';
+      const old = values.pret === 'oui' && oldLoans ? `dont ${oldLoans.toLocaleString('fr')} depuis plus de trois mois`
+        : values.possession === 'attendu' && lateOrders ? `dont ${lateOrders.toLocaleString('fr')} en retard` : '';
       button.title = old;
       button.replaceChildren(...[(alert || old) && el('span', { className: 'alert-dot', 'aria-hidden': 'true' }), `${label} `,
         el('span', { className: 'shortcut-count' }, total.toLocaleString('fr')), old && el('span', { className: 'visually-hidden' }, `, ${old}`)].filter(Boolean));
@@ -814,7 +819,7 @@ export function renderCollection(root) {
       : found.length === all.length ? plural(found.length, 'volume') : `${found.length.toLocaleString('fr')} chez moi`;
     countOutput.classList.toggle('is-narrowed', searching); // téléphone : le compte n'est écrit que s'il est restreint
     showFound.textContent = found.length ? `Voir ${plural(found.length, 'volume')}` : 'Aucun volume : fermer';
-    countOutput.title = searching ? '' : `Sur ${plural(all.length, 'fiche')} : la wishlist et les emprunts rendus sont dans les filtres (Possession).`;
+    countOutput.title = searching ? '' : `Sur ${plural(all.length, 'fiche')} : la wishlist, les attendus et les emprunts rendus sont dans les filtres (Possession).`;
 
     const ctx = {
       all,
@@ -907,8 +912,9 @@ export function renderCollection(root) {
     elsewhere.hidden = !hidden;
     if (!hidden) return;
     const wished = filterItems(all, { ...criteria, possession: 'wishlist' }).length;
-    const returned = hidden - wished;
-    const parts = [wished && `${wished.toLocaleString('fr')} en wishlist`, returned && plural(returned, 'emprunt') + (returned > 1 ? ' rendus' : ' rendu')];
+    const awaited = filterItems(all, { ...criteria, possession: 'attendu' }).length;
+    const returned = hidden - wished - awaited;
+    const parts = [wished && `${wished.toLocaleString('fr')} en wishlist`, awaited && countOf(awaited, 'attendu'), returned && plural(returned, 'emprunt') + (returned > 1 ? ' rendus' : ' rendu')];
     elsewhere.replaceChildren(`${found.length ? 'Aussi' : 'Pas chez vous'} : ${parts.filter(Boolean).join(', ')}. `,
       el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...criteria, possession: '' }) }, 'Tout montrer'));
   }
@@ -967,7 +973,8 @@ export function renderCollection(root) {
     const today = new Date().toISOString().slice(0, 10);
     const old = form.elements.pret.value === 'oui' ? activeLoans(all, today).filter(({ ancien }) => ancien) : [];
     const due = form.elements.emprunt.value === 'a_rendre' ? dueBorrows(all, today) : [];
-    reminder.hidden = !old.length && !due.length;
+    const late = form.elements.possession.value === 'attendu' ? all.filter((item) => isLate(item, today)) : []; // S57
+    reminder.hidden = !old.length && !due.length && !late.length;
     if (reminder.hidden) return;
     const link = (item) => el('button', { type: 'button', className: 'link', onclick: () => select(item.id) }, item.meta.titre);
     const sentences = [];
@@ -981,6 +988,9 @@ export function renderCollection(root) {
         'Emprunts à rendre : ',
         ...due.flatMap(({ item, jours }, index) => [index ? ', ' : '', link(item), ` (${dueText(jours)})`]),
         '.'));
+    }
+    if (late.length) {
+      sentences.push(el('span', {}, 'Pas encore arrivé : ', ...late.flatMap((item, index) => [index ? ', ' : '', link(item), ` (${deliveryText(item, today)})`]), '.'));
     }
     if (old.length) {
       sentences.push(el('span', {},

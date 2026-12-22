@@ -5,6 +5,7 @@ import { CATEGORIES, SUPPORTS_BY_RAYON, isMusicType, resolveKind, statusLabelsFo
 import { applyEdit, parseTags } from './item-edit.js';
 import { markBought, setReadingStatus } from './reading.js';
 import { borrow, giveBackBorrowed, isAtHome } from './borrow.js';
+import { isAwaited, placeOrder, receiveOrder } from './orders.js';
 import { normalize } from './search.js';
 
 /** Libellés des actions (journal, bandeau « Annuler »). */
@@ -106,9 +107,10 @@ function applyOne(item, action, value, date, several) {
     }
     case 'possession': {
       if (item.possession === value) return item;
-      if (value === 'possede') return markBought(item, date);
+      if (value === 'possede') return isAwaited(item) ? receiveOrder(item, date) : markBought(item, date);
+      if (value === 'attendu') return placeOrder(item, {}, date);
       if (value === 'wishlist') {
-        const { emprunt, ...rest } = item;
+        const { emprunt, commande, ...rest } = item;
         return { ...rest, possession: 'wishlist' };
       }
       if (value === 'emprunte') return borrow(item, {}, date); // médiathèque par défaut, à rendre dans trois semaines

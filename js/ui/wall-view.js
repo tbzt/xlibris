@@ -4,6 +4,7 @@
 import { isMusicType } from '../catalog.js';
 import { stackFamilies } from '../arrangement.js';
 import { dueText, daysBetween, isAtHome } from '../borrow.js';
+import { isAwaited, isLate, monthText } from '../orders.js';
 import { missingTomes, seriesId } from '../series.js';
 import { coverRatio, describeItem } from '../spine.js';
 import { capitalize, countOf } from '../words.js';
@@ -25,6 +26,7 @@ const face = (item, ctx, title = item.meta.titre, detail = item.meta.tome || ite
  */
 function captionOf(item, hasImage) {
   if (isAtHome(item) && item.emprunt.retour) return capitalize(dueText(daysBetween(new Date().toISOString().slice(0, 10), item.emprunt.retour))).replace('aujourd\'hui', 'ce jour'); // plus court : la légende a la largeur de la couverture
+  if (isAwaited(item) && item.commande?.livraison) return isLate(item, new Date().toISOString().slice(0, 10)) ? 'En retard' : capitalize(monthText(item.commande.livraison)); // S57
   if (hasImage) return item.meta.tome ? `t.\u00a0${item.meta.tome}` : '';
   return item.meta.auteurs?.filter(Boolean).slice(0, 2).join(', ') ?? '';
 }
@@ -57,7 +59,7 @@ function tile(item, ctx) {
 /** « 3 tomes sur 4 » quand la suite a des trous, sinon « 3 tomes » ou « 5 volumes ». */
 function stackCount(items, missing) {
   const known = missing.get(seriesId(items[0]));
-  if (items[0].meta.serie && known) return `${countOf(known.possedes.length, 'tome')} sur ${known.possedes.length + known.wishlist.length + known.manquants.length}`;
+  if (items[0].meta.serie && known) return `${countOf(known.possedes.length, 'tome')} sur ${known.possedes.length + known.wishlist.length + known.attendus.length + known.manquants.length}`;
   return items[0].meta.serie ? countOf(items.length, 'tome') : plural(items.length, 'volume');
 }
 

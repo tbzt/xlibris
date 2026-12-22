@@ -40,7 +40,7 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
       | 'album' | 'single' | 'compilation' | 'bo'     //   Livres, Musique, Films, Ludothèque. Un livre s'affiche
       | 'film' | 'serie' | 'docu' | 'spectacle'       //   selon la forme de son genre (Roman, Essai…).
       | 'jdr' | 'jeu' | 'livrejeu' | 'jeuvideo',      //   Anciens 'cd', 'vinyle' : convertis en 'album' à la lecture.
-  possession: 'possede' | 'wishlist' | 'emprunte',   // S29 : emprunté à une médiathèque
+  possession: 'possede' | 'wishlist' | 'emprunte' | 'attendu',   // S29 : emprunté à une médiathèque ; S57 : commandé, pas arrivé
   supports: ['papier', 'pdf'],            // papier, pdf, numerique, audio, cd, vinyle, cassette, dvd, bluray, boite (S27)
   ids: { isbn, ean, bnfArk, olid, googleId, rpggeekId, comicvineId, discogsReleaseId, mbid, wikidata, bggId, pageUrl },
   meta: {
@@ -78,6 +78,8 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
 
 Confort (S16) : `etiquettes: []` et `manuel.emplacement` (communs) ; `avis: { note: 1-5 | null, texte }` (personnel, gardé dans `users/{uid}/lectures`) ; `manuel.doublonVu` (exemplaire voulu, n'est plus signalé comme doublon).
 Cotes (S19) : `coteHistorique: [{ date, prix, devise, enVente }]` (relevés Discogs, un par jour). File du Scanner : `users/{uid}/rafale/{code}` = `{ code, kind: 'isbn' | 'objet' | 'sans-code', bibliotheque, ajoute, statut, essais, verifie?, type?, choix?, defaut?, fiche?, candidats?, refusee?, titre?, photo? }` (S52 : `code` vaut `objet-…` sans code-barres ; `candidats` garde les notices reçues).
+Commandes (S57) : `commande: { lien, campagne, montant, commandeLe, livraison (AAAA-MM), recu }` pour un volume attendu, gardée une fois arrivé (`recu`) ; les objets d'une campagne partagent son nom, son montant vaut pour l'ensemble.
+
 Emprunts (S29) : `emprunt: { lieu, depuis, retour, rendu }` si `possession === 'emprunte'` (lieu : « Médiathèque » par défaut ; `rendu` vide = encore chez soi) ; retiré à l'achat. `type` d'un disque : catégorie MusicBrainz (`single`, `compilation`, `bo`) déduite du groupe de parutions.
 Prêts : `prets: [{ a, depuis, rendu, uid? }]` ; `uid` relie le prêt au compte d'un membre de la famille (S15).
 Famille (S15) : `libraries/{id}/reservations/{volume}` = `{ par, nom, date }` (cadeau réservé, caché au propriétaire) ;

@@ -253,7 +253,7 @@ export function renderRange(root) {
     root.replaceChildren(el('div', { className: 'range-page' },
       el('p', { className: 'range-back' }, el('a', { href: '#/gamme' }, icon('previous'), 'Toutes les gammes')),
       el('h1', { tabIndex: -1 }, name),
-      el('p', {}, `${[countOf(count('possede'), 'volume possédé', 'volumes possédés', { none: 'Aucun volume possédé' }), count('wishlist') && `${count('wishlist')} en wishlist`].filter(Boolean).join(', ')}. ${rangeSentence(name)}`),
+      el('p', {}, `${[countOf(count('possede'), 'volume possédé', 'volumes possédés', { none: 'Aucun volume possédé' }), count('wishlist') && `${count('wishlist')} en wishlist`, count('attendu') && countOf(count('attendu'), 'attendu')].filter(Boolean).join(', ')}. ${rangeSentence(name)}`),
       chezMoi.length ? el('section', { 'aria-labelledby': 'range-owned' }, el('h2', { id: 'range-owned' }, 'Dans votre bibliothèque'), owned(chezMoi)) : '',
       connue ? missing(comparison, range, editable) : '',
       sources));

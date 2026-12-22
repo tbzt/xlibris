@@ -2,6 +2,7 @@
 // niveaux par volume (titre, puis « auteur · catégorie · année »), statut à droite, tri par une liste « Trier par » ;
 // l'en-tête du tableau n'est alors plus visible (css/shelf.css).
 
+import { monthText } from '../orders.js';
 import { LIST_COLUMNS, listColumns, sortForList } from '../arrangement.js';
 import { wishSummary } from '../wish.js';
 import { categoryOf, statusLabelsFor } from '../catalog.js';
@@ -18,7 +19,7 @@ const cells = {
   univers: ({ univers }) => univers?.valeur,
   annee: ({ meta }) => meta.annee,
   // S43 (D33) : majuscule initiale (« Emprunté » comme « Lu »).
-  statut: (item) => capitalize([statusLabelsFor(item)?.[item.lecture?.statut], item.possession === 'wishlist' && 'wishlist',
+  statut: (item) => capitalize([statusLabelsFor(item)?.[item.lecture?.statut], item.possession === 'wishlist' && 'wishlist', item.possession === 'attendu' && ['attendu', item.commande?.livraison && monthText(item.commande.livraison)].filter(Boolean).join(', '),
     item.possession === 'emprunte' && (item.emprunt?.rendu ? 'emprunté, rendu' : 'emprunté')] // S29
     .filter(Boolean).join(' · ')),
   envie: ({ souhait }) => wishSummary(souhait),

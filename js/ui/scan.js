@@ -19,6 +19,9 @@ import { SOURCE_LABELS, activeSources, currentKeys, sourcePhrase, sourcesForCode
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
 import { verdictAcross } from '../libraries.js';
 import { BORROW_DAYS, addDays, borrow, knownLenders, readOnSite } from '../borrow.js';
+import { alignCampaign, campaignMembers, deliveryText, isAwaited, knownCampaigns, placeOrder, receiveOrder, receiveWith } from '../orders.js';
+import { campaignFromPage, campaignFromUrl, isCampaignPage } from '../sources/campaign.js';
+import { orderFields } from './order-form.js';
 import { leatherFromCover } from '../cover-color.js';
 import { markWanted } from '../duplicates.js';
 import { photoToDataUrl } from '../photo.js';
@@ -28,7 +31,7 @@ import { settleField } from '../evidence.js';
 import { distinctions, triage } from '../triage.js';
 import { sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
 import {
-  addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getItems, getItem, getLibraries, getLibrary, getSettings, getSync, putBurstEntry, saveItem, savePhoto, saveSettings, subscribe,
+  addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getItems, getItem, getLibraries, getLibrary, getSettings, getSync, putBurstEntry, putItems, saveItem, savePhoto, saveSettings, subscribe,
 } from '../store.js';
 import { queueRecordOpen } from './collection.js';
 import { coverChoices, disagreementList } from './trust-view.js';
@@ -46,6 +49,7 @@ const HISTORY_SIZE = 5;
 const loanText = (item) => {
   const loan = currentLoan(item);
   if (loan) return `, prêté à ${loan.a} depuis le ${formatDay(loan.depuis)}`;
+  if (isAwaited(item)) return item.commande?.livraison ? `, ${deliveryText(item, today())}` : ''; // S57
   const { emprunt } = item; // S29 : médiathèque
   if (item.possession !== 'emprunte' || !emprunt) return '';
   return emprunt.rendu ? ` à « ${emprunt.lieu} », rendu le ${formatDay(emprunt.rendu)}` : ` à « ${emprunt.lieu} », à rendre le ${formatDay(emprunt.retour)}`;
@@ -120,10 +124,11 @@ function freshness() {
 
 const FOUND_SHOWN = 8;
 
-function seriesLine({ serie, possedes, wishlist, manquants }) {
+function seriesLine({ serie, possedes, wishlist, attendus, manquants }) {
   return [
     `${serie} : `,
     possedes.length ? `tome${possedes.length > 1 ? 's' : ''} ${formatNumbers(possedes)} possédé${possedes.length > 1 ? 's' : ''}` : 'aucun tome possédé',
+    attendus.length ? ` ; ${formatNumbers(attendus)} déjà commandé${attendus.length > 1 ? 's' : ''}` : '',
     wishlist.length ? ` ; ${formatNumbers(wishlist)} en wishlist` : '',
     manquants.length ? ` ; manque${manquants.length > 1 ? 'nt' : ''} ${formatNumbers(manquants)}` : '',
     '.',
@@ -201,6 +206,9 @@ export function renderScan(root) {
   // « Chercher » tiennent sur une ligne.
   const form = el('form', { className: 'field' }, queryLabel,
     el('div', { className: 'field-row' }, query, el('button', {}, 'Chercher')));
+  // S57 : une précommande n'a ni code-barres ni notice ; une adresse collée ci-dessus mène au même formulaire.
+  const orderEntry = el('p', { className: 'note order-entry' }, 'Commandé, pas encore arrivé\u00a0? ',
+    el('button', { type: 'button', className: 'link', onclick: () => { setContext(); renderOrder(); } }, 'Noter une commande'));
   // S41 (D20) : quand une carte de résultat s'affiche, l'annonce reste pour les lecteurs d'écran seulement (scan.css).
   const status = el('p', { className: 'note scan-status', role: 'status' });
   const result = el('div', { className: 'scan-result', 'aria-live': 'polite', tabIndex: -1 });
@@ -245,6 +253,7 @@ export function renderScan(root) {
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.value === mode()));
     setContext();
     const adding = mode() === 'ajouter';
+    orderEntry.hidden = !adding || !canEditLibrary();
     queryLabel.textContent = adding ? `ISBN ou code-barres (disque, film, jeu), titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code-barres ou titre (et numéro de tome)';
     query.placeholder = adding ? 'ISBN ou titre, auteur' : 'ISBN ou titre'; // S40 (D10) : l'exemple était coupé
     lookupToken += 1;
@@ -271,6 +280,7 @@ export function renderScan(root) {
       };
       return el('div', { className: 'actions' }, el('button', { type: 'button', onclick: again }, 'Je l\'emprunte de nouveau'));
     }
+    if (verdict.kind === 'attendu') return arrivedButtons(verdict.found);
     if (verdict.kind !== 'absent') return null;
     const prepare = (borrowing) => () => {
       borrowNext = borrowing;
@@ -348,7 +358,7 @@ export function renderScan(root) {
     pdfBox.replaceChildren();
   }
 
-  function addDone(item, possession) {
+  function addDone(item, possession, onUndo = () => {}) {
     borrowNext = false;
     const { code: queuedCode, photo, keepPhoto, extra, fromQueue } = context;
     if (!canEditLibrary()) {
@@ -376,10 +386,12 @@ export function renderScan(root) {
     offerUndoAdd(`Ajouté : ${summaryOf(item)}.`, [id], () => {
       queued.forEach((entry) => putBurstEntry(entry));
       extra?.forEach((copy) => saveItem(copy));
+      onUndo();
     });
     const where = getLibraries().length > 1 ? ` « ${getLibrary()?.nom} »` : '';
     const done = {
       wishlist: `Ajouté à la wishlist${where}`,
+      attendu: `Ajouté aux attendus${where}`,
       emprunte: item.emprunt?.rendu ? `Noté comme lu à « ${item.emprunt.lieu} »` : `Noté comme emprunté à « ${item.emprunt?.lieu} »`,
     }[possession] ?? `Ajouté à la bibliothèque${where}`;
     closeCard(`${done} : ${summaryOf(item)}. Scannez le suivant.`);
@@ -462,7 +474,7 @@ export function renderScan(root) {
     // then : transformation après construction (emprunt, S29) ; la fiche est d'abord bâtie comme possédée.
     const add = (possession, then = (item) => item) => () => {
       try {
-        const item = then(makeItem(possession === 'emprunte' ? 'possede' : possession));
+        const item = then(makeItem(['emprunte', 'attendu'].includes(possession) ? 'possede' : possession));
         addDone(price ? withPrintedPrice(item, price.read(), today()) : item, possession);
       } catch (error) {
         status.textContent = error.message;
@@ -491,13 +503,136 @@ export function renderScan(root) {
         if (!borrowBox.hidden) borrowBox.querySelector('.primary').focus();
       },
     }, 'Emprunté…');
+    // S57 : commandé, pas encore arrivé ; ou, à l'inverse, l'objet en main est l'un de ceux qu'on attendait.
+    const order = orderFields('scan-order', {}, { campaigns: knownCampaigns(getItems()), today: today() });
+    const orderBox = el('div', { className: 'borrow-box', hidden: true }, order.node,
+      el('div', { className: 'scan-actions' }, el('button', { type: 'button', className: 'primary', onclick: add('attendu', (item) => placeOrder(item, order.read(), today())) }, 'Ajouter aux attendus')));
+    const orderToggle = el('button', {
+      type: 'button',
+      'aria-expanded': 'false',
+      onclick: () => {
+        orderBox.hidden = !orderBox.hidden;
+        orderToggle.setAttribute('aria-expanded', String(!orderBox.hidden));
+        if (!orderBox.hidden) orderBox.querySelector('input').focus();
+      },
+    }, 'Commandé…');
     return el('div', {},
+      awaitedBox(makeItem, problem),
       el('div', { className: 'scan-actions' },
         el('button', { type: 'button', className: 'primary', onclick: add('possede') }, 'Ajouter à la bibliothèque'),
         el('button', { type: 'button', onclick: add('wishlist') }, 'Ajouter à la wishlist'),
-        borrowToggle),
+        borrowToggle,
+        orderToggle),
       problem,
-      borrowBox);
+      borrowBox,
+      orderBox);
+  }
+
+  /** L'objet proposé est peut-être une commande qui arrive (S57) : la même œuvre d'abord, puis les autres attendus. */
+  function awaitedBox(makeItem, problem) {
+    const awaited = getItems().filter(isAwaited);
+    if (!awaited.length || !canEditLibrary() || pdfContext) return '';
+    let built = null;
+    try {
+      built = makeItem('possede');
+    } catch { /* titre pas encore saisi, catégorie à choisir : aucune œuvre à rapprocher */ }
+    const same = built ? sameWork(awaited, built, rayonOfType) : [];
+    const list = [...same, ...awaited.filter((item) => !same.includes(item))];
+    const select = el('select', { id: 'awaited-item' }, ...list.map((item) => el('option', { value: item.id },
+      [summaryOf(item), item.meta.sousTitre, item.commande?.campagne !== item.meta.titre && item.commande?.campagne].filter(Boolean).join(' — '))));
+    const receive = () => {
+      try {
+        const item = list.find(({ id }) => id === select.value);
+        receiveNotice(item, makeItem('possede'));
+      } catch (error) {
+        problem.textContent = error.message;
+        problem.hidden = false;
+      }
+    };
+    return el('details', { className: 'awaited-box', open: same.length > 0 },
+      el('summary', {}, same.length ? 'Vous attendiez cet objet' : 'C\'est un objet que j\'attendais'),
+      el('label', { htmlFor: 'awaited-item' }, 'Commande'), select,
+      el('div', { className: 'scan-actions' }, el('button', { type: 'button', className: same.length ? 'primary' : '', onclick: receive }, 'C\'est arrivé')),
+      el('p', { className: 'note' }, 'La notice complète la fiche de la commande ; ce que vous y avez saisi est gardé.'));
+  }
+
+  const isAlone = (item) => campaignMembers(getItems(), item).length < 2;
+  /** Objet attendu et arrivé : sa fiche est complétée par la notice, l'entrée de la file retirée. Annulable. */
+  function receiveNotice(item, notice) {
+    const next = receiveWith(item, notice, today(), { alone: isAlone(item) });
+    const queued = getBurst().filter(({ code }) => [context.code, notice.ids?.isbn, notice.ids?.ean].includes(code));
+    if (queued.length) deleteBurstEntries(queued.map(({ code }) => code));
+    saveItem(next);
+    offerUndo(`Arrivé : ${summaryOf(next)}.`, () => {
+      saveItem(item);
+      queued.forEach((entry) => putBurstEntry(entry));
+    });
+    closeCard(`Arrivé : ${summaryOf(next)}, dans la bibliothèque. Scannez le suivant.`);
+  }
+
+  /** « C'est arrivé » sous un verdict « Déjà commandé » : volumes attendus de la bibliothèque affichée. */
+  function arrivedButtons(found) {
+    const awaited = found.filter(({ item, library }) => isAwaited(item) && library.id === (getLibrary()?.id ?? '')).map(({ item }) => item);
+    if (!awaited.length || !canEditLibrary() || pdfContext) return null;
+    return el('div', { className: 'actions' }, ...awaited.slice(0, FOUND_SHOWN).map((item) => el('button', {
+      type: 'button',
+      className: 'primary',
+      onclick: () => {
+        saveItem(receiveOrder(item, today(), { alone: isAlone(item) }));
+        offerUndo(`Arrivé : ${summaryOf(item)}.`, () => saveItem(item));
+        closeCard(`Arrivé : ${summaryOf(item)}, dans la bibliothèque.`);
+      },
+    }, awaited.length > 1 ? `C'est arrivé : ${summaryOf(item)}` : 'C\'est arrivé')));
+  }
+
+  /**
+   * Noter une commande (S57) : seed { lien, titre, editeur, couvertureUrl, source } d'après une adresse ou une page copiée ;
+   * commande : informations de la campagne, reprises pour un autre objet. Tout se corrige avant l'ajout.
+   */
+  function renderOrder(seed = {}, { commande = null, type = null, note = '' } = {}) {
+    lookupToken += 1;
+    const state = { kind: 'objet', noCode: true, code: null, objectType: type, objectChosen: Boolean(type) };
+    const title = el('input', { id: 'order-title', autocomplete: 'off', value: seed.titre ?? '' });
+    const publisher = el('input', { id: 'order-publisher', autocomplete: 'off', value: seed.editeur ?? '', placeholder: 'facultatif' });
+    const fields = orderFields('order', commande ?? { lien: seed.lien, campagne: seed.source || seed.lien ? seed.titre : '' }, { campaigns: knownCampaigns(getItems()), today: today() });
+    const problem = el('p', { className: 'add-problem', role: 'alert', hidden: true });
+    const add = (another) => () => {
+      try {
+        const values = { titre: title.value.trim(), editeur: publisher.value.trim(), ...(seed.couvertureUrl ? { couvertureUrl: seed.couvertureUrl } : {}) };
+        if (!values.titre) throw new Error('Indiquez au moins un titre.');
+        // Provenance : la page pour ce qu'elle a donné et qui n'a pas été changé, la saisie pour le reste.
+        const meta = Object.fromEntries(Object.entries(values).filter(([, value]) => value));
+        const given = Object.keys(meta).filter((field) => seed.source && seed[field] === meta[field]);
+        const typed = Object.keys(meta).filter((field) => !given.includes(field));
+        const sources = [given.length && { nom: seed.source, date: today(), champs: given }, typed.length && { nom: 'manuel', date: today(), champs: typed }].filter(Boolean);
+        const kind = chosenType(state);
+        const item = placeOrder(buildItem({ meta, ids: {}, sources }, { type: kind, possession: 'possede' }), fields.read(), today());
+        const aligned = alignCampaign(campaignMembers(getItems(), item), item.commande);
+        const before = getItems().filter(({ id }) => aligned.some((other) => other.id === id));
+        if (aligned.length) putItems(aligned);
+        addDone(item, 'attendu', () => { if (before.length) putItems(before); });
+        if (another) renderOrder({}, { commande: item.commande, type: kind, note: `« ${meta.titre} » est noté. Un autre objet de la même commande :` });
+      } catch (error) {
+        problem.textContent = error.message;
+        problem.hidden = false;
+      }
+    };
+    status.textContent = note || 'Commande à noter.';
+    result.replaceChildren(el('form', { className: 'proposal order-form', onsubmit: (event) => { event.preventDefault(); add(false)(); } },
+      el('h2', {}, 'Commandé, pas encore arrivé'),
+      note ? el('p', {}, note) : '',
+      seed.couvertureUrl ? el('img', { className: 'order-banner', src: seed.couvertureUrl, alt: '', referrerPolicy: 'no-referrer' }) : '',
+      el('div', { className: 'order-field' }, el('label', { htmlFor: 'order-title' }, 'Titre'), title),
+      seed.titre && !seed.source ? el('p', { className: 'note' }, 'Titre tiré de l\'adresse : corrigez-le.') : '',
+      el('div', { className: 'order-field' }, el('label', { htmlFor: 'order-publisher' }, 'Éditeur'), publisher),
+      typeSelect(state),
+      fields.node,
+      problem,
+      el('div', { className: 'scan-actions' },
+        el('button', { className: 'primary' }, 'Ajouter aux attendus'),
+        el('button', { type: 'button', onclick: add(true) }, 'Ajouter, puis un autre objet'),
+        el('button', { type: 'button', className: 'link', onclick: () => closeCard() }, 'Abandonner'))));
+    title.focus();
   }
 
   /** Ajoute le code scanné aux identifiants ; une source reprise d'une autre édition est signalée dans la provenance. */
@@ -861,7 +996,8 @@ export function renderScan(root) {
       lookupToken += 1;
       setContext();
       status.textContent = 'Ce code est déjà dans la bibliothèque : rien n\'a été ajouté.';
-      result.replaceChildren(verdictCard(verdictFor(parsed.code)), pdfContext ? attachButtons(existing) : extraCopyButton(parsed.code, existing));
+      const verdict = verdictFor(parsed.code);
+      result.replaceChildren(verdictCard(verdict, arrivedButtons(verdict.found)), pdfContext ? attachButtons(existing) : extraCopyButton(parsed.code, existing));
       return;
     }
     // S52 : l'objet entre dans la file avant toute recherche ; rien ne se perd si l'on passe au suivant, hors ligne compris.
@@ -982,8 +1118,15 @@ export function renderScan(root) {
   async function readPage(url, scannedCode = null, clip = null) {
     const token = ++lookupToken;
     result.replaceChildren();
+    // S57 : page d'un financement participatif, copiée par le favori ou par sa seule adresse → une commande à noter.
+    if (canEditLibrary() && isCampaignPage(clip ? parseClip(clip).url : url)) {
+      const page = clip && parseClip(clip);
+      renderOrder(page ? campaignFromPage(page.html, page.url) : campaignFromUrl(url));
+      return;
+    }
     if (!clip && !isKnownPage(url)) {
       status.textContent = 'Pages lisibles : fiches d\'ouvrage du GRoG, pages produit de Black Book Éditions et de Philibert.';
+      if (canEditLibrary()) result.replaceChildren(el('p', {}, 'Vous l\'avez commandé sur ce site\u00a0? ', el('button', { type: 'button', className: 'link', onclick: () => renderOrder({ lien: url }) }, 'Noter la commande')));
       return;
     }
     status.textContent = clip ? 'Lecture de la fiche copiée…' : 'Lecture de la page…';
@@ -1027,6 +1170,11 @@ export function renderScan(root) {
   function useClip(clip, scannedCode = null) {
     if (mode() !== 'verifier') return readPage(null, scannedCode, clip);
     try {
+      const page = parseClip(clip);
+      if (isCampaignPage(page.url)) { // S57 : déjà commandé ?
+        query.value = campaignFromPage(page.html, page.url).titre;
+        return verify(query.value, { byTitle: true });
+      }
       const [{ fields }] = fromClip(clip);
       const code = fields.ids?.isbn ?? fields.ids?.ean;
       query.value = code ?? fields.meta?.titre ?? '';
@@ -1074,6 +1222,7 @@ export function renderScan(root) {
       setContext();
       readPage(text);
     }
+    else if (mode() === 'verifier' && isCampaignPage(text)) verify(campaignFromUrl(text).titre, { byTitle: true }); // S57
     else if (!looksLikeCode && mode() === 'verifier') verify(text, { byTitle: true });
     else if (looksLikeCode || mode() !== 'ajouter') onCode(text);
     else searchText(text);
@@ -1165,7 +1314,7 @@ export function renderScan(root) {
       el('label', { htmlFor: 'scan-pdf', className: 'button' }, ...twoLabels('Importer un PDF', 'PDF')),
       pdfInput,
       clipButton),
-    video, form, status, pdfBox, result, queueBox);
+    video, form, orderEntry, status, pdfBox, result, queueBox);
   showMode();
   // Lancé depuis l'icône (appui long) : la caméra s'ouvre d'elle-même ; sans caméra, le champ de saisie prend le focus.
   if (searched) {

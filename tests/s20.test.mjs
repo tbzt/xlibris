@@ -19,7 +19,7 @@ test('Texte cherché : mots et numéro de tome', () => {
 test('Série : tomes possédés, en wishlist, manquants', () => {
   const items = [bd('a', 'Cartographe', '1'), bd('b', 'Cartographe', '2'), bd('c', 'Cartographe', '5', 'wishlist'), bd('d', 'Germinal')];
   assert.deepEqual(seriesHoldings(items, [items[0]]), [
-    { serie: 'Cartographe', type: 'bd', possedes: [1, 2], wishlist: [5], manquants: [3, 4] },
+    { serie: 'Cartographe', type: 'bd', possedes: [1, 2], wishlist: [5], attendus: [], manquants: [3, 4] },
   ]);
   assert.deepEqual(seriesHoldings(items, [items[3]]), []);
 });

@@ -173,20 +173,23 @@ export function pageToFields(html, url) {
   };
 }
 
+/** Contenu d'une balise meta (Open Graph) ; null si absente. L'apostrophe est admise entre guillemets doubles (S57). */
+export function openGraphTag(html, property) {
+  for (const [meta] of html.matchAll(/<meta\b[^>]*>/gi)) {
+    if (new RegExp(`\\b(?:property|name)=["']${property}["']`, 'i').test(meta)) {
+      const [, , content] = meta.match(/\bcontent=(["'])([\s\S]*?)\1/i) ?? [];
+      if (content?.trim()) return decode(content).trim();
+    }
+  }
+  return null;
+}
+
 /**
  * Dernier recours pour une page sans JSON-LD (S36, fiche copiée d'un site quelconque) : balises Open Graph d'un livre
  * ou d'un produit (og:type book/product, ou book:isbn) → titre, couverture, ISBN. Autre page : null.
  */
 export function openGraphFields(html, url) {
-  const tag = (property) => {
-    for (const [meta] of html.matchAll(/<meta\b[^>]*>/gi)) {
-      if (new RegExp(`\\b(?:property|name)=["']${property}["']`, 'i').test(meta)) {
-        const content = meta.match(/\bcontent=["']([^"']*)["']/i)?.[1];
-        if (content?.trim()) return decode(content).trim();
-      }
-    }
-    return null;
-  };
+  const tag = (property) => openGraphTag(html, property);
   const type = tag('og:type') ?? '';
   const code = parseCode(tag('book:isbn') ?? '');
   const titre = tag('og:title');

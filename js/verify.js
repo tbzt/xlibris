@@ -82,6 +82,7 @@ export function sameWork(items, { type, meta }, rayonOf) {
 export function sameWorkText(matches, formatDay = (day) => day) {
   const owned = matches.find(({ possession }) => possession === 'possede');
   if (owned) return `Vous possédez déjà ce titre dans une autre édition : « ${owned.meta.titre} »${owned.meta.editeur ? ` (${owned.meta.editeur})` : ''}.`;
+  if (matches.some(({ possession }) => possession === 'attendu')) return 'Vous avez déjà commandé ce titre : il est dans vos attendus.'; // S57
   const read = matches.find(({ possession, lecture }) => possession === 'emprunte' && lecture?.statut === 'lu')
     ?? matches.find(({ possession }) => possession === 'emprunte');
   if (read) {
@@ -98,6 +99,7 @@ export function sameWorkText(matches, formatDay = (day) => day) {
 /** Repère court d'un résultat de recherche : « déjà possédé », « déjà lu », « en wishlist »… ; null si inconnu. */
 export function workBadge(matches) {
   if (matches.some(({ possession }) => possession === 'possede')) return 'déjà possédé';
+  if (matches.some(({ possession }) => possession === 'attendu')) return 'déjà commandé';
   const read = matches.find(({ possession, lecture }) => possession === 'emprunte' && lecture?.statut === 'lu');
   if (read) return `déjà ${(statusLabelsFor(read)?.lu ?? 'Lu').toLowerCase()} (${read.emprunt?.lieu ?? 'médiathèque'})`;
   if (matches.some(({ possession }) => possession === 'emprunte')) return 'déjà emprunté';

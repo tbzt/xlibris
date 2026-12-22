@@ -3,12 +3,13 @@
 import { CATEGORY_LABELS, SUPPORT_LABELS, migrateItem } from './catalog.js';
 import { wishErrors } from './wish.js';
 import { borrowErrors } from './borrow.js';
+import { orderErrors } from './orders.js';
 
 // S27 : le type est la catégorie (catalog.js) ; rayons, supports et libellés y sont définis.
 export const TYPE_LABELS = CATEGORY_LABELS;
 export { SUPPORT_LABELS };
 
-export const POSSESSION_LABELS = { possede: 'Possédé', wishlist: 'En wishlist', emprunte: 'Emprunté' }; // S29 : médiathèque
+export const POSSESSION_LABELS = { possede: 'Possédé', wishlist: 'En wishlist', emprunte: 'Emprunté', attendu: 'Attendu' }; // S29 : médiathèque ; S57 : commandé, pas encore arrivé
 export const READING_LABELS = { pile: 'À lire', en_cours: 'En cours', lu: 'Lu', abandonne: 'Abandonné' };
 export const RPG_STATE_LABELS = { a_mener: 'À mener', mene: 'Mené', joue: 'Joué', parcouru: 'Parcouru' };
 export const TAG_MAX = 40; // longueur d'une étiquette
@@ -83,6 +84,7 @@ export function validateItem(raw) {
   if (item.univers != null && !(typeof item.univers.valeur === 'string' && item.univers.valeur.trim())) errors.push('univers invalide');
   errors.push(...wishErrors(item.souhait)); // S25 : envie, prix visé, lien
   errors.push(...borrowErrors(item.emprunt)); // S29 : médiathèque
+  errors.push(...orderErrors(item.commande)); // S57 : précommande, financement participatif
   if (item.possession === 'emprunte' && !item.emprunt) errors.push('emprunt : lieu attendu');
   if (item.ecoute != null && !(isObject(item.ecoute)
     && (item.ecoute.prefere == null || typeof item.ecoute.prefere === 'boolean')

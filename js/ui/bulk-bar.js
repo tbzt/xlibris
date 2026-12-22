@@ -240,7 +240,7 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
           el('div', { className: 'bulk-options' }, ...Object.entries(POSSESSION_LABELS)
             .map(([value, text]) => option(text, { pressed: shared === value, onclick: () => run('possession', value) })),
             atHome ? option(`Rendus aujourd'hui (${atHome})`, { className: 'quiet', onclick: () => run('giveBack', '') }) : ''),
-          el('p', { className: 'note' }, 'Passer en « Possédé » note l\'achat du jour ; « Emprunté » : à la médiathèque, à rendre dans trois semaines.'),
+          el('p', { className: 'note' }, 'Passer en « Possédé » note l\'achat du jour ; « Emprunté » : à la médiathèque, à rendre dans trois semaines ; « Attendu » : commandé ce jour. Un volume attendu passé en « Possédé » est arrivé.'),
         ];
       }
       case 'delete':

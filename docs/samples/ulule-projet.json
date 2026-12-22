@@ -1,0 +1,24 @@
+{
+  "absolute_url": "https://www.ulule.com/thorgal-le-jeu-de-role/",
+  "currency": "EUR",
+  "date_delivery": "2027-01",
+  "date_end": "2026-11-09T22:59:35Z",
+  "date_start": "2026-09-30T00:00:00Z",
+  "finished": true,
+  "id": 230341,
+  "image": "https://media.ulule.com/presales/1/4/3/0/3/2/230341/4--1-.s8SCICwnsf.png",
+  "lang": "fr",
+  "name_fr": "Thorgal, le jeu de rôle",
+  "name_en": "",
+  "slug": "thorgal-le-jeu-de-role",
+  "subtitle_fr": "La mythique bande dessinée enfin adaptée en jeu de rôle !",
+  "type": 1,
+  "main_image": {
+    "full": "https://media.ulule.com/presales/1/4/3/0/3/2/230341/4--1-.s8SCICwnsf.png",
+    "640x360": "https://img-cache.ulule.com/display/67335ac03ff4cb6f231641f63fbbe4a3f98574c5/thumbnail/640x360/presales/1/4/3/0/3/2/230341/4--1-.s8SCICwnsf.png"
+  },
+  "owner": {
+    "name": "Don't Panic Games",
+    "screenname": "Don't Panic Games"
+  }
+}

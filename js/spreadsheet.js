@@ -88,6 +88,8 @@ const STATUS_WORDS = {
   abandonne: ['abandonne', 'abandon', 'did not finish', 'dnf'],
 };
 const WISH_WORDS = ['wishlist', 'souhait', 'envie', 'a acheter', 'liste d envies', 'non', 'wish', 'souhaite'];
+// S57 : commandés, pas encore arrivés ; la date et le montant se complètent sur la fiche.
+const ORDER_WORDS = ['attendu', 'commande', 'precommande', 'en commande', 'preorder', 'pre order'];
 // S29 : emprunts à une médiathèque, importés comme déjà rendus (historique de lectures).
 const BORROW_WORDS = ['emprunte', 'emprunt', 'mediatheque', 'bibliotheque municipale', 'pret mediatheque'];
 
@@ -217,6 +219,7 @@ export function rowsToItems(rows, mapping, { type = 'livre', possession = 'posse
     const possessionCell = key(cell('possession'));
     const wish = possessionCell && WISH_WORDS.includes(possessionCell);
     const borrowed = possessionCell && BORROW_WORDS.includes(possessionCell);
+    const ordered = possessionCell && ORDER_WORDS.includes(possessionCell);
     const statut = music ? null : lookup(STATUS_WORDS, cell('statut'));
     const annee = Number.parseInt(cell('annee').match(/\d{4}/)?.[0] ?? '', 10);
     const pages = Number.parseInt(cell('pages'), 10);
@@ -242,7 +245,7 @@ export function rowsToItems(rows, mapping, { type = 'livre', possession = 'posse
     }).filter(([, value]) => value !== undefined && value !== ''));
     const item = {
       type: itemType,
-      possession: wish ? 'wishlist' : borrowed ? 'emprunte' : possession,
+      possession: wish ? 'wishlist' : borrowed ? 'emprunte' : ordered ? 'attendu' : possession,
       supports,
       meta,
       ...(parsedCode ? { ids: parsedCode.kind === 'isbn' ? { isbn: parsedCode.isbn13 } : { ean: code } } : {}),

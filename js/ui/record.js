@@ -16,7 +16,7 @@ import { addComparable, removeComparable, searchLinks, valueReason } from '../es
 import { dateReading, isMusic, listenedRecently, markBought, markListened, setReadingStatus, toggleFavorite, toggleRpgState } from '../reading.js';
 import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
-  addItems, cancelGift, canEditLibrary, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getUser, reserveGift, restoreItem, saveItem, saveReading,
+  addItems, cancelGift, canEditLibrary, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
 } from '../store.js';
 import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
 import { companions, headingOf, sameName } from '../companions.js';
@@ -27,6 +27,8 @@ import { renderEditForm } from './record-edit.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { WISH_LABELS, siteOf, withWish } from '../wish.js';
 import { DUE_SOON_DAYS, borrow, daysBetween, dueText, extendBorrow, giveBackBorrowed, isAtHome } from '../borrow.js';
+import { alignCampaign, campaignMembers, deliveryText, isAwaited, isLate, knownCampaigns, placeOrder, receiveOrder } from '../orders.js';
+import { orderFields } from './order-form.js';
 import { capitalize, countOf } from '../words.js';
 import { rangeHref, rangeSentence } from './range.js';
 import { formatDay } from './view-helpers.js';
@@ -66,7 +68,7 @@ const strate = (className, title, side, ...children) => el('section', { classNam
   ...children);
 
 /** « Mon exemplaire », selon ce que l'on en a. */
-const ownTitle = ({ possession }) => ({ wishlist: 'En wishlist', emprunte: 'Mon emprunt' }[possession] ?? (sharedLibrary() ? 'L\'exemplaire' : 'Mon exemplaire'));
+const ownTitle = ({ possession }) => ({ wishlist: 'En wishlist', emprunte: 'Mon emprunt', attendu: 'Ma commande' }[possession] ?? (sharedLibrary() ? 'L\'exemplaire' : 'Mon exemplaire'));
 
 /** Texte long (plus de 400 caractères) : son premier paragraphe, la suite repliée sous « Lire la suite ». */
 function longText(text) {
@@ -83,7 +85,7 @@ function longText(text) {
 
 /** Notice complète : l'œuvre, cette édition, mon exemplaire (S47). Une rubrique vide n'est pas montrée. */
 function notice(item) {
-  const { meta, univers, possession, lecture, jdr, ids, manuel, etiquettes, souhait, supports } = item;
+  const { meta, univers, possession, lecture, jdr, ids, manuel, etiquettes, souhait, supports, commande } = item;
   const music = isMusic(item);
   const statuses = statusLabelsFor(item);
   const parts = {
@@ -122,6 +124,11 @@ function notice(item) {
       'Prix visé': possession === 'wishlist' && souhait?.prixVise != null && `${souhait.prixVise.toLocaleString('fr')} €`,
       'Vu chez': possession === 'wishlist' && souhait?.lien
         && el('a', { href: souhait.lien, target: '_blank', rel: 'noopener noreferrer' }, siteOf(souhait.lien) ?? souhait.lien),
+      // S57 : d'où vient l'objet, une fois arrivé ; avant, « Ma commande » le dit en tête de fiche.
+      Campagne: commande?.campagne && (commande.lien
+        ? el('a', { href: commande.lien, target: '_blank', rel: 'noopener noreferrer' }, commande.campagne) : commande.campagne),
+      'Commandé le': commande?.recu && commande.commandeLe && formatDay(commande.commandeLe),
+      'Arrivé le': commande?.recu && formatDay(commande.recu),
       // S42 (revue design n° 4, D26) : statut, dates et états JdR sont déjà des commandes de la fiche (readingBlock) ;
       // ils ne sont redits que pour un volume sans ces commandes.
       'Commencé le': !statuses && lecture?.debut && formatDay(lecture.debut),
@@ -408,7 +415,8 @@ function companionsBlock(item, { colorOf, onOpen }) {
 
   const owned = entries.filter(({ item: other }) => other?.possession === 'possede').length;
   const wished = entries.filter(({ item: other }) => other?.possession === 'wishlist').length;
-  const side = [owned && countOf(owned, kind === 'serie' ? 'tome' : 'volume'), wished && `${wished} en wishlist`].filter(Boolean).join(', ');
+  const awaited = entries.filter(({ item: other }) => isAwaited(other ?? {})).length;
+  const side = [owned && countOf(owned, kind === 'serie' ? 'tome' : 'volume'), wished && `${wished} en wishlist`, awaited && countOf(awaited, 'attendu')].filter(Boolean).join(', ');
   const missing = holdings?.manquants ?? [];
   return strate('record-companions', `Dans la ${kind === 'serie' ? 'série' : 'gamme'}`, side,
     entries.length > 1 ? el('ul', { className: 'record-strip' }, ...entries.map(place)) : '',
@@ -554,6 +562,74 @@ function borrowBlock(item, rerender) {
   return el('div', { className: 'record-borrow' }, line, el('div', { className: 'actions' }, ...buttons));
 }
 
+/**
+ * Commande en attente (S57) : ce qu'on attend, d'où et pour quand ; « C'est arrivé », pour ce volume et les autres objets
+ * cochés de la même campagne. En consultation, les lignes d'état seules.
+ */
+function orderBlock(item, rerender) {
+  if (!isAwaited(item)) return null;
+  const { campagne, lien, montant, commandeLe } = item.commande ?? {};
+  const members = campaignMembers(getItems(), item);
+  const others = members.filter((other) => other.id !== item.id);
+  const waiting = others.filter(isAwaited);
+  const site = lien && (siteOf(lien) ?? 'la page');
+  const facts = [
+    commandeLe && `Commandé le ${formatDay(commandeLe)}`,
+    montant != null && `${money(montant, 'EUR')}${members.length > 1 ? ` pour ${members.length} objets` : ''}`,
+  ].filter(Boolean).join(' · ');
+  const lines = [
+    el('p', { className: `record-order-when${isLate(item, today()) ? ' late' : ''}` }, capitalize(deliveryText(item, today())) || 'Pas encore arrivé'),
+    campagne || lien ? el('p', {}, campagne ?? '', campagne && lien ? ' · ' : '',
+      lien ? el('a', { href: lien, target: '_blank', rel: 'noopener noreferrer' }, site) : '') : '',
+    facts ? el('p', { className: 'note' }, `${facts}.`) : '',
+  ];
+  if (!canEditLibrary()) return el('div', { className: 'record-order' }, ...lines);
+
+  const arrived = new Set();
+  const button = el('button', {
+    type: 'button',
+    className: 'primary',
+    onclick: () => {
+      const before = [item, ...waiting.filter(({ id }) => arrived.has(id))];
+      const after = before.map((entry) => receiveOrder(entry, today(), { alone: members.length < 2 }));
+      putItems(after);
+      rerender(after[0]);
+      offerUndo(before.length > 1 ? `${before.length} objets arrivés, dans la bibliothèque.` : 'Arrivé, dans la bibliothèque.', () => putItems(before));
+    },
+  });
+  const label = () => { button.textContent = arrived.size ? `C'est arrivé (${arrived.size + 1} objets)` : 'C\'est arrivé'; };
+  label();
+  const checklist = waiting.length ? el('fieldset', { className: 'order-members' },
+    el('legend', {}, 'Dans la même commande, arrivé aussi ?'),
+    ...waiting.map((other) => {
+      const box = el('input', { type: 'checkbox', id: `arrived-${other.id}` });
+      box.addEventListener('change', () => { arrived[box.checked ? 'add' : 'delete'](other.id); label(); });
+      return el('div', { className: 'check' }, box, el('label', { htmlFor: box.id }, [other.meta.titre, other.meta.tome && `tome ${other.meta.tome}`, other.meta.sousTitre].filter(Boolean).join(', ')));
+    })) : '';
+
+  const fields = orderFields(`order-${item.id}`, item.commande, { campaigns: knownCampaigns(getItems()), today: today() });
+  const error = el('p', { className: 'note', role: 'status' });
+  const form = el('form', {}, fields.node,
+    waiting.length ? el('p', { className: 'note' }, 'Lien, montant et dates valent pour tous les objets de la campagne.') : '',
+    el('div', { className: 'actions' }, el('button', {}, 'Enregistrer')), error);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    try {
+      const next = placeOrder(item, fields.read(), today());
+      // Campagne renommée : les autres suivent ; volume déplacé dans une autre campagne : il en prend les informations.
+      const changed = alignCampaign([...new Map([...others, ...campaignMembers(getItems().filter(({ id }) => id !== item.id), next)].map((other) => [other.id, other])).values()], next.commande);
+      const before = getItems().filter(({ id }) => id === item.id || changed.some((other) => other.id === id));
+      putItems([next, ...changed]);
+      rerender(next);
+      offerUndo('Commande modifiée.', () => putItems(before));
+    } catch (problem) {
+      error.textContent = problem.message;
+    }
+  });
+  return el('div', { className: 'record-order' }, ...lines, checklist, el('div', { className: 'actions' }, button),
+    el('details', {}, el('summary', {}, 'Modifier la commande'), form));
+}
+
 /** Wishlist : « Je l'ai acheté » passe le volume dans la bibliothèque, avec la date et le prix payé facultatif. */
 function wishlistBlock(item, rerender) {
   if (item.possession !== 'wishlist') return null;
@@ -603,8 +679,20 @@ function wishlistBlock(item, rerender) {
   const form = el('form', { className: 'record-bought' },
     el('div', { className: 'field-row' },
       el('label', { htmlFor: id }, 'Prix payé (€)'), price,
-      el('button', { className: 'primary' }, 'Je l\'ai acheté')),
+      el('button', { className: 'primary' }, 'Je l\'ai acheté'),
+      el('button', { type: 'button', onclick: () => ordered() }, 'Commandé, pas arrivé')),
     error);
+  // S57 : payé, pas encore reçu ; le lien « vu chez » et le prix saisi deviennent ceux de la commande.
+  const ordered = () => {
+    try {
+      const next = placeOrder(item, { lien: souhait.lien, montant: price.value }, today());
+      saveItem(next);
+      rerender(next);
+      offerUndo('Passé de la wishlist aux attendus.', () => saveItem(item));
+    } catch (problem) {
+      error.textContent = problem.message;
+    }
+  };
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const text = price.value.trim().replace(',', '.').replace(/\s*€$/, '');
@@ -863,6 +951,7 @@ export function renderRecord(root, item, options) {
       editable && wishlistBlock(item, rerender) || '',
       giftBlock(item, rerender) ?? '',
       borrowBlock(item, rerender) ?? '',
+      orderBlock(item, rerender) ?? '',
       readingBlock(item, rerender) ?? '',
       listenBlock(item, rerender) ?? '',
       reviewBlock(item, rerender, { justFinished }),

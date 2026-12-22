@@ -48,7 +48,7 @@ export function borrow(item, { lieu = DEFAULT_LENDER, depuis, retour } = {}, tod
   const emprunt = { lieu: clean(lieu) || DEFAULT_LENDER, depuis: start, retour: retour || addDays(start, BORROW_DAYS), rendu: null };
   const errors = borrowErrors(emprunt);
   if (errors.length) throw new Error(`${errors[0].charAt(0).toUpperCase()}${errors[0].slice(1)}.`);
-  const { souhait, ...rest } = item;
+  const { souhait, commande, ...rest } = item;
   return { ...rest, possession: 'emprunte', emprunt };
 }
 

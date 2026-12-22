@@ -29,7 +29,7 @@ function commonName(items) {
 
 /**
  * Séries où il manque des tomes entre 1 et le plus grand possédé ou souhaité :
- * [{ key, type, serie, possedes: [n], wishlist: [n], manquants: [n], modele }], par nom.
+ * [{ key, type, serie, possedes: [n], wishlist: [n], attendus: [n], manquants: [n], modele }], par nom.
  * modele : un volume de la série, pour préremplir l'ajout en wishlist.
  */
 export function missingTomes(items) {
@@ -45,19 +45,20 @@ export function missingTomes(items) {
       .map(({ meta }) => tomeNumber(meta.tome)))].sort((a, b) => a - b);
     const possedes = numbers('possede');
     const wishlist = numbers('wishlist');
-    const known = new Set([...possedes, ...wishlist]);
+    const attendus = numbers('attendu'); // S57 : commandés, donc ni possédés ni manquants
+    const known = new Set([...possedes, ...wishlist, ...attendus]);
     const max = Math.max(...known);
     const manquants = Array.from({ length: max }, (_, index) => index + 1).filter((n) => !known.has(n));
     if (!manquants.length || !possedes.length) continue;
     const modele = members.find(({ possession }) => possession === 'possede');
-    result.push({ key, type: modele.type, serie: commonName(members), possedes, wishlist, manquants, modele });
+    result.push({ key, type: modele.type, serie: commonName(members), possedes, wishlist, attendus, manquants, modele });
   }
   return result.sort((a, b) => a.serie.localeCompare(b.serie, 'fr'));
 }
 
 /**
  * État des séries auxquelles appartiennent les volumes matches (mode Vérifier, S20), d'après tous les volumes items :
- * [{ serie, type, possedes: [n], wishlist: [n], manquants: [n] }], par nom. Seuls les tomes numérotés comptent.
+ * [{ serie, type, possedes: [n], wishlist: [n], attendus: [n], manquants: [n] }], par nom. Seuls les tomes numérotés comptent.
  */
 export function seriesHoldings(items, matches) {
   const keys = new Set(matches.map(seriesId).filter(Boolean));
@@ -69,9 +70,10 @@ export function seriesHoldings(items, matches) {
       .map(({ meta }) => tomeNumber(meta.tome)))].sort((a, b) => a - b);
     const possedes = numbers('possede');
     const wishlist = numbers('wishlist');
-    const known = new Set([...possedes, ...wishlist]);
+    const attendus = numbers('attendu'); // S57 : commandés, donc ni possédés ni manquants
+    const known = new Set([...possedes, ...wishlist, ...attendus]);
     const manquants = Array.from({ length: Math.max(...known) }, (_, index) => index + 1).filter((n) => !known.has(n));
-    result.push({ serie: commonName(members), type: members[0].type, possedes, wishlist, manquants });
+    result.push({ serie: commonName(members), type: members[0].type, possedes, wishlist, attendus, manquants });
   }
   return result.sort((a, b) => a.serie.localeCompare(b.serie, 'fr'));
 }
@@ -79,7 +81,7 @@ export function seriesHoldings(items, matches) {
 const MAX_RESERVED = 12; // au-delà, l'étagère ne serait plus que des trous : le compte est dans la fiche et l'Entretien
 
 /**
- * Places réservées sur l'étagère (S48) : Map clé de série → [{ manquant, modele } | volume en wishlist]. Un tome souhaité
+ * Places réservées sur l'étagère (S48) : Map clé de série → [{ manquant, modele } | volume en wishlist ou attendu]. Un tome souhaité
  * garde sa place à côté des tomes possédés. Rien pour une série dont on ne possède aucun tome.
  */
 export function reservedPlaces(items) {
@@ -89,7 +91,7 @@ export function reservedPlaces(items) {
   }
   const owned = new Set(items.filter(({ possession, meta }) => possession === 'possede' && tomeNumber(meta.tome) != null).map(seriesId));
   for (const item of items) {
-    const key = item.possession === 'wishlist' && tomeNumber(item.meta.tome) != null ? seriesId(item) : null;
+    const key = ['wishlist', 'attendu'].includes(item.possession) && tomeNumber(item.meta.tome) != null ? seriesId(item) : null;
     if (key && owned.has(key)) places.set(key, [...(places.get(key) ?? []), item]);
   }
   return places;

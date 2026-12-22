@@ -19,9 +19,9 @@ const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'aoû
 const euros = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });
 
 /** « dont 2 en wishlist et 2 empruntées » (S43, D32) ; rien si tout ce qui a été ajouté est possédé. */
-function addedNote({ ajoutesWishlist: wished, ajoutesEmprunts: borrowed }) {
-  const parts = [wished && `${wished} en wishlist`, borrowed && `${borrowed} ${agree(borrowed, 'empruntée', 'empruntées')}`].filter(Boolean);
-  return parts.length ? `dont ${parts.join(' et ')}` : '';
+function addedNote({ ajoutesWishlist: wished, ajoutesEmprunts: borrowed, ajoutesAttendus: awaited }) {
+  const parts = [wished && `${wished} en wishlist`, borrowed && `${borrowed} ${agree(borrowed, 'empruntée', 'empruntées')}`, awaited && `${awaited} ${agree(awaited, 'attendue')}`].filter(Boolean);
+  return parts.length ? `dont ${parts.join(', ').replace(/, ([^,]*)$/, ' et $1')}` : '';
 }
 
 /** Chiffres-clés (S49) : [[valeur, libellé, note]] ; un zéro ne s'affiche pas. */
@@ -37,7 +37,7 @@ function figures(entries) {
 function spendingTable(amounts) {
   const max = Math.max(...amounts);
   return el('table', { className: 'month-bars' },
-    el('caption', {}, 'Dépenses par mois (prix payés)'),
+    el('caption', {}, 'Dépenses par mois (prix payés et commandes)'),
     // S40 (D11) : initiale sur téléphone (« janv.févr.mars » se collaient) ; le nom abrégé reste lu.
     el('thead', {}, el('tr', {}, ...MONTHS.map((month) => el('th', { scope: 'col' },
       el('span', { className: 'month-long' }, month), el('span', { className: 'month-short', 'aria-hidden': 'true' }, month.charAt(0).toUpperCase()))))),
@@ -68,9 +68,12 @@ function yearShelf(read, byKey, items) {
 /** Ajouts et achats de l'année, en une phrase ou deux. */
 function collectionStory(stats) {
   const added = stats.ajoutes ? `${countOf(stats.ajoutes, 'fiche ajoutée', 'fiches ajoutées')}${addedNote(stats) ? `, ${addedNote(stats)}` : ''}.` : 'Aucune fiche ajoutée.';
-  if (!stats.achats) return added;
+  const spent = stats.depense ? `, ${euros(stats.depense)} en tout` : '';
+  // S57 : commandes de l'année qui restent à recevoir ; leur montant est déjà dans la dépense.
+  const waiting = stats.commandes ? ` ${countOf(stats.commandes, 'objet commandé, pas encore arrivé', 'objets commandés, pas encore arrivés')}` : '';
+  if (!stats.achats) return `${added}${waiting ? `${waiting}${spent}.` : ''}`;
   const unpriced = stats.achatsSansPrix ? ` (${stats.achatsSansPrix} sans prix payé)` : '';
-  return `${added} ${countOf(stats.achats, 'achat daté', 'achats datés')}${stats.depense ? `, ${euros(stats.depense)} en tout` : ''}${unpriced}.`;
+  return `${added} ${countOf(stats.achats, 'achat daté', 'achats datés')}${spent}${unpriced}.${waiting ? `${waiting}.` : ''}`;
 }
 
 /** « Les plus lus » : trois listes courtes (auteurs, univers, éditeurs). */
@@ -230,7 +233,8 @@ export function renderStats(root) {
         historyTable(collectionHistory(items))),
       el('section', { 'aria-labelledby': 'stats-now' },
         el('h2', { id: 'stats-now' }, `Aujourd'hui${libraryName}`),
-        figures([[stats.lusSansDate, 'lus, sans date'], [stats.pile, 'à lire'], [stats.enCours, 'en cours', several ? 'toutes bibliothèques' : ''], [stats.wishlist, 'en wishlist']])
+        figures([[stats.lusSansDate, 'lus, sans date'], [stats.pile, 'à lire'], [stats.enCours, 'en cours', several ? 'toutes bibliothèques' : ''], [stats.wishlist, 'en wishlist'],
+          [stats.attendus.objets, agree(stats.attendus.objets, 'attendu'), stats.attendus.engage ? `${euros(stats.attendus.engage)} engagés` : '']])
           || el('p', { className: 'note' }, 'Ni pile à lire, ni lecture en cours, ni wishlist.')),
       shared ? familySection(family, year) : '',
       el('p', { className: 'note' }, 'Une lecture suivie (à lire, en cours) est datée du jour où vous la marquez « Lu ». Un livre marqué « Lu » directement n\'a pas de date : il ne compte dans aucune année. Tout se corrige sur sa fiche.'));

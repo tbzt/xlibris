@@ -2,6 +2,7 @@
 
 import { activityOfType, isMusicType } from './catalog.js';
 import { RPG_STATE_LABELS } from './schema.js';
+import { awaitedSummary, isAwaited, orderSpending } from './orders.js';
 
 export const isMusic = ({ type }) => isMusicType(type);
 
@@ -97,7 +98,7 @@ export function markBought(item, date, prixPaye = null) {
   if (prixPaye != null && !(Number.isFinite(prixPaye) && prixPaye >= 0)) throw new Error('Prix payé illisible.');
   const manuel = { ...item.manuel, dateAchat: date };
   if (prixPaye != null) manuel.prixPaye = prixPaye;
-  const { souhait, emprunt, ...rest } = item; // envie, prix visé (S25) et emprunt (S29) n'ont plus d'objet une fois le volume acheté
+  const { souhait, emprunt, commande, ...rest } = item; // envie, prix visé (S25) et emprunt (S29) n'ont plus d'objet une fois le volume acheté
   return { ...rest, possession: 'possede', manuel };
 }
 
@@ -135,6 +136,7 @@ export function yearStats(items, year, readings = items) {
   const readBooks = readings.filter(isReading);
   const read = readBooks.filter(({ lecture }) => lecture?.statut === 'lu' && inYear(lecture.fin));
   const bought = items.filter(({ manuel }) => inYear(manuel?.dateAchat));
+  const ordered = orderSpending(items).filter(({ date }) => inYear(date)); // S57 : montants que les prix payés ne disent pas
   const months = Array(12).fill(0);
   for (const { lecture } of read) months[Number(lecture.fin.slice(5, 7)) - 1] += 1;
   return {
@@ -153,8 +155,11 @@ export function yearStats(items, year, readings = items) {
     ajoutesWishlist: items.filter(({ dates, possession }) => inYear(dates?.ajout) && possession === 'wishlist').length,
     ajoutesEmprunts: items.filter(({ dates, possession }) => inYear(dates?.ajout) && possession === 'emprunte').length,
     achats: bought.length,
-    depense: bought.reduce((sum, { manuel }) => sum + (manuel.prixPaye ?? 0), 0),
-    achatsSansPrix: bought.filter(({ manuel }) => manuel.prixPaye == null).length,
+    depense: bought.reduce((sum, { manuel }) => sum + (manuel.prixPaye ?? 0), 0) + ordered.reduce((sum, { montant }) => sum + montant, 0),
+    achatsSansPrix: bought.filter(({ manuel, commande }) => manuel.prixPaye == null && commande?.montant == null).length,
+    commandes: items.filter((item) => isAwaited(item) && inYear(item.commande?.commandeLe)).length,
+    ajoutesAttendus: items.filter((item) => isAwaited(item) && inYear(item.dates?.ajout)).length,
+    attendus: awaitedSummary(items),
     pile: books.filter(({ lecture, possession }) => lecture?.statut === 'pile' && possession === 'possede').length,
     enCours: readBooks.filter(({ lecture }) => lecture?.statut === 'en_cours').length,
     wishlist: items.filter(({ possession }) => possession === 'wishlist').length,

@@ -1,6 +1,7 @@
 // Statistiques enrichies du Bilan (S18) : lectures par auteur, univers, éditeur ; dépenses par mois ;
 // évolution de la collection d'année en année. Fonctions pures.
 
+import { orderSpending } from './orders.js';
 import { normalize } from './search.js';
 import { agree, countOf } from './words.js';
 
@@ -89,6 +90,7 @@ export function monthlySpending(items, year) {
     if (yearOf(manuel?.dateAchat) !== year || !Number.isFinite(manuel?.prixPaye)) continue;
     months[Number(manuel.dateAchat.slice(5, 7)) - 1] += manuel.prixPaye;
   }
+  for (const { date, montant } of orderSpending(items)) if (yearOf(date) === year) months[Number(date.slice(5, 7)) - 1] += montant; // S57
   return months.map((amount) => Math.round(amount * 100) / 100);
 }
 
@@ -110,6 +112,12 @@ export function collectionHistory(items) {
     entry.entres += 1;
     entry.depense += Number.isFinite(manuel?.prixPaye) ? manuel.prixPaye : 0;
     byYear.set(year, entry);
+  }
+  // S57 : une commande compte dans son année, même si rien n'est encore arrivé.
+  for (const { date, montant } of orderSpending(items)) {
+    const entry = byYear.get(yearOf(date)) ?? { annee: yearOf(date), entres: 0, depense: 0 };
+    entry.depense += montant;
+    byYear.set(entry.annee, entry);
   }
   let volumes = sansDate;
   let depenseCumulee = 0;

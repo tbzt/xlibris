@@ -5,8 +5,9 @@
 
 import { statusLabelsFor } from '../catalog.js';
 import { setReadingStatus } from '../reading.js';
-import { canEditLibrary, saveItem, saveReading } from '../store.js';
+import { canEditLibrary, getItems, saveItem, saveReading } from '../store.js';
 import { giveBackBorrowed, isAtHome } from '../borrow.js';
+import { campaignMembers, isAwaited, receiveOrder } from '../orders.js';
 import { createLayer } from './back-stack.js';
 import { el } from './dom.js';
 import { offerUndo } from './undo.js';
@@ -50,6 +51,17 @@ export function openQuickMenu(anchor, item, { onOpenRecord, onChoose = () => {},
     focusAnchor(anchor);
   };
   const entries = [];
+  // Commande (S57) : arrivée d'un geste, annulable ; pour plusieurs objets à la fois, la fiche.
+  if (isAwaited(item) && canEditLibrary()) {
+    entries.push(el('button', {
+      type: 'button',
+      role: 'menuitem',
+      onclick: done(() => {
+        saveItem(receiveOrder(item, today(), { alone: campaignMembers(getItems(), item).length < 2 }));
+        offerUndo(`${meta.titre} : arrivé, dans la bibliothèque.`, () => saveItem(item));
+      }),
+    }, 'C\'est arrivé'));
+  }
   const statuses = statusLabelsFor(item); // S27 : à lire, à voir, à jouer ; rien pour la musique
   if (statuses) {
     for (const [value, label] of Object.entries(statuses)) {

@@ -12,7 +12,7 @@ import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
 import { rangesOf } from '../ranges.js';
 import { formatNumbers, missingTomes, wishlistTome } from '../series.js';
 import { CATEGORY_LABELS, RAYON_LABELS, categoryOf, isMusicType, rayonOf } from '../catalog.js';
-import { SUPPORT_LABELS } from '../schema.js';
+import { POSSESSION_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { addItems, canEditLibrary, getItems, getLibrary, saveItem, subscribe } from '../store.js';
 import { el } from './dom.js';
 import { disagreements, settleField } from '../evidence.js';
@@ -122,6 +122,7 @@ function missingSection(items, editable) {
       return el('li', {},
         el('strong', {}, entry.serie), ` (${CATEGORY_LABELS[entry.type] ?? ''}) — possédés : ${formatNumbers(entry.possedes)}`,
         entry.wishlist.length ? ` ; en wishlist : ${formatNumbers(entry.wishlist)}` : '',
+        entry.attendus.length ? ` ; ${entry.attendus.length > 1 ? 'attendus' : 'attendu'} : ${formatNumbers(entry.attendus)}` : '',
         el('br'), `Manquent : ${formatNumbers(entry.manquants)}`,
         editable ? el('div', { className: 'actions' }, button) : '');
     })) : el('p', { className: 'clear-note' }, 'Aucun tome manquant.'),
@@ -419,7 +420,7 @@ function duplicatesSection(items, editable, rerender) {
       el('p', {}, el('strong', {}, titleOf(members[0])), ` — ${members.length} fiches, ${raison === 'code' ? 'même ISBN ou EAN' : 'même titre, tome et édition'}`),
       el('ul', {}, ...members.map((item) => el('li', {},
         [
-          item.possession === 'wishlist' ? 'en wishlist' : 'possédé',
+          POSSESSION_LABELS[item.possession].toLowerCase(),
           item.meta.editeur, item.meta.annee, item.ids?.isbn ?? item.ids?.ean,
           item.manuel?.emplacement && `rangé : ${item.manuel.emplacement}`,
           item.dates?.ajout && `ajouté le ${formatDay(item.dates.ajout.slice(0, 10))}`,

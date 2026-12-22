@@ -9,6 +9,10 @@
   --spine-shade: rgb(0 0 0 / .22);
   --paper: #F8F3EA;
   --ribbon: #B3282D;
+  /* Dos et couvertures d'un objet attendu : papier kraft et ficelle (S57). */
+  --wrap: #C9AE86;
+  --wrap-ink: #33261A;
+  --twine: #8A6A43;
   --leather-0: #6B2737;
   --leather-1: #2F4A3A;
   --leather-2: #23344F;

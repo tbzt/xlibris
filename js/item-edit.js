@@ -94,6 +94,12 @@ export function applyEdit(item, values, date) {
       rendu: values.empruntRendu || null,
     };
   }
+  // Commande (S57) : gardée par un volume attendu ou arrivé ; sans objet pour un souhait ou un emprunt.
+  if (next.possession === 'attendu') {
+    const { recu, ...commande } = item.commande ?? { commandeLe: date };
+    next.commande = commande;
+  } else if (['wishlist', 'emprunte'].includes(next.possession)) delete next.commande;
+  else if (item.possession === 'attendu') next.commande = { ...item.commande, recu: date };
   for (const section of ['ids', 'manuel', 'pdf']) if (next[section] && !Object.keys(next[section]).length) delete next[section];
   // Une nouvelle adresse de couverture invalide l'ancienne teinte, recalculée ensuite.
   if (!sameValue(item.meta.couvertureUrl, next.meta.couvertureUrl) && next.dos?.couleur) {
