@@ -2,6 +2,7 @@
 // évolution de la collection d'année en année. Fonctions pures.
 
 import { normalize } from './search.js';
+import { agree, countOf } from './words.js';
 
 const yearOf = (day) => (typeof day === 'string' && /^\d{4}/.test(day) ? Number(day.slice(0, 4)) : null);
 
@@ -44,6 +45,41 @@ export function readingTops(read, n = 5) {
     univers: topValues(read.map(({ univers }) => [univers?.valeur]), n),
     editeurs: topValues(read.map(({ meta }) => [meta.editeur]), n),
   };
+}
+
+export const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+// Singulier et pluriel, pour « 1 jeu de rôle, 3 BD ».
+const TYPE_WORDS = {
+  livre: ['livre', 'livres'], bd: ['BD', 'BD'], comics: ['comics', 'comics'], manga: ['manga', 'mangas'],
+  jdr: ['jeu de rôle', 'jeux de rôle'], livrejeu: ['livre-jeu', 'livres-jeux'],
+};
+const listOf = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}` : parts[0] ?? '');
+
+/**
+ * L'année en phrases (S49), d'après yearStats() et readingTops() : [phrase principale, ...suites]. Rien n'est dit qui ne soit
+ * compté : pas de comparaison, pas de « record » ; un mois ou un auteur n'est cité que s'il se détache vraiment.
+ */
+export function yearStory(stats, tops, currentYear) {
+  const { year, lus, lusParType, lusParMois, lusEmpruntes, pages, sansPages, commences, abandonnes } = stats;
+  const others = [commences && `${countOf(commences, 'lecture commencée', 'lectures commencées')}`, abandonnes && countOf(abandonnes, 'abandonnée')].filter(Boolean);
+  const rest = others.length ? [`${listOf(others)}.`] : [];
+  if (!lus) return [year === currentYear ? `Aucune lecture terminée en ${year} pour l'instant.` : `Aucune lecture terminée en ${year}.`, ...rest];
+  const types = Object.entries(lusParType).sort((a, b) => b[1] - a[1])
+    .map(([type, count]) => countOf(count, ...(TYPE_WORDS[type] ?? [type, type])));
+  const what = types.length > 1 ? `${countOf(lus, 'lecture')}\u00a0: ${listOf(types)}` : types[0];
+  const sentences = [`En ${year}, vous avez terminé ${what}.`];
+  if (pages) {
+    sentences.push(sansPages ? `Au moins ${countOf(pages, 'page')}\u00a0: ${countOf(sansPages, 'titre')} n'${agree(sansPages, 'a', 'ont')} pas de nombre de pages.`
+      : `En tout, ${countOf(pages, 'page')}.`);
+  }
+  const best = Math.max(...lusParMois);
+  if (best > 1 && best < lus && lusParMois.filter((count) => count === best).length === 1) {
+    sentences.push(`Le mois le plus rempli\u00a0: ${MONTH_NAMES[lusParMois.indexOf(best)]}, avec ${countOf(best, 'lecture')}.`);
+  }
+  const [first, second] = tops.auteurs;
+  if (first?.nombre > 1 && first.nombre > (second?.nombre ?? 0)) sentences.push(`L'auteur le plus lu\u00a0: ${first.nom}, ${countOf(first.nombre, 'titre')}.`);
+  if (lusEmpruntes) sentences.push(`${countOf(lusEmpruntes, 'titre')} ${agree(lusEmpruntes, 'venait', 'venaient')} de la médiathèque.`);
+  return [...sentences, ...rest];
 }
 
 /** Prix payés par mois de l'année (date d'achat), en euros : 12 montants. */

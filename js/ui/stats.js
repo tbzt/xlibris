@@ -2,20 +2,18 @@
 
 import { statYears, yearStats } from '../reading.js';
 import { readingKey, readingsAsItems } from '../libraries.js';
-import { collectionHistory, enrichReadings, monthlySpending, readingTops } from '../insights.js';
+import { MONTH_NAMES, collectionHistory, enrichReadings, monthlySpending, readingTops, yearStory } from '../insights.js';
 import { borrowedBy, familyYearStats, familyYears, loanDuration } from '../family.js';
 import {
   getAllLibrariesItems, getFamilyReadings, getItems, getLibraries, getLibrary, getReadings, getSettings, getUser, subscribe,
 } from '../store.js';
-import { agree } from '../words.js';
+import { createColorLookup } from '../spine.js';
+import { agree, capitalize, countOf } from '../words.js';
+import { queueRecordOpen } from './collection.js';
 import { el } from './dom.js';
+import { periodShelf } from './shelf-view.js';
 import { formatDay, plural } from './view-helpers.js';
 
-// Singulier et pluriel, pour « 1 jeu de rôle, 3 BD ».
-const TYPE_WORDS = {
-  livre: ['livre', 'livres'], bd: ['BD', 'BD'], comics: ['comics', 'comics'], manga: ['manga', 'mangas'],
-  jdr: ['jeu de rôle', 'jeux de rôle'], livrejeu: ['livre-jeu', 'livres-jeux'],
-};
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const euros = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });
 
@@ -25,30 +23,59 @@ function addedNote({ ajoutesWishlist: wished, ajoutesEmprunts: borrowed }) {
   return parts.length ? `dont ${parts.join(' et ')}` : '';
 }
 
-function figure(value, label, note) {
-  return el('div', { className: /[1-9]/.test(value) ? 'stat' : 'stat is-zero' }, // S40 (D11) : zéro en retrait
-    el('span', { className: 'stat-value' }, value),
-    el('span', { className: 'stat-label' }, label),
-    note ? el('span', { className: 'note' }, note) : '');
+/** Chiffres-clés (S49) : [[valeur, libellé, note]] ; un zéro ne s'affiche pas. */
+function figures(entries) {
+  const shown = entries.filter(([value]) => value);
+  return shown.length ? el('ul', { className: 'figures' }, ...shown.map(([value, label, note]) => el('li', {},
+    el('span', { className: 'figure-value' }, value.toLocaleString('fr')),
+    el('span', { className: 'figure-label' }, label),
+    note ? el('span', { className: 'note' }, note) : ''))) : '';
 }
 
-/** Valeurs par mois : tableau accessible, barres dessinées en CSS. */
-function monthTable(counts, caption = 'Livres terminés par mois', format = String) {
-  const max = Math.max(1, ...counts);
+/** Dépenses par mois : tableau accessible, barres dessinées en CSS ; un mois sans dépense n'a ni barre ni zéro (S49). */
+function spendingTable(amounts) {
+  const max = Math.max(...amounts);
   return el('table', { className: 'month-bars' },
-    el('caption', {}, caption),
+    el('caption', {}, 'Dépenses par mois (prix payés)'),
     // S40 (D11) : initiale sur téléphone (« janv.févr.mars » se collaient) ; le nom abrégé reste lu.
     el('thead', {}, el('tr', {}, ...MONTHS.map((month) => el('th', { scope: 'col' },
       el('span', { className: 'month-long' }, month), el('span', { className: 'month-short', 'aria-hidden': 'true' }, month.charAt(0).toUpperCase()))))),
-    el('tbody', {}, el('tr', {}, ...counts.map((count) => {
+    el('tbody', {}, el('tr', {}, ...amounts.map((amount) => {
+      if (!amount) return el('td', {}, el('span', { className: 'visually-hidden' }, '0 €'));
       const bar = el('span', { className: 'bar', 'aria-hidden': 'true' });
-      bar.style.height = `${(count / max) * 100}%`;
-      return el('td', {}, el('span', { className: 'bar-track' }, bar), el('span', { className: 'bar-value' }, count ? format(count) : '0'));
+      bar.style.height = `${(amount / max) * 100}%`;
+      return el('td', {}, el('span', { className: 'bar-track' }, bar), el('span', { className: 'bar-value' }, `${Math.round(amount)} €`));
     }))));
 }
 
+/** L'année en étagère (S49) : les dos des lectures terminées, dans l'ordre, une étiquette par mois. */
+function yearShelf(read, byKey, items) {
+  const groups = MONTH_NAMES.map((name, month) => ({
+    name: capitalize(name),
+    items: read.filter(({ lecture }) => Number(lecture.fin.slice(5, 7)) === month + 1).toReversed() // du premier au dernier
+      .map((reading) => byKey.get(reading.id) ?? reading),
+  })).filter((group) => group.items.length);
+  if (!groups.length) return '';
+  const here = new Set(items.map(({ id }) => id));
+  return periodShelf(groups, {
+    colorOf: createColorLookup([...items, ...read]),
+    hrefOf: ({ id }) => (here.has(id) ? '#/' : null),
+    onPick: queueRecordOpen,
+  }, 'Lectures terminées, par mois');
+}
+
+/** Ajouts et achats de l'année, en une phrase ou deux. */
+function collectionStory(stats) {
+  const added = stats.ajoutes ? `${countOf(stats.ajoutes, 'fiche ajoutée', 'fiches ajoutées')}${addedNote(stats) ? `, ${addedNote(stats)}` : ''}.` : 'Aucune fiche ajoutée.';
+  if (!stats.achats) return added;
+  const unpriced = stats.achatsSansPrix ? ` (${stats.achatsSansPrix} sans prix payé)` : '';
+  return `${added} ${countOf(stats.achats, 'achat daté', 'achats datés')}${stats.depense ? `, ${euros(stats.depense)} en tout` : ''}${unpriced}.`;
+}
+
 /** « Les plus lus » : trois listes courtes (auteurs, univers, éditeurs). */
-function topsBlock(tops) {
+function topsBlock(all) {
+  // S49 : un nom lu une seule fois n'est pas « le plus lu ».
+  const tops = Object.fromEntries(Object.entries(all).map(([key, entries]) => [key, entries.filter(({ nombre }) => nombre > 1)]));
   const column = (title, entries) => (entries.length ? el('div', {},
     el('h3', {}, title),
     el('ol', { className: 'record-list' }, ...entries.map(({ nom, nombre }) => el('li', {}, `${nom} (${nombre})`)))) : '');
@@ -134,12 +161,11 @@ export function renderStats(root) {
     const spending = monthlySpending(items, year);
     const several = getLibraries().length > 1;
     const libraryName = several ? ` — ${getLibrary()?.nom ?? ''}` : '';
-    const byType = Object.entries(stats.lusParType).sort((a, b) => b[1] - a[1])
-      .map(([type, count]) => `${count} ${TYPE_WORDS[type]?.[count > 1 ? 1 : 0] ?? type}`).join(', ');
+    const [headline, ...story] = yearStory(stats, tops, currentYear);
 
     root.replaceChildren(
       el('h1', {}, 'Bilan'),
-      el('div', { className: 'choices segmented', role: 'group', 'aria-label': 'Année' }, ...years.map((value) => el('button', {
+      years.length > 1 && el('div', { className: 'choices segmented', role: 'group', 'aria-label': 'Année' }, ...years.map((value) => el('button', {
         type: 'button',
         'aria-pressed': String(value === year),
         onclick: () => {
@@ -147,34 +173,25 @@ export function renderStats(root) {
           render();
           root.querySelector('[aria-pressed="true"]')?.focus();
         },
-      }, String(value)))),
+      }, String(value)))) || '',
       el('section', { 'aria-labelledby': 'stats-reading' },
-        el('h2', { id: 'stats-reading' }, `Lectures ${year}`),
-        el('div', { className: 'stats-grid' },
-          figure(String(stats.lus), stats.lus > 1 ? 'terminés' : 'terminé', [byType, stats.lusEmpruntes ? `dont ${stats.lusEmpruntes} emprunté${stats.lusEmpruntes > 1 ? 's' : ''} à la médiathèque` : ''].filter(Boolean).join(' ; ')),
-          figure(stats.pages.toLocaleString('fr'), 'pages lues', stats.sansPages ? `${plural(stats.sansPages, 'livre')} sans nombre de pages` : ''),
-          figure(String(stats.commences), stats.commences > 1 ? 'commencés' : 'commencé'),
-          figure(String(stats.abandonnes), stats.abandonnes > 1 ? 'abandonnés' : 'abandonné')),
-        monthTable(stats.lusParMois),
+        el('h2', { id: 'stats-reading', className: 'visually-hidden' }, `Lectures ${year}`),
+        el('p', { className: 'story' }, headline),
+        story.length ? el('p', { className: 'story-more' }, story.join(' ')) : '',
+        yearShelf(stats.titresLus, byKey, items),
         topsBlock(tops),
-        stats.titresLus.length ? el('details', {}, el('summary', {}, `Livres terminés en ${year}`),
+        stats.titresLus.length ? el('details', {}, el('summary', {}, `Liste des lectures terminées en ${year}`),
           el('ol', { className: 'record-list' }, ...stats.titresLus.map(({ meta, lecture, possession }) => el('li', {},
             `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}${meta.auteurs?.length ? ` — ${meta.auteurs[0]}` : ''} (${formatDay(lecture.fin)}${possession === 'emprunte' ? ', médiathèque' : ''})`)))) : ''), // S33 (R1)
       el('section', { 'aria-labelledby': 'stats-collection' },
         el('h2', { id: 'stats-collection' }, `Collection ${year}${libraryName}`),
-        el('div', { className: 'stats-grid' },
-          // S43 (D32) : « fiches », et la part qui n'est pas possédée, pour que le total s'accorde avec l'Inventaire.
-          figure(String(stats.ajoutes), agree(stats.ajoutes, 'fiche ajoutée', 'fiches ajoutées'), addedNote(stats)),
-          figure(String(stats.achats), stats.achats > 1 ? 'achats datés' : 'achat daté', stats.achatsSansPrix ? `${stats.achatsSansPrix} sans prix payé` : ''),
-          figure(euros(stats.depense), 'dépensés', 'd\'après les prix payés saisis')),
-        stats.depense ? monthTable(spending, 'Dépenses par mois (prix payés)', (amount) => `${Math.round(amount)} €`) : '',
+        el('p', { className: 'story-more' }, collectionStory(stats)),
+        stats.depense ? spendingTable(spending) : '',
         historyTable(collectionHistory(items))),
       el('section', { 'aria-labelledby': 'stats-now' },
         el('h2', { id: 'stats-now' }, `Aujourd'hui${libraryName}`),
-        el('div', { className: 'stats-grid' },
-          figure(String(stats.pile), 'à lire', 'possédés, sur la pile'),
-          figure(String(stats.enCours), 'en cours', several ? 'toutes bibliothèques' : ''),
-          figure(String(stats.wishlist), 'en wishlist'))),
+        figures([[stats.pile, 'à lire'], [stats.enCours, 'en cours', several ? 'toutes bibliothèques' : ''], [stats.wishlist, 'en wishlist']])
+          || el('p', { className: 'note' }, 'Ni pile à lire, ni lecture en cours, ni wishlist.')),
       shared ? familySection(family, year) : '',
       el('p', { className: 'note' }, 'Les dates de lecture se mettent à jour quand vous changez le statut d\'un volume ; elles restent modifiables dans « Modifier ».'));
   }

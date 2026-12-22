@@ -21,17 +21,12 @@ const BAY_MAX = 240; // px : une travée tient sur un téléphone
 
 function spine(item, ctx, { withArtist = true } = {}) {
   const { width, height } = spineSize(item);
-  const button = el('button', {
-    type: 'button',
-    className: 'spine',
-    'aria-label': describeItem(item),
-    'aria-expanded': String(item.id === ctx.selectedId),
-    'aria-controls': 'record',
-    'data-id': item.id,
-    'data-status': item.lecture?.statut ?? '',
-    'data-possession': item.possession,
-    onclick: () => ctx.onPick(item.id),
-  },
+  const common = { className: 'spine', 'aria-label': describeItem(item), 'data-status': item.lecture?.statut ?? '', 'data-possession': item.possession ?? '' };
+  const button = el(...(ctx.hrefOf // Bilan : le dos mène à la fiche, ou à rien si le volume n'est pas dans la bibliothèque affichée
+    ? (ctx.hrefOf(item) ? ['a', { ...common, href: ctx.hrefOf(item), onclick: () => ctx.onPick(item.id) }] : ['span', { ...common, role: 'img' }])
+    : ['button', {
+      ...common, type: 'button', 'aria-expanded': String(item.id === ctx.selectedId), 'aria-controls': 'record', 'data-id': item.id, onclick: () => ctx.onPick(item.id),
+    }]),
   // Disque : l'artiste est sur l'étiquette de sa suite ; seul, il précède le titre, en plus petit (S33, R6).
   el('span', { className: 'spine-title' },
     ...(withArtist && spineArtist(item) ? [el('span', { className: 'spine-artist' }, spineArtist(item)), ' — '] : []), spineTitle(item)),
@@ -63,12 +58,12 @@ const runTag = (name) => el('span', { className: 'shelf-tag run-tag', title: nam
  * Éléments de liste d'un groupe et largeur qu'ils réclament. lead : étiquette de catégorie ({ node, text }), posée sous le
  * premier dos ; inKey marque ce qui se replie avec la catégorie (tablettes continues, S38).
  */
-function layOut(items, ctx, { lead = null, inKey = null } = {}) {
+function layOut(items, ctx, { lead = null, inKey = null, runs: given = null } = {}) {
   const fold = (node) => {
     if (inKey) node.dataset.in = inKey;
     return node;
   };
-  const runs = shelfRuns(items).map((run, runIndex) => {
+  const runs = (given ?? shelfRuns(items)).map((run, runIndex) => {
     const places = ctx.reserved?.get(seriesId(run.items[0]));
     if (places) ctx.reserved.delete(seriesId(run.items[0])); // une série répartie en plusieurs groupes : une seule fois
     const spines = withReserved(run.items, places).map((entry) => (entry.manquant ? reserved(entry, ctx) : spine(entry, ctx, { withArtist: !run.name })));
@@ -128,6 +123,18 @@ function continuousShelf(groups, ctx, { withRayon }) {
       const node = foldTag({ key, name: group.name, rayon, count: group.items.length }, ctx);
       return layOut(group.items, ctx, { inKey: key, lead: { node, text: `${rayon ?? ''} ${group.name} ${group.items.length}` } }).nodes;
     }), items));
+}
+
+/**
+ * Étagère du Bilan (S49) : des groupes dans leur ordre ([{ name, items }]), une étiquette chacun, sans repli ni séries.
+ * ctx : { colorOf, hrefOf(item), onPick(id) }.
+ */
+export function periodShelf(groups, ctx, label) {
+  const nodes = groups.flatMap(({ name, items }) => layOut(items, ctx, {
+    runs: [{ name: null, items }],
+    lead: { node: el('span', { className: 'shelf-tag' }, name, el('span', { className: 'fold-count' }, String(items.length))), text: `${name} ${items.length}` },
+  }).nodes);
+  return el('section', { className: 'shelf', 'aria-label': label }, board(nodes, groups.flatMap(({ items }) => items)));
 }
 
 /** Étagère d'une catégorie ; level : 3 sous un rayon, 2 sinon (avec le rayon en surtitre). */

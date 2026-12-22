@@ -2,6 +2,7 @@
 
 import { cleanCode, parseCode } from './isbn.js';
 import { SUPPORT_LABELS, categoryOf, rayonOf } from './catalog.js';
+import { dueBorrows } from './borrow.js';
 import { listenedRecently } from './reading.js';
 import { tomeNumber } from './series.js';
 
@@ -33,8 +34,8 @@ const matchers = {
   support: (item, value) => item.supports.includes(value),
   statut: (item, value) => item.lecture?.statut === value,
   jdr: (item, value) => item.jdr?.etats?.includes(value) ?? false,
-  // Emprunts à la médiathèque (S29) : chez moi (pas encore rendus) ou rendus.
-  emprunt: (item, value) => item.possession === 'emprunte' && Boolean(item.emprunt) && (value === 'rendu') === Boolean(item.emprunt.rendu),
+  // Emprunts à la médiathèque (S29) : chez moi (pas encore rendus), rendus, ou à rendre bientôt et en retard (S49).
+  emprunt: (item, value) => (value === 'a_rendre' ? dueBorrows([item], new Date().toISOString().slice(0, 10)).length > 0 : item.possession === 'emprunte' && Boolean(item.emprunt) && (value === 'rendu') === Boolean(item.emprunt.rendu)),
   pret: (item, value) => (item.prets?.some(({ rendu }) => !rendu) ?? false) === (value === 'oui'),
   // Étiquette et emplacement comparés sans casse ni accents ; « (aucun) » : volumes sans emplacement.
   etiquette: (item, value) => (item.etiquettes ?? []).some((tag) => normalize(tag) === normalize(value)),

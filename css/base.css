@@ -32,6 +32,11 @@
   --i-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M6 11l6-6 6 6'/%3E%3C/svg%3E");
   --i-box: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14v14H5z'/%3E%3C/svg%3E");
   --i-boxed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14v14H5zM8.5 12.5l2.5 2.5 4.5-5.5'/%3E%3C/svg%3E");
+  --i-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M16 16l4.5 4.5'/%3E%3C/svg%3E");
+  --i-filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M7 12h10M10 17h4'/%3E%3C/svg%3E");
+  --i-shelf: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5v14M8 5v14M12 5v14M16 6l3.5 13'/%3E%3C/svg%3E");
+  --i-wall: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h6v14H4zM14 5h6v14h-6z'/%3E%3C/svg%3E");
+  --i-list: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16'/%3E%3C/svg%3E");
 }
 
 .icon { display: inline-block; flex: none; width: 1.25rem; height: 1.25rem; vertical-align: -.25em; background: currentColor; mask: var(--i) center / contain no-repeat; }
@@ -46,6 +51,11 @@
 .icon-down { --i: var(--i-up); transform: rotate(180deg); }
 .icon-previous { --i: var(--i-chevron); transform: rotate(90deg); }
 .icon-next { --i: var(--i-chevron); transform: rotate(-90deg); }
+.icon-search { --i: var(--i-search); }
+.icon-filter { --i: var(--i-filter); }
+.icon-shelf { --i: var(--i-shelf); }
+.icon-wall { --i: var(--i-wall); }
+.icon-list { --i: var(--i-list); }
 @media (forced-colors: active) { .icon { forced-color-adjust: none; background: CanvasText; } }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -221,11 +231,21 @@ button.link {
 /* Dans une phrase, le soulignement reste : la couleur seule ne dit pas « lien ». */
 p > button.link, .loan-reminder button.link { font-weight: inherit; text-decoration: underline; }
 
-/* Bilan */
+/* Inventaire : chiffres en cartes ; un chiffre à zéro s'efface (S40). */
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; margin: .75rem 0 1rem; }
 .stat { display: flex; flex-direction: column; gap: .125rem; padding: .75rem; border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); }
 .stat-value { font-size: var(--t-xl); line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
 .stat-label { color: var(--ink); }
+.stat.is-zero { background: transparent; border-style: dashed; }
+.stat.is-zero .stat-value { color: var(--muted); font-size: var(--t-l); }
+
+/* Bilan (S49) : l'année en phrases, puis en étagère. */
+.story { margin: var(--s-4) 0 var(--s-2); max-width: 34ch; font: 500 var(--t-xl)/1.25 var(--serif); font-variant-numeric: lining-nums; text-wrap: pretty; }
+.story-more { margin: 0 0 var(--s-5); max-width: 60ch; }
+.figures { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6); margin: var(--s-3) 0 var(--s-4); padding: 0; list-style: none; }
+.figures li { display: flex; flex-direction: column; }
+.figure-value { font: 500 var(--t-3xl)/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.figure-label { font-size: var(--t-s); }
 .month-bars { width: 100%; border-collapse: collapse; table-layout: fixed; margin: .5rem 0 1rem; }
 .month-bars caption { text-align: left; color: var(--muted); font-size: var(--t-s); padding-bottom: .25rem; }
 .month-bars th { font-weight: normal; font-size: var(--t-xs); color: var(--muted); padding-top: .25rem; }
@@ -333,9 +353,7 @@ section:has(> p.clear-note) > .why > summary { padding: .5rem 0; }
 section:has(> p.clear-note) > .why[open] { grid-column: 1 / -1; grid-row: 3; margin-left: 1.25rem; }
 section:has(> p.clear-note) > :empty { display: none; }
 
-/* Bilan (S40, D11) : un chiffre à zéro s'efface ; mois en initiales sur téléphone ; titres de listes en Cormorant. */
-.stat.is-zero { background: transparent; border-style: dashed; }
-.stat.is-zero .stat-value { color: var(--muted); font-size: var(--t-l); }
+/* Bilan (S40, D11) : mois en initiales sur téléphone ; titres de listes en Cormorant. */
 .stats-tops h3, section[aria-labelledby^="stats-"] h3 { font: 500 var(--t-name)/1.3 var(--serif); font-variant-numeric: lining-nums; }
 .month-short { display: none; }
 @media (max-width: 40rem) {

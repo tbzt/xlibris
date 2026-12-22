@@ -7,7 +7,7 @@ import { ARRANGEMENT_LABELS, LIST_COLUMNS, VIEW_LABELS, arrangeItems } from '../
 import { leatherFromCover } from '../cover-color.js';
 import { foldAll, rayonKey, shelfKey, toggleFold } from '../folding.js';
 import { syncFolds } from './fold-view.js';
-import { RAYON_LABELS, isMusicType, knownCategories } from '../catalog.js';
+import { RAYON_LABELS, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { NO_GENRE, NO_PLACE, filterItems, knownEditions, knownGenres, knownPlaces, knownPublishers, knownTags, suggestQuery } from '../search.js';
 import { suggestNext, suggestible } from '../next-read.js';
@@ -16,17 +16,20 @@ import { createColorLookup } from '../spine.js';
 import { addItems, canEditLibrary, getItems, getLibrary, getSettings, putItems, saveSettings, subscribe } from '../store.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { createBulkBar } from './bulk-bar.js';
-import { el } from './dom.js';
+import { el, icon } from './dom.js';
 import { renderList } from './list-view.js';
 import { closeQuickMenu, openQuickMenu } from './quick-menu.js';
 import { queueScanSearch } from './scan.js';
 import { renderRecord } from './record.js';
 import { companionsKey } from '../companions.js';
+import { countOf } from '../words.js';
+import { createSheet } from './sheet.js';
 import { renderShelves } from './shelf-view.js';
 import { offerUndoAdd } from './undo.js';
 import { canTransition, plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
 
+// S49 : peu de choix fixes → pastilles (boutons radio) ; choix tirés des volumes (dynamic) → liste.
 const FILTERS = [
   { name: 'rayon', label: 'Rayon', options: RAYON_LABELS, initial: '' }, // S27
   { name: 'type', label: 'Catégorie', options: {}, initial: '', dynamic: (items) => knownCategories(items) },
@@ -36,7 +39,7 @@ const FILTERS = [
   { name: 'statut', label: 'Statut', options: READING_LABELS, initial: '' }, // à lire, en cours, lu (vu, joué : S27)
   { name: 'jdr', label: 'États JdR', options: RPG_STATE_LABELS, initial: '' },
   { name: 'pret', label: 'Prêt', options: { oui: 'Prêtés', non: 'Non prêtés' }, initial: '' },
-  { name: 'emprunt', label: 'Emprunts', options: { chez_moi: 'Chez moi', rendu: 'Rendus' }, initial: '' }, // S29, médiathèque
+  { name: 'emprunt', label: 'Emprunts', options: { chez_moi: 'Chez moi', a_rendre: 'À rendre', rendu: 'Rendus' }, initial: '' }, // S29, médiathèque
   { name: 'ecoute', label: 'Écoute', options: { prefere: 'Préférés', recent: 'Écoutés depuis 30 jours' }, initial: '' }, // S26, disques
   { name: 'note', label: 'Ma note', options: { 5: '5 étoiles', 4: '4 et plus', 3: '3 et plus', sans: 'Sans note' }, initial: '' },
   // Choix tirés des volumes (refreshDynamicFilters).
@@ -46,6 +49,9 @@ const FILTERS = [
   { name: 'editeur', label: 'Éditeur ou label', options: {}, initial: '', dynamic: (items) => knownPublishers(items) },
   { name: 'edition', label: 'Édition', options: {}, initial: '', dynamic: (items) => knownEditions(items) }, // 2026-12-21
 ];
+
+/** Champ d'un filtre, intitulé compris. */
+const filterBox = (form, name) => form.querySelector(`[data-filter="${name}"]`);
 
 /** Remet les choix d'un filtre tiré des volumes, en gardant la valeur choisie si elle existe encore. */
 function refreshDynamicFilters(form, items) {
@@ -58,12 +64,32 @@ function refreshDynamicFilters(form, items) {
     if ([...select.options].map(({ value }) => value).join('\u0000') === wanted.join('\u0000')) continue;
     select.replaceChildren(el('option', { value: '' }, 'Tous'), ...values.map((value) => el('option', { value }, value)));
     select.value = values.includes(current) ? current : '';
-    select.closest('label').hidden = values.length === (name === 'emplacement' || name === 'genre' || name === 'type' ? 1 : 0);
+    filterBox(form, name).hidden = values.length === (name === 'emplacement' || name === 'genre' || name === 'type' ? 1 : 0);
+  }
+}
+
+/**
+ * S49 : une pastille sans aucun volume est cachée, et un filtre dont aucun choix ne départage la bibliothèque aussi (pas de
+ * « Cassette » ni de « Prêt » inutiles) ; un choix posé reste visible. « Possession » reste toujours, elle dit ce qui est montré.
+ */
+function refreshChips(form, items) {
+  for (const { name, options, dynamic } of FILTERS) {
+    if (dynamic) continue;
+    let useful = name === 'possession';
+    for (const value of Object.keys(options)) {
+      const input = form.querySelector(`input[name="${name}"][value="${value}"]`);
+      const count = filterItems(items, { [name]: value }).length;
+      input.closest('label').hidden = !count && !input.checked;
+      useful ||= input.checked || (count > 0 && count < items.length);
+    }
+    filterBox(form, name).hidden = !useful;
   }
 }
 
 // Raccourcis : une combinaison de filtres en un geste ; appuyer de nouveau revient aux filtres par défaut.
 const SHORTCUTS = [
+  // S49 : le rappel des emprunts à rendre ; ses dates et ses titres s'affichent quand il est choisi.
+  { label: 'À rendre', values: { possession: '', emprunt: 'a_rendre' }, onlyIfAny: true, alert: true },
   { label: 'Pile à lire', values: { possession: 'chez_moi', statut: 'pile' } },
   { label: 'En cours', values: { possession: '', statut: 'en_cours' } },
   { label: 'Wishlist', values: { possession: 'wishlist' } },
@@ -106,11 +132,11 @@ function toHex(color) {
   return hexCache.get(name);
 }
 
-const filterField = ({ name, label, options, initial }) => el('label', {}, label,
-  el('select', { name },
-    el('option', { value: '' }, 'Tous'),
-    ...Object.entries(options).map(([value, text]) => (
-      el('option', { value, defaultSelected: value === initial }, text)))));
+const filterField = ({ name, label, options, initial, dynamic }) => (dynamic
+  ? el('label', { 'data-filter': name }, label, el('select', { name }, el('option', { value: '' }, 'Tous')))
+  : el('fieldset', { 'data-filter': name }, el('legend', {}, label),
+    el('div', { className: 'filter-chips' }, ...[['', 'Tous'], ...Object.entries(options)].map(([value, text]) => el('label', { className: 'filter-chip' },
+      el('input', { type: 'radio', name, value, defaultChecked: value === initial }), el('span', {}, text))))));
 
 const choiceGroup = (label, setting, labels) => el('div', { className: 'choices segmented', role: 'group', 'aria-label': label },
   ...Object.entries(labels).map(([value, text]) => el('button', {
@@ -172,16 +198,29 @@ function noteRecord(id) {
 export function renderCollection(root) {
   // Champ de recherche hors du formulaire, rattaché par l'attribut form (S25) : seul lui reste collé en haut
   // de l'écran sur téléphone, sans emporter la barre d'outils.
-  const queryInput = el('input', { type: 'search', name: 'query', placeholder: 'Titre, auteur…', 'aria-label': 'Rechercher' });
+  const queryInput = el('input', { type: 'search', name: 'query', placeholder: 'Titre, auteur, gamme', 'aria-label': 'Rechercher' });
   const countOutput = el('output', { name: 'count' });
   for (const control of [queryInput, countOutput]) control.setAttribute('form', 'collection-search'); // propriété en lecture seule
   // Sélection de plusieurs volumes pour une action groupée (S28).
   const pickToggle = el('button', { type: 'button', className: 'link pick-toggle', title: 'Ou maintenir l\'appui sur un volume (Ctrl+clic, Maj+clic sur ordinateur)' }, 'Sélectionner');
-  const searchLine = el('div', { className: 'search-line', role: 'search' }, queryInput, countOutput, pickToggle);
+  const searchLine = el('div', { className: 'search-line', role: 'search' }, icon('search'), queryInput, countOutput, pickToggle);
+  // S49 : sur téléphone, « Affichage » et « Filtres » sont deux icônes au bout de la recherche ; chacune ouvre une feuille.
+  const displayToggle = el('button', { type: 'button', className: 'display-toggle', 'aria-haspopup': 'dialog', onclick: () => showDisplay(true) });
+  const filterCount = el('span', { className: 'filter-count', 'aria-hidden': 'true' });
+  const filtersToggle = el('button', {
+    type: 'button', className: 'filters-toggle', 'aria-expanded': 'false', 'aria-controls': 'filters-panel', onclick: () => showFilters(!filtersOpen),
+  }, icon('filter'), el('span', { className: 'filters-word' }, 'Filtres'), filterCount);
+  const showFound = el('button', { type: 'button', className: 'primary', onclick: () => filtersSheet.toggle(false) });
+  const filtersPanel = el('div', { id: 'filters-panel', className: 'filters-panel', hidden: true },
+    el('div', { className: 'filters' }, ...FILTERS.filter(({ dynamic }) => !dynamic).map(filterField)),
+    el('div', { className: 'filters filter-lists' }, ...FILTERS.filter(({ dynamic }) => dynamic).map(filterField)),
+    el('div', { className: 'filters-end' },
+      el('button', { type: 'button', className: 'pin-tag', hidden: true }, 'Épingler'),
+      el('button', { type: 'reset' }, 'Réinitialiser')));
+  const displaySheet = createSheet('Affichage', { onClose: () => displayLayer.sync(false) });
+  const filtersSheet = createSheet('Filtres', { onClose: () => showFilters(false), footer: el('div', { className: 'sheet-foot' }, showFound) });
   const form = el('form', { id: 'collection-search', className: 'search', 'aria-label': 'Affichage et filtres' },
-    // Téléphone (S24, revue UX D3) : vue et rangement repliés derrière « Affichage », qui dit le choix en cours.
-    el('button', { type: 'button', className: 'display-toggle', 'aria-expanded': 'false', 'aria-controls': 'view-bar' }, 'Affichage'),
-    el('div', { className: 'view-bar', id: 'view-bar' },
+    el('div', { className: 'view-bar' },
       choiceField('Ranger par', 'rangement', ARRANGEMENT_LABELS),
       choiceField('Vue', 'vue', VIEW_LABELS),
       choiceField('Tablettes', 'meuble', { continues: 'Continues', separees: 'Séparées' }),
@@ -192,35 +231,38 @@ export function renderCollection(root) {
       el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?')),
     // S39 (revue design n° 3, D1) : « Tout replier / déplier » sur la ligne des filtres, plus sur une ligne à eux.
     el('div', { className: 'filters-line' },
-      el('details', { className: 'filters-box' }, el('summary', {}, 'Filtres'),
-        el('div', { className: 'filters' }, ...FILTERS.map(filterField),
-          el('button', { type: 'button', className: 'pin-tag', hidden: true }, 'Épingler'),
-          el('button', { type: 'reset' }, 'Réinitialiser'))),
-      el('div', { className: 'fold-slot' })));
+      filtersToggle, filtersPanel, el('div', { className: 'fold-slot' })),
+    displaySheet.node, filtersSheet.node);
   /**
-   * Téléphone (demande de l'utilisateur, 2026-12-21) : « Affichage » et « Filtres » sur une même ligne, et
-   * « Tout replier / Tout déplier » dans le panneau « Affichage » ; une rangée de moins au-dessus des volumes.
-   * Les nœuds reprennent leur place d'origine sur grand écran.
+   * Téléphone (S49) : les deux boutons sur la ligne de recherche, les réglages et les filtres dans leur feuille.
+   * Grand écran : réglages toujours visibles, filtres dépliés sous leur bouton. Les nœuds changent seulement de place.
    */
   function placeForScreen() {
-    const toggle = form.querySelector('.display-toggle');
+    const phone = phoneQuery.matches;
     const bar = form.querySelector('.view-bar');
     const line = form.querySelector('.filters-line');
     const slot = form.querySelector('.fold-slot');
-    const shortcuts = form.querySelector('.shortcuts');
-    if (phoneQuery.matches) {
-      line.prepend(toggle, bar);
+    if (phone) {
+      searchLine.append(displayToggle, filtersToggle);
+      displaySheet.body.append(bar);
       bar.append(slot);
-      line.after(shortcuts); // raccourcis sous la ligne des réglages
+      filtersSheet.body.append(filtersPanel);
+      filtersToggle.setAttribute('aria-haspopup', 'dialog');
     } else {
-      line.before(shortcuts);
-      form.insertBefore(toggle, shortcuts);
-      form.insertBefore(bar, shortcuts);
-      line.append(slot);
+      displayToggle.remove();
+      form.prepend(bar);
+      line.append(filtersToggle, filtersPanel, slot);
+      filtersToggle.removeAttribute('aria-haspopup');
     }
+    filtersPanel.hidden = !phone; // dans la feuille, c'est elle qui se ferme
   }
   placeForScreen();
-  phoneQuery.addEventListener('change', placeForScreen);
+  const onScreenChange = () => { // téléphone tourné, fenêtre redimensionnée : les panneaux se ferment avant de déménager
+    showDisplay(false);
+    showFilters(false);
+    placeForScreen();
+  };
+  phoneQuery.addEventListener('change', onScreenChange);
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
   const elsewhere = el('p', { className: 'search-elsewhere', hidden: true }); // S44 : résultats hors de « Chez moi »
@@ -270,14 +312,19 @@ export function renderCollection(root) {
   // S45 : Retour ferme d'abord ce qui est ouvert — sélection, « Affichage », « Filtres » (la fiche : noteRecord).
   const pickLayer = createLayer(() => setPicking(false));
   const displayLayer = createLayer(() => showDisplay(false));
-  const filtersBox = form.querySelector('.filters-box');
-  const filtersLayer = createLayer(() => { filtersBox.open = false; });
-  filtersBox.addEventListener('toggle', () => filtersLayer.sync(filtersBox.open));
+  const filtersLayer = createLayer(() => showFilters(false));
   function showDisplay(open) {
-    const toggle = form.querySelector('.display-toggle');
-    toggle.setAttribute('aria-expanded', String(open));
-    form.querySelector('.view-bar').classList.toggle('open', open);
+    displaySheet.toggle(open);
     displayLayer.sync(open);
+  }
+  let filtersOpen = false;
+  function showFilters(open) {
+    if (open === filtersOpen) return;
+    filtersOpen = open;
+    filtersToggle.setAttribute('aria-expanded', String(open));
+    if (phoneQuery.matches || filtersSheet.node.open) filtersSheet.toggle(open);
+    else filtersPanel.hidden = !open;
+    filtersLayer.sync(open);
   }
 
   // Appui maintenu, Ctrl+clic, Maj+clic (S28) : la sélection commence sans passer par le bouton.
@@ -726,7 +773,8 @@ export function renderCollection(root) {
     form.querySelector('[data-choice="meuble"]').hidden = vue !== 'etagere';
     form.querySelector('[data-choice="murTaille"]').hidden = vue !== 'mur';
     content.dataset.size = murTaille; // hauteur des couvertures du mur (css/shelf.css)
-    form.querySelector('.display-toggle').textContent = `Affichage : ${VIEW_LABELS[vue]}${vue === 'liste' ? '' : `, ${ARRANGEMENT_LABELS[rangement].toLowerCase()}`}`;
+    displayToggle.replaceChildren(icon({ etagere: 'shelf', mur: 'wall', liste: 'list' }[vue]));
+    displayToggle.setAttribute('aria-label', `Affichage : ${VIEW_LABELS[vue]}${vue === 'liste' ? '' : `, ${ARRANGEMENT_LABELS[rangement].toLowerCase()}`}`);
 
     form.hidden = !all.length;
     searchLine.hidden = !all.length;
@@ -736,23 +784,24 @@ export function renderCollection(root) {
       return;
     }
     refreshDynamicFilters(form, all);
+    refreshChips(form, all);
     const criteria = Object.fromEntries(new FormData(form));
     // Nombre de filtres posés (hors recherche), visible même repliés (S24).
     const active = FILTERS.filter(({ name, initial }) => form.elements[name].value !== initial).length;
-    form.querySelector('.filters-box > summary').textContent = active ? `Filtres (${active})` : 'Filtres';
+    filterCount.textContent = active || '';
+    filtersToggle.setAttribute('aria-label', active ? `Filtres, ${countOf(active, 'posé')}` : 'Filtres');
+    const oldLoans = activeLoans(all, new Date().toISOString().slice(0, 10)).filter(({ ancien }) => ancien).length;
     for (const button of form.querySelectorAll('[data-shortcut]')) {
-      const { label, values } = SHORTCUTS[Number(button.dataset.shortcut)];
+      const { label, values, alert } = SHORTCUTS[Number(button.dataset.shortcut)];
       button.setAttribute('aria-pressed', String(shortcutActive(values)));
       const total = filterItems(all, values).length;
-      button.textContent = `${label} (${total.toLocaleString('fr')})`;
+      const old = values.pret === 'oui' && oldLoans ? `dont ${oldLoans.toLocaleString('fr')} depuis plus de trois mois` : '';
+      button.title = old;
+      button.replaceChildren(...[(alert || old) && el('span', { className: 'alert-dot', 'aria-hidden': 'true' }), `${label} `,
+        el('span', { className: 'shortcut-count' }, total.toLocaleString('fr')), old && el('span', { className: 'visually-hidden' }, `, ${old}`)].filter(Boolean));
       if (SHORTCUTS[Number(button.dataset.shortcut)].onlyIfAny) button.hidden = !total && !shortcutActive(values);
     }
     showPinnedTags(all);
-    // Les disques seuls ont une écoute : le filtre n'apparaît qu'avec eux.
-    form.elements.ecoute.closest('label').hidden = !all.some(({ type }) => isMusicType(type));
-    // États JdR : seulement avec des jeux de rôle.
-    form.elements.jdr.closest('label').hidden = !all.some(({ type }) => type === 'jdr');
-    form.elements.emprunt.closest('label').hidden = !all.some(({ possession }) => possession === 'emprunte');
     showOldLoans(all);
     showNextRead(all);
     found = filterItems(all, criteria);
@@ -763,6 +812,8 @@ export function renderCollection(root) {
     form.elements.count.value = searching && found.length !== all.length
       ? `${found.length.toLocaleString('fr')} sur ${all.length.toLocaleString('fr')}`
       : found.length === all.length ? plural(found.length, 'volume') : `${found.length.toLocaleString('fr')} chez moi`;
+    countOutput.classList.toggle('is-narrowed', searching); // téléphone : le compte n'est écrit que s'il est restreint
+    showFound.textContent = found.length ? `Voir ${plural(found.length, 'volume')}` : 'Aucun volume : fermer';
     countOutput.title = searching ? '' : `Sur ${plural(all.length, 'fiche')} : la wishlist et les emprunts rendus sont dans les filtres (Possession).`;
 
     const ctx = {
@@ -908,12 +959,14 @@ export function renderCollection(root) {
         el('button', { type: 'button', onclick: () => { picks = null; update(); nextButton.focus(); } }, 'Fermer')));
   }
 
-  /** Rappel des prêts de plus de trois mois, avec un accès à chacun. */
-  /** Rappels : prêts de plus de trois mois ; emprunts à rendre dans les trois jours ou en retard (S29). */
+  /**
+   * Rappels : prêts de plus de trois mois ; emprunts à rendre dans les trois jours ou en retard (S29). S49 : le raccourci
+   * porte l'alerte (point rouge) ; la phrase, avec dates et titres, vient quand « À rendre » ou « Prêtés » est choisi.
+   */
   function showOldLoans(all) {
     const today = new Date().toISOString().slice(0, 10);
-    const old = activeLoans(all, today).filter(({ ancien }) => ancien);
-    const due = dueBorrows(all, today);
+    const old = form.elements.pret.value === 'oui' ? activeLoans(all, today).filter(({ ancien }) => ancien) : [];
+    const due = form.elements.emprunt.value === 'a_rendre' ? dueBorrows(all, today) : [];
     reminder.hidden = !old.length && !due.length;
     if (reminder.hidden) return;
     const link = (item) => el('button', { type: 'button', className: 'link', onclick: () => select(item.id) }, item.meta.titre);
@@ -949,7 +1002,7 @@ export function renderCollection(root) {
       className: 'pinned',
       'data-tag': tag,
       'aria-pressed': String(shortcutActive(tagValues(tag))),
-    }, `${tag} (${filterItems(all, tagValues(tag)).length.toLocaleString('fr')})`)));
+    }, `${tag} `, el('span', { className: 'shortcut-count' }, filterItems(all, tagValues(tag)).length.toLocaleString('fr')))));
     const current = form.elements.etiquette.value;
     const pin = form.querySelector('.pin-tag');
     const isPinned = pinnedList.includes(current);
@@ -963,11 +1016,6 @@ export function renderCollection(root) {
     return FILTERS.every(({ name, initial }) => form.elements[name].value === (values[name] ?? initial));
   }
   form.addEventListener('click', (event) => {
-    const toggle = event.target.closest('.display-toggle');
-    if (toggle) {
-      showDisplay(toggle.getAttribute('aria-expanded') !== 'true');
-      return;
-    }
     if (event.target.closest('[data-next]')) {
       picks = picks ? null : suggestNext(getItems());
       update();
@@ -1024,7 +1072,7 @@ export function renderCollection(root) {
     closeQuickMenu();
     if (picking) setPicking(false, [], { focus: false });
     showDisplay(false);
-    filtersBox.open = false;
+    showFilters(false);
     if (selectedId && !leaveEdit()) select(null);
   };
   root.addEventListener('reselect', onReselect); // root (#view) sert à chaque écran : retiré au départ
@@ -1099,6 +1147,6 @@ export function renderCollection(root) {
     stopBack();
     root.removeEventListener('reselect', onReselect);
     window.removeEventListener('beforeunload', onBeforeUnload);
-    phoneQuery.removeEventListener('change', placeForScreen);
+    phoneQuery.removeEventListener('change', onScreenChange);
   };
 }

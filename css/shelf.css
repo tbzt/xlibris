@@ -4,8 +4,17 @@
 .search-line[hidden] { display: none; }
 /* Téléphone (S25) : la recherche reste en haut de l'écran pendant le défilement. */
 @media (max-width: 40rem) {
-  .search-line { position: sticky; top: 0; z-index: 1; background: var(--bg); }
+  .search-line { position: sticky; top: 0; z-index: 2; gap: 0; background: var(--bg); }
+  .search-line > .icon { margin-right: .625rem; }
+  .search-line output:not(.is-narrowed) { display: none; } /* chaque rayon porte déjà son compte */
+  /* S49 : la recherche est la première ligne de l'écran ; le nom de l'application est dans l'onglet et l'icône. */
+  body:has(#view > .search-line:not([hidden])) { padding-top: .25rem; }
+  body:has(#view > .search-line:not([hidden])) .masthead { padding: 0; border: 0; gap: 0; }
+  body:has(#view > .search-line:not([hidden])) .brand { display: none; }
+  .search-line { margin-top: 0; container-type: inline-size; }
+  @container (max-width: 14rem) { .search-line > :is(.icon, output) { display: none; } } /* texte agrandi : la place au champ */
 }
+.search-line > .icon { color: var(--muted); }
 .search-line input {
   flex: 1;
   min-width: 0;
@@ -15,7 +24,7 @@
   color: inherit;
   font: inherit;
 }
-.search-line input::placeholder { color: var(--muted); opacity: 1; }
+.search-line input::placeholder { color: var(--muted); opacity: 1; text-overflow: ellipsis; }
 .search-line output { font-size: var(--t-xs); color: var(--muted); white-space: nowrap; }
 
 summary { padding: .5rem 0; font-size: var(--t-s); color: var(--muted); cursor: pointer; width: max-content; max-width: 100%; }
@@ -31,9 +40,24 @@ summary::before {
 details:not([open]) > summary::before { transform: rotate(-90deg); }
 :is(.edit-group, .settings-group) > summary::before { content: none; }
 @media (prefers-reduced-motion: reduce) { summary::before { transition: none; } }
-.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .75rem; align-items: end; }
-.filters label { font-size: var(--t-s); color: var(--muted); }
-.filters select {
+/* Filtres (S49) : pastilles pour les choix fixes, listes pour ceux que donnent les volumes. */
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: var(--s-3) var(--s-5); align-items: start; }
+.filter-lists { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: var(--s-3); align-items: end; margin-top: var(--s-4); }
+.filters fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.filters legend, .filter-lists label { padding: 0; font-size: var(--t-s); color: var(--muted); }
+.filter-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .375rem; }
+.filter-chip { position: relative; display: inline-flex; font-size: var(--t-s); cursor: pointer; }
+
+.filter-chip[hidden] { display: none; }
+.filter-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.filter-chip span { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 .875rem; border: 1px solid var(--muted); border-radius: var(--r-pill); }
+.filter-chip input:checked + span { font-weight: 500; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.filter-chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .filter-chip:hover span { background: var(--card); } }
+@media (pointer: coarse) { .filter-chip span { min-height: 2.75rem; } }
+.filters-end { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: var(--s-4); }
+.filters-end .pin-tag { margin-right: auto; }
+.filter-lists select {
   display: block;
   width: 100%;
   min-height: 2.75rem;
@@ -46,6 +70,34 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
   border: 1px solid var(--muted);
   border-radius: var(--r);
 }
+.filters-toggle { display: inline-flex; align-items: center; gap: .375rem; padding: 0; border: 0; font-size: var(--t-s); }
+.filter-count { min-width: 1.125rem; padding: 0 .25rem; border-radius: var(--r-pill); background: var(--accent); color: var(--bg); font: 500 var(--t-xs)/1.125rem var(--sans); text-align: center; font-variant-numeric: tabular-nums; }
+.filter-count:empty { display: none; }
+@media (max-width: 40rem) {
+  .display-toggle, .filters-toggle { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: min(2.75rem, 13vw); padding: 0; border: 0; }
+  .filters-toggle { margin-right: -.625rem; }
+  .search-line .icon { width: min(1.375rem, 8vw); height: min(1.375rem, 8vw); }
+  .filters-word { display: none; }
+  .filter-count { position: absolute; top: .25rem; right: .125rem; }
+  .filters-line { display: none; }
+}
+
+/* Feuille du bas (S49, js/ui/sheet.js) : au-dessus des onglets, sans voile sur les volumes. */
+.sheet {
+  position: fixed; inset: auto 0 0; width: 100%; max-width: 40rem; max-height: min(80dvh, 44rem); margin: 0 auto; padding: 0;
+  color: var(--ink); background: var(--card); border: 0; border-top: 1px solid var(--rule); border-radius: var(--r-float) var(--r-float) 0 0; box-shadow: var(--float-up);
+}
+.sheet[open] { display: flex; flex-direction: column; animation: sheet-in var(--mid) var(--ease); view-transition-name: panel-sheet; }
+::view-transition-group(panel-sheet) { z-index: 11; }
+.sheet::backdrop { background: transparent; }
+.sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: .5rem .75rem 0 1.5rem; }
+.sheet-head h2 { margin: 0; }
+.sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .5rem 1.5rem calc(1rem + env(safe-area-inset-bottom)); }
+.sheet-foot { flex: none; padding: .75rem 1.5rem calc(.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--rule); }
+.sheet-foot button { width: 100%; }
+.sheet .filter-lists select { background: var(--bg); }
+.sheet .choices.segmented { --seg: var(--card); --seg-on: var(--bg); }
+@media (prefers-reduced-motion: reduce) { .sheet[open] { animation: none; } }
 
 /* S44 (revue UX n° 6) : résultats hors de « Chez moi », recherche sans résultat. */
 .search-elsewhere { margin: 0 0 1rem; font-size: var(--t-s); color: var(--muted); }
@@ -111,6 +163,7 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
   font-family: var(--serif);
   transition: transform var(--slow) var(--spring), box-shadow var(--slow);
 }
+a.spine { text-decoration: none; }
 /* À lire : une languette de papier dépasse ; en cours : le signet. */
 .spine[data-status="pile"]::before {
   content: ""; position: absolute; top: -7px; left: 50%; width: 10px; height: 13px; margin-left: -5px; box-sizing: border-box;
@@ -226,33 +279,18 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
 
 /* Choix du rangement et de la vue */
 .view-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1.5rem; margin-top: .25rem; }
-.display-toggle { display: none; }
 .view-choice[hidden] { display: none; }
 .view-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* Téléphone (S24) : vue et rangement repliés derrière « Affichage » ; raccourcis sur une ligne qui défile. */
+/* Téléphone (S24, S49) : vue et rangement dans la feuille « Affichage » ; raccourcis sur une ligne qui défile. */
 @media (max-width: 40rem) {
-  .display-toggle {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.75rem;
-    margin-top: .25rem;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--ink);
-    font-size: var(--t-s);
-  }
-  .display-toggle::after { content: ""; width: 1rem; height: 1rem; margin-left: .25rem; mask: var(--i-chevron) center / contain no-repeat; background: var(--muted); transform: rotate(-90deg); transition: transform var(--mid) var(--ease); }
-  .display-toggle[aria-expanded="true"]::after { transform: none; } /* S43 (D34) : même marque que les replis */
-  .view-bar:not(.open) { display: none; }
   /* S43 (D31) : une rangée par choix, chacune sous son intitulé en petites capitales. */
-  .search .view-bar.open { flex-direction: column; flex-wrap: nowrap; gap: .5rem; flex-basis: 100%; padding: .25rem 0 .5rem; }
+  .sheet .view-bar { flex-direction: column; flex-wrap: nowrap; gap: var(--s-4); margin: 0; }
   .view-bar .view-label {
     position: static; width: auto; height: auto; overflow: visible; clip-path: none;
-    display: block; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; color: var(--muted);
+    display: block; margin-bottom: .25rem; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; color: var(--muted);
   }
   .view-bar .view-choice .choices { display: flex; }
-  .view-bar .view-choice .choices[hidden] { display: none; }
+  .search { margin: 0 0 .5rem; }
   .search .shortcuts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
   /* S33 (R10) : bord droit estompé, indice qu'il reste des raccourcis ; la marge de fin laisse le dernier lisible. */
   .search .shortcuts { mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); padding-right: 2rem; }
@@ -586,7 +624,7 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .next-read ul { margin: 0; padding-left: 1.1rem; }
 .next-read li { margin: .125rem 0; }
 .next-read .actions { margin-top: .375rem; }
-.loan-reminder { margin: 0 0 1rem; padding-left: .5rem; border-left: 3px solid var(--gild); font-size: var(--t-s); }
+.loan-reminder { margin: .25rem 0 1rem; padding-left: .5rem; border-left: 3px solid var(--gild); font-size: var(--t-s); }
 /* S39 (D7) : le titre-lien garde une cible de 44 px sans doubler l'interligne (zone de toucher en pseudo-élément). */
 .loan-reminder button.link { position: relative; min-height: 0; padding: 0; vertical-align: baseline; }
 .loan-reminder button.link::after { content: ""; position: absolute; inset: -.75rem -.25rem; }
@@ -596,20 +634,16 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .fold-slot { position: absolute; top: 0; right: 0; }
 .fold-slot .shelf-tools { margin: 0; }
 .fold-slot .shelf-tools button { min-height: 2.25rem; font-size: var(--t-s); }
-/* Téléphone : « Affichage » à gauche et « Filtres » à droite sur une ligne ; les panneaux ouverts passent dessous ;
-   « Tout replier / Tout déplier » au bas du panneau « Affichage » (collection.js, placeForScreen). */
+/* Téléphone : « Tout replier / Tout déplier » au bas de la feuille « Affichage » (collection.js, placeForScreen). */
 @media (max-width: 40rem) {
-  .filters-line > .display-toggle { margin-top: 0; max-width: calc(100% - 6.5rem); text-align: left; } /* S44 : à côté de « Filtres », texte agrandi compris */
-  .filters-line > .filters-box > summary {
-    position: absolute; top: 0; right: 0; display: flex; align-items: center; min-height: 2.75rem; padding: 0;
-    font-size: var(--t-s); color: var(--ink);
-  }
-  .filters-line > .filters-box[open] > .filters { margin-top: .5rem; }
-  .filters-line > .filters-box > summary::before { order: 1; margin: 0 0 0 .25rem; } /* comme « Affichage » */
   .view-bar > .fold-slot { position: static; }
   .view-bar > .fold-slot .shelf-tools { justify-content: flex-start; }
   .view-bar > .fold-slot:empty { display: none; }
 }
+/* Raccourcis (S49) : le nombre en chiffres alignés ; point rouge pour ce qui presse. */
+.shortcut-count { font-variant-numeric: tabular-nums; }
+.alert-dot { display: inline-block; width: .5rem; height: .5rem; margin-right: .375rem; border-radius: 50%; background: var(--ribbon); }
+.shortcuts button:has(.alert-dot) { color: var(--ink); font-weight: 500; }
 
 /* Note, avis (S16). */
 .record-review { margin: .75rem 0 0; }
