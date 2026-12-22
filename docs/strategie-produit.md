@@ -232,7 +232,7 @@ Univers › Jeu › Gamme (édition, langue) › Ouvrage › Exemplaire
 
 | Source | Ce qu'elle donne **[mesuré le 2026-12-22]** | Limite | Rôle |
 |---|---|---|---|
-| **Page de gamme Philibert** | Une seule page pour *L'Appel de Cthulhu* : 29 articles (26 ouvrages et 3 jeux de dés), avec titre, code-barres, éditeur et prix. L'adresse de la gamme est dans le fil d'Ariane d'une page produit déjà lue. Le robots.txt n'interdit que les recherches, les tris et les filtres | Seulement ce qui est encore vendu ; accessoires à écarter ; pagination des grandes gammes et conditions générales du site à vérifier | Ce qui est **en vente** |
+| **Page de gamme Philibert** | Une seule page pour *L'Appel de Cthulhu* : 29 articles (26 ouvrages et 3 jeux de dés), avec titre, code-barres, éditeur et prix. L'adresse de la gamme est dans le fil d'Ariane d'une page produit déjà lue. Le robots.txt n'interdit que les recherches, les tris et les filtres | Seulement ce qui est encore vendu ; accessoires à écarter ; 48 articles par page, suite en `?p=2`. Conditions lues le 2026-12-22 : rien sur la lecture automatisée, mais textes et images réservés : seuls les faits sont lus (titre, code, éditeur, prix, lien) | Ce qui est **en vente** |
 | **BnF**, titre de la gamme puis ensemble parent (zone 461) | Bon sur l'ancien : *L'Appel de Cthulhu* 25, *Vampire* 27, *L'Œil noir* 20, *Shadowrun* 19, *Earthdawn* 8, *Ars Magica* 8 | Presque rien sur les gammes récentes (*Chroniques oubliées*, *Cthulhu Hack*, *Knight*) | Ce qui est **épuisé** |
 | **Wikipédia** (interface publique, CC BY-SA) | Listes numérotées et datées pour certaines gammes (*Nephilim*) | Inégal, sans ISBN ; celle de *Chroniques oubliées* cite le GRoG comme source, donc à laisser de côté | Complément, avec attribution |
 | **RPGGeek** | Listes complètes, surtout en version originale | Jeton à obtenir (S32) | Plus tard |
@@ -240,7 +240,7 @@ Univers › Jeu › Gamme (édition, langue) › Ouvrage › Exemplaire
 
 Règles : une page lue par geste de l'utilisateur, jamais de parcours automatique du site ; chaque volume garde sa source et sa date ; la liste s'affiche « lue le…, peut être incomplète » ; ce qui est absent des sources n'est jamais présenté comme inexistant ; une liste relue ne supprime rien.
 
-**Extension du relais à approuver** (`CLAUDE.md` : elle se justifie comme une dépendance) : même site, un seul nouveau chemin, les pages de gamme `/fr/<numéro>-<nom>`, sans paramètre. À redéployer par l'utilisateur.
+**Extension du relais à approuver** (`CLAUDE.md` : elle se justifie comme une dépendance) : même site, un seul nouveau chemin, les pages de gamme `/fr/<numéro>-<nom>` et leur suite `?p=<page>`, sans autre paramètre. Écrite en S55. À redéployer par l'utilisateur.
 
 ### 4.7 Parcours d'ajout
 

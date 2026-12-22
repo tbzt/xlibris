@@ -16,10 +16,12 @@ const DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
  * 2026-12-20) : Philibert interdit ses pages de recherche, Black Book et le GRoG n'interdisent rien aux robots
  * génériques. GRoG : usage non commercial admis par ses conditions (lues par l'utilisateur le 2026-12-20) ;
  * pages des jeux et recherche.
+ * Pages de gamme de Philibert (S55, relevé du 2026-12-22) : « /fr/943-appel-de-cthulhu », et leur suite « ?p=2 » ; aucun
+ * autre paramètre (tris, filtres et recherches sont interdits par le robots.txt, la pagination ne l'est pas).
  */
 const SITES = {
   'shop.black-book-editions.fr': { allow: /^\/produit\// },
-  'www.philibertnet.com': { allow: /^\/fr\/[^?]+\.html$/, deny: /recherche|search/i },
+  'www.philibertnet.com': { allow: /^\/fr\/(?:[^?]+\.html|\d+-[^/?.]+(?:\?p=\d{1,2})?)$/, deny: /recherche|search/i },
   'www.legrog.org': { allow: /^\/(jeux|recherche)(\/|\?|$)/ },
 };
 

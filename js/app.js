@@ -11,6 +11,7 @@ import { renderSignIn } from './ui/sign-in.js';
 import { renderSourcesTest } from './ui/sources-test.js';
 import { queueScanLaunch, renderScan } from './ui/scan.js';
 import { renderStats } from './ui/stats.js';
+import { renderRange } from './ui/range.js';
 import { applyTheme } from './ui/theme-picker.js';
 import { forgetLayers, mayLeave, setLeaveGuard } from './ui/back-stack.js';
 
@@ -26,12 +27,16 @@ const routes = {
   '#/bilan': { title: 'Bilan', render: withAccount(renderStats) },
   '#/entretien': { title: 'Entretien', render: withAccount(renderMaintenance) },
   '#/inventaire': { title: 'Inventaire', render: withAccount(renderInventory) },
+  '#/gamme': { title: 'Gamme', render: withAccount(renderRange) }, // S55 : « #/gamme?nom=… »
   '#/reglages': { title: 'Réglages', render: renderSettings },
   '#/sources': { title: 'Essai des sources', render: renderSourcesTest },
 };
 
 // Raccourcis d'application (S24, manifest.webmanifest) : ouvrent le Scanner dans un mode, caméra prête.
 const SCAN_LAUNCHES = { '#/verifier': 'verifier', '#/ajouter': 'ajouter' };
+
+/** Écran d'une adresse, sans ses paramètres ; la Collection si elle est inconnue. */
+const screenOf = (hash) => (Object.hasOwn(routes, hash.split('?')[0]) ? hash.split('?')[0] : '#/');
 
 const view = document.getElementById('view');
 const syncStatus = document.getElementById('sync');
@@ -42,7 +47,7 @@ function navigate({ moveFocus = true } = {}) {
     queueScanLaunch(SCAN_LAUNCHES[location.hash]); // consommé quand le Scanner s'affiche, compte ouvert
     history.replaceState(null, '', '#/scanner');
   }
-  const hash = Object.hasOwn(routes, location.hash) ? location.hash : '#/';
+  const hash = screenOf(location.hash);
   const route = routes[hash];
   document.title = `${route.title} — Bibliothèque`;
   for (const link of document.querySelectorAll('nav a')) {
@@ -96,7 +101,7 @@ document.addEventListener('click', (event) => {
   const link = event.target.closest?.('a[href^="#/"]');
   if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const target = link.getAttribute('href');
-  const current = Object.hasOwn(routes, location.hash) ? location.hash : '#/';
+  const current = screenOf(location.hash);
   if (target === current && link.closest('nav, .masthead')) {
     event.preventDefault();
     view.dispatchEvent(new CustomEvent('reselect'));

@@ -13,6 +13,8 @@ La BnF répond en XML (UNIMARC) : ses échantillons gardent ce format.
 | `wikidata-search-bd.json` / `wikidata-sparql-bd.json` | même chaîne pour « Blacksad » : série BD Gest' P8619 |
 | `page-blackbook.html` | (2026-12-20) blocs JSON-LD d'une page produit de la boutique Black Book Éditions (*Blockbusters*), descriptions retirées |
 | `page-philibert.html` | blocs JSON-LD d'une page produit Philibert (jeu de société, faute de page JdR relevée), descriptions retirées |
+| `page-philibert-gamme.html`, `page-philibert-gamme-p1.html` | (2026-12-22, S55) pages de gamme `/fr/943-appel-de-cthulhu` (29 articles, une page) et `/fr/9653-chroniques-oubliees` (48 articles par page, suite en `?p=2`) : liste `view_item_list` et liens des articles ; descriptions et images retirées |
+| `bnf-gamme.xml` | (2026-12-22, S55) SRU, `bib.title all "shadowrun" and bib.subject all "jeux de rôle" and bib.doctype any "a"` : 6 premières notices sur 18 |
 | `isbn-ranges-fr.xml` | extrait de `isbn-international.org/export_rangemessage.xml` : tranches des groupes 978-2 et 979-10 |
 | `grog-france-des-ombres.html`, `grog-te-deum.html`, `grog-premier-cahier-gris.html` | (2026-12-20) fiches d'ouvrage du GRoG, pages enregistrées par l'utilisateur (Claude ne consulte pas le GRoG) : meta Open Graph et `book:`, matériel, blocs Références et Contributeurs ; descriptions retirées |
 | `bnf-jdr.xml` | (2026-12-22, S50) SRU, quatre ISBN : *Tir Tairngire* (gamme en 461 sans numéro, sujet 606 « Jeux de rôle (jeux) », titre original en 454), *Le démon dans la bouteille* (461 « Shadowrun deuxième édition. »), *The Heist* (461 « [Recueil. Jeux de rôles] », notice récente), *Communities of play* (livre sur le jeu de rôle : sujet avec subdivision) |

@@ -373,11 +373,20 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Banc, avant → après (BnF et Open Library) : JdR reconnus 0 → 30 sur 33 ; gamme juste 0 → 25 sur 27 ; livres pris à tort pour un JdR 0 sur 67 ; autres champs inchangés, sauf les collections qui répétaient la gamme. Ouvrages trouvés 89 → 90 sur 100 (une panne de la BnF à la première mesure, pas un gain). Biais : 30 des 33 JdR viennent de la BnF elle-même ; les trois manqués ne sont connus d'aucune des deux sources. **Reste faible** : 6 trouvés sur les 16 ouvrages du projet, 30 couvertures sur 90 : c'est l'objet de l'étape 2 (Sudoc, Inventaire, couvertures BnF).
   - Vérifié dans le navigateur (375 px, sources réelles, store simulé) : ISBN d'un supplément → Jeu de rôle, gamme Shadowrun, sans saisie ; EAN inconnu → catégorie demandée, puis boîte de JdR ajoutée d'après une recherche par titre ; deux numéros d'un magazine ; rafale (Saisir, ajout, Annuler, codes ajoutés pendant la recherche) ; recherche « shadowrun » ; fiche et « Modifier ». 206 tests Node, 6 tests navigateur.
   - **Non vérifié** : la caméra (lecture réelle d'un EAN-8 ou d'un UPC-E) ; Discogs et Google Books (aucune clé dans le navigateur d'essai) ; Firestore réel ; ordinateur. Les fiches déjà enregistrées ne changent pas : la gamme n'est proposée que si « Fiches à compléter » relance un JdR.
-- [ ] **S55 — Gammes de JdR**, étape 6 de `docs/strategie-produit.md` (§ 4.6). Après S47, dont elle reprend la fiche.
-  - Liste lue sur la page de gamme Philibert (en vente) et à la BnF (épuisé), à la demande, avec source et date ; page de gamme ; manquants vers la wishlist. Le GRoG est écarté (décision de l'utilisateur, 2026-12-22).
-  - Préalables : accord de l'utilisateur sur l'extension du relais aux pages de gamme, puis redéploiement ; pagination et conditions générales de Philibert à vérifier ; exemple réel dans `docs/samples/`. Décider du sort de la lecture page par page du GRoG, encore admise par le relais.
 - [ ] **S49 — Téléphone et Bilan** : en-tête sur une ligne, Affichage et Filtres en icônes, « À rendre » en raccourci, filtres en feuille ; Bilan raconté.
 - [ ] **S48 — Le meuble** (maquette : `docs/revue-design-6.md` § 9) : planche à chant, porte-étiquettes à la place des plaques, place réservée pour les manquants ; mur aux formats réels, cimaise, trois tailles ; file du Scanner accordée.
+- [x] **S55 — Gammes de JdR** (2026-12-22, version 1.38.0), étape 6 de `docs/strategie-produit.md` (§ 4.6).
+  - Écran d'une gamme (`#/gamme?nom=…`, `js/ui/range.js`), ouvert depuis la fiche (« Voir la gamme ») et l'Entretien : volumes de la bibliothèque, manquants, provenance de la liste. Sans liste lue : « étendue inconnue », aucun manque annoncé.
+  - Sources, une page ou une requête par geste : page de gamme de Philibert (`js/sources/philibertrange.js`), trouvée aussi depuis la page produit d'un volume ; BnF (`searchRange`). Pages suivantes par un bouton.
+  - Rapprochement par code puis par titre (`js/ranges.js`) ; une autre édition n'est pas un manque ; dés et autres gammes de la même page mis de côté ; l'utilisateur corrige (« Je l'ai déjà, c'est… », « Mettre de côté »). Relire une liste ne supprime rien.
+  - Manquant ajouté en wishlist avec source, prix et lien ; annulable.
+  - Listes gardées dans `users/{uid}/gammes` : règles Firestore inchangées. Elles ne sont pas dans la sauvegarde JSON.
+  - Relais : pages de gamme et `?p=<page>` admises, sans autre paramètre. **À republier par l'utilisateur** ; d'ici là, l'application le dit et la BnF suffit.
+  - Conditions de Philibert lues : textes et images réservés, donc ni description ni couverture reprises.
+  - GRoG : aucune liste n'y est lue. La lecture d'une fiche collée et les liens de recherche, plus anciens, n'ont pas été touchés.
+  - Tests : 14 nouveaux (`tests/s55.test.mjs`), 264 en tout.
+  - Vérifié (Chrome sans interface, store simulé, pages Philibert réelles enregistrées, vraie requête BnF) : 375 px et 1 440 px, trois thèmes, 200 % de texte ; lecture, wishlist, annulation, lien, mise de côté, relais ancien, ouverture d'une fiche.
+  - **Non vérifié** : relais republié, Firestore réel, téléphone, lecteur d'écran, Firefox.
 - [x] **S47 — La notice** (2026-12-22, version 1.37.0) : la fiche se lit comme une notice, d'après la maquette (`docs/revue-design-6.md` § 9). Aucun changement de données.
   - Cartouche : couverture plus grande (plaque titrée sans image), surtitre (série ou gamme, tome, sans répéter le titre), titre, sous-titre, auteurs, édition, objet ; volume précédent, suivant et fermer sur la ligne de la poignée.
   - Mon exemplaire (« En wishlist », « Mon emprunt ») : statut, étoiles et avis, puis « Ouvrir le PDF » en action principale, Modifier, Prêter.

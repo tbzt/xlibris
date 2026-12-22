@@ -21,13 +21,14 @@ import {
 import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
 import { companions, headingOf, sameName } from '../companions.js';
 import { describeItem, spineTitle } from '../spine.js';
-import { coverImage } from './cover.js';
+import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
 import { renderEditForm } from './record-edit.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { WISH_LABELS, siteOf, withWish } from '../wish.js';
 import { DUE_SOON_DAYS, borrow, daysBetween, dueText, extendBorrow, giveBackBorrowed, isAtHome } from '../borrow.js';
 import { capitalize, countOf } from '../words.js';
+import { rangeHref, rangeSentence } from './range.js';
 import { formatDay } from './view-helpers.js';
 
 const wideScreen = window.matchMedia('(min-width: 64rem)');
@@ -49,13 +50,6 @@ function scopeTag(kind) {
 }
 
 const sourceLabel = (name) => (name === 'manuel' ? 'Saisie manuelle' : SOURCE_LABELS[name] ?? name);
-
-/** Plaque de cuir titrée (comme sur le mur), quand aucune image n'est connue. */
-function plate(className, color, title, detail) {
-  const node = el('div', { className: `${className} plate`, 'aria-hidden': 'true' }, el('span', {}, title), detail ? el('small', {}, detail) : '');
-  node.style.backgroundColor = color;
-  return node;
-}
 
 function cover(item, color) {
   const node = coverImage(item, { className: 'cover record-cover' }) ?? plate('cover record-cover', color, item.meta.titre, item.meta.tome);
@@ -378,7 +372,10 @@ function readingBlock(item, rerender) {
  */
 function companionsBlock(item, { colorOf, onOpen }) {
   const found = companions(getItems(), item);
-  if (!found) return null;
+  const gamme = item.type === 'jdr' && item.meta.gamme?.trim();
+  // S55 : l'étendue de la gamme n'est dite que d'après une liste lue ; l'écran de la gamme la montre et la cherche.
+  const rangeNote = gamme ? el('div', { className: 'strip-note' }, el('p', {}, rangeSentence(gamme)), el('a', { href: rangeHref(gamme) }, 'Voir la gamme')) : '';
+  if (!found) return gamme ? strate('record-companions', 'Dans la gamme', '', rangeNote) : null;
   const { kind, nom, entries, holdings } = found;
   const editable = canEditLibrary();
   const wish = (numbers) => {
@@ -411,7 +408,8 @@ function companionsBlock(item, { colorOf, onOpen }) {
     entries.length > 1 ? el('ul', { className: 'record-strip' }, ...entries.map(place)) : '',
     missing.length ? el('div', { className: 'strip-note' },
       el('p', {}, `Il vous manque ${missing.length > 1 ? 'les tomes' : 'le tome'} ${formatNumbers(missing)}.`),
-      editable ? el('button', { type: 'button', className: 'link', onclick: () => wish(missing) }, missing.length > 1 ? `Ajouter les ${missing.length} en wishlist` : 'Ajouter en wishlist') : '') : '');
+      editable ? el('button', { type: 'button', className: 'link', onclick: () => wish(missing) }, missing.length > 1 ? `Ajouter les ${missing.length} en wishlist` : 'Ajouter en wishlist') : '') : '',
+    rangeNote);
 }
 
 /**

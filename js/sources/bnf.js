@@ -4,6 +4,7 @@
 
 import { parseCode } from '../isbn.js';
 import { genreFromBnf } from '../genre.js';
+import { nameKey } from '../ranges.js';
 import { relevance } from '../ranking.js';
 import { candidate, fetchFrom, imageAt, languageFrom, yearFrom } from './common.js';
 import { authors, categoryOfRecord, fieldsOf, first, names, pages, price, rangeFromParent, rawCoded, recueilName, sameText, seriesOf, valueOf } from './unimarc.js';
@@ -178,4 +179,34 @@ export async function search(text, keys, { doctypes = 'a' } = {}) {
       .slice(0, video && doctypes !== 'h' ? VIDEO_SHARE : SEARCH_LIMIT);
   }));
   return lots.flat().map(({ fields, score }) => candidate(name, Math.round(Math.min(1, score) * 60) / 100, fields));
+}
+
+const RANGE_LIMIT = 200;
+
+/** Notice d'une gamme demandée : l'ensemble parent porte son nom, ou, sans parent, le titre commence par lui (livre de base). */
+export function belongsToRange({ meta }, range) {
+  const wanted = nameKey(range);
+  const parent = nameKey(meta.gamme ?? meta.serie ?? '');
+  const starts = (text) => `${text} `.startsWith(`${wanted} `);
+  return starts(parent) || (!parent && starts(nameKey(meta.titre)));
+}
+
+/**
+ * Volumes d'une gamme de jeu de rôle (S55), surtout anciens : sujet « jeux de rôle », nom de la gamme dans le titre ou
+ * l'ensemble parent. Échantillon : docs/samples/bnf-gamme.xml. { volumes, lus, total } ; une seule requête.
+ */
+export async function searchRange(range) {
+  const cql = `bib.title all ${quoted(range.trim())} and bib.subject all "jeux de rôle" and bib.doctype any "a"`;
+  const xml = await fetchFrom(name, query(cql, RANGE_LIMIT), { as: 'text' });
+  const records = parseResponse(xml);
+  const volumes = records.filter((fields) => belongsToRange(fields, range)).map(({ meta, ids }) => ({
+    titre: meta.titre,
+    sousTitre: meta.sousTitre,
+    editeur: meta.editeur,
+    annee: meta.annee,
+    langue: meta.langue,
+    isbn: ids.isbn,
+    url: ids.bnfArk ? `https://catalogue.bnf.fr/${ids.bnfArk}` : null,
+  }));
+  return { volumes, lus: volumes.length, total: Number(xml.match(/numberOfRecords>(\d+)</)?.[1]) || records.length };
 }

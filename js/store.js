@@ -87,6 +87,7 @@ const state = {
   invitationsRecues: [], // invitations adressées à ce compte
   invitationsEnvoyees: [], // invitations envoyées par ce compte (bibliothèques possédées)
   reservations: new Map(), // réservations de cadeaux de la bibliothèque affichée (jamais lues par son propriétaire)
+  gammes: new Map(), // listes de gammes lues dans les sources (users/{uid}/gammes, S55), toutes bibliothèques
   rafale: [], // codes scannés en rafale ou hors ligne (users/{uid}/rafale), toutes bibliothèques
   items: [], // volumes affichés : rawItems + lectures personnelles
   settings: cleanSettings(readLocalSettings()),
@@ -151,6 +152,8 @@ export const getReceivedInvitations = () => state.invitationsRecues;
 export const getSentInvitations = () => state.invitationsEnvoyees;
 export const getReservation = (itemId) => state.reservations.get(itemId) ?? null;
 export const getBurst = () => state.rafale;
+/** Liste de référence d'une gamme (js/ranges.js), ou undefined si elle n'a jamais été lue. */
+export const getRange = (id) => state.gammes.get(id);
 
 function libraryPath(...segments) {
   if (!state.user) throw new Error('Connectez-vous pour modifier la bibliothèque.');
@@ -352,6 +355,10 @@ function startSync(user) {
     update({ rafale: snapshot.docs.map((document) => document.data()) });
   }, (error) => update({ error: describe(error) }));
 
+  const stopRanges = onSnapshot(collection(db, 'users', uid, 'gammes'), (snapshot) => {
+    update({ gammes: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
+  }, (error) => update({ error: describe(error) }));
+
   const stopReadings = onSnapshot(collection(db, 'users', uid, 'lectures'), (snapshot) => {
     const lectures = new Map(snapshot.docs.map((document) => [document.id, document.data()]));
     update({ lectures, items: overlaid(state.rawItems, lectures) });
@@ -385,6 +392,7 @@ function startSync(user) {
   return () => {
     stopSettings();
     stopBurst();
+    stopRanges();
     stopReadings();
     stopReceived();
     stopSent();
@@ -404,7 +412,7 @@ onAuthStateChanged(auth, (user) => {
   mainLibraryChecked = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [],
+    reservations: new Map(), rafale: [], gammes: new Map(),
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -801,4 +809,16 @@ export function deleteBurstEntries(codes) {
   const gone = new Set(codes);
   update({ rafale: state.rafale.filter(({ code }) => !gone.has(code)) });
   return commitInBatches(codes.map((code) => (batch) => batch.delete(burstRef(code))));
+}
+
+// --- Listes de gammes (S55) : espace personnel, déjà couvert par les règles ---
+
+/** Enregistre la liste d'une gamme ; null l'efface. */
+export function saveRange(id, range) {
+  const gammes = new Map(state.gammes);
+  if (range) gammes.set(id, range);
+  else gammes.delete(id);
+  update({ gammes }); // affichage immédiat
+  const ref = doc(db, 'users', state.user.uid, 'gammes', id);
+  return track(range ? setDoc(ref, range) : deleteDoc(ref));
 }

@@ -9,6 +9,7 @@ import { withVolume } from '../volume.js';
 import { toEstimate } from '../estimation.js';
 import { STALE_DAYS, quotesOverview, refreshQuote, staleQuotes } from '../market.js';
 import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
+import { rangesOf } from '../ranges.js';
 import { formatNumbers, missingTomes, wishlistTome } from '../series.js';
 import { CATEGORY_LABELS, RAYON_LABELS, categoryOf, isMusicType, rayonOf } from '../catalog.js';
 import { SUPPORT_LABELS } from '../schema.js';
@@ -125,6 +126,12 @@ function missingSection(items, editable) {
         editable ? el('div', { className: 'actions' }, button) : '');
     })) : el('p', { className: 'clear-note' }, 'Aucun tome manquant.'),
     explain('D\'après les champs « Série » et « Tome » des fiches (tomes numérotés seulement) : chaque série possédée doit être complète jusqu\'à son dernier tome numéroté. Les tomes parus après le dernier possédé ne sont pas connus de l\'application.', series.length));
+}
+
+/** Gammes de jeu de rôle (S55) : elles ont leur écran, où se lisent les listes. */
+function rangesSection(items) {
+  const count = rangesOf(items).length;
+  return count ? el('p', { className: 'no-print' }, el('a', { href: '#/gamme' }, countOf(count, 'gamme de jeu de rôle', 'gammes de jeu de rôle')), ' : volumes possédés et manquants.') : '';
 }
 
 const BATCH = 10;
@@ -486,6 +493,7 @@ export function renderMaintenance(root) {
       el('h1', {}, 'Entretien'),
       maintenanceSummary(items),
       missingSection(items, editable),
+      rangesSection(items),
       duplicatesSection(items, editable, render),
       localSection(items, editable, render),
       completion,

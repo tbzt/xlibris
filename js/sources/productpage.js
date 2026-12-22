@@ -219,25 +219,29 @@ export const isKnownPage = (url) => {
   }
 };
 
-/** Lit la page par le relais (adresse saisie dans les Réglages) ; un candidat, ou [] sans fiche produit. */
-export async function fromUrl(url, relay) {
+/** HTML d'une page lue par le relais ; erreur lisible sinon. reasons : messages propres à la page demandée, par code. */
+export async function relayPage(url, relay, label, reasons = {}) {
   if (!relay) throw new Error('page : adresse du relais à indiquer dans Réglages → Avancé');
-  const host = new URL(url).hostname;
-  const source = SITES[host]?.source ?? name;
-  const label = SITE_LABELS[source] ?? 'Page';
-  let html;
   try {
-    html = await fetchFrom(label, `${relay}?url=${encodeURIComponent(url)}`, { as: 'text' });
+    return await fetchFrom(label, `${relay}?url=${encodeURIComponent(url)}`, { as: 'text' });
   } catch (error) {
     // Codes du relais (worker/relay.js) : messages plus justes que ceux des API à clé.
-    const reasons = {
+    const known = {
       400: 'adresse non admise par le relais (seules les pages produit sont lues)',
       403: 'le relais refuse cette origine',
       404: 'page introuvable',
       502: 'le site n\'a pas répondu au relais',
+      ...reasons,
     };
-    throw Object.assign(new Error(`${label} : ${reasons[error.status] ?? error.message.replace(/^[^:]+ : /, '')}`), { status: error.status });
+    throw Object.assign(new Error(`${label} : ${known[error.status] ?? error.message.replace(/^[^:]+ : /, '')}`), { status: error.status });
   }
+}
+
+/** Lit la page par le relais (adresse saisie dans les Réglages) ; un candidat, ou [] sans fiche produit. */
+export async function fromUrl(url, relay) {
+  const source = SITES[new URL(url).hostname]?.source ?? name;
+  const label = SITE_LABELS[source] ?? 'Page';
+  const html = await relayPage(url, relay, label);
   const fields = pageToFields(html, url);
   if (fields) return [candidate(source, 0.8, fields)];
   throw Object.assign(new Error(`${label} : ${receivedPage(html)}`), { status: 200 });

@@ -16,3 +16,10 @@ export function coverImage(item, props = {}) {
   if (item.meta.couvertureUrl) return el('img', { src: item.meta.couvertureUrl, alt: '', decoding: 'async', ...props });
   return null;
 }
+
+/** Plaque de cuir titrée (comme sur le mur), quand aucune image n'est connue. */
+export function plate(className, color, title, detail) {
+  const node = el('div', { className: `${className} plate`, 'aria-hidden': 'true' }, el('span', {}, title), detail ? el('small', {}, detail) : '');
+  node.style.backgroundColor = color;
+  return node;
+}
