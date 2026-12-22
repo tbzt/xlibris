@@ -314,6 +314,16 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
     - « Vérifier → fiche » par un vrai clic : pas de rechargement, Collection ouverte, fiche « Lanternes » affichée, sa couverture marquée ;
     - caméra ouverte (image simulée à sa taille réelle, 4/3) : « Ajouter » tombait à 933 px, sous les onglets (755 px). Corrigé : sur téléphone, l'image devient un bandeau de 88 px dès qu'une fiche est proposée (la lecture continue : la détection lit l'image entière) ; place de la couverture réservée (rien ne bouge à son arrivée) ; l'action principale est amenée dans l'écran, au-dessus des onglets, tant que des sources répondent, sauf si l'on fait défiler. Résultat : bas du bouton à 740 px (375 × 812) et 568 px pour 583 (360 × 640), bandeau de la caméra visible ; sur ordinateur, bouton dans l'écran.
   - **Non vérifié** : la vraie caméra (flux et détection sur le téléphone) avec le bandeau réduit.
+- [ ] **S46 — Fondations du design**, d'après la revue design n° 6 (`docs/revue-design-6.md`, « catalogue raisonné »), demandée par l'utilisateur le 2026-12-22. Première des quatre sessions suggérées (S47 « La notice », S48 « Le meuble », S49 « Téléphone et Bilan » ensuite).
+  - À faire (CSS surtout, aucun changement de modèle) :
+    - jetons dans `css/base.css` : échelle de texte en 7 crans (`--t-xs` à `--t-3xl`), espacements (`--s-1` à `--s-7`), rayons d'angle (2 px, 8 px, 999 px), durées et courbes (`--ease`, `--spring`) ; les 16 tailles et 7 rayons actuels ramenés à ces valeurs (D39) ;
+    - plus de faux gras : aucune graisse 600 ou 700 en Inter (14 déclarations et les `h3`), 500 à la place (D36) ;
+    - un seul style d'intitulé de section, Cormorant 600 en petites capitales, pour `.record-label`, `.kicker`, `.group-title`, `.view-label`, plaques et serre-livres (D37, D38) ;
+    - boutons en trois sortes (principal, secondaire, discret), choix exclusifs en contrôle segmenté, choix cumulables en puces avec ✓ (D40) ;
+    - élévation en trois niveaux (page, encart, flottant) ;
+    - mouvements ramenés à trois durées ; noms de transition par volume limités à une même vue, pour que les dos ne soient plus étirés en couvertures entre Étagère et Mur (D41) ;
+    - petit jeu d'icônes SVG (étoile, cœur, coche, chevron, fermer) à la place des glyphes ☆ ♡ ☑ ▾ ×.
+  - À vérifier : contrastes AA dans les trois thèmes ; aucune régression visuelle de l'étagère, du mur, de la liste, de la fiche, de « Modifier », du Scanner et des Réglages à 375 et 1 280 px ; tests.
 - [x] **S45 — Gestes sur téléphone** (2026-12-22, version 1.30.0), demandée par l'utilisateur (« on peut améliorer encore la gestion des gestes sur téléphone non ? », points 1 à 4 retenus ; les vibrations, point 5, laissées de côté).
   - Fait :
     - Retour ferme d'abord ce qui est ouvert, un élément par geste : menu rapide, panneau de la barre de sélection, sélection, « Affichage », « Filtres », caméra du Scanner, puis la fiche ; ensuite seulement on quitte l'écran. Module `js/ui/back-stack.js` : chaque couche ouverte ajoute une étape numérotée à l'historique ; fermée autrement (bouton, Échap, clic à côté), elle retire son étape ; les étapes d'un écran quitté sont sautées au retour (un seul geste). La fiche de la Collection passe par le même module ;
