@@ -208,6 +208,13 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
   font: italic 1.25rem var(--serif);
 }
 .close { flex: none; width: 2.75rem; padding: 0; border: 0; font-size: 1.5rem; line-height: 1; }
+/* S45 : fermer, puis volume précédent et suivant (dans l'ordre de l'écran). */
+.record-tools { flex: none; display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+.record-steps { display: flex; }
+.record-step { width: 2.25rem; padding: 0; border: 0; background: none; color: var(--accent); font-size: 1.5rem; line-height: 1; }
+.record.is-swiping { transition: none; }
+/* S45 : la fiche défile seule ; arrivée en haut, elle ne passe pas le geste à la page (pas de « tirer pour actualiser »). */
+.record, .quick-menu, .bulk-panel { overscroll-behavior: contain; }
 .record dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .25rem 1.5rem; }
 .record dl div { display: flex; gap: .5rem; font-size: .875rem; }
 .record dt { flex: 0 0 6rem; color: var(--muted); }
@@ -648,8 +655,10 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
   }
   #view > .record[data-mode="edit"] { max-height: calc(100vh - var(--head) - 2rem); }
   .record .record-summary { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1.25rem; margin-bottom: .5rem; }
-  .record .record-text { padding-right: 2rem; } /* place du bouton de fermeture */
-  .record .close { position: absolute; top: .75rem; right: .75rem; }
+  .record .record-text { padding-right: 2rem; } /* place des boutons de fermeture et de passage */
+  .record .record-tools { position: absolute; top: .75rem; right: .75rem; }
+  .record .record-steps { flex-direction: column; } /* S45 : sous le ×, sans prendre la largeur du titre */
+  .record .record-step { height: 2.25rem; }
   .record .record-cover {
     width: 9.5rem; height: auto; aspect-ratio: 2 / 3; font-size: 3rem;
     border-radius: 3px; box-shadow: 0 6px 18px -6px var(--shadow);

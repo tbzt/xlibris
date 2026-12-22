@@ -12,6 +12,7 @@ import { renderSourcesTest } from './ui/sources-test.js';
 import { queueScanLaunch, renderScan } from './ui/scan.js';
 import { renderStats } from './ui/stats.js';
 import { applyTheme } from './ui/theme-picker.js';
+import { forgetLayers, mayLeave, setLeaveGuard } from './ui/back-stack.js';
 
 const loading = (root) => {
   root.innerHTML = '<p class="note">Ouverture de la bibliothèque…</p>';
@@ -48,6 +49,8 @@ function navigate({ moveFocus = true } = {}) {
     if (link.getAttribute('href') === hash) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  forgetLayers(); // S45 : menus, panneaux, sélection de la vue quittée
+  setLeaveGuard(null);
   cleanup?.();
   view.onkeydown = null; // raccourcis posés par la vue précédente
   cleanup = route.render(view) ?? null;
@@ -84,6 +87,24 @@ subscribe(() => {
 history.scrollRestoration = 'manual';
 // S44 : « Aller au contenu », premier arrêt du clavier ; un bouton, car l'adresse (#/…) sert déjà à la navigation.
 document.querySelector('.skip-link').addEventListener('click', () => (view.querySelector('[data-skip-target]') ?? view).focus());
+
+/**
+ * S45 : un onglet (ou un lien interne) touché. L'onglet de l'écran affiché ramène en haut de page et referme ce qui est
+ * ouvert (la vue l'écoute : « reselect ») ; un autre écran n'est quitté que si la vue l'accepte (saisie en cours).
+ */
+document.addEventListener('click', (event) => {
+  const link = event.target.closest?.('a[href^="#/"]');
+  if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const target = link.getAttribute('href');
+  const current = Object.hasOwn(routes, location.hash) ? location.hash : '#/';
+  if (target === current && link.closest('nav, .masthead')) {
+    event.preventDefault();
+    view.dispatchEvent(new CustomEvent('reselect'));
+    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    return;
+  }
+  if (target !== current && !mayLeave()) event.preventDefault();
+});
 
 window.addEventListener('hashchange', () => navigate());
 window.addEventListener('online', showSync);

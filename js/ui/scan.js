@@ -1,6 +1,7 @@
 // Scanner : mode Ajouter (sources → fiche), mode Vérifier (anti-doublon, sans écriture),
 // mode Rafale (codes à la suite, gardés même hors ligne, ajoutés ensemble ; S19).
 
+import { createLayer } from './back-stack.js';
 import { ageText, durationText, playersText } from '../games.js';
 import { parseCode } from '../isbn.js';
 import { currentLoan } from '../item-edit.js';
@@ -892,12 +893,15 @@ export function renderScan(root) {
     else searchText(text);
   });
 
+  // S45 : Retour arrête la caméra avant de quitter le Scanner.
+  const cameraLayer = createLayer(() => { if (stopCamera) cameraButton.click(); });
   cameraButton.addEventListener('click', async () => {
     if (stopCamera) {
       stopCamera();
       stopCamera = null;
       video.hidden = true;
       cameraButton.textContent = 'Activer la caméra';
+      cameraLayer.sync(false);
       return;
     }
     cameraButton.disabled = true;
@@ -906,6 +910,7 @@ export function renderScan(root) {
       video.hidden = false;
       stopCamera = await startCamera(video, onCode);
       cameraButton.textContent = 'Arrêter la caméra';
+      cameraLayer.sync(true);
       status.textContent = 'Visez le code-barres, à une dizaine de centimètres.';
     } catch (error) {
       video.hidden = true;

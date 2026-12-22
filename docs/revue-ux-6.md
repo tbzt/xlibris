@@ -40,7 +40,7 @@ Relecture avant fusion (session locale, 2026-12-21) : C8 valait aussi pour un IS
 
 | # | Constat | Piste |
 |---|---|---|
-| C10 | Changer d'onglet pendant « Modifier » perd la saisie sans prévenir ; Retour pendant une sélection quitte l'écran au lieu de la terminer **[code]**. | Même garde que C3. |
+| C10 | Changer d'onglet pendant « Modifier » perd la saisie sans prévenir ; Retour pendant une sélection quitte l'écran au lieu de la terminer **[code]**. | Même garde que C3. — **corrigé en S45 (1.30.0)** : confirmation au changement d'onglet et au rechargement ; Retour termine la sélection. |
 | C11 | 835 volumes en Liste sur téléphone : 58 900 px de haut ; Inventaire de 900 : 87 600 px **[vu]**. La recherche suffit pour un titre connu, pas pour flâner **[hyp.]**. | Index alphabétique, ou en-têtes de lettre collés. |
 | C12 | « Pile à lire (301) », « 900 fiches à compléter » : un compteur élevé peut décourager plutôt qu'inviter **[hyp.]**. | Le masquer au-delà d'un seuil, ou montrer ce qui a été fait. À décider après usage. |
 | C13 | Bilan d'une année sans lecture : quatre cartes à zéro et un graphique vide **[vu]**. | Une phrase et un lien vers « Que lire ensuite ? ». |

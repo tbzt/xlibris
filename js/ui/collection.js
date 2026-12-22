@@ -13,10 +13,11 @@ import { NO_GENRE, NO_PLACE, filterItems, knownEditions, knownGenres, knownPlace
 import { suggestNext, suggestible } from '../next-read.js';
 import { createColorLookup } from '../spine.js';
 import { canEditLibrary, getItems, getLibrary, getSettings, putItems, saveSettings, subscribe } from '../store.js';
+import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { createBulkBar } from './bulk-bar.js';
 import { el } from './dom.js';
 import { renderList } from './list-view.js';
-import { openQuickMenu } from './quick-menu.js';
+import { closeQuickMenu, openQuickMenu } from './quick-menu.js';
 import { queueScanSearch } from './scan.js';
 import { renderRecord } from './record.js';
 import { renderShelves } from './shelf-view.js';
@@ -159,11 +160,15 @@ export function queueRecordOpen(id) {
  */
 let kept = null; // { library, fields, expanded, sort, scrollY }
 
-/** S44 (C3) : la fiche ouverte est une étape de l'historique ; le geste Retour d'Android la ferme sans quitter l'écran. */
+/**
+ * S44 (C3) : la fiche ouverte est une étape de l'historique ; le geste Retour d'Android la ferme sans quitter l'écran.
+ * S45 : par back-stack.js, comme les autres couches ; ficheCouche retient combien de couches étaient ouvertes dessous.
+ */
 const recordInHistory = () => history.state?.fiche ?? null;
 function noteRecord(id) {
-  if (id) history[recordInHistory() ? 'replaceState' : 'pushState']({ fiche: id }, '');
-  else if (recordInHistory()) history.back();
+  if (id && recordInHistory()) replaceStep({ ...history.state, fiche: id });
+  else if (id) pushStep({ fiche: id, ficheCouche: openLayers() });
+  else if (recordInHistory()) dropStep(history.state.ficheCouche ?? 0);
 }
 
 /** Retourne la fonction qui détache la vue du store. */
@@ -257,12 +262,25 @@ export function renderCollection(root) {
     root.classList.toggle('picking', on);
     bulk.node.hidden = !on;
     if (on) select(null);
+    pickLayer.sync(on); // S45 : Retour termine la sélection
     update();
     if (!focus) return;
     if (on) bulk.node.querySelector('.bulk-action')?.focus();
     else if (pickToggle.offsetParent) pickToggle.focus(); // téléphone : bouton absent, pas de focus sur la recherche (clavier)
   }
   pickToggle.addEventListener('click', () => setPicking(!picking));
+  // S45 : Retour ferme d'abord ce qui est ouvert — sélection, « Affichage », « Filtres » (la fiche : noteRecord).
+  const pickLayer = createLayer(() => setPicking(false));
+  const displayLayer = createLayer(() => showDisplay(false));
+  const filtersBox = form.querySelector('.filters-box');
+  const filtersLayer = createLayer(() => { filtersBox.open = false; });
+  filtersBox.addEventListener('toggle', () => filtersLayer.sync(filtersBox.open));
+  function showDisplay(open) {
+    const toggle = form.querySelector('.display-toggle');
+    toggle.setAttribute('aria-expanded', String(open));
+    form.querySelector('.view-bar').classList.toggle('open', open);
+    displayLayer.sync(open);
+  }
 
   // Appui maintenu, Ctrl+clic, Maj+clic (S28) : la sélection commence sans passer par le bouton.
   let lastPicked = null; // dernier volume coché ou décoché, point de départ d'une plage
@@ -404,8 +422,97 @@ export function renderCollection(root) {
     if (item === recordItem || record.dataset.mode === 'edit') return; // pas de redessin pendant une saisie
     if (recordItem?.id !== id) delete record.dataset.sheet; // autre volume : mi-hauteur
     recordItem = item;
-    renderRecord(record, item, { color: colorOf(item), onClose: close });
+    renderRecord(record, item, { color: colorOf(item), onClose: close, steps: () => neighbours(id) });
   }
+
+  // ——— S45 : d'un volume à l'autre sans fermer la fiche ———
+
+  /** Volumes affichés, dans l'ordre de l'écran (d'une pile repliée ou d'une étagère fermée : rien). */
+  function shownIds() {
+    return [...new Set(pickables().filter((marker) => marker.getClientRects().length).map((marker) => marker.dataset.id))];
+  }
+  const shortTitle = (id) => {
+    const meta = getItems().find((candidate) => candidate.id === id)?.meta;
+    return meta ? [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ') : null;
+  };
+  function neighbours(id) {
+    const ids = shownIds();
+    const index = ids.indexOf(id);
+    if (index < 0) return null; // le volume a quitté l'affichage (filtre)
+    return { previous: shortTitle(ids[index - 1]), next: shortTitle(ids[index + 1]), go: stepRecord };
+  }
+  /** Ouvre la fiche du volume voisin ; false s'il n'y en a pas. */
+  function stepRecord(direction) {
+    if (!selectedId || record.dataset.mode === 'edit') return false;
+    const ids = shownIds();
+    const index = ids.indexOf(selectedId);
+    const target = index < 0 ? null : ids[index + direction];
+    if (!target) return false;
+    const { sheet } = record.dataset;
+    select(target);
+    if (sheet) record.dataset.sheet = sheet; // la feuille garde sa hauteur
+    record.scrollTop = 0;
+    keepInView(target);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      record.animate([{ translate: `${direction * 2.5}rem 0`, opacity: 0.4 }, { translate: '0 0', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    }
+    return true;
+  }
+
+  // Glisser la fiche à gauche (suivant) ou à droite (précédent). Pas depuis les bords de l'écran : ils servent au geste
+  // Retour d'Android. Ni depuis un champ, ni depuis une rangée qui défile de côté.
+  const EDGE = 24; // px
+  let swipe = null;
+  const scrollsSideways = (node) => {
+    for (let current = node; current && current !== record; current = current.parentElement) {
+      if (current.scrollWidth > current.clientWidth + 1 && getComputedStyle(current).overflowX !== 'visible') return true;
+    }
+    return false;
+  };
+  const resetSwipe = () => {
+    swipe = null;
+    record.classList.remove('is-swiping');
+    record.style.translate = '';
+    record.style.opacity = '';
+  };
+  record.addEventListener('touchstart', (event) => {
+    resetSwipe();
+    if (event.touches.length !== 1 || record.dataset.mode === 'edit') return;
+    const { clientX: x, clientY: y } = event.touches[0];
+    if (x < EDGE || x > window.innerWidth - EDGE) return;
+    if (event.target.closest('input, textarea, select, [contenteditable]') || scrollsSideways(event.target)) return;
+    swipe = { x, y, t: performance.now(), axis: null };
+  }, { passive: true });
+  record.addEventListener('touchmove', (event) => {
+    if (!swipe) return;
+    const dx = event.touches[0].clientX - swipe.x;
+    const dy = event.touches[0].clientY - swipe.y;
+    if (!swipe.axis) {
+      if (Math.hypot(dx, dy) < 12) return;
+      swipe.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? 'x' : 'y';
+      if (swipe.axis === 'y') {
+        swipe = null; // défilement, ou feuille tirée vers le haut ou le bas
+        return;
+      }
+      swipe.edges = neighbours(selectedId) ?? {};
+      record.classList.add('is-swiping');
+    }
+    // Vers un côté sans voisin : la fiche résiste.
+    const free = dx < 0 ? swipe.edges.next : swipe.edges.previous;
+    record.style.translate = `${free ? dx * 0.5 : dx * 0.15}px 0`;
+    record.style.opacity = String(free ? Math.max(0.5, 1 - Math.abs(dx) / 600) : 1);
+  }, { passive: true });
+  record.addEventListener('touchend', (event) => {
+    if (swipe?.axis !== 'x') {
+      resetSwipe();
+      return;
+    }
+    const dx = event.changedTouches[0].clientX - swipe.x;
+    const speed = Math.abs(dx) / Math.max(1, performance.now() - swipe.t);
+    resetSwipe();
+    if (Math.abs(dx) > 72 || (Math.abs(dx) > 32 && speed > 0.5)) stepRecord(dx < 0 ? 1 : -1);
+  });
+  record.addEventListener('touchcancel', resetSwipe);
 
   /**
    * S34 (revue n° 2, R13) : sur grand écran, la fiche ouverte resserre l'étagère et peut pousser le dos touché hors
@@ -471,12 +578,20 @@ export function renderCollection(root) {
   record.addEventListener('pointerdown', (event) => {
     if (!sheetMode.matches || record.dataset.mode === 'edit' || event.button !== 0) return;
     if (!event.target.closest('.sheet-handle, .record-summary') || event.target.closest('button, a, input, select')) return;
-    drag = { id: event.pointerId, y: event.clientY, t: performance.now(), dy: 0, scroll: record.scrollTop, height: record.offsetHeight };
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now(), dy: 0, scroll: record.scrollTop, height: record.offsetHeight, axis: null };
     record.setPointerCapture(event.pointerId);
     record.classList.add('is-dragging');
   });
   record.addEventListener('pointermove', (event) => {
     if (drag?.id !== event.pointerId) return;
+    // S45 : un geste de côté change de volume (glissé de la fiche, plus haut), il ne tire pas la feuille.
+    if (!drag.axis) {
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (Math.hypot(dx, dy) < 8) return;
+      drag.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? 'x' : 'y';
+    }
+    if (drag.axis === 'x') return;
     drag.dy = event.clientY - drag.y;
     if (drag.dy > 0 && drag.scroll === 0) {
       record.style.transform = `translateY(${drag.dy}px)`;
@@ -491,10 +606,14 @@ export function renderCollection(root) {
   });
   const endDrag = (event) => {
     if (drag?.id !== event.pointerId) return;
-    const { dy, t, scroll } = drag;
+    const { dy, t, scroll, axis } = drag;
     drag = null;
     record.classList.remove('is-dragging');
     record.style.maxHeight = '';
+    if (axis !== 'y') {
+      record.style.transform = '';
+      return;
+    }
     const speed = dy / Math.max(1, performance.now() - t); // px/ms
     const flick = dy > 24 && speed > 0.6;
     if (scroll === 0 && dy < -40 && !isFull()) {
@@ -564,7 +683,16 @@ export function renderCollection(root) {
     if (id) select(id);
     else close();
   };
-  window.addEventListener('popstate', onPopState);
+  const stopBack = onUserBack(onPopState);
+  /** S45 (revue UX n° 6, C10) : une saisie commencée n'est pas perdue sans prévenir (autre onglet, rechargement). */
+  const dirtyEdit = () => record.dataset.mode === 'edit' && Boolean(record.querySelector('form')?.dataset.dirty);
+  setLeaveGuard(() => !dirtyEdit() || confirm('Abandonner les modifications de cette fiche ?'));
+  const onBeforeUnload = (event) => {
+    if (!dirtyEdit()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  };
+  window.addEventListener('beforeunload', onBeforeUnload);
 
   function update() {
     const all = getItems();
@@ -811,9 +939,7 @@ export function renderCollection(root) {
   form.addEventListener('click', (event) => {
     const toggle = event.target.closest('.display-toggle');
     if (toggle) {
-      const open = toggle.getAttribute('aria-expanded') !== 'true';
-      toggle.setAttribute('aria-expanded', String(open));
-      form.querySelector('.view-bar').classList.toggle('open', open);
+      showDisplay(toggle.getAttribute('aria-expanded') !== 'true');
       return;
     }
     if (event.target.closest('[data-next]')) {
@@ -867,7 +993,24 @@ export function renderCollection(root) {
   searchLine.addEventListener('input', onInput); // hors du formulaire : l'événement ne remonte pas jusqu'à lui
   form.addEventListener('reset', () => setTimeout(() => { update(); closeIfHidden(); })); // après la remise à zéro des champs
   form.addEventListener('submit', (event) => event.preventDefault());
+  // S45 : onglet de la Collection touché alors qu'on y est — retour à l'état de départ de l'écran (app.js remonte).
+  const onReselect = () => {
+    closeQuickMenu();
+    if (picking) setPicking(false, [], { focus: false });
+    showDisplay(false);
+    filtersBox.open = false;
+    if (selectedId && !leaveEdit()) select(null);
+  };
+  root.addEventListener('reselect', onReselect); // root (#view) sert à chaque écran : retiré au départ
   root.onkeydown = (event) => {
+    // S45 : flèches gauche et droite dans la fiche (hors champs et groupes de boutons) : volume voisin.
+    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && selectedId && record.contains(event.target)
+      && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+      && !event.target.closest('input, textarea, select, [contenteditable], [role="group"], [role="radiogroup"], [role="toolbar"], [role="menu"]')
+      && stepRecord(event.key === 'ArrowRight' ? 1 : -1)) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'Escape' && selectedId) {
       if (!leaveEdit()) close();
     }
@@ -903,7 +1046,7 @@ export function renderCollection(root) {
     select(wanted);
     keepInView(wanted, { instant: true });
   } else {
-    if (recordInHistory()) history.replaceState(null, '');
+    if (recordInHistory()) replaceStep(null);
     // Après le retour en haut de page de app.js, avant l'affichage.
     if (kept?.library === library && kept.scrollY) requestAnimationFrame(() => window.scrollTo(0, kept?.scrollY ?? 0));
   }
@@ -927,7 +1070,9 @@ export function renderCollection(root) {
   return () => {
     kept = { library, fields: Object.fromEntries(new FormData(form)), expanded: [...expanded], sort: { ...sort }, scrollY: window.scrollY };
     unsubscribe();
-    window.removeEventListener('popstate', onPopState);
+    stopBack();
+    root.removeEventListener('reselect', onReselect);
+    window.removeEventListener('beforeunload', onBeforeUnload);
     phoneQuery.removeEventListener('change', placeForScreen);
   };
 }

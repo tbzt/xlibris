@@ -2,6 +2,7 @@
 // de l'action ouverte, où un geste suffit : un statut, une catégorie, une étiquette se touchent et s'appliquent.
 // Chaque changement est annulable (bandeau « Annuler », Ctrl+Z).
 
+import { createLayer } from './back-stack.js';
 import { BULK_ACTIONS, applyBulk, sharedValue, statusWordsFor, tagCoverage } from '../bulk.js';
 import { isAtHome } from '../borrow.js';
 import { CATEGORIES, RAYON_LABELS, isMusicType } from '../catalog.js';
@@ -51,6 +52,14 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
       count, selectAll, actions));
 
   let open = null; // action dont le panneau est ouvert
+  // S45 : Retour referme le panneau ouvert avant de terminer la sélection.
+  const panelLayer = createLayer(() => {
+    const action = open;
+    open = null;
+    status.textContent = '';
+    refresh();
+    actions.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true });
+  });
 
   // Hauteur de la barre, pour placer le bandeau « Annuler » au-dessus d'elle (CSS --bulk-height).
   new ResizeObserver(() => {
@@ -93,6 +102,7 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
     const typed = panel.querySelector('input')?.value ?? '';
     const focusedOption = panel.contains(document.activeElement) ? document.activeElement.textContent : null;
     panel.hidden = !open || !selected.length;
+    panelLayer.sync(!panel.hidden);
     panel.setAttribute('aria-label', open ? ACTIONS.find(([key]) => key === open)[1] : '');
     panel.replaceChildren(...(open && selected.length ? panelFor(open, selected) : []));
     const input = panel.querySelector('input');
@@ -258,6 +268,7 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
     reset: () => {
       open = null;
       status.textContent = '';
+      panelLayer.sync(false);
     },
   };
 }

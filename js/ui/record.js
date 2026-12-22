@@ -656,6 +656,25 @@ function keepFocus(root) {
   };
 }
 
+/**
+ * S45 : volume précédent et suivant, dans l'ordre de l'écran (glisser la fiche à gauche ou à droite fait de même, ainsi
+ * que les flèches du clavier). steps : { previous, next, go(direction) } ; previous et next : titre, ou null.
+ */
+function stepButtons(steps) {
+  if (!steps || (!steps.previous && !steps.next)) return '';
+  const button = (direction, label, title, mark) => el('button', {
+    type: 'button',
+    className: 'record-step',
+    'aria-label': label,
+    title: title ? `${label} : ${title}` : label,
+    disabled: !title,
+    onclick: () => steps.go(direction),
+  }, mark);
+  return el('div', { className: 'record-steps' },
+    button(-1, 'Volume précédent', steps.previous, '‹'),
+    button(1, 'Volume suivant', steps.next, '›'));
+}
+
 /** Remplit le panneau root avec la fiche de l'item. */
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
@@ -681,7 +700,9 @@ export function renderRecord(root, item, options) {
         el('p', {}, facts),
         el('p', {}, supports.map((support) => SUPPORT_LABELS[support]).join(' + ')),
         pdf?.lien && el('p', {}, el('a', { href: pdf.lien, target: '_blank', rel: 'noopener noreferrer' }, `Ouvrir le PDF${pdf.service ? ` (${pdf.service})` : ''}`))),
-      el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, '×')),
+      el('div', { className: 'record-tools' },
+        el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, '×'),
+        stepButtons(options.steps?.()))),
     editable ? '' : el('p', { className: 'note' }, `En consultation (« ${getLibrary()?.nom ?? ''} ») : seuls vos statuts de lecture sont modifiables.`),
     editable && wishlistBlock(item, rerender) || (item.possession === 'wishlist' ? el('p', {}, el('strong', {}, 'En wishlist.')) : ''),
     giftBlock(item, rerender) ?? '',

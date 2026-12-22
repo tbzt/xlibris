@@ -7,6 +7,7 @@ import { statusLabelsFor } from '../catalog.js';
 import { setReadingStatus } from '../reading.js';
 import { canEditLibrary, saveItem, saveReading } from '../store.js';
 import { giveBackBorrowed, isAtHome } from '../borrow.js';
+import { createLayer } from './back-stack.js';
 import { el } from './dom.js';
 import { offerUndo } from './undo.js';
 
@@ -14,11 +15,14 @@ const today = () => new Date().toISOString().slice(0, 10);
 const MARGIN = 8; // px, écart minimal au bord de l'écran
 
 let open = null; // { menu, anchor, cleanup }
+// S45 : Retour (geste du téléphone) ferme le menu, comme Échap.
+const menuLayer = createLayer(() => closeQuickMenu({ restoreFocus: true }));
 
 export function closeQuickMenu({ restoreFocus = false } = {}) {
   if (!open) return;
   const { menu, anchor, cleanup } = open;
   open = null;
+  menuLayer.sync(false);
   cleanup();
   menu.remove();
   if (restoreFocus) focusAnchor(anchor);
@@ -119,6 +123,7 @@ export function openQuickMenu(anchor, item, { onOpenRecord, onChoose = () => {},
       window.removeEventListener('resize', onScroll);
     },
   };
+  menuLayer.sync(true);
   (entries.find((entry) => entry.getAttribute('aria-checked') === 'true') ?? entries[0]).focus();
 }
 
