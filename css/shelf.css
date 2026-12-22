@@ -50,24 +50,45 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
 /* S44 (revue UX n° 6) : résultats hors de « Chez moi », recherche sans résultat. */
 .search-elsewhere { margin: 0 0 1rem; font-size: var(--t-s); color: var(--muted); }
 
-/* Tablettes : le dégradé répète une planche par rangée, quel que soit le nombre de rangées. */
-.shelf { --row: 218px; --board: 5px; margin-bottom: 1.625rem; }
+/* L'étagère, un meuble (S48). Une rangée : les dos (--tall, posé par la vue : le plus haut), la planche (dessus clair, chant,
+   ombre), puis la place des étiquettes, qui débordent du chant. Le dégradé répète la planche, quel que soit le nombre de rangées. */
+.shelf { margin-bottom: var(--s-4); }
 .shelf-head { display: flex; flex-wrap: wrap; column-gap: .5rem; justify-content: space-between; align-items: baseline; }
 .shelf-head h2 { margin: 0; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; }
 .shelf-head span { font-size: var(--t-xs); color: var(--muted); }
 .shelf ul {
+  --plank: 10px; --under: calc(1.5rem - 4px);
+  --row: calc(var(--tall, 188px) + 16px + var(--plank) + var(--under)); --foot: calc(var(--row) - var(--plank) - var(--under));
   display: flex;
   flex-wrap: wrap;
   column-gap: 3px;
   margin: 0;
-  padding: 0 4px;
+  padding: 0 6px;
   list-style: none;
   background: repeating-linear-gradient(to bottom,
-    transparent 0 calc(var(--row) - var(--board)),
-    var(--shelf) calc(var(--row) - var(--board)) var(--row));
-  box-shadow: 0 8px 10px -8px var(--shadow);
+    transparent 0 var(--foot),
+    var(--plank-top) var(--foot) calc(var(--foot) + 4px),
+    var(--shelf) calc(var(--foot) + 4px) calc(var(--foot) + var(--plank)),
+    color-mix(in srgb, var(--shadow) 40%, transparent) calc(var(--foot) + var(--plank)),
+    transparent calc(var(--foot) + var(--plank) + 7px) var(--row));
 }
-.shelf li { display: flex; align-items: flex-end; height: var(--row); padding-bottom: var(--board); }
+/* Rien d'écrit sur le chant : pas de place gardée dessous. */
+.shelf ul:not(:has(.shelf-tag)) { --under: 10px; }
+.shelf li { display: flex; align-items: flex-end; height: var(--row); padding-bottom: calc(var(--plank) + var(--under)); }
+.shelf .run-end { margin-right: 10px; }
+/* Travée : une étiquette et les premiers dos qu'elle nomme, insécables ; jamais plus étroite que l'étiquette. */
+.shelf .bay { flex-direction: column-reverse; align-items: stretch; justify-content: flex-start; max-width: 100%; padding: 0; }
+.bay-spines { display: flex; align-items: flex-end; gap: 3px; min-width: 0; }
+.bay-tags { display: flex; flex: none; align-items: flex-start; gap: 6px; height: calc(var(--plank) + var(--under)); padding-top: 4px; min-width: 0; }
+.shelf .shelf-tag {
+  position: relative; flex: 0 1 auto; min-width: 0; height: 1.5rem; margin: 0; padding: 0 .5rem; box-sizing: border-box;
+  border: 1px solid var(--shelf); border-radius: var(--r); background: var(--tag); color: var(--ink);
+  font: 600 var(--t-m)/calc(1.5rem - 2px) var(--serif); font-variant: small-caps lining-nums; letter-spacing: .06em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.shelf .run-tag { border-color: transparent; background: var(--bg); font: italic 500 var(--t-m)/calc(1.5rem - 2px) var(--serif); font-variant: lining-nums; letter-spacing: 0; }
+.shelf-tag .kicker { font: inherit; color: var(--muted); }
+.shelf-tag .fold-count { margin-left: .375rem; font: 400 var(--t-xs)/1 var(--sans); letter-spacing: 0; color: var(--muted); }
 
 /* Dos */
 .spine {
@@ -75,29 +96,35 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-height: 0;
-  padding: 0;
+  padding: 16px 0 8px;
   border: 0;
   border-radius: var(--r) var(--r) 0 0;
   color: var(--spine-ink);
+  /* Filets dorés en tête et en pied, relief d'un dos arrondi. */
+  background:
+    linear-gradient(var(--gild), var(--gild)) 0 9px / 100% 1px no-repeat,
+    linear-gradient(var(--gild), var(--gild)) 0 calc(100% - 6px) / 100% 1px no-repeat,
+    linear-gradient(to right, var(--spine-light) 0 2px, transparent 2px calc(100% - 3px), var(--spine-shade) calc(100% - 3px)),
+    var(--leather);
   font-family: var(--serif);
   transition: transform var(--slow) var(--spring), box-shadow var(--slow);
 }
-.spine::before { content: ""; flex: none; width: 70%; height: 1px; margin-top: 10px; background: var(--gild); }
-.spine[data-status="pile"]::before { height: 4px; background: var(--to-read); }
-.spine[data-status="en_cours"]::after {
-  content: "";
-  position: absolute;
-  bottom: 100%;
-  right: 25%;
-  width: 5px;
-  height: 10px;
-  background: var(--ribbon);
+/* À lire : une languette de papier dépasse ; en cours : le signet. */
+.spine[data-status="pile"]::before {
+  content: ""; position: absolute; top: -7px; left: 50%; width: 10px; height: 13px; margin-left: -5px; box-sizing: border-box;
+  border: 1px solid var(--shelf); background: var(--paper);
 }
-.spine[data-possession="wishlist"] { outline: 1px dashed var(--spine-ink); outline-offset: -3px; }
-.spine[data-possession="emprunte"] { outline: 1px dotted var(--spine-ink); outline-offset: -3px; } /* S29 : médiathèque ; trait fin (S33) pour garder le titre lisible */
-@media (hover: hover) { .spine:hover { transform: translateY(-5px); } }
+.spine[data-status="en_cours"]::after { content: ""; position: absolute; top: -8px; right: 22%; width: 6px; height: 17px; background: var(--ribbon); }
+/* Places réservées : en wishlist, le cuir en transparence ; manquant, le vide. Le trait du médiathèque reste plein cuir. */
+.spine:is([data-possession="wishlist"], .spine-missing) {
+  border: 1px dashed var(--muted); border-bottom: 0; color: var(--ink);
+  background: color-mix(in srgb, var(--leather, transparent) 22%, transparent);
+}
+.spine.spine-missing { background: none; color: var(--muted); font-style: italic; }
+.spine[data-possession="emprunte"] { outline: 1px dotted var(--spine-ink); outline-offset: -2px; } /* S29 : médiathèque ; trait fin (S33) pour garder le titre lisible */
+@media (hover: hover) { .spine:hover { transform: translateY(-5px); } button.spine-missing:hover { color: var(--accent); border-color: var(--accent); background: none; } }
 .spine[aria-expanded="true"] { transform: translateY(-14px); box-shadow: 0 10px 14px -8px var(--shadow); }
 .spine[aria-expanded="true"], .spine:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 1; }
 .spine-title {
@@ -107,47 +134,16 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
   text-orientation: sideways;
   transform: rotate(180deg);
   overflow: hidden;
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--t-s);
-  line-height: 1.2;
-  font-variant: small-caps lining-nums;
-  letter-spacing: .05em;
-}
-.spine-artist { font-size: .85em; font-weight: 600; } /* S33 : disque seul de son artiste */
-.spine-volume { font-variant-numeric: lining-nums; min-height: 8px; padding-bottom: 6px; font-size: var(--t-xs); line-height: 1; }
-
-/* Serre-livres (S23) : plaque au nom de la série, plus basse que les dos */
-.bookend { margin-left: 6px; }
-.bookend:first-child { margin-left: 0; }
-.bookend span {
-  display: block;
-  width: 22px;
-  height: 120px;
-  overflow: hidden;
-  padding: 8px 0;
-  border: 1px solid var(--shelf); /* S39 (D4) : visible aussi en Nuit */
-  border-radius: var(--r) var(--r) 0 0;
-  background: var(--card);
-  color: var(--ink);
-  font: 600 var(--t-s)/20px var(--serif);
-  font-variant: small-caps lining-nums;
-  letter-spacing: .06em;
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
-  writing-mode: vertical-rl;
-  text-orientation: sideways;
-  transform: rotate(180deg);
-  box-sizing: border-box;
+  font-size: min(var(--t-m), 18px); /* un dos garde sa largeur quand le texte grandit : son titre aussi ; la fiche le redonne en grand */
+  line-height: 1;
+  font-variant-numeric: lining-nums;
 }
-
-/* Tablettes continues (S34, R8) : plaque de groupe, plus haute que les serre-livres, au nom du rayon et de la catégorie */
-.shelf-continuous .shelf-head { justify-content: flex-end; }
-.shelf-divider { margin: 0 2px 0 10px; }
-.shelf-divider:first-child { margin-left: 0; }
-.shelf-divider .kicker { font-size: var(--t-s); }
+.spine-artist { font-size: .85em; font-weight: 600; } /* S33 : disque seul de son artiste */
+.spine-volume { font: 600 min(var(--t-s), 16px)/1 var(--serif); font-variant-numeric: lining-nums; }
+.spine-volume:empty { display: none; }
 
 /* Écran tactile (S34, revue n° 2, R7) : un dos fait au moins 24 px de large, la cible minimale (WCAG 2.2, 2.5.8). */
 @media (pointer: coarse) {
@@ -295,22 +291,33 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
 .choices.chips button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .choices.chips button[aria-pressed="true"]:not(:has(> .icon))::before { content: ""; flex: none; display: inline-block; width: 1rem; height: 1rem; vertical-align: -.1875em; mask: var(--i-check) center / contain no-repeat; background: var(--accent); }
 
-/* Mur de couvertures */
-.wall { margin-bottom: 1.625rem; }
+/* Mur de couvertures (S48) : hauteur commune, largeur au format (--ratio), cimaise sous chaque rangée. */
+[data-size="petite"] { --tile-h: 7rem; }
+[data-size="moyenne"] { --tile-h: 9.25rem; }
+[data-size="grande"] { --tile-h: 13.5rem; }
+@media (max-width: 40rem) { [data-size="moyenne"] { --tile-h: 8.25rem; } } /* trois albums de BD par rangée */
+.wall { margin-bottom: var(--s-4); }
 .wall ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 1.25rem .875rem;
-  margin: .5rem 0 0;
+  --clear: 14px; --rail: 6px; --foot: calc(var(--clear) + var(--tile-h)); --row: calc(var(--foot) + var(--rail) + 1.75rem);
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  margin: 0;
   padding: 0;
   list-style: none;
+  background: repeating-linear-gradient(to bottom,
+    transparent 0 var(--foot),
+    var(--plank-top) var(--foot) calc(var(--foot) + 2px),
+    var(--shelf) calc(var(--foot) + 2px) calc(var(--foot) + var(--rail)),
+    transparent calc(var(--foot) + var(--rail)) var(--row));
 }
-.wall li { display: flex; flex-direction: column; gap: .375rem; min-width: 0; }
+[data-size="petite"] .wall ul { column-gap: 10px; }
+.wall li { width: calc(var(--tile-h) * var(--ratio, .66)); max-width: 100%; height: var(--row); padding-top: var(--clear); }
 .tile {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 2 / 3;
+  height: var(--tile-h);
   min-height: 0;
   padding: 0;
   border: 0;
@@ -318,7 +325,6 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
   background: var(--card);
   box-shadow: var(--object);
 }
-.tile[data-music="true"] { aspect-ratio: 1; }
 @media (hover: hover) { .tile:hover { background: var(--card); transform: translateY(-3px); } }
 .tile {
   -webkit-tap-highlight-color: transparent;
@@ -348,52 +354,27 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
   text-align: center;
   overflow-wrap: anywhere;
 }
+.plate { box-shadow: inset 5px 0 0 var(--spine-shade); padding-left: calc(.5rem + 5px); } /* mors du dos */
 .plate::before { content: ""; width: 60%; height: 1px; margin-bottom: .5rem; background: var(--gild); }
-.plate small { font-size: var(--t-s); font-style: normal; }
-/* Pile : deux volumes devinés derrière le premier */
-.stack { box-shadow: 4px -4px 0 -1px var(--shelf), 8px -8px 0 -2px var(--rule), var(--object); margin: 8px 8px 0 0; width: calc(100% - 8px); }
-.count {
-  position: absolute;
-  right: -6px;
-  bottom: -6px;
-  min-width: 1.75rem;
-  padding: .125rem .375rem;
-  border-radius: var(--r-pill);
-  color: var(--bg);
-  background: var(--ink);
-  font: 500 var(--t-xs)/1.25rem var(--sans);
-}
-.tile[data-status="en_cours"]::after {
-  content: "";
-  position: absolute;
-  top: -6px;
-  right: 18%;
-  width: 6px;
-  height: 14px;
-  background: var(--ribbon);
-}
+.plate small { font: 600 var(--t-l)/1.1 var(--serif); font-variant-numeric: lining-nums; }
+.tile-plate > :is(span, small) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; max-width: 100%; overflow: hidden; hyphens: auto; }
+.tile-plate > small { -webkit-line-clamp: 2; }
+[data-size="petite"] .tile-plate { padding: .25rem .25rem .25rem .5rem; font-size: var(--t-s); line-height: 1.05; }
+[data-size="petite"] .tile-plate small { font-size: var(--t-m); }
+[data-size="grande"] .tile-plate { font-size: var(--t-l); }
+/* Pile : on la voit à son épaisseur ; son nombre est dans la légende. */
+.stack { box-shadow: 4px -4px 0 -1px var(--shelf), var(--object); }
+.stack.is-thick { box-shadow: 4px -4px 0 -1px var(--shelf), 8px -8px 0 -2px var(--plank-top), var(--object); }
+.tile[data-status="en_cours"]::after { content: ""; position: absolute; top: -8px; right: 14%; width: 7px; height: 19px; background: var(--ribbon); }
 .tile[data-status="pile"]::before {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 4px;
-  background: var(--to-read);
-  border-radius: 0 0 var(--r) var(--r);
+  content: ""; position: absolute; top: -7px; left: 14%; width: 12px; height: 15px; box-sizing: border-box; border: 1px solid var(--shelf); background: var(--paper);
 }
 .tile[data-possession="wishlist"] { outline: 1px dashed var(--muted); outline-offset: 3px; }
 .tile[data-possession="emprunte"] { outline: 2px dotted var(--muted); outline-offset: 3px; }
 .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .tile[aria-expanded="true"]:not(:focus-visible) { outline: 1px dashed var(--accent); outline-offset: -1px; }
-.caption {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: var(--t-xs);
-  line-height: 1.3;
-  color: var(--muted);
-}
-.fold { justify-content: center; }
+.caption { display: block; margin: var(--rail) -7px 0; height: 1.25rem; overflow: hidden; font-size: var(--t-xs); line-height: 1.25rem; text-align: center; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.wall .fold { display: flex; align-items: center; width: auto; max-width: 8rem; padding-bottom: calc(var(--rail) + 1.75rem); }
 .fold button { min-height: 2.75rem; font-size: var(--t-s); }
 
 /* Liste */
@@ -654,8 +635,7 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
 .stars button.link { margin-left: 1rem; }
 
 /* Fiche en notice (S47) : cartouche, puis strates séparées par un filet. */
-.record .record-cover { width: 6.75rem; height: auto; aspect-ratio: 2 / 3; box-shadow: var(--object); }
-.record .record-cover[data-music="true"], .strip-cover[data-music="true"] { aspect-ratio: 1; }
+.record .record-cover { width: 6.75rem; height: auto; aspect-ratio: var(--ratio, .66); box-shadow: var(--object); }
 .record-cover.plate { font: italic 500 var(--t-l)/1.1 var(--serif); font-variant-numeric: lining-nums; }
 .record-cover.plate small { font: 600 var(--t-xl)/1 var(--serif); font-variant-numeric: lining-nums; }
 .record-text .record-label { margin: 0 0 .125rem; }
@@ -688,7 +668,7 @@ div.record-review > :is(p, details[open]) { flex-basis: 100%; }
 .record-strip::-webkit-scrollbar { display: none; }
 .record-strip li { flex: none; }
 .record-strip li > * { display: block; min-height: 0; padding: 0; border: 0; border-radius: var(--r); background: none; text-align: center; }
-.strip-cover { display: flex; width: 4rem; height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--r); box-shadow: var(--object); }
+.strip-cover { display: flex; width: auto; height: 6rem; aspect-ratio: var(--ratio, .66); object-fit: cover; border-radius: var(--r); box-shadow: var(--object); }
 .strip-cover.plate { padding: .25rem; font-size: var(--t-s); line-height: 1.05; }
 .strip-cover.plate.is-number { font: 600 var(--t-xl)/1 var(--serif); font-variant-numeric: lining-nums; }
 .strip-cover.plate::before { margin-bottom: .125rem; }
@@ -876,6 +856,7 @@ body:has(.bulk-bar:not([hidden])) .undo-bar { bottom: calc(var(--bulk-height, 3r
    Rien ne bouge si l'utilisateur réduit les animations. */
 .fold-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* une étiquette longue (texte agrandi) n'élargit pas la page */
   grid-template-rows: 1fr;
   transition: grid-template-rows var(--slow) var(--ease), opacity var(--mid) ease;
 }
@@ -898,7 +879,6 @@ body:has(.bulk-bar:not([hidden])) .undo-bar { bottom: calc(var(--bulk-height, 3r
 .shelf-head :is(h2, h3) .shelf-fold { flex-wrap: wrap; }
 .shelf-head :is(h2, h3) .shelf-fold .kicker { flex-basis: 100%; order: -1; padding-left: 1.5rem; }
 .shelf-head h3 { margin: 0; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; }
-.fold-bare.wall ul { margin-top: 0; }
 .fold-total { transition: color var(--mid); }
 
 /* Partie repliée : son titre posé sur sa planche, sans le vide de ses rangées. */
@@ -922,40 +902,32 @@ body:has(.bulk-bar:not([hidden])) .undo-bar { bottom: calc(var(--bulk-height, 3r
   align-items: center; margin-bottom: 1rem; padding-bottom: .5rem;
   border-bottom: 1px solid var(--accent);
 }
+.rayon-head:has(+ .fold-body .groups-continuous) { margin-bottom: .25rem; }
 .rayon-head h2 { font: 500 var(--t-xl)/1.15 var(--serif); font-variant: normal; letter-spacing: 0; }
 .rayon.is-folded { margin-bottom: .75rem; }
 .rayon.is-folded > .rayon-head { margin-bottom: 0; border-bottom-color: var(--muted); }
 
 .shelf-tools { display: flex; justify-content: flex-end; gap: 1rem; margin: 0 0 .75rem; font-size: var(--t-s); }
 
-/* Tablettes continues : la plaque entière est le bouton ; repliée, en pointillés, avec le nombre de volumes. */
-.shelf-divider h3 {
-  display: block; width: 30px; height: 180px; margin: 0; overflow: hidden; padding: 10px 0;
-  border: 1px solid var(--accent); border-radius: var(--r) var(--r) 0 0; background: var(--card); color: var(--ink);
-  font: 600 var(--t-name)/28px var(--serif); font-variant: small-caps lining-nums; letter-spacing: .06em; text-align: center;
-  text-overflow: ellipsis; white-space: nowrap; writing-mode: vertical-rl; text-orientation: sideways;
-  transform: rotate(180deg); box-sizing: border-box;
-  transition: background-color var(--mid), border-color var(--mid);
-}
-.shelf-divider .shelf-fold {
-  display: block; width: 100%; height: 100%; min-height: 0;
-  writing-mode: inherit; text-align: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.shelf-divider .fold-mark { display: none; }
-.shelf-divider .fold-count { display: none; color: var(--muted); font-variant: normal; }
-.shelf-divider.is-folded h3 { border-style: dashed; background: transparent; }
-.shelf-divider.is-folded .fold-count { display: inline; }
-/* Tablettes continues : les dos d'une catégorie repliée s'amincissent jusqu'à rien, les suivants glissent. */
-.shelf-continuous li[data-in] {
+/* Tablettes continues : l'étiquette de la catégorie la replie ; repliée, elle reste seule sur le chant, en pointillés. */
+.shelf-tag .shelf-fold { display: block; width: 100%; min-height: 0; line-height: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf .shelf-tag:has(> .shelf-fold) { overflow: visible; }
+.shelf-tag .shelf-fold::after { content: ""; position: absolute; inset: -6px 0 -14px; } /* 44 px à toucher, sans agrandir l'étiquette */
+.shelf-tag .fold-mark { display: none; }
+.shelf .shelf-tag.is-folded { border-style: dashed; background: var(--bg); }
+/* Les dos et étiquettes de série d'une catégorie repliée s'amincissent jusqu'à rien, les suivants glissent. */
+.shelf-continuous [data-in] {
   max-width: 80px; /* plus large que le plus large des dos (spine.js) */
   min-width: 0; /* sinon l'élément flexible ne descend pas sous la largeur de son dos */
-  overflow-x: clip;
   transition: max-width var(--slow) var(--ease), opacity var(--mid) ease, margin var(--slow) var(--ease);
 }
-.shelf-continuous li[data-in].folded-out { max-width: 0; opacity: 0; margin-right: -3px; } /* -3px : l'écart entre dos */
+.shelf-continuous .bay[data-in] { max-width: 100%; }
+.shelf-continuous .run-tag[data-in] { max-width: 16rem; }
+.shelf-continuous [data-in].folded-out { max-width: 0; margin-right: -3px; opacity: 0; overflow: hidden; } /* -3px : l'écart entre dos */
+.shelf-continuous .run-tag.folded-out { margin-right: -6px; padding: 0; border-width: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .fold-body, .fold-mark, .fold-section, .shelf-divider h3, .shelf-continuous li[data-in] { transition: none; }
+  .fold-body, .fold-mark, .fold-section, .shelf-continuous [data-in] { transition: none; }
 }
 
 /* Confiance (S53) : désaccords à trancher, autres couvertures, notices. L'état est toujours dit en mots. */
@@ -979,7 +951,7 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .range-back { margin: 0 0 var(--s-2); }
 .range-back a { display: inline-flex; align-items: center; gap: .25rem; min-height: 2.75rem; }
 .range-shelf { display: grid; grid-template-columns: repeat(auto-fill, 5rem); gap: var(--s-4) var(--s-3); margin: var(--s-3) 0 0; padding: 0; list-style: none; }
-.range-shelf .strip-cover { width: 5rem; }
+.range-shelf .strip-cover { width: 5rem; height: auto; }
 .range-shelf a { display: block; text-decoration: none; }
 .range-shelf [data-possession="wishlist"] .strip-cover { opacity: .5; outline: 1px dashed var(--muted); outline-offset: 2px; }
 .range-group { margin: var(--s-3) 0 0; }

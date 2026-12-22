@@ -10,7 +10,7 @@ import { consistentPicks, contenders, defaultPicks, detectedKind } from './merge
 import { normalize } from './search.js';
 import { capitalize } from './words.js';
 
-export const TRIAGE_LABELS = { sur: 'Sûrs', confirmer: 'À confirmer', identifier: 'À identifier', attente: 'En attente' };
+export const TRIAGE_LABELS = { sur: 'Prêts à ranger', confirmer: 'À confirmer', identifier: 'À identifier', attente: 'En attente' };
 
 /** Catalogues où un code désigne une notice relue ou une parution précise ; les autres sont confirmés à deux. */
 const REFERENCES = ['bnf', 'sudoc', 'discogs', 'musicbrainz', 'grog', 'blackbook'];

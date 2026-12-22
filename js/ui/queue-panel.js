@@ -145,7 +145,7 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
     const type = etat === 'sur' || etat === 'confirmer' ? typeField(entry, title) : '';
     return el('li', { className: `queue-entry queue-${etat}${type || etat === 'confirmer' || etat === 'identifier' ? '' : ' is-compact'}` },
       box,
-      image ? el('img', { src: image, alt: '', className: 'queue-cover', loading: 'lazy', referrerPolicy: 'no-referrer' }) : el('span', { className: 'queue-cover', 'aria-hidden': 'true' }),
+      image ? el('img', { src: image, alt: '', className: 'queue-cover', loading: 'lazy', referrerPolicy: 'no-referrer' }) : el('span', { className: 'queue-cover', 'aria-hidden': 'true' }, etat === 'identifier' ? '?' : ''),
       el('div', { className: 'queue-text' },
         etat === 'attente' ? el('strong', {}, title)
           : el('button', { type: 'button', className: 'link queue-title', id: `queue-open-${entry.code}`, onclick: () => onOpen(entry) }, title),
@@ -188,16 +188,16 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
       groups[verdict.etat].push({ entry, verdict });
     }
     const section = (etat, title, hint, ...before) => (groups[etat].length ? el('section', { className: 'queue-section', 'aria-labelledby': `queue-head-${etat}` },
-      el('h3', { id: `queue-head-${etat}` }, `${title} (${groups[etat].length})`),
+      el('div', { className: 'queue-head' }, // S48 : l'ajout groupé sur la ligne du titre, avant la liste
+        el('h3', { id: `queue-head-${etat}` }, title, ' ', el('span', { className: 'fold-count' }, String(groups[etat].length))), ...before),
       hint && el('p', { className: 'note' }, hint),
-      ...before, // avant la liste : l'ajout groupé ne demande pas de la faire défiler
       el('ul', { className: 'queue-list' }, ...groups[etat].map(({ entry, verdict }) => row(entry, verdict)))) : '');
     const chosen = groups.sur.map(({ entry }) => entry).filter(({ code }) => !unchecked.has(code));
 
     root.replaceChildren(
       shown.length ? el('h2', {}, `À ajouter (${shown.length})`) : '',
       progress,
-      section('sur', 'Sûrs', null, editable ? el('div', { className: 'scan-actions' },
+      section('sur', 'Prêts à ranger', null, editable ? el('div', { className: 'scan-actions' },
         el('button', { type: 'button', className: 'primary', id: 'queue-add', disabled: !chosen.length, onclick: () => addSure(chosen, 'possede') },
           chosen.length > 1 ? `Ajouter les ${chosen.length} à la bibliothèque` : 'Ajouter à la bibliothèque'),
         el('button', { type: 'button', id: 'queue-wish', disabled: !chosen.length, onclick: () => addSure(chosen, 'wishlist') }, 'À la wishlist')) : ''),

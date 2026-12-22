@@ -3,7 +3,7 @@
 // Rendu : chaque partie repliable est une section [data-fold-section=clé] dont le corps (.fold-body) se replie en
 // hauteur (grille 1fr → 0fr, css/shelf.css) ; l'en-tête porte le bouton [data-fold=clé]. Replier ne redessine rien :
 // syncFolds() change classes et attributs, la transition CSS fait le reste (aucune si l'utilisateur réduit les
-// animations). En tablettes continues, une catégorie n'est qu'une plaque suivie de ses dos [data-in=clé] : ils
+// animations). En tablettes continues, une catégorie n'est qu'une étiquette et ses dos [data-in=clé] : ils
 // s'amincissent jusqu'à disparaître, et les suivants glissent à leur place.
 //
 // ctx.folding (collection.js) : { keyOf(group), rayonKeyOf(rayon), folded: Set, onFold(key), onFoldAll(keys, fold) },
@@ -57,14 +57,13 @@ export function foldSection({ key, className, level, label, count, content, fill
   return section;
 }
 
-/** Plaque d'une catégorie en tablettes continues (bouton si le repli est permis). */
-export function foldPlate({ key, name, rayon, count }, ctx) {
+/** Étiquette d'une catégorie en tablettes continues (S48), sur le chant de la planche : bouton si le repli est permis. */
+export function foldTag({ key, name, rayon, count }, ctx) {
   const label = [rayon ? el('span', { className: 'kicker' }, rayon) : '', rayon ? ' ' : '', name,
-    el('span', { className: 'fold-count' }, ` (${count})`)];
-  const li = el('li', { className: 'shelf-divider' },
-    el('h3', { title: rayon ? `${rayon} › ${name}` : name }, ...(ctx.folding ? [foldButton(key, label, ctx)] : label)));
-  if (ctx.folding) li.dataset.foldPlate = key;
-  return li;
+    el('span', { className: 'fold-count' }, el('span', { className: 'visually-hidden' }, ', '), count.toLocaleString('fr'), el('span', { className: 'visually-hidden' }, ` volume${count > 1 ? 's' : ''}`))];
+  const tag = el('h3', { className: 'shelf-tag', title: rayon ? `${rayon} › ${name}` : name }, ...(ctx.folding ? [foldButton(key, label, ctx)] : label));
+  if (ctx.folding) tag.dataset.foldPlate = key;
+  return tag;
 }
 
 /**
@@ -117,7 +116,7 @@ export function syncFolds(root, folded, { animate = false } = {}) {
     const isFolded = folded.has(key);
     plate.classList.toggle('is-folded', isFolded);
     plate.querySelector('[data-fold]')?.setAttribute('aria-expanded', String(!isFolded));
-    // Dos et serre-livres de la catégorie : ils s'amincissent jusqu'à disparaître (css/shelf.css, .folded-out).
+    // Dos et étiquettes de série de la catégorie : ils s'amincissent jusqu'à disparaître (css/shelf.css, .folded-out).
     for (const member of root.querySelectorAll(`[data-in="${CSS.escape(key)}"]`)) {
       member.classList.toggle('folded-out', isFolded);
       member.inert = isFolded;

@@ -19,12 +19,18 @@ const DEFAULT_WIDTHS = {
   dvd: 18, bluray: 16, jeu: 48, jeuvideo: 16,
 };
 
+// Couvertures (S48) : rapport largeur / hauteur par format, connu avant le chargement de l'image (rien ne bouge ensuite).
+const RATIOS = { livre: .66, livrejeu: .62, bd: .75, comics: .65, manga: .68, jdr: .71, cd: 1, vinyle: 1, cassette: 1, dvd: .7, bluray: .78, jeu: 1, jeuvideo: .7 };
+
 /** Clé de taille : la catégorie, ou le support pour la musique et les films. */
 function sizeKey({ type, supports = [] }) {
   if (isMusicType(type)) return ['vinyle', 'cassette'].find((support) => supports.includes(support)) ?? 'cd';
   if (rayonOfType(type) === 'films') return supports.includes('bluray') ? 'bluray' : 'dvd';
   return HEIGHTS[type] ? type : 'livre';
 }
+
+/** Rapport largeur / hauteur de la couverture d'un volume, d'après son format. */
+export const coverRatio = (item) => RATIOS[sizeKey(item)];
 
 const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
 

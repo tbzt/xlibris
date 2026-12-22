@@ -4,6 +4,10 @@
   --spine-ink: #F3E9D2;
   --gild: #C9A45C;
   --to-read: #9FD0C4;
+  /* Relief des dos et des plaques, languette « à lire » en papier (S48). */
+  --spine-light: rgb(255 255 255 / .14);
+  --spine-shade: rgb(0 0 0 / .22);
+  --paper: #F8F3EA;
   --ribbon: #B3282D;
   --leather-0: #6B2737;
   --leather-1: #2F4A3A;
@@ -24,6 +28,8 @@
   --muted: #6E6256;
   --rule: #D9CFBF;
   --shelf: #8C7458;
+  --plank-top: #B39A7C;
+  --tag: #F8F3EA;
   --card: #EBE3D5;
   --accent: #7E5B1C; /* 4,85:1 sur --card (AA) ; #8A6420 n'atteignait que 4,2:1 */
   --shadow: rgb(60 40 20 / .45);
@@ -36,6 +42,8 @@
   --muted: #B5A58E;
   --rule: #4A372D;
   --shelf: #8C6A50; /* S39 (D4) : planche à 3,33:1 du fond (#5B4030 : 1,73:1, les dos flottaient) */
+  --plank-top: #A98263;
+  --tag: #3D2C23;
   --card: #33241D;
   --accent: #D2AE66;
   --ribbon: #D9474D; /* signet lisible sur fond sombre (3,85:1) */
@@ -49,6 +57,8 @@
   --muted: #9A968E;
   --rule: #2C2F36;
   --shelf: #666C7A; /* S39 (D4) : 3,44:1 (#3A3E47 : 1,69:1) */
+  --plank-top: #838A99;
+  --tag: #23272F;
   --card: #1B1E24;
   --accent: #B9C7DE;
   --ribbon: #D9474D; /* 4,27:1 */

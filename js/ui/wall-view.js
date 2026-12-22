@@ -1,35 +1,39 @@
-// Vue mur : couvertures, une pile par série avec son compteur.
+// Vue mur (S48, « le meuble ») : les couvertures à leur format, à hauteur commune, posées sur une cimaise ; une pile par
+// série. La hauteur est choisie dans « Affichage » (petite, moyenne, grande : --tile-h, css/shelf.css).
 
 import { isMusicType } from '../catalog.js';
 import { stackFamilies } from '../arrangement.js';
-import { describeItem } from '../spine.js';
-import { coverImage } from './cover.js';
+import { dueText, daysBetween, isAtHome } from '../borrow.js';
+import { missingTomes, seriesId } from '../series.js';
+import { coverRatio, describeItem } from '../spine.js';
+import { capitalize, countOf } from '../words.js';
+import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
 import { byRayon, foldSection, foldTools, hasRayons, rayonCount, repeatsRayon, syncFolds } from './fold-view.js';
 import { pdfLink, plural, transitionName } from './view-helpers.js';
 
-
-/** Titre complet d'un volume, tel qu'imprimé sur sa couverture. */
-const coverTitle = ({ meta }) => [meta.titre, meta.sousTitre].filter(Boolean).join(' — ');
+const TILE_GAP = 14; // px, comme column-gap de .wall ul
+const THICK = 4; // volumes : à partir de là, la pile montre une épaisseur de plus
 
 /** Couverture, ou plaque de cuir titrée quand aucune image n'est connue. */
-function face(item, ctx, title = item.meta.titre, detail = item.meta.tome || item.meta.sousTitre) {
-  const image = coverImage(item, { loading: 'lazy' });
-  if (image) return image;
-  const plate = el('span', { className: 'plate' },
-    el('span', {}, title),
-    detail && el('small', {}, detail));
-  plate.style.backgroundColor = ctx.colorOf(item);
-  return plate;
-}
+const face = (item, ctx, title = item.meta.titre, detail = item.meta.tome || item.meta.sousTitre) => (
+  coverImage(item, { loading: 'lazy' }) ?? plate('tile-plate', ctx.colorOf(item), title, detail));
 
 /**
- * Légende sous une couverture. S40 (revue design n° 3, D8) : sous une plaque générée, qui porte déjà le titre,
- * la légende donne l'auteur (l'artiste d'un disque) au lieu de répéter le titre ; rien si aucun n'est connu.
+ * Légende : ce que la couverture ne dit pas. Un emprunt à rendre, sinon le tome sous une vraie image (qui porte déjà son
+ * titre), l'auteur ou l'artiste sous une plaque générée (S40, D8). Souvent rien.
  */
 function captionOf(item, hasImage) {
-  if (!hasImage) return item.meta.auteurs?.filter(Boolean).slice(0, 2).join(', ') ?? '';
-  return item.meta.tome ? `${coverTitle(item)}\u00a0— t.\u00a0${item.meta.tome}` : coverTitle(item); // S39 (D14) : insécables
+  if (isAtHome(item) && item.emprunt.retour) return capitalize(dueText(daysBetween(new Date().toISOString().slice(0, 10), item.emprunt.retour))).replace('aujourd\'hui', 'ce jour'); // plus court : la légende a la largeur de la couverture
+  if (hasImage) return item.meta.tome ? `t.\u00a0${item.meta.tome}` : '';
+  return item.meta.auteurs?.filter(Boolean).slice(0, 2).join(', ') ?? '';
+}
+
+/** Place d'une couverture sur la cimaise : sa largeur vient du format, connue avant l'image. */
+function place(item, button, caption, ...others) {
+  const li = el('li', {}, button, ...others, el('span', { className: 'caption', 'aria-hidden': 'true', title: caption }, caption));
+  li.style.setProperty('--ratio', coverRatio(item));
+  return li;
 }
 
 function tile(item, ctx) {
@@ -43,29 +47,35 @@ function tile(item, ctx) {
     'data-id': item.id,
     'data-status': item.lecture?.statut ?? '',
     'data-possession': item.possession,
-    'data-music': String(isMusicType(item.type)), // couverture carrée
+    'data-music': String(isMusicType(item.type)),
     onclick: () => ctx.onPick(item.id),
   }, cover);
   button.style.viewTransitionName = transitionName(item.id, ctx.animate, 'mur');
-  const caption = captionOf(item, cover.tagName === 'IMG');
-  return el('li', {}, button, pdfLink(item), caption ? el('span', { className: 'caption', 'aria-hidden': 'true' }, caption) : '');
+  return place(item, button, captionOf(item, cover.tagName === 'IMG'), pdfLink(item));
+}
+
+/** « 3 tomes sur 4 » quand la suite a des trous, sinon « 3 tomes » ou « 5 volumes ». */
+function stackCount(items, missing) {
+  const known = missing.get(seriesId(items[0]));
+  if (items[0].meta.serie && known) return `${countOf(known.possedes.length, 'tome')} sur ${known.possedes.length + known.wishlist.length + known.manquants.length}`;
+  return items[0].meta.serie ? countOf(items.length, 'tome') : plural(items.length, 'volume');
 }
 
 function stack({ family, items }, ctx) {
   const [first] = items;
   const name = first.meta.serie || first.meta.gamme;
+  const count = stackCount(items, ctx.missing);
   const button = el('button', {
     type: 'button',
-    className: 'tile stack',
-    'aria-label': `${name}, ${plural(items.length, 'volume')}, déplier`,
+    className: `tile stack${items.length >= THICK ? ' is-thick' : ''}`,
+    'aria-label': `${name}, ${count}, déplier`,
+    title: name,
     'aria-expanded': 'false',
     'data-family': family,
-    'data-music': String(isMusicType(first.type)),
     onclick: () => ctx.onToggle(family),
-  }, face(first, ctx, name, null), el('span', { className: 'count', 'aria-hidden': 'true' }, String(items.length)));
+  }, face(first, ctx, name, null));
   button.style.viewTransitionName = transitionName(first.id, ctx.animate, 'mur');
-  const caption = button.firstElementChild.tagName === 'IMG' ? name : captionOf(first, false); // D8
-  return el('li', {}, button, caption ? el('span', { className: 'caption', 'aria-hidden': 'true' }, caption) : '');
+  return place(first, button, count);
 }
 
 function openStack({ family, items }, ctx) {
@@ -79,19 +89,20 @@ function openStack({ family, items }, ctx) {
   return [fold, ...items.map((item) => tile(item, ctx))];
 }
 
-const TILE_SPAN = 110; // px : tuile minimale (96) et son écart, comme .wall ul
-
 /** Rangée d'une catégorie ; level : 3 sous un rayon, 2 sinon (avec le rayon en surtitre). */
 function wallSection(group, ctx, level, bare = false) {
   const { name, rayon, items } = group;
-  const tiles = stackFamilies(items).flatMap((family) => {
+  const families = stackFamilies(items);
+  const tiles = families.flatMap((family) => {
     if (family.items.length === 1) return [tile(family.items[0], ctx)];
     return ctx.expanded.has(family.family) ? openStack(family, ctx) : [stack(family, ctx)];
   });
+  const shown = families.flatMap((family) => (ctx.expanded.has(family.family) ? family.items : family.items.slice(0, 1)));
+  const ratios = shown.reduce((sum, item) => sum + coverRatio(item), 0);
   const label = level === 2 && rayon ? [el('span', { className: 'kicker' }, rayon), name] : [name];
   return foldSection({
     key: ctx.folding?.keyOf(group), className: 'wall', level, label, count: plural(items.length, 'volume'),
-    content: [el('ul', {}, ...tiles)], fill: `${tiles.length * TILE_SPAN}px`, bare,
+    content: [el('ul', {}, ...tiles)], fill: `calc(var(--tile-h) * ${ratios.toFixed(2)} + ${tiles.length * TILE_GAP}px)`, bare,
   }, ctx);
 }
 
@@ -99,7 +110,8 @@ function wallSection(group, ctx, level, bare = false) {
  * Une rangée par groupe ; sur grand écran, les rangées courtes se partagent une ligne (S21, --fill).
  * Repliable comme l'étagère (S38) : rayon, puis catégorie.
  */
-export function renderWall(container, groups, ctx) {
+export function renderWall(container, groups, options) {
+  const ctx = { ...options, missing: new Map(options.reserved ? missingTomes(options.all).map((series) => [series.key, series]) : []) };
   const parts = hasRayons(groups)
     ? byRayon(groups).map(({ rayon, groups: members }) => foldSection({
       key: ctx.folding?.rayonKeyOf(rayon), className: 'rayon', level: 2, label: [rayon], count: rayonCount(members),

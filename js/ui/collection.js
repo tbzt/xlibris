@@ -11,8 +11,9 @@ import { RAYON_LABELS, isMusicType, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { NO_GENRE, NO_PLACE, filterItems, knownEditions, knownGenres, knownPlaces, knownPublishers, knownTags, suggestQuery } from '../search.js';
 import { suggestNext, suggestible } from '../next-read.js';
+import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
-import { canEditLibrary, getItems, getLibrary, getSettings, putItems, saveSettings, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getItems, getLibrary, getSettings, putItems, saveSettings, subscribe } from '../store.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { createBulkBar } from './bulk-bar.js';
 import { el } from './dom.js';
@@ -22,6 +23,7 @@ import { queueScanSearch } from './scan.js';
 import { renderRecord } from './record.js';
 import { companionsKey } from '../companions.js';
 import { renderShelves } from './shelf-view.js';
+import { offerUndoAdd } from './undo.js';
 import { canTransition, plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
 
@@ -118,13 +120,7 @@ const choiceGroup = (label, setting, labels) => el('div', { className: 'choices 
     onclick: () => saveSettings({ ...getSettings(), [setting]: value }),
   }, text)));
 
-/**
- * S43 (revue design n° 5, D30) : tant que l'on n'a pas choisi, les tablettes sont continues sur téléphone (une
- * tablette par catégorie y prenait 242 px de haut, même pour un seul volume) et séparées ailleurs.
- */
 const phoneQuery = matchMedia('(max-width: 40rem)');
-const effectiveSetting = (setting) => getSettings()[setting]
-  ?? (setting === 'tablettes' ? (phoneQuery.matches ? 'continues' : 'separees') : undefined);
 
 /**
  * S43 (revue design n° 5, D31) : chaque groupe d'« Affichage » porte un intitulé visible sur téléphone
@@ -188,7 +184,8 @@ export function renderCollection(root) {
     el('div', { className: 'view-bar', id: 'view-bar' },
       choiceField('Ranger par', 'rangement', ARRANGEMENT_LABELS),
       choiceField('Vue', 'vue', VIEW_LABELS),
-      choiceField('Tablettes', 'tablettes', { separees: 'Séparées', continues: 'Continues' })),
+      choiceField('Tablettes', 'meuble', { continues: 'Continues', separees: 'Séparées' }),
+      choiceField('Taille', 'murTaille', { petite: 'Petite', moyenne: 'Moyenne', grande: 'Grande' })),
     el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
       el('span', { className: 'pinned-tags', style: 'display: contents' }), // étiquettes épinglées (S26)
@@ -399,7 +396,7 @@ export function renderCollection(root) {
   let recordItem = null; // volume affiché dans la fiche, pour ne la redessiner que s'il change
   let recordCompanions = ''; // … ou si sa série ou sa gamme change (S47)
   let colorOf = () => '';
-  let shown = { items: null, vue: null, rangement: null, tablettes: null, folds: null };
+  let shown = { items: null, vue: null, rangement: null, meuble: null, murTaille: null, folds: null };
   const foldSignature = (keys) => keys.join('\n');
   const expanded = new Set(); // piles du mur dépliées
   const sort = { column: 'titre', descending: false };
@@ -709,16 +706,26 @@ export function renderCollection(root) {
   };
   window.addEventListener('beforeunload', onBeforeUnload);
 
+  /** Place réservée touchée (S48) : le tome entre en wishlist, à cette même place. */
+  function addMissing(modele, number) {
+    if (picking) return;
+    const ids = addItems([wishlistTome(modele, number, new Date().toISOString().slice(0, 10))]);
+    offerUndoAdd(`${modele.meta.serie.trim()} : tome ${number} ajouté en wishlist.`, ids);
+    markerFor(ids[0])?.focus({ preventScroll: true });
+  }
+
   function update() {
     const all = getItems();
-    const { vue, rangement } = getSettings();
-    shown = { items: all, vue, rangement, tablettes: getSettings().tablettes, folds: foldSignature(getSettings().etageresRepliees) };
+    const { vue, rangement, meuble, murTaille } = getSettings();
+    shown = { items: all, vue, rangement, meuble, murTaille, folds: foldSignature(getSettings().etageresRepliees) };
 
     for (const button of form.querySelectorAll('[data-setting]')) {
-      button.setAttribute('aria-pressed', String(effectiveSetting(button.dataset.setting) === button.dataset.value));
+      button.setAttribute('aria-pressed', String(getSettings()[button.dataset.setting] === button.dataset.value));
     }
     form.querySelector('[data-choice="rangement"]').hidden = vue === 'liste'; // la liste se trie par colonne
-    form.querySelector('[data-choice="tablettes"]').hidden = vue !== 'etagere'; // S34 : étagère seulement
+    form.querySelector('[data-choice="meuble"]').hidden = vue !== 'etagere';
+    form.querySelector('[data-choice="murTaille"]').hidden = vue !== 'mur';
+    content.dataset.size = murTaille; // hauteur des couvertures du mur (css/shelf.css)
     form.querySelector('.display-toggle').textContent = `Affichage : ${VIEW_LABELS[vue]}${vue === 'liste' ? '' : `, ${ARRANGEMENT_LABELS[rangement].toLowerCase()}`}`;
 
     form.hidden = !all.length;
@@ -759,10 +766,14 @@ export function renderCollection(root) {
     countOutput.title = searching ? '' : `Sur ${plural(all.length, 'fiche')} : la wishlist et les emprunts rendus sont dans les filtres (Possession).`;
 
     const ctx = {
+      all,
       colorOf,
       selectedId,
       animate: found.length <= MAX_ANIMATED,
-      continuous: effectiveSetting('tablettes') === 'continues',
+      continuous: meuble === 'continues',
+      // S48 : tomes manquants et souhaités à leur place, quand rien n'est filtré ; par teinte, une série n'est pas réunie.
+      reserved: queryInput.value.trim() || active || rangement === 'teinte' ? null : reservedPlaces(all),
+      onMissing: canEditLibrary() ? addMissing : null,
       // S37 : étagères repliables, sauf pendant une recherche ou un filtre (tout est alors déplié).
       // S38 : au mur aussi, et par rayon. Replier ne redessine pas la vue (fold-view.js) : la transition reste fluide.
       folding: queryInput.value.trim() || active ? null : {
@@ -1066,9 +1077,9 @@ export function renderCollection(root) {
     if (kept?.library === library && kept.scrollY) requestAnimationFrame(() => window.scrollTo(0, kept?.scrollY ?? 0));
   }
   const unsubscribe = subscribe(() => {
-    const { vue, rangement, tablettes } = getSettings();
+    const { vue, rangement, meuble, murTaille } = getSettings();
     const items = getItems();
-    if (vue !== shown.vue || rangement !== shown.rangement || tablettes !== shown.tablettes) {
+    if (vue !== shown.vue || rangement !== shown.rangement || meuble !== shown.meuble || murTaille !== shown.murTaille) {
       // Le bouton pressé disparaît parfois (rangement masqué en liste) : le focus reste dans la barre.
       const focused = document.activeElement?.dataset?.setting;
       withTransition(() => {

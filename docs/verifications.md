@@ -11,6 +11,7 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 - [ ] **Inventaire** : totaux, tableau par type, impression (aperçu noir sur blanc, en-têtes répétés).
 - [ ] **Entretien → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
 - [ ] **Entretien → Tomes manquants** : ajout en wishlist d'un tome manquant.
+- [ ] **Étagère et mur** (S48) : sur téléphone, étiquette d'une catégorie touchée → repliée puis dépliée ; tome manquant touché → wishlist, puis Annuler ; mur en petite, moyenne et grande tailles, avec vos vraies couvertures.
 - [ ] **Gamme** (S55) : republier le relais (`worker/README.md`) ; fiche d'un JdR → « Voir la gamme » → « Chercher à la BnF », puis « Lire cette page » (Philibert) ; ajouter un manquant en wishlist, annuler ; la liste se retrouve sur l'autre appareil.
 - [ ] **Entretien → Doublons** : « Ce sont des exemplaires voulus » fait disparaître le groupe.
 - [ ] **Fiche** : étoiles (S20 : l'étoile active ne fait plus rien, « Retirer la note » efface), avis enregistré, rechargé après actualisation.

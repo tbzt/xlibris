@@ -17,7 +17,8 @@ export function tomeNumber(tome) {
   return number >= 1 && number <= MAX_TOME ? number : null;
 }
 
-const seriesId = ({ type, meta }) => (meta.serie?.trim() ? `${type}\u0000${normalize(meta.serie).replace(/\s+/g, ' ').trim()}` : null);
+/** Clé d'une série (type et nom), ou null hors série. */
+export const seriesId = ({ type, meta }) => (meta.serie?.trim() ? `${type}\u0000${normalize(meta.serie).replace(/\s+/g, ' ').trim()}` : null);
 
 /** Nom le plus fréquent d'une série (orthographes diverses). */
 function commonName(items) {
@@ -73,6 +74,38 @@ export function seriesHoldings(items, matches) {
     result.push({ serie: commonName(members), type: members[0].type, possedes, wishlist, manquants });
   }
   return result.sort((a, b) => a.serie.localeCompare(b.serie, 'fr'));
+}
+
+const MAX_RESERVED = 12; // au-delà, l'étagère ne serait plus que des trous : le compte est dans la fiche et l'Entretien
+
+/**
+ * Places réservées sur l'étagère (S48) : Map clé de série → [{ manquant, modele } | volume en wishlist]. Un tome souhaité
+ * garde sa place à côté des tomes possédés. Rien pour une série dont on ne possède aucun tome.
+ */
+export function reservedPlaces(items) {
+  const places = new Map();
+  for (const { key, manquants, modele } of missingTomes(items)) {
+    if (manquants.length <= MAX_RESERVED) places.set(key, manquants.map((manquant) => ({ manquant, modele })));
+  }
+  const owned = new Set(items.filter(({ possession, meta }) => possession === 'possede' && tomeNumber(meta.tome) != null).map(seriesId));
+  for (const item of items) {
+    const key = item.possession === 'wishlist' && tomeNumber(item.meta.tome) != null ? seriesId(item) : null;
+    if (key && owned.has(key)) places.set(key, [...(places.get(key) ?? []), item]);
+  }
+  return places;
+}
+
+/** Volumes d'une série, dans leur ordre, avec les places réservées à leur rang ; un tome déjà là n'est pas doublé. */
+export function withReserved(items, places) {
+  if (!places?.length) return items;
+  const rank = (entry) => entry.manquant ?? tomeNumber(entry.meta.tome) ?? Infinity; // hors-série et intégrales à la fin
+  const present = new Set(items.map(rank));
+  const result = [...items];
+  for (const place of places.filter((entry) => !present.has(rank(entry))).sort((a, b) => rank(a) - rank(b))) {
+    const index = result.findIndex((entry) => rank(entry) > rank(place));
+    result.splice(index < 0 ? result.length : index, 0, place);
+  }
+  return result;
 }
 
 /** « 1, 3 à 5, 8 » : suite de numéros lisible. */

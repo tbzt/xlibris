@@ -20,7 +20,7 @@ import {
 } from '../store.js';
 import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
 import { companions, headingOf, sameName } from '../companions.js';
-import { describeItem, spineTitle } from '../spine.js';
+import { coverRatio, describeItem, spineTitle } from '../spine.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
 import { renderEditForm } from './record-edit.js';
@@ -53,7 +53,7 @@ const sourceLabel = (name) => (name === 'manuel' ? 'Saisie manuelle' : SOURCE_LA
 
 function cover(item, color) {
   const node = coverImage(item, { className: 'cover record-cover' }) ?? plate('cover record-cover', color, item.meta.titre, item.meta.tome);
-  node.dataset.music = String(isMusic(item)); // couverture carrée
+  node.style.setProperty('--ratio', coverRatio(item));
   return node;
 }
 
@@ -392,7 +392,7 @@ function companionsBlock(item, { colorOf, onOpen }) {
     }
     const face = coverImage(other, { className: 'strip-cover', loading: 'lazy' })
       ?? plate('strip-cover', colorOf(other), sameName(other.meta.titre, nom) ? other.meta.sousTitre || other.meta.tome || other.meta.titre : spineTitle(other));
-    face.dataset.music = String(isMusic(other));
+    face.style.setProperty('--ratio', coverRatio(other));
     if (/^\d+$/.test(face.textContent)) face.classList.add('is-number');
     const props = { 'data-possession': other.possession, title: describeItem(other) };
     return el('li', {}, other.id === item.id

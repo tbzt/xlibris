@@ -6,7 +6,7 @@ import { compareRange, mergeReading, rangeId, rangesOf, stillListed, wishlistVol
 import { searchRange } from '../sources/bnf.js';
 import { findRangeOfProduct, isProductUrl, rangeUrl, readRangePage } from '../sources/philibertrange.js';
 import { pageSearchLinks } from '../sources/productpage.js';
-import { compareItems, createColorLookup, describeItem, spineTitle } from '../spine.js';
+import { compareItems, coverRatio, createColorLookup, describeItem, spineTitle } from '../spine.js';
 import { addItem, canEditLibrary, getItems, getRange, saveRange, subscribe } from '../store.js';
 import { capitalize, countOf } from '../words.js';
 import { queueRecordOpen } from './collection.js';
@@ -135,6 +135,7 @@ export function renderRange(root) {
     return el('ul', { className: 'range-shelf' }, ...items.toSorted(compareItems).map((item) => {
       const title = spineTitle(item);
       const face = coverImage(item, { className: 'strip-cover', loading: 'lazy' }) ?? plate('strip-cover', colorOf(item), title);
+      face.style.setProperty('--ratio', coverRatio(item));
       return el('li', {}, el('a', {
         href: '#/', 'data-possession': item.possession, 'aria-label': `Ouvrir la fiche : ${describeItem(item)}`, title: describeItem(item), onclick: () => queueRecordOpen(item.id),
       }, face));
