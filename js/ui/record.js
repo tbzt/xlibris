@@ -7,6 +7,7 @@ import { ACTIVITY_LABELS, activityOfType, categoryOf, categoryPath, peopleLabel,
 import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
 import { disagreements, otherCovers, settleField, trustSummary } from '../evidence.js';
+import { markNormal } from '../diagnosis.js';
 import { compareToSources, noticesOf, replaceNotice } from '../recheck.js';
 import { FIELD_LABELS, applyCompletion, completionFor, describeFields } from '../completion.js';
 import { correctionList, coverChoices, disagreementList, noticeList, trustSentence } from './trust-view.js';
@@ -257,7 +258,12 @@ function trustBlock(item, rerender, editable) {
   const conflicts = disagreements(item).length;
   const { confirme } = trustSummary(item);
   const state = conflicts ? countOf(conflicts, 'désaccord') : confirme ? [icon('check'), ` ${countOf(confirme, 'champ confirmé', 'champs confirmés')}`] : '';
-  return strate('record-trust', 'Sources', state, disagreementList(item, pick), block);
+  // S63 : le soupçon reste visible sur la fiche, avec ses deux issues.
+  const suspicion = editable && item.soupcon && !item.verifie?.autre ? el('div', { className: 'trust-missing' },
+    el('p', {}, `Pour ce code, les sources donnent « ${item.soupcon.titre} ». Est-ce le bon ouvrage ?`),
+    el('button', { type: 'button', onclick: () => { trustOpen = item.id; block.open = true; compare.click(); } }, 'Voir les notices'),
+    el('button', { type: 'button', onclick: () => save(markNormal(item, 'autre', today()), 'Noté : c\'est le bon ouvrage.') }, 'C\'est le bon')) : '';
+  return strate('record-trust', 'Sources', state, suspicion, disagreementList(item, pick), block);
 }
 
 /** Prêts et emprunts terminés ; les emprunts passés sont gardés depuis S60. */

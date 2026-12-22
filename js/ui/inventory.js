@@ -13,10 +13,13 @@ import { rangesOf } from '../ranges.js';
 import { formatNumbers, missingTomes, wishlistTome } from '../series.js';
 import { CATEGORY_LABELS, RAYON_LABELS, categoryOf, isMusicType, rayonOf } from '../catalog.js';
 import { POSSESSION_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { addItems, canEditLibrary, getItems, getLibrary, saveItem, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getItems, getLibrary, putItems, saveItem, subscribe } from '../store.js';
 import { el } from './dom.js';
 import { disagreements, settleField } from '../evidence.js';
+import { ANOMALIES, diagnose, harmonize, markNormal, withSuspicion } from '../diagnosis.js';
+import { applyBulk } from '../bulk.js';
 import { compareToSources } from '../recheck.js';
+import { queueRecordOpen } from './collection.js';
 import { disagreementList, disagreementText } from './trust-view.js';
 import { deleteWithUndo, offerUndo, offerUndoAdd } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
@@ -186,6 +189,7 @@ function completionSection(items, editable, mode = 'champs') {
         const completion = completionFor(item, await lookupGroups(codeOf(item)), today(), config.search);
         // Rien trouvé : noté, pour ne pas le redemander à chaque visite (S54). La fiche a pu changer pendant la recherche.
         if (completion.status === 'none' && getItems().includes(item)) saveItem(markSearched(item, mode, today()));
+        if (completion.status === 'mismatch' && getItems().includes(item)) saveItem(withSuspicion(item, completion.titre, today())); // S63
         found.push({ item, completion });
       } catch (error) {
         found.push({ item, completion: { status: 'error', message: error.message } });
@@ -202,7 +206,7 @@ function completionSection(items, editable, mode = 'champs') {
     const checks = [];
     const list = el('ul', { className: 'completion-list' }, ...found.map(({ item, completion }, index) => {
       if (completion.status !== 'found') {
-        const why = { none: 'aucune source n\'apporte de champ manquant', mismatch: `ignoré : la source donne un autre titre (« ${completion.titre} »)`, error: completion.message }[completion.status];
+        const why = { none: 'aucune source n\'apporte de champ manquant', mismatch: `la source décrit un autre ouvrage (« ${completion.titre} ») ; noté en haut de l'écran, « Peut-être un autre ouvrage »`, error: completion.message }[completion.status];
         return el('li', { className: 'note' }, `${titleOf(item)} — ${why}.`);
       }
       const boxes = Object.keys(completion.fields).map((field) => {
@@ -219,13 +223,21 @@ function completionSection(items, editable, mode = 'champs') {
     }));
     const apply = el('button', { type: 'button', className: 'primary' }, 'Enregistrer les champs cochés');
     apply.addEventListener('click', () => {
-      let count = 0;
+      const before = [];
       for (const { item, completion } of found.filter(({ completion: c }) => c.status === 'found')) {
         const chosen = checks.filter((check) => check.item === item && check.box.checked).map(({ field }) => field);
         if (!chosen.length) continue;
-        saveItem(applyCompletion(item, completion, chosen));
-        count += 1;
+        // La fiche a pu changer pendant la recherche : on complète sa version actuelle.
+        const current = getItems().find(({ id }) => id === item.id);
+        if (!current) continue;
+        before.push(current);
       }
+      const count = before.length;
+      putItems(before.map((current) => {
+        const { completion, item } = found.find((entry) => entry.item.id === current.id);
+        return applyCompletion(current, completion, checks.filter((check) => check.item === item && check.box.checked).map(({ field }) => field));
+      }));
+      if (count) offerUndo(`${plural(count, 'fiche')} complétée${count > 1 ? 's' : ''}.`, () => putItems(before)); // S63
       results.replaceChildren(el('p', { role: 'status' }, `${plural(count, 'fiche')} complétée${count > 1 ? 's' : ''}.`));
     });
     results.replaceChildren(list, checks.length ? el('div', { className: 'actions' }, apply) : '');
@@ -262,22 +274,38 @@ function localProposals(items) {
       },
     };
   });
-  return [...volumes, ...genres];
+  // S63 : une série écrite de deux façons, ou un manga rangé en bande dessinée ; la catégorie, moins sûre, n'est pas cochée.
+  const uniform = harmonize(items).map(({ item, champ, valeur, nombre }) => (champ === 'type' ? {
+    item, unsure: true,
+    text: `à ranger en ${CATEGORY_LABELS[valeur]}, comme ${nombre > 1 ? `${nombre} autres tomes` : 'un autre tome'} de « ${item.meta.serie.trim()} »`,
+    apply: (current) => applyBulk([current], 'type', valeur, today()).changed[0]?.after ?? current,
+  } : {
+    item,
+    text: `${champ === 'serie' ? 'série' : 'gamme'} « ${item.meta[champ].trim()} », écrite « ${valeur} » ailleurs`,
+    apply: (current) => {
+      const alsoTitle = current.meta.titre === current.meta[champ]; // titre repris du nom de la série : ils restent les mêmes
+      return { ...current, meta: { ...current.meta, [champ]: valeur, ...(alsoTitle ? { titre: valeur } : {}) }, sources: markManual(current.sources ?? [], alsoTitle ? [champ, 'titre'] : [champ], today()) };
+    },
+  }));
+  return [...volumes, ...uniform, ...genres];
 }
 
 /** Propositions cochées, appliquées ensemble et annulables ensemble. */
 function localSection(proposals, editable, rerender) {
   const boxes = proposals.slice(0, PROPOSALS_SHOWN).map((proposal, index) => {
     const id = `local-${index}`;
-    const box = el('input', { type: 'checkbox', id, checked: true });
+    const box = el('input', { type: 'checkbox', id, checked: !proposal.unsure });
     return { ...proposal, box, node: el('li', { className: 'check' }, editable ? box : '', el('label', { htmlFor: id }, el('strong', {}, titleOf(proposal.item)), ` — ${proposal.text.replaceAll('« ', '«\u00a0').replaceAll(' »', '\u00a0»')}`)) };
   });
   const apply = el('button', { type: 'button', className: 'primary' }, 'Appliquer les propositions cochées');
   apply.addEventListener('click', () => {
     const before = boxes.filter(({ box }) => box.checked);
     // Relu volume par volume : deux propositions peuvent viser la même fiche.
-    for (const { item, apply: change } of before) saveItem(change(getItems().find(({ id }) => id === item.id) ?? item));
-    if (before.length) offerUndo(`${plural(before.length, 'proposition')} appliquée${before.length > 1 ? 's' : ''}.`, () => new Set(before.map(({ item }) => item)).forEach((item) => saveItem(item)));
+    const next = new Map(before.map(({ item }) => [item.id, item]));
+    for (const { item, apply: change } of before) next.set(item.id, change(next.get(item.id)));
+    const previous = [...new Map(before.map(({ item }) => [item.id, item])).values()];
+    putItems([...next.values()]);
+    if (before.length) offerUndo(`${plural(before.length, 'proposition')} appliquée${before.length > 1 ? 's' : ''}.`, () => putItems(previous));
     rerender();
   });
   return el('section', { 'aria-labelledby': 'inventory-local', className: 'no-print' },
@@ -339,7 +367,7 @@ function compareBatch() {
         if (outcome.status === 'none' && current === item) saveItem({ ...item, controle: today() });
         if (outcome.item && current === item) {
           saveItem(outcome.item);
-          done += 1;
+          if (outcome.status === 'found') done += 1;
           if (disagreements(outcome.item).length) seen.conflits += 1;
         }
       } catch {
@@ -350,7 +378,7 @@ function compareBatch() {
     button.disabled = false;
     label();
     status.textContent = `${plural(done, 'fiche')} comparée${done > 1 ? 's' : ''}, ${countOf(seen.conflits, 'avec un désaccord', 'avec un désaccord', { none: 'aucune avec un désaccord' })}.${seen.autres.length
-      ? ` Autre ouvrage selon les sources, à vérifier dans la fiche : ${seen.autres.join(' ; ')}.` : ''}`;
+      ? ` ${countOf(seen.autres.length, 'autre ouvrage', 'autres ouvrages')} selon les sources : voir en haut de l'écran.` : ''}`;
   });
   label();
   return el('div', {}, el('div', { className: 'actions' }, button), status);
@@ -460,6 +488,42 @@ function valueSection(items) {
     explain('Retenus : prix payé ou d\'origine d\'au moins 30 €, mention de rareté (collector, tirage limité, épuisé, dédicacé… ; l\'étiquette « valeur » suffit), BD, comics ou JdR d\'avant 1990. Dans la fiche : « Estimer la valeur », avec des annonces relevées.', list.length));
 }
 
+const ANOMALIES_SHOWN = 5;
+const unfolded = new Set(); // anomalies montrées en entier, gardées d'un dessin à l'autre
+
+/** Diagnostic (S63) : ce qui demande un regard, du plus grave au moins grave ; chaque ligne mène à la fiche ou se dit normale. */
+function diagnosisSection(items, editable) {
+  const groups = diagnose(items);
+  const total = groups.reduce((sum, { volumes }) => sum + volumes.length, 0);
+  const normal = (entries, anomalie) => {
+    const before = entries.map(({ item }) => item);
+    putItems(before.map((item) => markNormal(item, anomalie, today())));
+    offerUndo(before.length > 1 ? `${before.length} volumes notés normaux.` : `${titleOf(before[0])} : noté normal.`, () => putItems(before));
+  };
+  return el('section', { 'aria-labelledby': 'inventory-diagnosis', className: 'no-print' },
+    el('h2', { id: 'inventory-diagnosis', tabIndex: -1 }, 'À regarder'),
+    total ? '' : el('p', { className: 'clear-note' }, 'Aucune fiche ne paraît fausse.'),
+    ...groups.map(({ anomalie, volumes }) => {
+      const { titre, aide } = ANOMALIES[anomalie];
+      const all = unfolded.has(anomalie);
+      const shown = all ? volumes : volumes.slice(0, ANOMALIES_SHOWN);
+      return el('div', { className: 'diagnosis' },
+        el('h3', {}, titre, ' ', el('span', { className: 'fold-count' }, String(volumes.length))),
+        el('p', { className: 'note' }, aide),
+        el('ul', {}, ...shown.map((entry) => el('li', {},
+          el('div', {}, el('a', { href: '#/', onclick: () => queueRecordOpen(entry.item.id) }, titleOf(entry.item)), el('span', { className: 'note' }, entry.texte)),
+          editable ? el('button', { type: 'button', className: 'link', 'aria-label': `C'est normal : ${titleOf(entry.item)}`, onclick: () => normal([entry], anomalie) }, 'C\'est normal') : ''))),
+        volumes.length > ANOMALIES_SHOWN ? el('div', { className: 'actions' },
+          el('button', { type: 'button', className: 'link', 'data-unfold': anomalie, onclick: () => {
+            unfolded[all ? 'delete' : 'add'](anomalie);
+            const section = document.getElementById('inventory-diagnosis').parentNode;
+            section.replaceWith(diagnosisSection(getItems(), editable));
+            document.querySelector(`[data-unfold="${anomalie}"]`)?.focus();
+          } }, all ? 'Montrer moins' : `Tout montrer (${volumes.length.toLocaleString('fr')})`),
+          editable && all ? el('button', { type: 'button', className: 'link', onclick: () => normal(volumes, anomalie) }, 'Tous sont normaux') : '') : '');
+    }));
+}
+
 /** Résumé en tête de l'Entretien : ce qui attend, avec un lien vers chaque section. */
 function maintenanceSummary(items, { duplicates, proposals }) {
   const counts = [
@@ -471,8 +535,8 @@ function maintenanceSummary(items, { duplicates, proposals }) {
     ['inventory-local', proposals.length, 'proposition d\'après vos volumes', 'propositions d\'après vos volumes'],
     ['inventory-value', toEstimate(items).length, 'volume de valeur à estimer', 'volumes de valeur à estimer'],
   ].filter(([, count]) => count);
-  if (!counts.length) return el('p', {}, 'Rien n\'attend : pas de série incomplète, de doublon ni de fiche à compléter.');
-  return el('p', { className: 'maintenance-summary' }, ...counts.flatMap(([id, count, one, many], index) => [
+  if (!counts.length) return el('p', {}, 'Rien d\'autre n\'attend : pas de série incomplète, de doublon ni de fiche à compléter.');
+  return el('p', { className: 'maintenance-summary' }, 'Aussi : ', ...counts.flatMap(([id, count, one, many], index) => [
     index ? ' · ' : '',
     el('a', { href: `#${id}`, onclick: (event) => { event.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
       `${count.toLocaleString('fr')} ${count > 1 ? many : one}`),
@@ -493,6 +557,7 @@ export function renderMaintenance(root) {
     const proposals = localProposals(items);
     root.replaceChildren(
       el('h1', {}, 'Entretien'),
+      diagnosisSection(items, editable),
       maintenanceSummary(items, { duplicates, proposals }),
       missingSection(items, editable),
       rangesSection(items),

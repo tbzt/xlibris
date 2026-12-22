@@ -413,3 +413,16 @@ a.bookmarklet {
 .local-list li { display: flex; align-items: flex-start; gap: .75rem; padding: .625rem 0; border-bottom: 1px solid var(--rule); }
 .local-list input { flex: none; width: 1.25rem; height: 1.25rem; margin: .125rem 0; accent-color: var(--accent); }
 .local-list label { overflow-wrap: anywhere; }
+
+/* Diagnostic de l'Entretien (S63) */
+.diagnosis { margin: var(--s-3) 0 var(--s-4); }
+.diagnosis h3 { margin: 0; }
+.diagnosis > .note { margin: 0 0 var(--s-1); }
+.diagnosis ul { margin: 0; padding: 0; list-style: none; }
+.diagnosis li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; padding: .375rem 0; border-top: 1px solid var(--rule); }
+.diagnosis .fold-count { margin-left: .25rem; font: 400 var(--t-s)/1 var(--sans); color: var(--muted); }
+.diagnosis .actions { gap: 0 1.5rem; }
+.diagnosis li > div { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }
+.diagnosis li a { display: inline-block; padding: .25rem 0; }
+.diagnosis li .note { display: block; margin: 0; }
+.diagnosis li > button { flex: none; }

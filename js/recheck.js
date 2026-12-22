@@ -1,6 +1,7 @@
 // Fiche existante comparée aux sources (S53) : accords et désaccords notés sans rien changer aux valeurs, champs vides
 // proposés, notice remplacée quand ce n'était pas le bon ouvrage. Fonctions pures.
 
+import { withSuspicion, withoutSuspicion } from './diagnosis.js';
 import { evidence, MANUAL } from './evidence.js';
 import { consistentPicks, defaultPicks, detectedKind, mergeCandidates } from './merge.js';
 import { normalize } from './search.js';
@@ -14,7 +15,7 @@ const OWN = [MANUAL, SHEET_SOURCE];
 
 /**
  * Compare une fiche aux réponses des sources (groups). Retour : { status: 'none' } (aucune notice) ;
- * { status: 'mismatch', titre } (les sources parlent d'un autre ouvrage : rien n'est noté) ;
+ * { status: 'mismatch', titre, item } (les sources parlent d'un autre ouvrage : seul le soupçon est noté, S63) ;
  * { status: 'found', item } — même fiche, avec accords, désaccords et date du contrôle.
  */
 export function compareToSources(item, groups, date) {
@@ -25,9 +26,12 @@ export function compareToSources(item, groups, date) {
     const { titre, serie } = pick.fields.meta ?? {};
     return !titre || sharesWord([item.meta.titre, item.meta.serie, item.meta.gamme].filter(Boolean).join(' '), [titre, serie].filter(Boolean).join(' '));
   }));
-  if (!Object.keys(same).length) return { status: 'mismatch', titre: Object.values(picks)[0].fields.meta.titre };
+  if (!Object.keys(same).length) {
+    const { titre } = Object.values(picks)[0].fields.meta;
+    return { status: 'mismatch', titre, item: withSuspicion(item, titre, date) };
+  }
   const { sources, preuves } = evidence(same, item, date);
-  const next = { ...item, sources, controle: date };
+  const next = { ...withoutSuspicion(item), sources, controle: date };
   if (Object.keys(preuves).length) next.preuves = preuves;
   else delete next.preuves;
   return { status: 'found', item: next };
@@ -52,7 +56,7 @@ export function replaceNotice(item, { source, candidate }, groups, date) {
   const keep = (values) => Object.fromEntries(Object.entries(values ?? {}).filter(([field]) => !replaced.has(field)));
   const meta = { ...fresh.meta, ...keep(item.meta) };
   const next = {
-    ...item,
+    ...withoutSuspicion(item),
     meta,
     ids: { ...fresh.ids, ...keep(item.ids), ...(item.ids?.isbn ? { isbn: item.ids.isbn } : {}), ...(item.ids?.ean ? { ean: item.ids.ean } : {}) },
     sources: [

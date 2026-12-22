@@ -84,6 +84,9 @@ export function validateItem(raw) {
   if (item.sources != null && !Array.isArray(item.sources)) errors.push('sources invalides');
   // S54 : dates des recherches sans résultat, par rubrique de l'Entretien.
   if (item.recherches != null && !(isObject(item.recherches) && Object.values(item.recherches).every(isDay))) errors.push('recherches invalides');
+  // S63 : soupçon « autre ouvrage » et anomalies dites normales.
+  if (item.soupcon != null && !(isObject(item.soupcon) && typeof item.soupcon.titre === 'string')) errors.push('soupçon invalide');
+  if (item.verifie != null && !(isObject(item.verifie) && Object.values(item.verifie).every(isDay))) errors.push('vérifications invalides');
   // S53 : valeurs concurrentes des sources, par champ.
   if (item.preuves != null && !(isObject(item.preuves) && Object.values(item.preuves).every((values) => Array.isArray(values)
     && values.every((entry) => isObject(entry) && typeof entry.source === 'string' && entry.valeur != null)))) errors.push('preuves invalides');

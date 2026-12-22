@@ -116,6 +116,12 @@ export function applyEdit(item, values, date) {
     ...ID_FIELDS.filter((field) => !sameValue(item.ids?.[field], next.ids?.[field])),
   ];
   next.sources = markManual(item.sources ?? [], changed, date);
+  // S63 : titre ou code corrigé, le soupçon « autre ouvrage » tombe et la fiche peut être comparée de nouveau.
+  if (changed.some((field) => ['titre', ...ID_FIELDS].includes(field))) {
+    delete next.soupcon;
+    delete next.controle;
+    delete next.verifie;
+  }
   // S53 : la valeur donnée par une source et corrigée ici reste connue (« corrigé par vous ; la BnF : … »).
   for (const field of changed) {
     const from = (item.sources ?? []).find(({ nom, champs }) => nom !== MANUAL_SOURCE && champs?.includes(field))?.nom;

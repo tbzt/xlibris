@@ -11,6 +11,7 @@ Préalable : règles **v4** (`firestore.rules`) publiées dans la console Fireba
 - [ ] **Inventaire** : totaux, tableau par type, impression (aperçu noir sur blanc, en-têtes répétés).
 - [ ] **Entretien → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
 - [ ] **Entretien → Tomes manquants** : ajout en wishlist d'un tome manquant.
+- [ ] **Diagnostic** (S63) : Entretien → « À regarder » sur la vraie collection : combien de lignes, et lesquelles sont de fausses alertes ? « C'est normal » puis Annuler ; « Fiches à compléter » → enregistrer → Annuler.
 - [ ] **Gammes corrigées** (S62), sur une vraie gamme : ajouter un ouvrage épuisé, corriger une année, relire la BnF → vos valeurs restent ; Chronologie ; « Elle est complète ».
 - [ ] **À chacun ses lectures** (S61), tous les appareils à jour : Réglages → Bibliothèques → bibliothèque de votre fils → « Les lectures notées ici sont » → son prénom → attribuer les lectures déjà notées ; Bilan « Moi » puis son prénom ; le marquer « Lu » sur un autre livre.
 - [ ] **Historique** (S60), après avoir ouvert l'application en ligne sur chaque appareil : un livre lu → « Relu aujourd'hui » → « Lu 2 fois » ; un disque écouté deux jours différents → « 2 jours d'écoute » ; retrouvés sur l'autre appareil.
