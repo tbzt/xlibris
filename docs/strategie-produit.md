@@ -228,7 +228,19 @@ Univers › Jeu › Gamme (édition, langue) › Ouvrage › Exemplaire
 - **Compatibilité** : seulement si une source la documente.
 - **Manquants** : une gamme n'est pas une suite numérotée. Il faut une liste de référence sourcée ; sans elle, afficher « 7 possédés, étendue inconnue », jamais un faux manque.
 
-**Le GRoG est la clé, et la question est humaine avant d'être technique.** Un article de 2013 le disait réticent à partager certaines données. Je recommande de **leur écrire** pour demander un accès aux listes de gammes, plutôt que d'étendre la lecture automatique.
+**Le GRoG est écarté** (décision de l'utilisateur, 2026-12-22). Son robots.txt exclut les agents d'IA ; aucune liste n'y sera lue. Les listes de gammes viennent d'ailleurs :
+
+| Source | Ce qu'elle donne **[mesuré le 2026-12-22]** | Limite | Rôle |
+|---|---|---|---|
+| **Page de gamme Philibert** | Une seule page pour *L'Appel de Cthulhu* : 29 articles (26 ouvrages et 3 jeux de dés), avec titre, code-barres, éditeur et prix. L'adresse de la gamme est dans le fil d'Ariane d'une page produit déjà lue. Le robots.txt n'interdit que les recherches, les tris et les filtres | Seulement ce qui est encore vendu ; accessoires à écarter ; pagination des grandes gammes et conditions générales du site à vérifier | Ce qui est **en vente** |
+| **BnF**, titre de la gamme puis ensemble parent (zone 461) | Bon sur l'ancien : *L'Appel de Cthulhu* 25, *Vampire* 27, *L'Œil noir* 20, *Shadowrun* 19, *Earthdawn* 8, *Ars Magica* 8 | Presque rien sur les gammes récentes (*Chroniques oubliées*, *Cthulhu Hack*, *Knight*) | Ce qui est **épuisé** |
+| **Wikipédia** (interface publique, CC BY-SA) | Listes numérotées et datées pour certaines gammes (*Nephilim*) | Inégal, sans ISBN ; celle de *Chroniques oubliées* cite le GRoG comme source, donc à laisser de côté | Complément, avec attribution |
+| **RPGGeek** | Listes complètes, surtout en version originale | Jeton à obtenir (S32) | Plus tard |
+| **Black Book Éditions** | Non lu : le robots.txt refuse désormais les agents d'IA (`ClaudeBot`, `GPTBot`) | Le relais de l'utilisateur, lui, n'est pas un agent d'IA : une page produit collée reste possible, pas la liste | Écarté pour les listes |
+
+Règles : une page lue par geste de l'utilisateur, jamais de parcours automatique du site ; chaque volume garde sa source et sa date ; la liste s'affiche « lue le…, peut être incomplète » ; ce qui est absent des sources n'est jamais présenté comme inexistant ; une liste relue ne supprime rien.
+
+**Extension du relais à approuver** (`CLAUDE.md` : elle se justifie comme une dépendance) : même site, un seul nouveau chemin, les pages de gamme `/fr/<numéro>-<nom>`, sans paramètre. À redéployer par l'utilisateur.
 
 ### 4.7 Parcours d'ajout
 
@@ -327,7 +339,7 @@ La direction « catalogue raisonné » de `docs/revue-design-6.md` reste valable
 
 **Point de départ mesuré (S50, `tests/banc.html`)** : après l'étape 1, 90 ouvrages trouvés sur 100, mais 6 sur 16 parmi ceux du projet ; 30 couvertures sur 90 ; 30 JdR reconnus sur 33 (0 avant) ; 25 gammes justes sur 27 (0 avant).
 
-**Après l'étape 2 (S51)** : 94 ouvrages trouvés sur 100, dont 10 sur 16 parmi ceux du projet ; 66 couvertures sur 94. Le Sudoc, recommandé plus haut, n'apporte aucun ouvrage nouveau sur ce banc : le gain vient d'Inventaire. Les six ouvrages encore introuvables, tous tirés du projet et en grande partie des JdR récents, suggèrent que la suite passe par le GRoG, RPGGeek ou l'OCR, pas par un catalogue de plus.
+**Après l'étape 2 (S51)** : 94 ouvrages trouvés sur 100, dont 10 sur 16 parmi ceux du projet ; 66 couvertures sur 94. Le Sudoc, recommandé plus haut, n'apporte aucun ouvrage nouveau sur ce banc : le gain vient d'Inventaire. Les six ouvrages encore introuvables, tous tirés du projet et en grande partie des JdR récents, suggèrent que la suite passe par les pages de gamme, RPGGeek ou l'OCR, pas par un catalogue de plus.
 
 | Étape | Contenu | Critère de réussite |
 |---|---|---|
@@ -337,14 +349,14 @@ La direction « catalogue raisonné » de `docs/revue-design-6.md` reste valable
 | **3. File unique** (faite en S52, 1.33.0) | Sûr, à confirmer, à identifier (A4, A8) | 20 objets scannés à la suite, aucun perdu |
 | **4. Confiance** (faite en S53, 1.34.0) | Conflits, états, mauvaise correspondance (A5) | Aucun désaccord silencieux |
 | **4 bis. Genre, série, tome** (ajoutée d'après l'usage ; faite en S54, 1.35.0) | Genres précis, tomes tirés du titre, déductions, recherche par lots | Moins de saisie à la main, à remesurer |
-| **5. Design** | Fondations et fiche en notice, déjà prévues | Contrastes et tests |
-| **6. Gammes** | Entité, page de gamme, types d'ouvrage | Une gamme réelle complète et sourcée |
+| **5. Design** | S46 à S49, d'après la maquette du 2026-12-22 (`docs/revue-design-6.md` § 9) | Contrastes et tests |
+| **6. Gammes** (S55) | Liste lue chez Philibert (en vente) et à la BnF (épuisé), page de gamme, types d'ouvrage | Une gamme réelle complète et sourcée |
 | **7. OCR** | Essai, puis décision | ISBN lu sur au moins 24 des 30 ouvrages |
 | **8. Explorer et se souvenir** | Liens, recherches enregistrées, journal (A10 à A12) | Tâches 7, 9 et 10 réussies |
 | **9. Partager** | Vitrine publique de la wishlist | Lisible sans compte ; aucun champ hors liste blanche ; fermée d'un geste |
 | **10. Carte culturelle** | Graphe des liens dans le Bilan | Utilisable au clavier, lisible à 375 px |
 
-**Deux démarches vous reviennent dès maintenant**, car leur délai ne dépend pas du code : écrire au GRoG, et relancer la demande de jeton BoardGameGeek, qui servirait aussi à RPGGeek.
+**Une démarche vous revient dès maintenant**, car son délai ne dépend pas du code : relancer la demande de jeton BoardGameGeek, qui servirait aussi à RPGGeek.
 
 **Ce que je n'ai pas pu vérifier**
 - Votre collection réelle et la caméra.

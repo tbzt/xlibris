@@ -242,3 +242,22 @@ Résultat attendu : le mur garde la matière du cabinet (formats réels, présen
 - Le mur avec de vraies couvertures, et sur une collection de plusieurs centaines de volumes (largeurs calculées par format).
 - Un vrai téléphone.
 - Les contrastes des nouvelles teintes de planche et de dos dans les trois thèmes, à calculer avant tout ajout.
+
+---
+
+## 9. Maquette et mise à jour après S54 (2026-12-22)
+
+Maquette privée de l'utilisateur : 6 écrans proposés, les 5 écrans actuels correspondants, et les thèmes acajou et nuit. Volumes, auteurs et couvertures inventés. https://claude.ai/artifact/TViBeX5aJiJokwrVvPw7SZ
+
+Ce que la maquette ajoute ou change par rapport aux §§ 3 à 7 :
+
+- **Page de gamme** (nouvel écran) : les volumes sur leur tablette, les manquants en place réservée, puis « Il vous manque » avec prix et cœur de wishlist. Dépend de l'étape 6 (S55) pour les listes ; d'ici là, elle vaut pour les séries numérotées.
+- **Bloc Sources** de la fiche (S53) : une ligne d'accord, puis le désaccord en une phrase et deux gestes.
+- **Scanner** (S52) : caméra en haut, file dessous en trois groupes, un seul bouton principal, « Tout ranger ».
+- **Mur** : les piles se voient à l'épaisseur ; le nombre est dit une fois, dans la légende.
+- **À lire** : languette couleur papier dans les trois thèmes (en teinte de fond, elle disparaissait en acajou et nuit).
+- **Manquant** : numéro du tome gardé sur le dos en pointillé.
+
+Contrastes calculés : texte discret 4,65:1 au moins, texte d'accent 4,85:1 au moins, titres des dos 4,9:1 au moins. Planche sur fond : 3,79 (vélin), 3,33 (acajou), 3,44 (nuit).
+
+À régler en code : les porte-étiquettes de 23 px auront une zone de toucher de 44 px ; deux étiquettes proches ne doivent pas se recouvrir (catégorie d'un seul volume) ; premier dos à environ 160 px du haut contre 384 aujourd'hui. Dessins statiques : gestes et transitions restent à juger dans l'application.
