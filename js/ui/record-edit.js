@@ -334,6 +334,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       el('div', { className: 'edit-grid' },
         textField(prefix, 'titre', 'Titre', meta.titre, { required: true }),
         textField(prefix, 'sousTitre', 'Sous-titre', meta.sousTitre),
+        textField(prefix, 'titreOriginal', 'Titre original', meta.titreOriginal, { hint: 'Pour une traduction.' }), // S50
         textField(prefix, 'auteurs', peopleLabel(item), meta.auteurs?.join(', '), { hint: 'Séparés par des virgules.' }),
         textField(prefix, 'serie', 'Série', meta.serie),
         textField(prefix, 'tome', 'Tome', meta.tome),

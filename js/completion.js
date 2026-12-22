@@ -12,7 +12,7 @@ const ESSENTIAL = ['auteurs', 'editeur', 'annee', 'couvertureUrl'];
 
 export const FIELD_LABELS = {
   auteurs: 'auteur(s)', editeur: 'éditeur', annee: 'année', pages: 'pages', couvertureUrl: 'couverture',
-  collection: 'collection', serie: 'série', tome: 'tome', langue: 'langue', genre: 'genre', styles: 'styles',
+  collection: 'collection', serie: 'série', gamme: 'gamme', tome: 'tome', langue: 'langue', genre: 'genre', styles: 'styles',
 };
 
 /** Genres à trouver (S22) : livres (BnF, zone 105) et disques (Discogs) ; les autres types n'ont pas de source de genre. */
@@ -26,7 +26,7 @@ export const codeOf = ({ ids }) => ids?.isbn || ids?.ean || null;
 
 /** Champs vides d'un volume, parmi ceux qu'une source peut fournir. Une photo de couverture tient lieu de couverture. */
 export function missingFields(item) {
-  const fields = isMusicType(item.type) ? MUSIC_FIELDS : BOOK_FIELDS;
+  const fields = isMusicType(item.type) ? MUSIC_FIELDS : [...BOOK_FIELDS, ...(item.type === 'jdr' ? ['gamme'] : [])]; // S50 : gamme lue à la BnF
   return fields.filter((field) => isEmpty(item.meta?.[field]) && !(field === 'couvertureUrl' && item.manuel?.photoCouverture));
 }
 

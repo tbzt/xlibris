@@ -90,6 +90,7 @@ function details(item) {
     Série: meta.serie,
     Tome: meta.tome,
     Gamme: meta.gamme,
+    'Titre original': meta.titreOriginal, // S50
     Joueurs: playersText(meta), // S35 : jeux
     Durée: durationText(meta),
     Âge: ageText(meta),

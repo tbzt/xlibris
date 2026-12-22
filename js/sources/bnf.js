@@ -3,8 +3,9 @@
 // S31 : aussi les vidéos (DVD, Blu-ray), par code-barres EAN (zone 073) ou par titre (bnf-film-*.xml, bnf-serie-titre.xml).
 
 import { parseCode } from '../isbn.js';
-import { normalize } from '../search.js';
 import { genreFromBnf } from '../genre.js';
+import { relevance } from '../ranking.js';
+import { splitEdition } from '../words.js';
 import { candidate, fetchFrom, languageFrom, yearFrom } from './common.js';
 
 export const name = 'bnf';
@@ -111,6 +112,29 @@ function price(text) {
 /** « 1 vol. (332 p.) », « 1 volume/48 pages » → nombre de pages. */
 const pages = (text) => Number(text?.match(/(\d+)\s*(?:p\.|pages)/)?.[1]) || null;
 
+// Jeux de rôle (S50) : la BnF les décrit bien, mais pas dans les zones d'un livre ordinaire. Relevé du 2026-12-22 sur les
+// 887 notices de sujet « jeux de rôle (jeux) ».
+const RPG_PARENT = /^\[Recueil\.\s*jeux de rôles?\]/i; // rattachement des notices récentes : « [Recueil. Jeux de rôles] / Les 12 singes »
+
+/**
+ * La notice décrit-elle un jeu de rôle ? Sujet « Jeux de rôle (jeux) » sans subdivision (avec : un livre sur le jeu de
+ * rôle, « -- Histoire »), ou rattachement au recueil des jeux de rôle d'un éditeur.
+ */
+const isRoleplaying = (record) => fieldsOf(record, '606').some((subs) => /^jeux de rôle \(jeux\)$/i.test(valueOf(subs, 'a') ?? '') && !valueOf(subs, 'x'))
+  || fieldsOf(record, '461').some((subs) => RPG_PARENT.test(valueOf(subs, 't') ?? ''));
+
+/**
+ * Gamme d'un jeu de rôle : ensemble parent (zone 461), sans la ponctuation du catalogue ; la mention d'édition en est
+ * détachée (« Shadowrun deuxième édition. » → gamme « Shadowrun », édition « deuxième édition »). La zone 225 seule n'est
+ * pas lue comme gamme : c'est presque toujours une collection d'éditeur (« Guide Prima », « Mondes & héros »).
+ */
+export function rangeFromParent(title) {
+  if (!title || RPG_PARENT.test(title)) return { gamme: null, edition: null };
+  const name = (recueilName(title.replace(/\s+\/.*$/, '')) ?? title).replace(/\s*\.$/, '').replace(/^"([^"]+)"$/, '$1').trim();
+  const { name: gamme, edition } = splitEdition(name);
+  return { gamme: gamme || null, edition };
+}
+
 /**
  * Une notice UNIMARC → champs meta / ids. Les notices « [Recueil. …] » (ensembles : coffrets de JdR, intégrales)
  * ne sont gardées que si elles portent un ISBN : c'est alors le produit acheté (docs/samples/bnf-recueil.xml).
@@ -127,17 +151,24 @@ export function recordToFields(record) {
   // Série : lien 461 numéroté ; une mention 225 seule est une collection d'éditeur (« Le Livre de poche ; 145 »).
   const series = fieldsOf(record, '461').find((subs) => valueOf(subs, 'v')) ?? [];
   const coded = first(record, '100', 'a');
+  const rpg = isRoleplaying(record);
+  // Numérotée, la zone 461 reste une série (tome) ; sinon, pour un jeu de rôle, elle nomme la gamme.
+  const range = rpg && !recueil && !valueOf(series, 't') ? rangeFromParent(first(record, '461', 't')) : { gamme: null, edition: null };
+  const collection = first(record, '225', 'a')?.replace(/\s*\.$/, '') ?? null;
+  const sameAsRange = collection && range.gamme && rangeFromParent(collection).gamme === range.gamme;
 
   return {
+    ...(rpg ? { type: 'jdr' } : {}), // catégorie proposée, modifiable avant l'ajout
     meta: {
       titre: title,
       sousTitre: recueil ? unbracket(first(record, '200', 'e')) : first(record, '200', 'e'),
       auteurs: authors(record),
       editeur: first(record, '214', 'c') ?? first(record, '210', 'c'),
-      collection: first(record, '225', 'a'),
+      collection: sameAsRange ? null : collection,
       serie: valueOf(series, 't'),
-      gamme: recueil,
-      edition: recueil ? first(record, '010', 'b') : null,
+      gamme: recueil ?? range.gamme,
+      edition: recueil ? first(record, '010', 'b') : range.edition,
+      titreOriginal: first(record, '454', 't')?.replace(/\s*\.$/, '') ?? null, // S50 : traduction de…
       tome: valueOf(series, 'v')?.replace(/^tome\s*/i, ''),
       annee: yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
       pages: pages(first(record, '215', 'a')),
@@ -178,15 +209,6 @@ export async function lookupByCode(code) {
   return records.map((fields) => candidate(name, 0.9, { ...fields, ids: { ...fields.ids, isbn: parsed.isbn13 } }));
 }
 
-/** Part des mots de la requête présents dans le titre et les auteurs ; un titre exact compte double. */
-export function relevance(fields, text) {
-  const words = normalize(text).split(/\s+/).filter(Boolean);
-  const { titre, sousTitre, auteurs = [] } = fields.meta;
-  const haystack = normalize([titre, sousTitre, ...auteurs].filter(Boolean).join(' '));
-  const found = words.filter((word) => haystack.includes(word)).length / words.length;
-  return normalize(titre) === normalize(text) ? Math.min(1, found + 0.5) : found;
-}
-
 /**
  * options.doctypes (S31) : types de document BnF cherchés, « a » (textes imprimés, par défaut), « h » (vidéos),
  * « a h » (les deux) ; null : aucune recherche (un disque cherché par titre).
@@ -197,12 +219,14 @@ export async function search(text, keys, { doctypes = 'a' } = {}) {
   // Une requête par type, classée à part : mêlés, les livres (bien plus nombreux) cacheraient les vidéos.
   const lots = await Promise.all(doctypes.split(' ').map(async (doctype) => {
     const video = doctype === 'h';
-    const cql = `(bib.title all ${words} or bib.author all ${words}) and bib.doctype any "${doctype}"`;
-    const records = parseResponse(await fetchFrom(name, query(cql, video ? SEARCH_LIMIT : SEARCH_POOL), { as: 'text' }));
+    const ask = async (condition) => parseResponse(await fetchFrom(name, query(`${condition} and bib.doctype any "${doctype}"`, video ? SEARCH_LIMIT : SEARCH_POOL), { as: 'text' }));
+    let records = await ask(`(bib.title all ${words} or bib.author all ${words})`);
+    // S50 : titre et auteur, ou titre et éditeur, mêlés (« shadowrun descartes ») : aucun des deux index n'a tous les mots.
+    if (!records.length && /\S\s+\S/.test(text.trim())) records = await ask(`bib.anywhere all ${words}`);
     return records
       .map((fields) => ({ fields, score: relevance(fields, text) }))
       .sort((a, b) => b.score - a.score || (b.fields.meta.annee ?? 0) - (a.fields.meta.annee ?? 0))
       .slice(0, video && doctypes !== 'h' ? VIDEO_SHARE : SEARCH_LIMIT);
   }));
-  return lots.flat().map(({ fields, score }) => candidate(name, Math.round(score * 60) / 100, fields));
+  return lots.flat().map(({ fields, score }) => candidate(name, Math.round(Math.min(1, score) * 60) / 100, fields));
 }

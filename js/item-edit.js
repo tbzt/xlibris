@@ -7,7 +7,7 @@ import { normalize } from './search.js';
 
 export const MANUAL_SOURCE = 'manuel';
 
-const TEXT_FIELDS = ['titre', 'sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition', 'langue', 'couvertureUrl', 'genre', 'systeme', 'typeOuvrage'];
+const TEXT_FIELDS = ['titre', 'sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition', 'langue', 'couvertureUrl', 'genre', 'systeme', 'typeOuvrage', 'titreOriginal'];
 const NUMBER_FIELDS = ['annee', 'pages', 'ageMin'];
 const ID_FIELDS = ['isbn', 'ean'];
 
@@ -211,7 +211,7 @@ export const PAGE_FIELDS = {
   titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteurs', gamme: 'Gamme', edition: 'Édition', editeur: 'Éditeur',
   annee: 'Année', pages: 'Pages', langue: 'Langue', isbn: 'ISBN', ean: 'EAN',
   // S34 : ce qui sert pour un JdR — genre, système, type d'ouvrage, prix, description (gardée en note).
-  genre: 'Genre', systeme: 'Système de jeu', typeOuvrage: 'Type d\'ouvrage', prixInitial: 'Prix d\'origine', notes: 'Notes',
+  genre: 'Genre', systeme: 'Système de jeu', typeOuvrage: 'Type d\'ouvrage', titreOriginal: 'Titre original', prixInitial: 'Prix d\'origine', notes: 'Notes',
   joueurs: 'Joueurs', duree: 'Durée (min)', ageMin: 'Âge minimum', mecanismes: 'Mécanismes', // S35 : jeux
 };
 // Champs du formulaire qui regroupent deux champs de la fiche (provenance : les deux).

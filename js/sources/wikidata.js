@@ -5,6 +5,7 @@
 // limitée aux entités trouvées (rapide : pas de parcours des libellés de toute la base).
 
 import { normalize } from '../search.js';
+import { splitEdition } from '../words.js';
 import { fetchFrom } from './common.js';
 
 export const name = 'wikidata';
@@ -95,9 +96,7 @@ async function lookup(query, type) {
 }
 
 /** « Chroniques Oubliées Contemporain 2e édition » → « Chroniques Oubliées Contemporain » (mention d'édition retirée). */
-export const withoutEdition = (text) => text
-  .replace(/[\s,:(–-]*\b(\d+\s*(e|è|ème|eme|ère|re|nd|rd|th)|nouvelle|seconde|deuxième|troisième|quatrième|cinquième)\s+[ée]dition\b\)?\s*$/i, '')
-  .trim();
+export const withoutEdition = (text) => splitEdition(text).name;
 
 /** Noms à essayer pour une fiche : gamme (JdR) ou série, puis titre ; chacun aussi sans mention d'édition. */
 export const namesFor = ({ type, meta }) => [...new Set(

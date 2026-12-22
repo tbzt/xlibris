@@ -48,7 +48,7 @@ export function validateItem(raw) {
   }
 
   // systeme, typeOuvrage (S34) : jeux de rôle — système de jeu, type d'ouvrage (Livre de base, Supplément…).
-  for (const field of ['sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'langue', 'genre', 'systeme', 'typeOuvrage']) {
+  for (const field of ['sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'langue', 'genre', 'systeme', 'typeOuvrage', 'titreOriginal']) {
     if (item.meta?.[field] != null && typeof item.meta[field] !== 'string') errors.push(`${field} : texte attendu`);
   }
   // S35, jeux : joueurs, durée d'une partie (minutes) et âge minimum.

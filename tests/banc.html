@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Banc d'essai du catalogage</title>
+  <style>
+    body { font: 14px/1.5 system-ui; margin: 2rem; } table { border-collapse: collapse; } th, td { padding: .25rem .5rem; border-bottom: 1px solid; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>Banc d'essai du catalogage</h1>
+  <p>Cent ISBN réels (<code>banc-isbn.json</code>) passés dans les vrais adaptateurs, puis dans la vraie fusion. Rien n'est enregistré.
+    À lancer avant et après tout changement de source. Un ouvrage toutes les 3,2 s : Open Library limite les couvertures par ISBN
+    à 100 en cinq minutes (environ six minutes au total). <code>?sources=bnf</code> n'interroge que les sources nommées, sans attente longue.
+    Les sources à clé ne sont interrogées que si la clé est saisie sur cet appareil.</p>
+  <button type="button" id="run">Lancer</button>
+  <p id="progress" role="status"></p>
+  <table id="summary"></table>
+  <h2>Détail</h2>
+  <table id="detail"></table>
+  <script type="module">
+    import { buildItem, consistentPicks, detectedKind, groupBySource, mergeCandidates } from '../js/merge.js';
+    import { currentKeys, sourcesForCode } from '../js/sources/index.js';
+    import { normalize } from '../js/search.js';
+
+    const wanted = new URLSearchParams(location.search).get('sources')?.split(',');
+    const { ouvrages } = await fetch('banc-isbn.json').then((response) => response.json());
+    const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    const same = (a, b) => normalize(a ?? '') === normalize(b ?? '');
+
+    const row = (tag, cells) => {
+      const line = document.createElement('tr');
+      line.append(...cells.map((text) => Object.assign(document.createElement(tag), { textContent: text ?? '' })));
+      return line;
+    };
+
+    /** Fiche que proposerait le Scanner (premier candidat de chaque source), sans aucune saisie ; type par défaut : livre. */
+    async function catalogue({ isbn, attendu, titre, origine }) {
+      const keys = currentKeys();
+      const sources = sourcesForCode('isbn', keys).filter(({ name }) => !wanted || wanted.includes(name));
+      const outcomes = await Promise.allSettled(sources.map((source) => source.lookupByCode(isbn, keys)));
+      const errors = sources.filter((_, index) => outcomes[index].status === 'rejected').map(({ name }) => name);
+      const groups = groupBySource(outcomes.flatMap(({ value }) => value ?? []));
+      const first = Object.fromEntries(Object.entries(groups).map(([source, list]) => [source, list[0]]));
+      const type = detectedKind(first) ?? 'livre';
+      const { picks } = consistentPicks(first, type);
+      const found = Object.keys(picks);
+      const item = found.length ? buildItem(mergeCandidates(picks, type, '2026-12-22'), { type, possession: 'possede' }) : null;
+      return { isbn, titre, origine, attendu, found, errors, type: item?.type ?? null, meta: item?.meta ?? {} };
+    }
+
+    function summarize(results) {
+      const share = (list, test) => `${list.filter(test).length} / ${list.length}`;
+      const found = results.filter((result) => result.found.length);
+      const rpg = results.filter(({ attendu }) => attendu.type === 'jdr');
+      const range = results.filter(({ attendu }) => attendu.gamme);
+      const others = results.filter(({ attendu }) => attendu.type === 'pas jdr' || !attendu.type);
+      return {
+        'Ouvrages trouvés': share(results, (result) => result.found.length),
+        '… dont réellement scannés (projet)': share(results.filter(({ origine }) => origine === 'projet'), (result) => result.found.length),
+        'Auteur (parmi les trouvés)': share(found, ({ meta }) => meta.auteurs?.length),
+        'Éditeur (parmi les trouvés)': share(found, ({ meta }) => meta.editeur),
+        'Année (parmi les trouvés)': share(found, ({ meta }) => meta.annee),
+        'Couverture (parmi les trouvés)': share(found, ({ meta }) => meta.couvertureUrl),
+        'JdR reconnus comme tels': share(rpg, ({ type }) => type === 'jdr'),
+        'Gamme de JdR juste': share(range, ({ meta, attendu }) => same(meta.gamme, attendu.gamme)),
+        'Pris à tort pour un JdR': share(others, ({ type }) => type === 'jdr'),
+        'Sources en erreur (appels)': String(results.reduce((sum, { errors }) => sum + errors.length, 0)),
+      };
+    }
+
+    async function run() {
+      const results = [];
+      window.banc = { done: false, results };
+      for (const ouvrage of ouvrages) {
+        document.getElementById('progress').textContent = `${results.length + 1} / ${ouvrages.length}`;
+        results.push(await catalogue(ouvrage));
+        await pause(!wanted || wanted.includes('openlibrary') ? 3200 : 300);
+      }
+      window.banc = { done: true, results, summary: summarize(results) };
+      document.getElementById('progress').textContent = 'Terminé.';
+      document.getElementById('summary').replaceChildren(...Object.entries(window.banc.summary).map((entry) => row('td', entry)));
+      document.getElementById('detail').replaceChildren(row('th', ['ISBN', 'Ouvrage', 'Origine', 'Sources', 'Type', 'Gamme', 'Attendu']),
+        ...results.map(({ isbn, titre, origine, found, type, meta, attendu }) => row('td',
+          [isbn, meta.titre ?? titre, origine, found.join(', ') || '—', type, meta.gamme, [attendu.type, attendu.gamme].filter(Boolean).join(' · ')])));
+    }
+    document.getElementById('run').addEventListener('click', run);
+    window.lancerBanc = run;
+  </script>
+</body>
+</html>

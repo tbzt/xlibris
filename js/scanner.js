@@ -1,5 +1,7 @@
 // Lecture de codes-barres : BarcodeDetector natif, sinon polyfill zxing-wasm chargé à la demande.
 
+import { expandUpcE } from './isbn.js';
+
 const PONYFILL_URL = 'https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/es/ponyfill.min.js';
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
 const SCAN_INTERVAL_MS = 150;
@@ -24,11 +26,14 @@ export function getDetector() {
   return detectorPromise;
 }
 
+/** Valeur d'un code lu : un UPC-E est développé en UPC-A (S50) ; certains lecteurs l'ont déjà fait. */
+export const valueOfBarcode = ({ format, rawValue }) => (format === 'upc_e' && expandUpcE(rawValue)) || rawValue;
+
 /** Premier code lu sur une image (photo, canvas, ImageBitmap) ; null si aucun. */
 export async function detectCode(source) {
   const { detector } = await getDetector();
   const [barcode] = await detector.detect(source);
-  return barcode?.rawValue ?? null;
+  return barcode ? valueOfBarcode(barcode) : null;
 }
 
 export const hasCamera = () => Boolean(navigator.mediaDevices?.getUserMedia);
@@ -59,9 +64,10 @@ export async function startCamera(video, onCode, { repeatMs = 3000 } = {}) {
         const [barcode] = await detector.detect(video);
         const now = Date.now();
         if (barcode) {
-          const isNew = barcode.rawValue !== last.code || now - last.at > repeatMs;
-          last = { code: barcode.rawValue, at: now }; // tant que le code reste visible, pas de répétition
-          if (isNew) onCode(barcode.rawValue);
+          const code = valueOfBarcode(barcode);
+          const isNew = code !== last.code || now - last.at > repeatMs;
+          last = { code, at: now }; // tant que le code reste visible, pas de répétition
+          if (isNew) onCode(code);
         }
       } catch {
         // image incomplète pendant la mise au point : on retente au tour suivant

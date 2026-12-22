@@ -42,7 +42,7 @@ const FIELD_PRIORITY = { couvertureUrl: ['musicbrainz', 'openlibrary'] };
 
 const META_FIELDS = [
   'titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition',
-  'annee', 'pages', 'langue', 'couvertureUrl', 'prixInitial', 'genre', 'styles', 'systeme', 'typeOuvrage',
+  'annee', 'pages', 'langue', 'couvertureUrl', 'prixInitial', 'genre', 'styles', 'systeme', 'typeOuvrage', 'titreOriginal',
   'joueursMin', 'joueursMax', 'dureeMin', 'dureeMax', 'ageMin', 'mecanismes', // S35 : jeux
 ];
 
@@ -119,7 +119,7 @@ export function buildItem({ meta, ids, sources, notes }, { type: kind, possessio
 
 // Champs qui décrivent l'œuvre plutôt que l'édition : seuls repris d'une autre édition.
 // La langue en est exclue : l'autre édition peut être l'original ou une traduction.
-const WORK_FIELDS = ['titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'genre', 'systeme', 'typeOuvrage',
+const WORK_FIELDS = ['titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'genre', 'systeme', 'typeOuvrage', 'titreOriginal',
   'joueursMin', 'joueursMax', 'dureeMin', 'dureeMax', 'ageMin', 'mecanismes'];
 
 /**

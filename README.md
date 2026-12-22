@@ -2,7 +2,7 @@
 
 Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, comics, jeux de rôle (papier et PDF), CD et vinyles. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et trois rangements visuels (étagère, mur de couvertures, liste).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.4.0.
+Site : https://tbzt.github.io/xlibris/ — version 1.31.0.
 
 ## Fonctions
 
@@ -57,6 +57,8 @@ node --test tests/*.test.mjs
 ```
 
 Les tests du navigateur (analyse des notices BnF) s'ouvrent sur `http://127.0.0.1:8000/tests/navigateur.html`.
+
+Le banc d'essai du catalogage (`http://127.0.0.1:8000/tests/banc.html`) passe 100 ISBN réels dans les sources : à lancer avant et après tout changement d'adaptateur.
 
 Service worker : tout nouveau fichier de `js/`, `css/` ou `icons/` s'ajoute à `APP_FILES` dans `sw.js` (le test `tests/sw.test.mjs` le signale), et `VERSION` y suit `APP_VERSION` (`js/version.js`).
 

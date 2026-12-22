@@ -11,7 +11,7 @@ test('Rafale : entrée, code canonique, interrogation, ajout', () => {
   assert.equal(newEntry('2221252055', 'L', '2026-12-20T10:00:00Z').code, '9782221252055');
   assert.equal(newEntry('abc', 'L', 'x'), null);
   const disc = newEntry('724384260729', 'L', '2026-12-20T10:01:00Z');
-  assert.deepEqual([disc.code, disc.kind], ['0724384260729', 'disque']);
+  assert.deepEqual([disc.code, disc.kind], ['0724384260729', 'objet']); // S50 : un EAN ne dit pas « disque »
 
   const entry = newEntry('9782221252055', 'L', '2026-12-20T10:00:00Z');
   const found = resolveEntry(entry, {

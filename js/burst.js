@@ -14,7 +14,8 @@ export function canonical(code) {
   const parsed = parseCode(code);
   if (!parsed) return null;
   if (parsed.kind === 'isbn') return { code: parsed.isbn13, kind: 'isbn' };
-  return { code: parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code, kind: 'disque', raw: parsed };
+  // S50 : un code hors ISBN ne dit pas ce qu'est l'objet (disque, film, boîte de jeu, magazine). « disque » : anciennes entrées.
+  return { code: parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code, kind: 'objet', raw: parsed };
 }
 
 /** Nouvelle entrée de la file ; null si le code est illisible. */
@@ -35,24 +36,29 @@ export function resolveEntry(entry, groups, { type, date, failures = 0, total = 
   if (!Object.keys(firstPicks).length) {
     return { ...entry, essais, statut: total > 0 && failures >= total ? 'erreur' : 'inconnu', verifie: date };
   }
-  const { picks } = consistentPicks(firstPicks, type);
-  const merged = mergeCandidates(picks, type, date);
-  const key = entry.kind === 'disque' ? 'ean' : 'isbn';
-  const musicType = detectedKind(picks); // S28 : « single:cd » l'emporte sur « cd »
+  // S50 : la catégorie reconnue (« jdr ») donne l'ordre de confiance des sources.
+  const { picks } = consistentPicks(firstPicks, detectedKind(firstPicks) ?? type);
+  const detected = detectedKind(picks); // S28 : « single:cd » l'emporte sur « cd »
+  const merged = mergeCandidates(picks, detected ?? type, date);
+  const key = entry.kind === 'isbn' ? 'isbn' : 'ean';
   return {
     ...entry,
     essais,
     statut: 'trouve',
     verifie: date,
-    ...(entry.kind === 'disque' && musicType ? { type: musicType } : {}),
+    ...(detected ? { type: detected } : {}),
     fiche: { meta: merged.meta, ids: { [key]: entry.code, ...merged.ids }, sources: merged.sources },
   };
 }
 
-/** Volume à ajouter depuis une entrée trouvée (sans id). Type : celui du disque, sinon celui choisi pour les livres. */
+/**
+ * Volume à ajouter depuis une entrée trouvée (sans id). Type : celui que donne la source (disque, film, jeu de rôle), sinon,
+ * pour un ISBN, celui choisi pour les livres. Un autre code sans catégorie connue ne s'ajoute pas d'ici (S50).
+ */
 export function entryToItem(entry, { bookType, possession }) {
   if (entry.statut !== 'trouve' || !entry.fiche) throw new Error(`Code ${entry.code} : pas de fiche.`);
-  const type = entry.kind === 'disque' ? (entry.type ?? 'cd') : bookType;
+  const type = entry.type ?? (entry.kind === 'isbn' ? bookType : null);
+  if (!type) throw new Error(`Code ${entry.code} : catégorie à choisir.`);
   return buildItem(entry.fiche, { type, possession });
 }
 

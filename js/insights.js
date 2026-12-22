@@ -84,3 +84,21 @@ export function collectionHistory(items) {
   });
   return { years, sansDate };
 }
+
+/**
+ * Champs saisis à la main (S50), d'après la provenance : [{ champ, corriges, completes }], les plus fréquents d'abord.
+ * corriges : une source avait donné une valeur, remplacée ; completes : aucune source ne l'avait donnée. Dit où les
+ * sources se trompent ou se taisent.
+ */
+export function manualFields(items) {
+  const counts = new Map();
+  for (const { sources = [] } of items) {
+    const given = new Set(sources.filter(({ nom }) => nom !== 'manuel').flatMap(({ champs }) => champs ?? []));
+    for (const champ of new Set(sources.filter(({ nom }) => nom === 'manuel').flatMap(({ champs }) => champs ?? []))) {
+      const entry = counts.get(champ) ?? { champ, corriges: 0, completes: 0 };
+      entry[given.has(champ) ? 'corriges' : 'completes'] += 1;
+      counts.set(champ, entry);
+    }
+  }
+  return [...counts.values()].sort((a, b) => (b.corriges + b.completes) - (a.corriges + a.completes) || a.champ.localeCompare(b.champ, 'fr'));
+}

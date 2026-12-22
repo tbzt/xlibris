@@ -3,7 +3,7 @@
 
 import { createLayer } from './back-stack.js';
 import { ageText, durationText, playersText } from '../games.js';
-import { parseCode } from '../isbn.js';
+import { isPeriodical, parseCode } from '../isbn.js';
 import { currentLoan } from '../item-edit.js';
 import { asOtherEdition, attachPdf, buildItem, consistentPicks, detectedKind, groupBySource, mergeCandidates, withPdf, withPrintedPrice } from '../merge.js';
 import { cloudService, identifyPdf } from '../pdf.js';
@@ -11,8 +11,9 @@ import { probablePublisher } from '../publisher.js';
 import { getRelay } from '../keys.js';
 import { bookshopSearchLinks, fromClip, fromUrl as fromProductPage, isKnownPage, pageSearchLinks } from '../sources/productpage.js';
 import { canReadClipboard, clipFromClipboard, isClip, parseClip } from '../pageclip.js';
-import { ADD_CHOICES, kindLabel, rayonOfType, resolveKind } from '../catalog.js';
+import { ADD_CHOICES, isMusicType, kindLabel, rayonOfType, resolveKind } from '../catalog.js';
 import { POSSESSION_LABELS } from '../schema.js';
+import { rankCandidates } from '../ranking.js';
 import { findByCode } from '../search.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
 import { hasCamera, detectCode, startCamera } from '../scanner.js';
@@ -21,12 +22,13 @@ import { BORROW_DAYS, addDays, borrow, knownLenders, readOnSite } from '../borro
 import { formatNumbers } from '../series.js';
 import { sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
 import {
-  addItem, canEditLibrary, getAllLibrariesItems, getBurst, getItems, getLibraries, getLibrary, getSettings, getSync, saveItem, saveSettings, subscribe,
+  addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getItems, getLibraries, getLibrary, getSettings, getSync, putBurstEntry, saveItem, saveSettings, subscribe,
 } from '../store.js';
 import { enqueueCode, mountBurstPanel, processBurst } from './burst-panel.js';
 import { queueRecordOpen } from './collection.js';
 import { el } from './dom.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
+import { capitalize } from '../words.js';
 import { formatDay, plural } from './view-helpers.js';
 
 const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier', rafale: 'Rafale' };
@@ -45,6 +47,12 @@ const factsOf = (meta) => [meta.auteurs?.join(', '), meta.editeur, meta.collecti
   playersText(meta), durationText(meta), ageText(meta)] // S35 : jeux
   .filter(Boolean).join(' · ');
 
+/** Précisions d'un résultat de recherche (S50) : ce qui distingue deux fiches de même titre. */
+const distinctionsOf = (meta) => [meta.gamme && `gamme ${meta.gamme}`, meta.edition, meta.titreOriginal && `traduit de « ${meta.titreOriginal} »`].filter(Boolean).join(' · ');
+
+/** Catégorie qui s'ajoute comme un livre (livre, BD, JdR…), et non comme un disque, un film ou un jeu. */
+const isBookKind = (kind) => ADD_CHOICES.livre.some(([value]) => value === resolveKind(kind).type);
+
 // Volumes des autres bibliothèques, chargés à l'ouverture du scanner (mode Vérifier).
 let otherGroups = [];
 
@@ -59,7 +67,10 @@ function verdictFor(code) {
   const parsed = parseCode(code);
   if (!parsed) return { kind: 'invalide', text: `Code non reconnu : ${code}`, found: [] };
   const label = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13}` : `Code ${parsed.code}`;
-  return { ...verdictAcross(verifyGroups(), (items) => findByCode(items, parsed.code)), label, code: parsed.code };
+  const verdict = verdictAcross(verifyGroups(), (items) => findByCode(items, parsed.code));
+  // S50 : le code d'un magazine désigne le titre ; le numéro en main n'est peut-être pas celui de la bibliothèque.
+  if (verdict.found.length && isPeriodical(parsed.code)) verdict.text = 'Magazine déjà présent : vérifiez le numéro';
+  return { ...verdict, label, code: parsed.code };
 }
 
 /** Code tel que l'attendent les sources : ISBN-13, EAN, UPC complété d'un zéro. */
@@ -207,7 +218,7 @@ export function renderScan(root) {
       if (button.dataset.value === 'rafale') button.textContent = getBurst().length ? `Rafale (${getBurst().length})` : 'Rafale';
     }
     if (mode() === 'rafale') {
-      queryLabel.textContent = 'ISBN ou code-barres (disque, film)'; // S33 (R3) : les films passent depuis S31
+      queryLabel.textContent = 'ISBN ou code-barres (disque, film, jeu)'; // S33 (R3) : les films passent depuis S31
       query.placeholder = '978…';
       lookupToken += 1;
       result.replaceChildren(burstBox);
@@ -216,7 +227,7 @@ export function renderScan(root) {
       return;
     }
     const adding = mode() === 'ajouter';
-    queryLabel.textContent = adding ? `ISBN ou code-barres (disque, film), titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code-barres ou titre (et numéro de tome)';
+    queryLabel.textContent = adding ? `ISBN ou code-barres (disque, film, jeu), titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code-barres ou titre (et numéro de tome)';
     query.placeholder = adding ? 'ISBN ou titre, auteur' : 'ISBN ou titre'; // S40 (D10) : l'exemple était coupé
     lookupToken += 1;
     result.replaceChildren();
@@ -287,7 +298,7 @@ export function renderScan(root) {
     const keys = currentKeys();
     const pending = el('p', { className: 'note' }, 'Recherche d\'une autre édition déjà lue ou possédée…');
     card.append(pending);
-    Promise.allSettled(sourcesForCode(parsed.kind, keys).map((source) => source.lookupByCode(lookupValue(parsed), keys)))
+    Promise.allSettled(sourcesForCode(parsed.kind, keys, parsed.code).map((source) => source.lookupByCode(lookupValue(parsed), keys)))
       .then((results) => {
         if (token !== otherEditionToken) return;
         pending.remove();
@@ -328,7 +339,10 @@ export function renderScan(root) {
     if (pdfContext) item = withPdf(item, pdfOptions());
     const id = addItem(item);
     closePdf();
-    offerUndoAdd(`Ajouté : ${summaryOf(item)}.`, [id]);
+    // S50 : un code gardé dans la rafale n'en sort qu'ici, une fois le volume ajouté ; « Annuler » l'y remet.
+    const queued = getBurst().filter(({ code }) => code === item.ids?.isbn || code === item.ids?.ean);
+    if (queued.length) deleteBurstEntries(queued.map(({ code }) => code));
+    offerUndoAdd(`Ajouté : ${summaryOf(item)}.`, [id], () => queued.forEach((entry) => putBurstEntry(entry)));
     const where = getLibraries().length > 1 ? ` « ${getLibrary()?.nom} »` : '';
     const done = {
       wishlist: `Ajouté à la wishlist${where}`,
@@ -341,34 +355,47 @@ export function renderScan(root) {
 
 
   /**
-   * Type de la fiche : disques, d'après le pressage ; livres, celui que propose une page (GRoG, Philibert : jeu de
+   * Type de la fiche : pour un code hors ISBN, celui que donne la source ou l'utilisateur, null sinon (S50) ; livres, celui que propose une page (GRoG, Philibert : jeu de
    * rôle, 1.20.2) tant que l'utilisateur ne l'a pas changé, sinon celui mémorisé dans les réglages.
    */
-  const typeOf = (state) => (state.kind === 'disque' ? state.musicType : state.bookType ?? getSettings().ajoutType);
+  const typeOf = (state) => (state.kind === 'objet' ? state.objectType ?? null : state.bookType ?? getSettings().ajoutType);
+  /** Type choisi ; lève une erreur lisible s'il manque. */
+  const chosenType = (state) => {
+    const type = typeOf(state);
+    if (!type) throw new Error('Choisissez d\'abord la catégorie : ce code ne dit pas s\'il s\'agit d\'un disque, d\'un film ou d\'un jeu.');
+    return type;
+  };
 
   function typeSelect(state, onChange) {
-    const music = state.kind === 'disque';
+    const music = state.kind === 'objet';
     // S27 : un code EAN peut être un disque, un film ou un jeu ; un ISBN, un livre, une BD, un JdR…
     const choices = [...ADD_CHOICES[music ? 'code' : 'livre']];
     // Catégorie reconnue par la source (« single:cd », S28) : ajoutée à la liste si elle n'y est pas.
     if (music && typeOf(state) && !choices.some(([value]) => value === typeOf(state))) choices.unshift([typeOf(state), kindLabel(typeOf(state))]);
     // S41 (D22) : pastilles de choix, comme les statuts de lecture, au lieu d'une liste déroulante.
     const choose = (value) => {
-      if (music) state.musicType = value;
-      else {
+      if (music) {
+        state.objectType = value;
+        state.objectChosen = true;
+      } else {
         state.bookType = null;
         state.bookChosen = true;
         saveSettings({ ...getSettings(), ajoutType: value });
       }
       onChange?.();
     };
-    return el('fieldset', { className: 'scan-type' }, el('legend', {}, 'Catégorie'),
-      el('div', { className: 'type-pills' }, ...choices.map(([value, text]) => {
-        const id = `scan-type-${value.replace(/[^a-z0-9-]/gi, '-')}`;
-        const radio = el('input', { type: 'radio', name: 'scan-type', id, value, checked: typeOf(state) === value, className: 'visually-hidden' });
-        radio.addEventListener('change', () => choose(value));
-        return el('span', { className: 'type-pill' }, radio, el('label', { htmlFor: id }, text));
-      })));
+    const pills = el('div', { className: 'type-pills' }, ...choices.map(([value, text]) => {
+      const id = `scan-type-${value.replace(/[^a-z0-9-]/gi, '-')}`;
+      const radio = el('input', { type: 'radio', name: 'scan-type', id, value, checked: typeOf(state) === value, className: 'visually-hidden' });
+      radio.addEventListener('change', () => choose(value));
+      return el('span', { className: 'type-pill' }, radio, el('label', { htmlFor: id }, text));
+    }));
+    // S50 : sur téléphone les pastilles défilent ; la catégorie proposée doit se voir sans les faire glisser.
+    requestAnimationFrame(() => {
+      const chosen = pills.querySelector('input:checked')?.parentElement;
+      if (chosen) pills.scrollLeft += chosen.getBoundingClientRect().left - pills.getBoundingClientRect().left - (pills.clientWidth - chosen.offsetWidth) / 2;
+    });
+    return el('fieldset', { className: 'scan-type' }, el('legend', {}, 'Catégorie'), pills);
   }
 
   /** Champ « prix imprimé » (livres) ; read() → montant, null si vide ; lève une erreur si illisible. */
@@ -388,6 +415,8 @@ export function renderScan(root) {
   }
 
   function addButtons(makeItem, price = null) {
+    // S50 : la ligne d'état est masquée quand une carte s'affiche (S41) ; un refus se dit donc dans la carte.
+    const problem = el('p', { className: 'add-problem', hidden: true });
     // then : transformation après construction (emprunt, S29) ; la fiche est d'abord bâtie comme possédée.
     const add = (possession, then = (item) => item) => () => {
       try {
@@ -395,6 +424,8 @@ export function renderScan(root) {
         addDone(price ? withPrintedPrice(item, price.read(), today()) : item, possession);
       } catch (error) {
         status.textContent = error.message;
+        problem.textContent = error.message;
+        problem.hidden = false;
       }
     };
     // Médiathèque (S29) : emprunté et chez moi, ou lu sur place ; le lieu et la date de retour se corrigent ici.
@@ -423,6 +454,7 @@ export function renderScan(root) {
         el('button', { type: 'button', className: 'primary', onclick: add('possede') }, 'Ajouter à la bibliothèque'),
         el('button', { type: 'button', onclick: add('wishlist') }, 'Ajouter à la wishlist'),
         borrowToggle),
+      problem,
       borrowBox);
   }
 
@@ -435,7 +467,7 @@ export function renderScan(root) {
   /** Ajoute le code scanné aux identifiants ; une source reprise d'une autre édition est signalée dans la provenance. */
   function withScannedCode(merged, state) {
     if (!state.code) return merged;
-    const key = state.kind === 'disque' ? 'ean' : 'isbn';
+    const key = state.kind === 'objet' ? 'ean' : 'isbn';
     const borrowed = Object.values(state.groups).flat().filter(({ otherEdition }) => otherEdition).map(({ source }) => source);
     return {
       ...merged,
@@ -448,11 +480,11 @@ export function renderScan(root) {
   function renderProposal(state) {
     const done = state.pending.size === 0;
     const allPicks = Object.fromEntries(Object.entries(state.groups).map(([source, list]) => [source, list[state.choice[source] ?? 0]]));
-    if (state.kind === 'disque' && !state.musicChosen) {
-      // Support proposé d'après le pressage retenu, tant que l'utilisateur ne l'a pas changé.
-      state.musicType = detectedKind(allPicks) ?? state.musicType;
+    if (state.kind === 'objet' && !state.objectChosen) {
+      // Catégorie et support d'après la notice retenue, tant que l'utilisateur ne les a pas changés.
+      state.objectType = detectedKind(allPicks) ?? state.objectType;
     }
-    if (state.kind !== 'disque' && !state.bookChosen) {
+    if (state.kind !== 'objet' && !state.bookChosen) {
       const proposed = detectedKind(allPicks);
       state.bookType = ADD_CHOICES.livre.some(([value]) => value === proposed) ? proposed : null;
     }
@@ -474,14 +506,14 @@ export function renderScan(root) {
 
     const merged = mergeCandidates(picks, typeOf(state), today());
     const { meta } = merged;
-    const price = state.kind === 'disque' ? null
+    const price = state.kind === 'objet' ? null
       : priceField(state, meta.prixInitial?.devise === 'EUR' ? euros(meta.prixInitial.montant) : '');
     const borrowed = Object.values(picks).find(({ otherEdition }) => otherEdition);
     // Des notices indiscernables (mêmes année, éditeur, pages…) ne sont pas un vrai choix.
     const ambiguous = Object.entries(state.groups)
       .filter(([, list]) => new Set(list.map(editionLabel)).size > 1);
     const editions = ambiguous.map(([source, list]) => el('fieldset', { className: 'scan-editions' },
-      el('legend', {}, `${list.length} ${state.kind !== 'disque' ? 'éditions portent cet ISBN' : rayonOfType(resolveKind(typeOf(state)).type) === 'films' ? 'éditions portent ce code' : 'pressages portent ce code'} (${SOURCE_LABELS[source]}) : le premier est retenu.`),
+      el('legend', {}, `${list.length} ${state.kind !== 'objet' ? 'éditions portent cet ISBN' : isMusicType(resolveKind(typeOf(state)).type) ? 'pressages portent ce code' : 'éditions portent ce code'} (${SOURCE_LABELS[source]}) : le premier est retenu.`),
       ...list.map((candidate, index) => {
         const id = `edition-${source}-${index}`;
         const radio = el('input', { type: 'radio', name: `edition-${source}`, id, checked: (state.choice[source] ?? 0) === index });
@@ -497,12 +529,13 @@ export function renderScan(root) {
           el('h2', {}, [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ')),
           el('p', {}, factsOf(meta)),
           meta.serie && el('p', { className: 'note' }, `Série : ${meta.serie}`),
+          distinctionsOf(meta) && !isMusicType(resolveKind(typeOf(state)).type) && el('p', { className: 'note' }, capitalize(distinctionsOf(meta))), // S50
           borrowed && el('p', { className: 'note' }, 'Fiche reprise d\'une autre édition du même livre : année, pages et couverture restent à compléter.'),
           why(`D'après : ${merged.sources.map(({ nom }) => SOURCE_LABELS[nom] ?? nom).join(', ')}.`,
             ...(borrowed ? [`Aucune source ne connaît ce code ; ${SOURCE_LABELS[borrowed.source]} connaît une autre édition, dont on garde l'œuvre (${Object.keys(borrowed.fields.meta).join(', ')}). L'ISBN scanné est conservé, et la fiche garde la trace de chaque source.`] : [])))),
       // S41 (D19) : catégorie et prix sur une ligne, puis l'action principale ; les éditions possibles ensuite.
-      el('div', { className: 'proposal-options' }, typeSelect(state, () => { state.musicChosen = true; }), price?.node ?? ''),
-      addButtons((possession) => buildItem(withScannedCode(mergeCandidates(picks, typeOf(state), today()), state), { type: typeOf(state), possession }), price),
+      el('div', { className: 'proposal-options' }, typeSelect(state), price?.node ?? ''),
+      addButtons((possession) => buildItem(withScannedCode(mergeCandidates(picks, typeOf(state), today()), state), { type: chosenType(state), possession }), price),
       ...editions,
       progress));
     // S41 (D19) : l'action principale vient dans l'écran (petit téléphone, caméra ouverte), et y reste tant que
@@ -520,8 +553,8 @@ export function renderScan(root) {
   }
 
   function renderManual(state, progress) {
-    const title = el('input', { id: 'manual-title', required: true, autocomplete: 'off', placeholder: state.kind === 'disque' ? 'Titre, artiste' : 'Titre, auteur' });
-    const price = state.kind === 'disque' ? null : priceField(state, '');
+    const title = el('input', { id: 'manual-title', required: true, autocomplete: 'off', placeholder: state.kind === 'objet' ? 'Titre, artiste ou auteur' : 'Titre, auteur' });
+    const price = state.kind === 'objet' ? null : priceField(state, '');
     const search = el('button', { type: 'button', onclick: () => {
       const text = title.value.trim();
       if (text) searchText(text, { forState: state });
@@ -529,8 +562,9 @@ export function renderScan(root) {
     } }, 'Chercher ce titre');
     // Éditeur probable : déduit des volumes de la collection au même préfixe ISBN, marqué comme tel dans la provenance.
     const publisher = state.kind === 'isbn' ? probablePublisher(getItems(), state.code) : null;
-    const manualPage = state.kind === 'isbn' ? pageField(state, () => title.value.trim()) : null;
-    title.addEventListener('input', () => manualPage?.refreshLinks?.());
+    // S50 : aussi pour une boîte ou un livret sans ISBN (jeu de rôle, jeu de société).
+    const manualPage = pageField(state, () => title.value.trim());
+    title.addEventListener('input', () => manualPage.refreshLinks());
     // S44 (C8) : toutes les sources en panne n'est pas « aucune ne connaît ce code ».
     const outage = state.sources.length > 0 && state.sources.every(({ name }) => state.errors[name]);
     result.replaceChildren(el('article', { className: 'proposal' },
@@ -538,7 +572,7 @@ export function renderScan(root) {
         ? `Recherche impossible : aucune source n'a répondu. ${navigator.onLine ? 'Réessayez dans un instant, ou saisissez' : 'Cet appareil est hors ligne. Saisissez'} le volume simplement.`
         : `Aucune source ne connaît ${state.label}. Cherchez le titre, ou saisissez-le simplement.`),
       why('Les catalogues interrogés (BnF, Open Library, Google Books…) ignorent souvent les livres récents ou de petits éditeurs. Chercher par titre trouve une autre édition : on en reprend l\'œuvre (titre, auteurs, série) en gardant l\'ISBN scanné.'),
-      state.kind === 'isbn' ? manualPage : '',
+      manualPage,
       publisher && el('div', {},
         el('p', { className: 'note' }, `Éditeur probable : ${publisher.editeur}. Il sera repris dans la fiche, modifiable.`),
         why(`Déduit du début de l'ISBN (${publisher.prefixe}), attribué à cet éditeur : ${plural(publisher.volumes, 'volume')} de votre collection le portent aussi.`)),
@@ -549,10 +583,10 @@ export function renderScan(root) {
       addButtons((possession) => buildItem(
         {
           meta: { titre: title.value.trim(), ...(publisher && { editeur: publisher.editeur }) },
-          ids: { [state.kind === 'disque' ? 'ean' : 'isbn']: state.code },
+          ids: { [state.kind === 'objet' ? 'ean' : 'isbn']: state.code },
           sources: publisher ? [{ nom: 'prefixe-isbn', date: today(), champs: ['editeur'], deduit: true }] : [],
         },
-        { type: typeOf(state), possession }), price),
+        { type: chosenType(state), possession }), price),
       state.code && canEditLibrary() ? el('p', {}, el('button', {
         type: 'button',
         onclick: () => {
@@ -571,7 +605,7 @@ export function renderScan(root) {
     const code = state?.code ?? null;
     const web = el('a', {
       href: `https://www.google.com/search?q=${encodeURIComponent(code ?? '')}`, target: '_blank', rel: 'noopener noreferrer',
-    }, 'Chercher cet ISBN sur le web');
+    }, 'Chercher ce code sur le web');
     // Liens par site : titre saisi s'il y en a un, sinon l'ISBN ; mis à jour à la frappe.
     const siteLinks = el('span', { className: 'page-search-links' });
     const refreshLinks = () => {
@@ -631,13 +665,13 @@ export function renderScan(root) {
   /** Interroge toutes les sources en parallèle ; la fiche s'affiche dès la première réponse. */
   function lookup(code, preferred = null, seed = null) {
     const parsed = parseCode(code);
-    const kind = parsed.kind === 'isbn' ? 'isbn' : 'disque';
+    const kind = parsed.kind === 'isbn' ? 'isbn' : 'objet';
     const value = lookupValue(parsed);
     const token = ++lookupToken;
     const keys = currentKeys();
-    const sources = sourcesForCode(parsed.kind, keys);
+    const sources = sourcesForCode(parsed.kind, keys, parsed.code);
     const state = {
-      kind, code: value, label: kind === 'isbn' ? `l'ISBN ${value}` : `le code ${value}`, musicType: 'cd',
+      kind, code: value, label: kind === 'isbn' ? `l'ISBN ${value}` : `le code ${value}`, objectType: null,
       sources, groups: {}, choice: {}, errors: {}, pending: new Set(sources.map(({ name }) => name)),
     };
     if (seed) {
@@ -713,7 +747,7 @@ export function renderScan(root) {
       return;
     }
     const existing = findByCode(getItems(), parsed.code);
-    if (existing.length) {
+    if (existing.length && !isPeriodical(parsed.code)) { // S50 : un autre numéro du même magazine s'ajoute
       lookupToken += 1;
       status.textContent = 'Ce code est déjà dans la bibliothèque : rien n\'a été ajouté.';
       result.replaceChildren(verdictCard(verdictFor(parsed.code)), pdfContext ? attachButtons(existing) : '');
@@ -727,7 +761,7 @@ export function renderScan(root) {
       status.textContent = `Hors ligne : ${text} Retrouvez-le dans le mode Rafale.`;
       return;
     }
-    status.textContent = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13} lu.` : `Code de disque ${parsed.code} lu.`;
+    status.textContent = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13} lu.` : isPeriodical(parsed.code) ? `Code de magazine ${parsed.code} lu : il vaut pour tous les numéros, précisez le vôtre dans le titre.` : `Code-barres ${parsed.code} lu.`;
     lookup(parsed.code);
   }
 
@@ -738,18 +772,19 @@ export function renderScan(root) {
     result.replaceChildren();
     const keys = currentKeys();
     // Un PDF n'est jamais un disque : sources de livres seulement.
-    const kind = forState ? (forState.kind === 'disque' ? 'ean' : 'isbn') : (pdfContext ? 'isbn' : null);
-    const sources = kind ? sourcesForCode(kind, keys) : activeSources(keys);
-    // BnF (S31) : vidéos pour un film ou une série, livres pour un ISBN, les deux sans code ; rien pour un disque.
-    const filmKind = forState?.kind === 'disque' && rayonOfType(resolveKind(typeOf(forState)).type) === 'films';
-    const doctypes = forState ? (forState.kind === 'disque' ? (filmKind ? 'h' : null) : 'a') : (pdfContext ? 'a' : 'a h');
-    // S35 : catégorie demandée (jeu, album…) ; Wikidata n'est interrogé que pour un jeu ou une recherche libre.
-    const category = forState ? resolveKind(typeOf(forState)).type : (pdfContext ? 'livre' : null);
+    // S50 : la catégorie choisie décide des sources, pas la nature du code (une boîte de JdR porte un EAN) ; sans catégorie, toutes.
+    const wanted = pdfContext ? 'livre' : forState && typeOf(forState);
+    const category = wanted ? resolveKind(wanted).type : null; // S35 : Wikidata n'est interrogé que pour un jeu ou sans catégorie
+    const books = category && isBookKind(category);
+    const sources = !category ? activeSources(keys)
+      : sourcesForCode(books ? 'isbn' : 'ean', keys).filter(({ name }) => !['discogs', 'musicbrainz'].includes(name) || rayonOfType(category) !== 'ludotheque');
+    // BnF (S31) : vidéos pour un film ou une série, textes imprimés pour un livre ou un JdR, les deux sans catégorie ; rien sinon.
+    const doctypes = !category ? 'a h' : books ? 'a' : rayonOfType(category) === 'films' ? 'h' : null;
     const outcomes = await Promise.allSettled(sources.map((source) => source.search(text, keys, { doctypes, category })));
     if (token !== lookupToken) return;
     const failures = outcomes.filter(({ status: s }) => s === 'rejected').map(({ reason }) => reason.message);
-    const candidates = outcomes.flatMap((outcome) => outcome.value ?? [])
-      .sort((a, b) => b.confidence - a.confidence).slice(0, 20); // livres, disques et vidéos (S31)
+    // S50 : même échelle de pertinence pour toutes les sources (js/ranking.js).
+    const candidates = rankCandidates(outcomes.flatMap((outcome) => outcome.value ?? []), text).slice(0, 20);
     status.textContent = candidates.length
       ? `${plural(candidates.length, 'résultat')}${failures.length ? ` (${failures.join(' ; ')})` : ''}.`
       // S44 (C8) : une panne n'est pas une absence.
@@ -757,7 +792,7 @@ export function renderScan(root) {
         ? `Recherche impossible : aucune source n'a répondu. ${navigator.onLine ? 'Réessayez dans un instant.' : 'Cet appareil est hors ligne.'}`
         : `Aucun résultat${failures.length ? ` (${failures.join(' ; ')})` : ''}.`;
     // Jeux de rôle : les sources ouvertes en connaissent peu ; liens vers les pages lisibles par le relais.
-    const rpg = (forState ? typeOf(forState) : getSettings().ajoutType) === 'jdr' && !pdfContext;
+    const rpg = resolveKind(forState ? typeOf(forState) : getSettings().ajoutType).type === 'jdr' && !pdfContext;
     const rpgPages = rpg ? el('div', { className: 'rpg-pages' },
       el('h3', {}, candidates.length ? 'Pas dans la liste ?' : 'Jeu de rôle introuvable dans les sources ouvertes'),
       pageField(forState, () => text)) : '';
@@ -772,16 +807,20 @@ export function renderScan(root) {
         if (code && findByCode(getItems(), code).length) return addFromCode(code);
         if (code) return lookup(code, candidate);
         lookupToken += 1;
-        const music = candidate.source === 'musicbrainz' || Boolean(candidate.fields.type); // disque, film (S31)
+        // Disque, film, jeu (S31) ; un jeu de rôle reconnu par la BnF (S50) s'ajoute comme un livre.
+        const object = candidate.source === 'musicbrainz' || (candidate.fields.type && !isBookKind(candidate.fields.type));
         const state = {
-          kind: music ? 'disque' : 'isbn', code: null, label: '', musicType: candidate.fields.type ?? 'cd',
+          kind: object ? 'objet' : 'isbn', code: null, label: '', objectType: null,
           sources: [], groups: { [candidate.source]: [candidate] }, choice: {}, errors: {}, pending: new Set(),
         };
         return renderProposal(state);
       };
       return el('li', {},
-        el('div', {}, el('strong', {}, [meta.titre, meta.sousTitre].filter(Boolean).join(' — ')), resultBadge(candidate.fields),
-          el('span', { className: 'note' }, ` — ${candidate.fields.type ? `${kindLabel(candidate.fields.type)} · ` : ''}${factsOf(meta)} (${SOURCE_LABELS[candidate.source]})`)),
+        // S50 : la couverture aide à reconnaître l'édition ; place gardée quand aucune source ne la donne.
+        meta.couvertureUrl ? el('img', { className: 'search-cover', src: meta.couvertureUrl, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' }) : el('span', { className: 'search-cover', 'aria-hidden': 'true' }),
+        el('div', {}, el('strong', {}, [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ')), resultBadge(candidate.fields),
+          el('span', { className: 'note' }, ` — ${candidate.fields.type ? `${kindLabel(candidate.fields.type)} · ` : ''}${factsOf(meta)} (${SOURCE_LABELS[candidate.source]})`),
+          distinctionsOf(meta) && !isMusicType(resolveKind(candidate.fields.type).type) ? el('span', { className: 'note search-distinction' }, capitalize(distinctionsOf(meta))) : ''),
         el('button', { type: 'button', onclick: choose, 'aria-label': `Choisir ${meta.titre}${meta.annee ? `, ${meta.annee}` : ''}` }, 'Choisir'));
     })), candidates.length ? rpgPages : '');
   }
@@ -809,7 +848,8 @@ export function renderScan(root) {
     if (token !== lookupToken) return;
     let [page] = candidates;
     if (page && scannedCode && !page.fields.ids?.isbn && !page.fields.ids?.ean) {
-      page = { ...page, fields: { ...page.fields, ids: { ...page.fields.ids, isbn: scannedCode } } };
+      const key = parseCode(scannedCode)?.kind === 'isbn' ? 'isbn' : 'ean'; // S50 : une boîte porte un EAN
+      page = { ...page, fields: { ...page.fields, ids: { ...page.fields.ids, [key]: scannedCode } } };
     }
     if (!page) {
       status.textContent = 'Cette page n\'est pas une fiche d\'ouvrage ou de produit : ouvrez la page du livre lui-même.';
@@ -821,7 +861,7 @@ export function renderScan(root) {
     if (code) return lookup(code, null, page);
     lookupToken += 1;
     return renderProposal({
-      kind: 'isbn', code: null, label: '', musicType: 'cd', sources: [], groups: { [page.source]: [page] }, choice: {}, errors: {}, pending: new Set(),
+      kind: page.fields.type && !isBookKind(page.fields.type) ? 'objet' : 'isbn', code: null, label: '', objectType: null, sources: [], groups: { [page.source]: [page] }, choice: {}, errors: {}, pending: new Set(),
     });
   }
 

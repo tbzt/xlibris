@@ -4,9 +4,11 @@
 // différent. Un groupe marqué « exemplaires voulus » (manuel.doublonVu sur chacun de ses volumes) n'est plus
 // signalé ; un nouvel exemplaire, non marqué, le fait réapparaître.
 
+import { isPeriodical } from './isbn.js';
 import { findByCode, normalize } from './search.js';
 
-const codeOf = ({ ids }) => ids?.isbn || ids?.ean || null;
+// Le code d'un magazine (977) est celui du titre, pas du numéro : il ne prouve pas un doublon (S50).
+const codeOf = ({ ids }) => [ids?.isbn, ids?.ean].find((code) => code && !isPeriodical(code)) ?? null;
 const textKey = ({ type, meta }) => [type, meta.titre, meta.tome, meta.sousTitre, meta.edition]
   .map((value) => normalize(String(value ?? '')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()).join('\u0000');
 

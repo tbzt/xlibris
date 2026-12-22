@@ -11,7 +11,7 @@
   <ol id="results"></ol>
   <script type="module">
     import { compact } from '../js/sources/common.js';
-    import { parseResponse } from '../js/sources/bnf.js';
+    import { parseResponse, rangeFromParent } from '../js/sources/bnf.js';
 
     const results = document.getElementById('results');
     const sample = (file) => fetch(`../docs/samples/${file}`).then((response) => response.text());
@@ -72,6 +72,23 @@
     await check('BnF : caractères de non-tri retirés', async () => {
       const xml = (await sample('bnf-isbn.xml')).replace('<mxc:subfield code="a">Germinal', '<mxc:subfield code="a">\u0088Le \u0089Germinal');
       assertEqual(parseResponse(xml)[0].meta.titre, 'Le Germinal');
+    });
+
+    await check('BnF jeux de rôle : catégorie, gamme et édition séparées, titre original', async () => {
+      const records = parseResponse(await sample('bnf-jdr.xml')).map(compact);
+      const by = (title) => records.find((r) => r.meta.titre === title);
+      const tir = by('Tir Tairngire');
+      assertEqual([tir.type, tir.meta.gamme, tir.meta.edition, tir.meta.collection, tir.meta.serie], ['jdr', 'Shadowrun', undefined, undefined, undefined]);
+      const demon = by('Le démon dans la bouteille');
+      assertEqual([demon.type, demon.meta.gamme, demon.meta.edition], ['jdr', 'Shadowrun', 'deuxième édition']);
+      const heist = by('The Heist');
+      assertEqual([heist.type, heist.meta.gamme], ['jdr', undefined]); // rattachée au recueil général, qui n'est pas une gamme
+      assertEqual(by('Communities of play').type, undefined); // livre sur le jeu de rôle
+    });
+
+    await check('BnF : gamme d\'après l\'ensemble parent', async () => {
+      const cases = ['"Star wars".', '[Recueil. Cthulhu Hack VF]', '[Recueil. jeux de rôles] / Les 12 singes', "L'appel de Cthulhu.", null];
+      assertEqual(cases.map((title) => rangeFromParent(title).gamme), ['Star wars', 'Cthulhu Hack VF', null, "L'appel de Cthulhu", null]);
     });
 
     document.title = results.querySelector('.ko') ? 'ÉCHEC' : 'OK';

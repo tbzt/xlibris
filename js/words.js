@@ -22,3 +22,15 @@ export const ofName = (name) => (/^[aeiouyhàâäéèêëîïôöùûüœæ]/i.t
 
 /** Majuscule initiale : « emprunté » → « Emprunté ». */
 export const capitalize = (text) => (text ? text.charAt(0).toUpperCase() + text.slice(1) : text);
+
+const EDITION_AT_END = /[\s,:(–-]*\b((?:\d+\s*(?:e|è|ème|eme|ère|re|nd|rd|th)|nouvelle|seconde|deuxième|troisième|quatrième|cinquième)\s+[ée]dition)\b\)?\s*$/i;
+
+/**
+ * Nom et mention d'édition qui le termine : « Shadowrun deuxième édition » → { name: 'Shadowrun', edition: 'deuxième
+ * édition' } ; edition null si le nom n'en porte pas. Sans nom restant, rien n'est séparé.
+ */
+export function splitEdition(text) {
+  const match = text.match(EDITION_AT_END);
+  const name = match ? text.slice(0, match.index).trim() : '';
+  return name ? { name, edition: match[1] } : { name: text.trim(), edition: null };
+}

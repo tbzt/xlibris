@@ -17,7 +17,7 @@ export const normalize = (text) => text
 function searchableText(item) {
   const { meta, univers, etiquettes, manuel, supports } = item;
   return normalize([
-    meta.titre, meta.sousTitre, meta.serie, meta.gamme, meta.edition, meta.collection, meta.editeur, meta.genre, ...(meta.styles ?? []),
+    meta.titre, meta.sousTitre, meta.titreOriginal, meta.serie, meta.gamme, meta.edition, meta.collection, meta.editeur, meta.genre, ...(meta.styles ?? []),
     ...(meta.auteurs ?? []), univers?.valeur, ...(etiquettes ?? []), manuel?.emplacement, item.emprunt?.lieu,
     // S27 : « manga », « vinyle », « blu-ray » trouvent la catégorie et le support.
     categoryOf(item).label, ...(supports ?? []).map((support) => SUPPORT_LABELS[support]),

@@ -85,7 +85,11 @@ main:has(.scan-result > :is(.verdict, .proposal)) .scan-status {
 
 .search-results { list-style: none; margin: 0; padding: 0; }
 .search-results li { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid var(--rule); }
-.search-results li > div { min-width: 0; overflow-wrap: anywhere; }
+.search-results li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.search-cover { flex: none; width: 2.75rem; height: 4rem; object-fit: contain; } /* S50 : place réservée, rien ne bouge à l'arrivée de l'image */
+span.search-cover { border: 1px dashed var(--rule); border-radius: 2px; }
+.search-distinction { display: block; }
+.add-problem { margin: 0 0 .5rem; padding-left: .5rem; border-left: 3px solid var(--ribbon); }
 
 /* Import PDF */
 .scan-pdf .proposal { margin-bottom: 1rem; }
@@ -127,4 +131,11 @@ main:has(.scan-result > :is(.verdict, .proposal)) .scan-status {
   /* Caméra ouverte : la lecture continue (volume suivant) mais l'image devient un bandeau, pour que la fiche
      proposée et « Ajouter » tiennent dans l'écran. La détection lit l'image entière, pas sa taille affichée. */
   main:has(.scan-result > .proposal) .scan-video { aspect-ratio: auto; height: 5.5rem; margin-bottom: .5rem; }
+}
+
+/* S50 : sur téléphone, les boutons d'un code de la rafale passent sous son titre (ils le recouvraient). */
+@media (max-width: 40rem) {
+  .burst-entry { grid-template-columns: auto minmax(0, 1fr); }
+  .burst-entry label > span { min-width: 0; overflow-wrap: anywhere; }
+  .burst-actions { grid-column: 2; justify-content: flex-end; }
 }
