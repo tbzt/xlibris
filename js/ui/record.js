@@ -18,7 +18,7 @@ import {
 } from '../reading.js';
 import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
-  addItems, cancelGift, canEditLibrary, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
+  addItems, cancelGift, canEditLibrary, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getReaders, getUser, putItems, setLibraryReader, reserveGift, restoreItem, saveItem, saveReading,
 } from '../store.js';
 import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
 import { companions, headingOf, sameName } from '../companions.js';
@@ -31,7 +31,7 @@ import { WISH_LABELS, siteOf, withWish } from '../wish.js';
 import { DUE_SOON_DAYS, borrow, daysBetween, dueText, extendBorrow, giveBackBorrowed, isAtHome } from '../borrow.js';
 import { alignCampaign, campaignMembers, deliveryText, isAwaited, isLate, knownCampaigns, placeOrder, receiveOrder } from '../orders.js';
 import { orderFields } from './order-form.js';
-import { capitalize, countOf } from '../words.js';
+import { capitalize, countOf, ofName } from '../words.js';
 import { rangeHref, rangeSentence } from './range.js';
 import { formatDay } from './view-helpers.js';
 
@@ -347,6 +347,31 @@ function loanBlock(item, rerender) {
 const FINISHED = ['lu', 'abandonne'];
 const AGAIN_WORDS = { lecture: 'Relu', film: 'Revu', jeu: 'Rejoué' };
 
+/**
+ * À qui sont les statuts notés ici (S61) ? Montré dès qu'une personne sans compte existe : un livre marqué « Lu » dans la
+ * bibliothèque d'un enfant est lu par lui, pas par le parent qui tient l'appareil. Le choix vaut pour toute la bibliothèque.
+ */
+function readerChoice(item, rerender) {
+  const { personnes } = getReaders();
+  const library = getLibrary();
+  if (!personnes.length || !library) return '';
+  const current = getLibraryReader();
+  const id = `reader-${item.id}`;
+  const change = (reader) => {
+    setLibraryReader(library.id, reader);
+    const next = getItems().find((other) => other.id === item.id);
+    if (next) rerender(next);
+  };
+  const select = el('select', { id }, el('option', { value: '', selected: !current.id }, 'Moi'),
+    ...personnes.map((person) => el('option', { value: person.id, selected: person.id === current.id }, person.nom)));
+  select.addEventListener('change', () => {
+    const chosen = select.value;
+    change(chosen);
+    offerUndo(`« ${library.nom} » montre les lectures ${chosen ? ofName(getLibraryReader().nom) : 'du compte, les vôtres'}.`, () => change(current.id));
+  });
+  return el('div', { className: 'reader-choice' }, el('label', { htmlFor: id }, 'Qui lit ?'), select);
+}
+
 /** Historique personnel replié (S60) : une ligne par événement, chacune se retire (annulable). */
 const historyList = (title, entries) => el('details', { className: 'record-history' }, el('summary', {}, title),
   el('ul', {}, ...entries.map(({ text, label, remove }) => el('li', {}, el('span', {}, text),
@@ -389,9 +414,11 @@ function readingBlock(item, rerender) {
   const again = done && fin !== today()
     ? [' · ', el('button', { type: 'button', className: 'link', onclick: () => save(repeatReading(item, today()), `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui.`) }, `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui`)] : [];
   const undated = activityOfType(item.type) === 'lecture' ? 'Sans date, hors du Bilan annuel.' : 'Sans date.';
+  const reader = getLibraryReader();
   const block = el('div', { className: 'record-reading' },
+    readerChoice(item, rerender),
     // « Lu », « En cours » se comprennent seuls ; nommé quand d'autres choix les entourent.
-    el('p', { className: item.type === 'jdr' || item.possession === 'wishlist' || sharedLibrary() ? 'record-label' : 'visually-hidden', id: labelId('reading') }, activity, scopeTag('personnel')),
+    el('p', { className: item.type === 'jdr' || item.possession === 'wishlist' || sharedLibrary() ? 'record-label' : 'visually-hidden', id: labelId('reading') }, activity, reader.id ? ` ${ofName(reader.nom)}` : scopeTag('personnel')),
     el('div', { className: 'choices segmented', role: 'group', 'aria-labelledby': labelId('reading') },
       ...Object.entries(statuses).map(([value, label]) => el('button', {
         type: 'button',
@@ -480,6 +507,7 @@ function listenBlock(item, rerender) {
   const last = item.ecoute?.derniere;
   const days = listeningDays(item);
   return el('div', { className: 'record-listen' },
+    readerChoice(item, rerender),
     el('p', { className: 'record-label', id: labelId }, 'Écoute', scopeTag('personnel')),
     el('div', { className: 'choices chips', role: 'group', 'aria-labelledby': labelId },
       el('button', {
@@ -547,7 +575,7 @@ function reviewBlock(item, rerender, { justFinished = false } = {}) {
   const id = `review-${item.id}`;
   const text = el('textarea', { id, rows: 3, maxLength: REVIEW_MAX, value: item.avis?.texte ?? '' });
   const form = el('form', { className: 'review-form' },
-    el('label', { htmlFor: id }, 'Mon avis (personnel)'), text,
+    el('label', { htmlFor: id }, getLibraryReader().id ? `Avis ${ofName(getLibraryReader().nom)}` : 'Mon avis (personnel)'), text,
     el('div', { className: 'actions' }, el('button', {}, 'Enregistrer l\'avis')));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -561,7 +589,8 @@ function reviewBlock(item, rerender, { justFinished = false } = {}) {
   }
   // Étoiles et avis sur une ligne (S47) ; le groupe reste nommé « Ma note » pour les lecteurs d'écran.
   return el('div', { className: 'record-review' },
-    sharedLibrary() ? el('p', { className: 'record-label' }, 'Ma note', scopeTag('personnel')) : '',
+    getLibraryReader().id ? el('p', { className: 'record-label' }, `Note ${ofName(getLibraryReader().nom)}`)
+      : sharedLibrary() ? el('p', { className: 'record-label' }, 'Ma note', scopeTag('personnel')) : '',
     justFinished ? el('p', { className: 'note' }, 'Terminé : une note, un mot pour s\'en souvenir ?') : '',
     stars,
     review);

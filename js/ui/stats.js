@@ -1,11 +1,12 @@
 // Bilan annuel : lectures, ajouts, achats ; état actuel de la pile et de la wishlist.
 
 import { dateReading, doubtfulReadings, expandReadings, statYears, yearStats } from '../reading.js';
-import { readingKey, readingsAsItems } from '../libraries.js';
+import { readingsAsItems } from '../libraries.js';
+import { ME, readerKey, readerName, readingsOf } from '../readers.js';
 import { MONTH_NAMES, collectionHistory, enrichReadings, monthlySpending, readingTops, yearStory } from '../insights.js';
 import { borrowedBy, familyYearStats, familyYears, loanDuration } from '../family.js';
 import {
-  getAllLibrariesItems, getFamilyReadings, getItems, getLibraries, getLibrary, getReadings, getSettings, getUser, saveReadings, subscribe,
+  getAllLibrariesItems, getFamilyReadings, getItems, getItemsReadBy, getLibraries, getLibraryReader, getLibrary, getReaders, getReadings, getSettings, getUser, saveReadings, subscribe,
 } from '../store.js';
 import { createColorLookup } from '../spine.js';
 import { agree, capitalize, countOf } from '../words.js';
@@ -175,6 +176,7 @@ export function renderStats(root) {
   const doubt = { open: false, kept: new Set() };
   const currentYear = new Date().getFullYear();
   let year = currentYear;
+  let reader = getLibraryReader().id; // S61 : le Bilan de la personne dont la bibliothèque affichée porte les lectures
   // Bilan familial : seulement si une bibliothèque compte d'autres membres ; lu une fois à l'ouverture.
   const shared = getLibraries().some(({ membresIds }) => (membresIds?.length ?? 0) > 1);
   let family = null;
@@ -190,37 +192,51 @@ export function renderStats(root) {
   }
 
   function render() {
-    const items = getItems();
-    const readings = expandReadings(readingsAsItems(getReadings())); // une entrée par lecture terminée (S60) ; mes lectures, toutes bibliothèques
+    const { personnes } = getReaders();
+    if (reader !== ME && !personnes.some(({ id }) => id === reader)) reader = ME;
+    const name = readerName(getReaders(), reader);
+    const items = getItemsReadBy(reader);
+    const readings = expandReadings(readingsAsItems(readingsOf(getReadings(), reader))); // une entrée par lecture terminée (S60) ; mes lectures, toutes bibliothèques
     const years = [...new Set([...statYears(items, currentYear, readings), ...(family ? familyYears(family.readings, currentYear) : [])])]
       .sort((a, b) => b - a);
     if (!years.includes(year)) year = currentYear;
     // Lectures de la bibliothèque affichée : complétées par le volume (éditeur, univers des lectures antérieures à S18).
     const libraryId = getLibrary()?.id;
-    const byKey = new Map(items.map((item) => [readingKey(libraryId, item.id), item]));
+    const byKey = new Map(items.map((item) => [readerKey(libraryId, item.id, reader), item]));
     const stats = yearStats(items, year, enrichReadings(readings, byKey));
     const tops = readingTops(stats.titresLus);
     const spending = monthlySpending(items, year);
     const several = getLibraries().length > 1;
     const libraryName = several ? ` — ${getLibrary()?.nom ?? ''}` : '';
-    const [headline, ...story] = yearStory(stats, tops, currentYear);
+    const [headline, ...story] = yearStory(stats, tops, currentYear, name);
 
     root.replaceChildren(
       el('h1', {}, 'Bilan'),
+      personnes.length ? el('div', { className: 'choices segmented', role: 'group', 'aria-label': 'Lectures de' }, ...[{ id: ME, nom: 'Moi' }, ...personnes].map(({ id, nom }) => el('button', {
+        type: 'button',
+        'aria-pressed': String(id === reader),
+        'data-reader': id,
+        onclick: () => {
+          reader = id;
+          render();
+          root.querySelector(`[data-reader="${id}"]`)?.focus();
+        },
+      }, nom))) : '',
       years.length > 1 && el('div', { className: 'choices segmented', role: 'group', 'aria-label': 'Année' }, ...years.map((value) => el('button', {
         type: 'button',
         'aria-pressed': String(value === year),
+        'data-year': String(value),
         onclick: () => {
           year = value;
           render();
-          root.querySelector('[aria-pressed="true"]')?.focus();
+          root.querySelector('[data-year][aria-pressed="true"]')?.focus();
         },
       }, String(value)))) || '',
       el('section', { 'aria-labelledby': 'stats-reading' },
         el('h2', { id: 'stats-reading', className: 'visually-hidden' }, `Lectures ${year}`),
         el('p', { className: 'story' }, headline),
         story.length ? el('p', { className: 'story-more' }, story.join(' ')) : '',
-        doubtfulBlock(items, year, doubt),
+        reader === getLibraryReader().id ? doubtfulBlock(items, year, doubt) : '',
         yearShelf(stats.titresLus, byKey, items),
         topsBlock(tops),
         stats.titresLus.length ? el('details', {}, el('summary', {}, `Liste des lectures terminées en ${year}`),

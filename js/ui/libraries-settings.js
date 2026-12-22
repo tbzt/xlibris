@@ -8,6 +8,7 @@ import {
   saveAllowedEmails, selectLibrary, setMemberRole, subscribe,
 } from '../store.js';
 import { el } from './dom.js';
+import { peopleList, readerPanel, readersKey } from './readers-settings.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const openPanels = new Set(); // panneaux de partage ouverts
@@ -73,7 +74,7 @@ function libraryRow(library, uid, status) {
       }),
     }, 'Quitter'));
   }
-  return el('li', { className: 'library-row' }, el('p', {}, name, ' ', role), actions, renameForm, owner ? sharePanel(library, uid, status) : '');
+  return el('li', { className: 'library-row' }, el('p', {}, name, ' ', role), actions, renameForm, readerPanel(library, status), owner ? sharePanel(library, uid, status) : '');
 }
 
 const roleSelect = (id, value, label) => el('select', { id, 'aria-label': label },
@@ -222,21 +223,23 @@ function allowedSection() {
 export function renderLibrariesSection(root) {
   const status = el('p', { role: 'status' });
   const list = el('ul', { className: 'library-list' });
+  const people = el('div');
   let shownKey = '';
 
   function render() {
     const uid = getUser()?.uid;
     const libraries = getLibraries();
     const key = JSON.stringify([uid, getLibrary()?.id, libraries.map(({ id, nom, membres, profils }) => [id, nom, membres, profils]),
-      getSentInvitations().map(({ id, role }) => [id, role])]);
+      getSentInvitations().map(({ id, role }) => [id, role]), readersKey()]);
     if (key === shownKey) return;
     shownKey = key;
     list.replaceChildren(...libraries.map((library) => libraryRow(library, uid, status)));
+    people.replaceChildren(peopleList(status));
   }
 
   root.replaceChildren(
     el('p', { className: 'note' }, 'Une bibliothèque par personne ou par usage (par exemple celle d\'un enfant). La bibliothèque affichée se choisit aussi en haut de l\'écran.'),
-    list, createForm(status), status, hasLegacyCopy() ? legacySection() : '', isAdmin() ? allowedSection() : '');
+    list, createForm(status), people, status, hasLegacyCopy() ? legacySection() : '', isAdmin() ? allowedSection() : '');
   render();
   return subscribe(render);
 }

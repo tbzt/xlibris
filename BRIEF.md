@@ -78,6 +78,8 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
 
 Confort (S16) : `etiquettes: []` et `manuel.emplacement` (communs) ; `avis: { note: 1-5 | null, texte }` (personnel, gardé dans `users/{uid}/lectures`) ; `manuel.doublonVu` (exemplaire voulu, n'est plus signalé comme doublon).
 Cotes (S19) : `coteHistorique: [{ date, prix, devise, enVente }]` (relevés Discogs, un par jour). File du Scanner : `users/{uid}/rafale/{code}` = `{ code, kind: 'isbn' | 'objet' | 'sans-code', bibliotheque, ajoute, statut, essais, verifie?, type?, choix?, defaut?, fiche?, candidats?, refusee?, titre?, photo? }` (S52 : `code` vaut `objet-…` sans code-barres ; `candidats` garde les notices reçues).
+Personnes sans compte (S61) : `users/{uid}/settings/lecteurs` { personnes: [{ id, nom }], parBibliotheque } ; leurs lectures portent `lecteur` et la clé `{bibliothèque}__{volume}__{personne}`.
+
 Historique (S60) : `lecture.passees` [{ statut, debut, fin }] et `ecoute.passees` [jours], personnels ; `emprunts` [{ lieu, depuis, rendu }], commun.
 
 Commandes (S57) : `commande: { lien, campagne, montant, commandeLe, livraison (AAAA-MM), recu }` pour un volume attendu, gardée une fois arrivé (`recu`) ; les objets d'une campagne partagent son nom, son montant vaut pour l'ensemble.

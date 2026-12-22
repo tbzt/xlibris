@@ -121,10 +121,10 @@ export function readingSnapshot(item) {
 }
 
 /** Document de lecture personnelle, ou null s'il n'y a rien à garder. */
-export function readingRecord(libId, item, date) {
+export function readingRecord(libId, item, date, lecteur = '') {
   const { personal } = splitItem(item);
   if (!personal) return null;
-  return { bibliotheque: libId, item: item.id, ...personal, volume: readingSnapshot(item), maj: date };
+  return { bibliotheque: libId, item: item.id, ...personal, volume: readingSnapshot(item), maj: date, ...(lecteur ? { lecteur } : {}) };
 }
 
 /** Lectures personnelles → volumes simplifiés pour yearStats (titre, type, pages, lecture). */

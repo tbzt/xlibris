@@ -39,6 +39,7 @@ import {
   overlayItem, pickActiveLibrary, readingKey, readingRecord, sortLibraries, splitItem,
 } from './libraries.js';
 import { newReservation, sharedReading, sharedReadingId } from './family.js';
+import { ME, cleanReaders, mergeReaders, readerKey, readerName, readerOf, renamedReader, withLibraryReader, withReader, withoutReader } from './readers.js';
 import { pinnedTags } from './search.js';
 import { foldedShelves } from './folding.js';
 import { migrateItem } from './catalog.js';
@@ -86,7 +87,8 @@ const state = {
   libraryId: null, // bibliothèque affichée
   legacyCopy: false, // ancienne copie d'avant les bibliothèques encore présente (S33 : rubrique des Réglages)
   rawItems: [], // volumes tels que stockés dans la bibliothèque
-  lectures: new Map(), // lectures personnelles, par clé readingKey
+  lectures: new Map(), // lectures personnelles et des personnes sans compte, par clé readerKey
+  readers: cleanReaders(null), // personnes sans compte et lecteur de chaque bibliothèque (S61)
   invitationsRecues: [], // invitations adressées à ce compte
   invitationsEnvoyees: [], // invitations envoyées par ce compte (bibliothèques possédées)
   reservations: new Map(), // réservations de cadeaux de la bibliothèque affichée (jamais lues par son propriétaire)
@@ -166,7 +168,10 @@ function libraryPath(...segments) {
 const itemRef = (id) => doc(db, ...libraryPath('items', id));
 const photoRef = (id) => doc(db, ...libraryPath('photos', id));
 const readingRef = (key) => doc(db, 'users', state.user.uid, 'lectures', key);
-const sharedReadingRef = (libId, itemId) => doc(db, 'libraries', libId, 'lectures', sharedReadingId(state.user.uid, itemId));
+const sharedReadingRef = (libId, itemId, reader = ME) => doc(db, 'libraries', libId, 'lectures', sharedReadingId(state.user.uid, itemId, reader));
+/** Personnes dont une lecture peut exister pour un volume : le compte, puis ses proches sans compte. */
+const everyReader = () => [ME, ...state.readers.personnes.map(({ id }) => id)];
+const nameFor = (reader) => readerName(state.readers, reader) || state.user.displayName;
 const reservationRef = (itemId) => doc(db, ...libraryPath('reservations', itemId));
 
 /** Les écritures ne sont pas attendues : hors ligne, leur confirmation n'arrive qu'au retour du réseau. */
@@ -190,23 +195,23 @@ function commitInBatches(operations) {
 const toRecord = ({ id, ...record }) => record;
 const now = () => new Date().toISOString();
 
-function overlaid(rawItems = state.rawItems, lectures = state.lectures, libraryId = state.libraryId) {
-  return rawItems.map((item) => overlayItem(item, lectures.get(readingKey(libraryId, item.id))));
+function overlaid(rawItems = state.rawItems, lectures = state.lectures, libraryId = state.libraryId, reader = readerOf(state.readers, libraryId)) {
+  return rawItems.map((item) => overlayItem(item, lectures.get(readerKey(libraryId, item.id, reader))));
 }
 
 /**
  * Écriture (ou effacement) de la lecture personnelle d'un volume, à ajouter à un lot ; avec le partage des
  * lectures (Réglages), sa copie dans la bibliothèque, lisible par les membres (Bilan familial).
  */
-function readingOperations(item) {
-  const key = readingKey(state.libraryId, item.id);
-  const record = readingRecord(state.libraryId, item, now());
+function readingOperations(item, reader = readerOf(state.readers, state.libraryId)) {
+  const key = readerKey(state.libraryId, item.id, reader);
+  const record = readingRecord(state.libraryId, item, now(), reader);
   const operations = [];
   if (record) operations.push((batch) => batch.set(readingRef(key), record));
   else if (state.lectures.has(key)) operations.push((batch) => batch.delete(readingRef(key)));
   if (state.settings.partageLectures) {
-    const shared = sharedReading(state.user.uid, state.user.displayName, record);
-    const ref = sharedReadingRef(state.libraryId, item.id);
+    const shared = sharedReading(state.user.uid, nameFor(reader), record);
+    const ref = sharedReadingRef(state.libraryId, item.id, reader);
     if (shared) operations.push((batch) => batch.set(ref, shared));
     else if (state.lectures.has(key)) operations.push((batch) => batch.delete(ref));
   }
@@ -214,12 +219,12 @@ function readingOperations(item) {
 }
 
 /** Volume commun + lecture personnelle : deux documents, un seul lot. */
-function itemOperations(item, dates = item.dates) {
+function itemOperations(item, dates = item.dates, reader = undefined) {
   const { shared } = splitItem(item);
   const record = { ...toRecord(shared), ...(dates ? { dates } : {}) };
   return [
     weighed((batch) => batch.set(itemRef(item.id), record), record),
-    ...readingOperations(item),
+    ...readingOperations(item, reader),
   ];
 }
 
@@ -290,8 +295,9 @@ function openLibrary(libraryId, attempt = 0) {
 }
 
 /** Bibliothèque à afficher d'après les réglages ; rouvre l'écoute des volumes si elle change. */
+let readersLoaded = false; // S61 : pas d'écran avant de savoir qui lit où, une lecture irait à la mauvaise personne
 function applyActiveLibrary() {
-  if (!state.user) return;
+  if (!state.user || !readersLoaded) return;
   const confirmed = state.libraries.filter(({ pending }) => !pending);
   const wanted = pickActiveLibrary(state.libraries, state.settings.bibliotheque, state.user.uid);
   // Une bibliothèque tout juste créée s'ouvre quand le serveur l'a enregistrée (instantané suivant).
@@ -364,6 +370,18 @@ function startSync(user) {
     update({ gammes: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
   }, (error) => update({ error: describe(error) }));
 
+  const stopReaders = onSnapshot(doc(db, 'users', uid, 'settings', 'lecteurs'), (snapshot) => {
+    const readers = cleanReaders(snapshot.data());
+    readersLoaded = true;
+    Object.assign(state, { readers });
+    update({ items: overlaid() });
+    applyActiveLibrary();
+  }, (error) => {
+    readersLoaded = true;
+    update({ error: describe(error) });
+    applyActiveLibrary();
+  });
+
   const stopReadings = onSnapshot(collection(db, 'users', uid, 'lectures'), (snapshot) => {
     const lectures = new Map(snapshot.docs.map((document) => [document.id, document.data()]));
     update({ lectures, items: overlaid(state.rawItems, lectures) });
@@ -399,6 +417,7 @@ function startSync(user) {
     stopBurst();
     stopRanges();
     stopReadings();
+    stopReaders();
     stopReceived();
     stopSent();
     stopLibraries();
@@ -415,8 +434,9 @@ onAuthStateChanged(auth, (user) => {
   stopSync = () => {};
   photoCache.clear();
   mainLibraryChecked = false;
+  readersLoaded = false;
   const empty = {
-    libraries: [], libraryId: null, rawItems: [], lectures: new Map(), items: [], invitationsRecues: [], invitationsEnvoyees: [],
+    libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
     reservations: new Map(), rafale: [], gammes: new Map(),
     pendingWrites: false, error: null,
   };
@@ -473,45 +493,66 @@ export function saveReadings(items) {
   if (operations.length) commitInBatches(operations);
   const lectures = new Map(state.lectures);
   for (const item of items) {
-    const key = readingKey(state.libraryId, item.id);
-    const record = readingRecord(state.libraryId, item, now());
+    const reader = readerOf(state.readers, state.libraryId);
+    const key = readerKey(state.libraryId, item.id, reader);
+    const record = readingRecord(state.libraryId, item, now(), reader);
     if (record) lectures.set(key, record);
     else lectures.delete(key);
   }
   update({ lectures, items: overlaid(state.rawItems, lectures) }); // affichage immédiat, même hors ligne
 }
 
-/**
- * Remet un volume supprimé (annulation, S20) : fiche commune, lecture personnelle et photo de couverture.
- * Même identifiant : prêts, réservations et liens restent valables.
- */
-export function restoreItem(item, photo = null) {
-  putItems([item]);
-  if (photo) savePhoto(item.id, photo);
+// Lectures effacées avec un volume, gardées pour « Annuler » : celles des autres personnes ne sont pas dans la fiche (S61).
+const removedReadings = new Map(); // idVolume → [[clé, lecture]]
+
+/** Effacements d'un volume : fiche, photo, lectures de chaque personne et leurs copies partagées. */
+function deleteOperations(id) {
+  const readers = everyReader().filter((reader) => state.lectures.has(readerKey(state.libraryId, id, reader)));
+  const keys = readers.map((reader) => readerKey(state.libraryId, id, reader));
+  removedReadings.set(id, keys.map((key) => [key, state.lectures.get(key)]));
+  return [
+    (batch) => batch.delete(itemRef(id)),
+    (batch) => batch.delete(photoRef(id)),
+    ...keys.map((key) => (batch) => batch.delete(readingRef(key))),
+    ...(state.settings.partageLectures ? readers.map((reader) => (batch) => batch.delete(sharedReadingRef(state.libraryId, id, reader))) : []),
+  ];
 }
 
+/** Écritures d'une lecture telle quelle, sous la clé d'une personne, copie partagée comprise. */
+function recordOperations(record, reader = record.lecteur ?? ME) {
+  const { lecteur, ...rest } = record;
+  const next = { ...rest, ...(reader ? { lecteur: reader } : {}) };
+  const key = readerKey(record.bibliotheque, record.item, reader);
+  const member = state.libraries.some(({ id, pending }) => id === record.bibliotheque && !pending);
+  const shared = state.settings.partageLectures && member ? sharedReading(state.user.uid, nameFor(reader), next) : null;
+  return [
+    weighed((batch) => batch.set(readingRef(key), next), next),
+    ...(shared ? [(batch) => batch.set(sharedReadingRef(record.bibliotheque, record.item, reader), shared)] : []),
+  ];
+}
+
+/**
+ * Remet un volume supprimé (annulation, S20) : fiche commune, lectures et photo de couverture.
+ * Même identifiant : prêts, réservations et liens restent valables.
+ */
+export function restoreItems(items, photos = []) {
+  putItems(items);
+  const reader = readerOf(state.readers, state.libraryId);
+  commitInBatches(items.flatMap(({ id }) => (removedReadings.get(id) ?? [])
+    .filter(([key]) => key !== readerKey(state.libraryId, id, reader)).flatMap(([, record]) => recordOperations(record))));
+  items.forEach(({ id }, index) => {
+    removedReadings.delete(id);
+    if (photos[index]) savePhoto(id, photos[index]);
+  });
+}
+export const restoreItem = (item, photo = null) => restoreItems([item], [photo]);
+
 export function deleteItem(id) {
-  const key = readingKey(state.libraryId, id);
-  track(deleteDoc(itemRef(id)));
-  track(deleteDoc(photoRef(id)));
-  if (state.lectures.has(key)) track(deleteDoc(readingRef(key)));
-  if (state.settings.partageLectures) track(deleteDoc(sharedReadingRef(state.libraryId, id)));
+  track(commitInBatches(deleteOperations(id)));
 }
 
 /** Supprime plusieurs volumes (actions groupées, S28) : fiches, photos et lectures, par lots. */
-export function deleteItems(ids) {
-  const shared = state.settings.partageLectures;
-  return commitInBatches(ids.flatMap((id) => {
-    const key = readingKey(state.libraryId, id);
-    const read = state.lectures.has(key);
-    return [
-      (batch) => batch.delete(itemRef(id)),
-      (batch) => batch.delete(photoRef(id)),
-      ...(read ? [(batch) => batch.delete(readingRef(key))] : []),
-      ...(shared ? [(batch) => batch.delete(sharedReadingRef(state.libraryId, id))] : []),
-    ];
-  }));
-}
+export const deleteItems = (ids) => commitInBatches(ids.flatMap(deleteOperations));
 
 // Photos de couverture : une vignette JPEG (data URL) par item, dans libraries/{libId}/photos/{id}.
 // À part des items, pour que la collection reste légère ; lues à la demande, puis gardées en mémoire.
@@ -555,8 +596,74 @@ export async function getLibraryItems(libraryId) {
   return overlaid(snapshot.docs.map((document) => migrateItem({ ...document.data(), id: document.id })), state.lectures, libraryId);
 }
 
-/** Listes de gammes et file du Scanner, pour la sauvegarde (S59). */
-export const getPersonalData = () => ({ gammes: Object.fromEntries(state.gammes), file: state.rafale });
+/** Ce qui n'est pas dans les volumes d'une bibliothèque, pour sa sauvegarde : gammes, file, personnes et leurs lectures (S61). */
+export function getPersonalData(libraryId = state.libraryId) {
+  const lecteur = readerOf(state.readers, libraryId);
+  return {
+    gammes: Object.fromEntries(state.gammes),
+    file: state.rafale,
+    lecteur,
+    personnes: state.readers.personnes,
+    autresLectures: [...state.lectures.values()].filter((record) => record.bibliotheque === libraryId && (record.lecteur ?? ME) !== lecteur),
+  };
+}
+
+// --- Personnes sans compte (S61) ---
+
+function saveReaders(readers) {
+  Object.assign(state, { readers });
+  update({ items: overlaid() }); // affichage immédiat, même hors ligne
+  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'lecteurs'), readers));
+}
+
+export const getReaders = () => state.readers;
+/** Lecteur d'une bibliothèque : { id, nom } ; id et nom vides pour le compte lui-même. */
+export function getLibraryReader(libraryId = state.libraryId) {
+  const id = readerOf(state.readers, libraryId);
+  return { id, nom: readerName(state.readers, id) };
+}
+/** Volumes affichés, avec les lectures d'une personne donnée. */
+export const getItemsReadBy = (reader) => (reader === readerOf(state.readers, state.libraryId) ? state.items : overlaid(state.rawItems, state.lectures, state.libraryId, reader));
+
+export function addReader(name) {
+  const id = `p${Math.random().toString(36).slice(2, 10).padEnd(4, '0')}`;
+  saveReaders(withReader(state.readers, id, name));
+  return id;
+}
+export function renameReader(id, name) {
+  saveReaders(renamedReader(state.readers, id, name));
+}
+export function removeReader(id) {
+  if ([...state.lectures.values()].some(({ lecteur }) => lecteur === id)) throw new Error('Des lectures sont à son nom : attribuez-les d\'abord à quelqu\'un d\'autre.');
+  saveReaders(withoutReader(state.readers, id));
+}
+export function setLibraryReader(libraryId, id) {
+  saveReaders(withLibraryReader(state.readers, libraryId, id));
+}
+
+/**
+ * Attribue des lectures (clés de getReadings) à une autre personne. Une lecture qu'elle a déjà pour ce volume n'est pas remplacée.
+ * Retourne les clés des lectures déplacées, sous leur nouveau nom : de quoi revenir en arrière.
+ */
+export function moveReadings(keys, reader) {
+  const operations = [];
+  const lectures = new Map(state.lectures);
+  const moved = [];
+  for (const key of keys) {
+    const record = lectures.get(key);
+    const target = record && readerKey(record.bibliotheque, record.item, reader);
+    if (!record || lectures.has(target)) continue;
+    const { lecteur = ME, ...rest } = record;
+    operations.push(...recordOperations(record, reader), (batch) => batch.delete(readingRef(key)));
+    if (state.settings.partageLectures) operations.push((batch) => batch.delete(sharedReadingRef(record.bibliotheque, record.item, lecteur)));
+    lectures.delete(key);
+    lectures.set(target, { ...rest, ...(reader ? { lecteur: reader } : {}) });
+    moved.push(target);
+  }
+  if (operations.length) commitInBatches(operations);
+  update({ lectures, items: overlaid(state.rawItems, lectures) });
+  return moved;
+}
 
 /** Enregistre des photos { id: dataUrl } (import d'une sauvegarde). */
 export function putPhotos(photos) {
@@ -567,19 +674,23 @@ export function putPhotos(photos) {
 }
 
 /** Enregistre les items tels quels (import, sauvegarde) ; un id déjà présent est remplacé. */
-export function putItems(items) {
-  return commitInBatches(items.flatMap((item) => itemOperations(item)));
+export function putItems(items, reader = undefined) {
+  return commitInBatches(items.flatMap((item) => itemOperations(item, item.dates, reader)));
 }
 
 /**
  * Restaure une sauvegarde (S59) : écrit d'abord, retire ensuite, une fois les écritures confirmées par le serveur ; une panne en
  * route ne laisse donc jamais moins de volumes qu'avant. removed : volumes à retirer ; photosRemoved : photos seules à retirer.
  */
-export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [] }) {
+export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [], lecteur, personnes = [], autresLectures = [], lecturesRemoved = [] }) {
   const personal = (name, id) => doc(db, 'users', state.user.uid, name, id);
   const { libraryId } = state;
+  // S61 : les personnes du fichier d'abord ; les statuts des volumes vont à celle dont ils sont, pas à celle affichée.
+  const known = mergeReaders(state.readers, cleanReaders({ personnes }));
+  if (known.personnes.length > state.readers.personnes.length) saveReaders(known);
   await Promise.all([
-    putItems(items),
+    putItems(items, lecteur),
+    commitInBatches(autresLectures.flatMap((record) => recordOperations({ ...record, bibliotheque: libraryId }))),
     putPhotos(photos),
     commitInBatches([
       ...Object.entries(gammes).map(([id, range]) => weighed((batch) => batch.set(personal('gammes', id), range), range)),
@@ -593,6 +704,10 @@ export async function restoreBackup({ items, photos = {}, removed = [], photosRe
       ...photosRemoved.map((id) => (batch) => {
         photoCache.delete(photoKey(id));
         batch.delete(photoRef(id));
+      }),
+      ...lecturesRemoved.flatMap((key) => {
+        const { item, lecteur: reader } = state.lectures.get(key) ?? {};
+        return [(batch) => batch.delete(readingRef(key)), ...(item && state.settings.partageLectures ? [(batch) => batch.delete(sharedReadingRef(libraryId, item, reader))] : [])];
       }),
       ...gammesRemoved.map((id) => (batch) => batch.delete(personal('gammes', id))),
       ...fileRemoved.map((code) => (batch) => batch.delete(personal('rafale', code))),
@@ -803,8 +918,8 @@ export async function setReadingSharing(enabled) {
   const records = [...state.lectures.values()].filter(({ bibliotheque }) => memberOf.has(bibliotheque));
   saveSettings({ ...state.settings, partageLectures: enabled });
   await commitInBatches(records.map((record) => {
-    const ref = doc(db, 'libraries', record.bibliotheque, 'lectures', sharedReadingId(uid, record.item));
-    const shared = enabled ? sharedReading(uid, displayName, record) : null;
+    const ref = doc(db, 'libraries', record.bibliotheque, 'lectures', sharedReadingId(uid, record.item, record.lecteur));
+    const shared = enabled ? sharedReading(uid, readerName(state.readers, record.lecteur) || displayName, record) : null;
     return shared ? (batch) => batch.set(ref, shared) : (batch) => batch.delete(ref);
   }));
   return records.length;
@@ -826,7 +941,7 @@ export async function getFamilyReadings() {
   }));
   const { uid, displayName } = state.user;
   const others = lists.flat().filter((record) => record.uid !== uid);
-  const mine = [...state.lectures.values()].map((record) => ({ uid, nom: displayName ?? 'Moi', ...record }));
+  const mine = [...state.lectures.values()].map((record) => ({ uid, nom: readerName(state.readers, record.lecteur) || (displayName ?? 'Moi'), ...record }));
   return [...mine, ...others];
 }
 

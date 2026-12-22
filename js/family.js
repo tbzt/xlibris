@@ -25,18 +25,19 @@ export function reservationState(library, uid, reservation) {
   return reservation.par === uid ? 'mine' : 'taken';
 }
 
-export const sharedReadingId = (uid, itemId) => `${uid}__${itemId}`;
+/** lecteur : personne sans compte (S61), dont la lecture est partagée par le compte qui la note. */
+export const sharedReadingId = (uid, itemId, lecteur = '') => `${uid}__${itemId}${lecteur ? `__${lecteur}` : ''}`;
 
 /** Copie partagée d'une lecture personnelle (readingRecord de libraries.js), ou null s'il n'y a rien à partager. */
 export function sharedReading(uid, name, record) {
   if (!record?.lecture) return null;
-  const { volume, item, maj } = record;
+  const { volume, item, maj, lecteur } = record;
   const { passees = [], ...current } = record.lecture;
   // S60 : le partage porte sur les lectures terminées ; parmi les passées, ni les abandons ni celles sans date n'en font partie.
   const finished = passees.filter(({ statut, fin }) => statut === 'lu' && fin);
   if (!current.statut && !current.debut && !current.fin && !finished.length) return null;
   const lecture = { ...current, ...(finished.length ? { passees: finished } : {}) };
-  return { uid, nom: String(name ?? '').trim() || 'Un membre', item, lecture, volume: volume ?? {}, maj };
+  return { uid, nom: String(name ?? '').trim() || 'Un membre', item, lecture, volume: volume ?? {}, maj, ...(lecteur ? { lecteur } : {}) };
 }
 
 /**
@@ -47,8 +48,9 @@ export function sharedReading(uid, name, record) {
 export function familyYearStats(records, year) {
   const members = new Map();
   const seen = new Set();
-  for (const { uid, nom, lecture, volume = {}, bibliotheque, item } of expandReadings(records)) {
+  for (const { uid: account, lecteur = '', nom, lecture, volume = {}, bibliotheque, item } of expandReadings(records)) {
     if (lecture?.statut !== 'lu' || !lecture.fin?.startsWith(`${year}-`)) continue;
+    const uid = lecteur ? `${account}/${lecteur}` : account; // S61 : une personne sans compte a sa ligne
     const key = `${uid}\u0000${bibliotheque}\u0000${item}\u0000${lecture.fin}`;
     if (seen.has(key)) continue;
     seen.add(key);

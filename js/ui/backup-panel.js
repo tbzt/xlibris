@@ -3,7 +3,7 @@
 
 import { backupProblems, createBackup, parseBackup, planRestore } from '../backup.js';
 import {
-  canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getSettings, getStatus, restoreBackup, saveSettings,
+  canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getReadings, getSettings, getStatus, restoreBackup, saveSettings,
 } from '../store.js';
 import { agree, countOf } from '../words.js';
 import { el } from './dom.js';
@@ -33,7 +33,7 @@ function download(text, filename) {
 /** Enregistre le fichier d'une bibliothèque ; retourne ce qu'il contient et ce qui lui manque. */
 async function exportLibrary(library, suffix = '') {
   const [items, photos] = await Promise.all([getLibraryItems(library.id), getAllPhotos(library.id)]);
-  const personal = getPersonalData();
+  const personal = getPersonalData(library.id);
   const day = new Date().toISOString().slice(0, 10);
   const slug = library.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   download(createBackup(items, getSettings(), photos, { id: library.id, nom: library.nom }, personal), `${slug || 'bibliotheque'}-sauvegarde-${day}${suffix}.json`);
@@ -102,13 +102,15 @@ export function renderBackupPanel(root) {
     preview.replaceChildren();
     return run('Envoi au serveur… gardez l\'application ouverte.', async () => {
       const library = getLibrary();
+      const keysHere = () => getReadings().filter(({ bibliotheque }) => bibliotheque === library.id).map(({ key }) => key);
+      const keysBefore = new Set(keysHere());
       const before = { items: getItems(), settings: getSettings(), photos: await getAllPhotos(), ...getPersonalData() };
       if (mode === 'replace' && before.items.length) await exportLibrary(library, '-avant-remplacement');
       const wanted = (id) => mode === 'replace' || !Object.hasOwn(before.gammes, id);
       const gammes = Object.fromEntries(Object.entries(backup.gammes).filter(([id]) => wanted(id)));
       const queued = new Set(before.file.map(({ code }) => code));
       const file = backup.file.filter(({ code }) => !queued.has(code));
-      await restoreBackup({ items: backup.items, photos: backup.photos, removed: plan.retires, gammes, file });
+      await restoreBackup({ items: backup.items, photos: backup.photos, removed: plan.retires, gammes, file, lecteur: backup.lecteur ?? undefined, personnes: backup.personnes, autresLectures: backup.autresLectures });
       if (mode === 'replace' && backup.settings) saveSettings({ ...backup.settings, bibliotheque: library.id });
 
       const touched = new Set([...backup.items.map(({ id }) => id), ...plan.retires]);
@@ -124,6 +126,9 @@ export function renderBackupPanel(root) {
           gammes: Object.fromEntries(Object.keys(gammes).filter((id) => before.gammes[id]).map((id) => [id, before.gammes[id]])),
           gammesRemoved: Object.keys(gammes).filter((id) => !before.gammes[id]),
           fileRemoved: file.map(({ code }) => code),
+          lecteur: before.lecteur,
+          autresLectures: before.autresLectures.filter(({ item }) => touched.has(item)),
+          lecturesRemoved: keysHere().filter((key) => !keysBefore.has(key)),
         });
         if (mode === 'replace') saveSettings(before.settings);
         return el('p', {}, 'Bibliothèque revenue à l\'état d\'avant.');

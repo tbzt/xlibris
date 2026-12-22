@@ -9,7 +9,7 @@ import { CATEGORIES, RAYON_LABELS, isMusicType } from '../catalog.js';
 import { genreSuggestions } from '../genre.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { knownPlaces, knownTags } from '../search.js';
-import { canEditLibrary, deleteItems, getItems, getPhoto, putItems, saveReadings, savePhoto } from '../store.js';
+import { canEditLibrary, deleteItems, getItems, getPhoto, putItems, restoreItems, saveReadings } from '../store.js';
 import { el, icon } from './dom.js';
 import { offerUndo } from './undo.js';
 import { plural } from './view-helpers.js';
@@ -151,8 +151,7 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
     deleteItems(selected.map(({ id }) => id));
     onDone();
     offerUndo(`${plural(selected.length, 'volume')} ${selected.length > 1 ? 'supprimés' : 'supprimé'}.`, () => {
-      putItems(selected);
-      selected.forEach(({ id }, index) => { if (photos[index]) savePhoto(id, photos[index]); });
+      restoreItems(selected, photos);
     });
   }
 

@@ -58,9 +58,9 @@ const listOf = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} 
 
 /**
  * L'année en phrases (S49), d'après yearStats() et readingTops() : [phrase principale, ...suites]. Rien n'est dit qui ne soit
- * compté : pas de comparaison, pas de « record » ; un mois ou un auteur n'est cité que s'il se détache vraiment.
+ * compté. nom : personne sans compte (S61), sinon « vous » ; pas de comparaison, pas de « record » ; un mois ou un auteur n'est cité que s'il se détache vraiment.
  */
-export function yearStory(stats, tops, currentYear) {
+export function yearStory(stats, tops, currentYear, nom = '') {
   const { year, lus, lusParType, lusParMois, lusEmpruntes, pages, sansPages, commences, abandonnes } = stats;
   const others = [commences && `${countOf(commences, 'lecture commencée', 'lectures commencées')}`, abandonnes && countOf(abandonnes, 'abandonnée')].filter(Boolean);
   const rest = others.length ? [`${listOf(others)}.`] : [];
@@ -68,7 +68,7 @@ export function yearStory(stats, tops, currentYear) {
   const types = Object.entries(lusParType).sort((a, b) => b[1] - a[1])
     .map(([type, count]) => countOf(count, ...(TYPE_WORDS[type] ?? [type, type])));
   const what = types.length > 1 ? `${countOf(lus, 'lecture')}\u00a0: ${listOf(types)}` : types[0];
-  const sentences = [`En ${year}, vous avez terminé ${what}.`];
+  const sentences = [`En ${year}, ${nom ? `${nom} a` : 'vous avez'} terminé ${what}.`];
   if (stats.relectures) sentences.push(`Dont ${countOf(stats.relectures, 'relecture')}.`); // S60
   if (pages) {
     sentences.push(sansPages ? `Au moins ${countOf(pages, 'page')}\u00a0: ${countOf(sansPages, 'titre')} n'${agree(sansPages, 'a', 'ont')} pas de nombre de pages.`

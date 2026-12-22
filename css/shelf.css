@@ -1029,3 +1029,13 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .range-index li { padding: var(--s-3) 0; border-top: 1px solid var(--rule); }
 .range-index a { font: 500 var(--t-name)/1.3 var(--serif); }
 .range-index .note { display: block; margin: 0; }
+
+/* Personnes sans compte (S61) */
+.reader-choice { display: flex; align-items: center; gap: .5rem; margin-bottom: .25rem; }
+.reader-choice label { font-size: var(--t-s); color: var(--muted); }
+.reader-choice select, .reader-panel select, .reader-panel input:not([type="checkbox"]) {
+  min-height: 2.75rem; max-width: 100%; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r);
+}
+.reader-panel { margin-top: .5rem; }
+.reader-panel [hidden] { display: none; }
+.reader-panel .field-row { align-items: center; }

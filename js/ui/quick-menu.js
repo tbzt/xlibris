@@ -5,7 +5,7 @@
 
 import { statusLabelsFor } from '../catalog.js';
 import { setReadingStatus } from '../reading.js';
-import { canEditLibrary, getItems, saveItem, saveReading } from '../store.js';
+import { canEditLibrary, getItems, getLibraryReader, saveItem, saveReading } from '../store.js';
 import { giveBackBorrowed, isAtHome } from '../borrow.js';
 import { campaignMembers, isAwaited, receiveOrder } from '../orders.js';
 import { createLayer } from './back-stack.js';
@@ -70,9 +70,10 @@ export function openQuickMenu(anchor, item, { onOpenRecord, onChoose = () => {},
         role: 'menuitemradio',
         'aria-checked': String(current === value),
         onclick: done(() => {
+          const reader = getLibraryReader(); // S61
           const next = setReadingStatus(item, current === value ? null : value, today());
           saveReading(next);
-          offerUndo(current === value ? `${meta.titre} : statut « ${label} » retiré.` : `${meta.titre} : ${label.toLowerCase()}${['lu', 'abandonne'].includes(value) && !next.lecture.fin ? ', sans date' : ''}.`, () => saveReading(item));
+          offerUndo(current === value ? `${meta.titre} : statut « ${label} » retiré.` : `${meta.titre} : ${label.toLowerCase()}${['lu', 'abandonne'].includes(value) && !next.lecture.fin ? ', sans date' : ''}${reader.id ? ` (${reader.nom})` : ''}.`, () => saveReading(item));
         }),
       }, label));
     }

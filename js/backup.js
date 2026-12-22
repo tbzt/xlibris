@@ -1,6 +1,8 @@
 // Format de sauvegarde JSON. Les clés API en sont volontairement absentes.
 
 import { migrateItem } from './catalog.js';
+import { overlayItem } from './libraries.js';
+import { cleanReaders } from './readers.js';
 import { validateItem } from './schema.js';
 
 const FORMAT = 'bibliotheque';
@@ -13,12 +15,14 @@ const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.lengt
 /**
  * photos : { idItem: dataUrl } (vignettes de couverture), facultatif.
  * library : { id, nom } de la bibliothèque sauvegardée, facultatif (nom : S13 ; id : S59).
- * personal : { gammes: { id: liste }, file: [entrée] } — listes de gammes et file du Scanner, propres à la personne (S59).
+ * personal : { gammes: { id: liste }, file: [entrée] } — listes de gammes et file du Scanner, propres à la personne (S59) ;
+ * { personnes, lecteur, autresLectures } — personnes sans compte, celle dont les volumes portent les statuts ('' : le compte), et
+ * les lectures des autres dans cette bibliothèque (S61).
  * Les items portent les statuts de lecture de la personne qui exporte ; à l'import, ils deviennent ceux de qui importe.
  */
-export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [] } = {}) {
+export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [], personnes = [], lecteur = '', autresLectures = [] } = {}) {
   return JSON.stringify(
-    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file },
+    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file, personnes, lecteur, autresLectures },
     null,
     2,
   );
@@ -73,6 +77,9 @@ export function parseBackup(text) {
     throw new Error(`Import annulé, rien n'a été modifié. Aucun volume lisible : ${refuses[0].nom}, ${refuses[0].raisons.join(', ')}.`);
   }
   const given = isObject(data.photos) ? Object.entries(data.photos) : [];
+  const { personnes } = cleanReaders({ personnes: data.personnes });
+  const knownReader = (id) => id === '' || personnes.some((person) => person.id === id);
+  const byId = new Map(items.map((item) => [item.id, item]));
   const photos = Object.fromEntries(given.filter(([id, photo]) => seen.has(id) && typeof photo === 'string' && PHOTO.test(photo)));
   return {
     items,
@@ -82,6 +89,10 @@ export function parseBackup(text) {
     settings: isObject(data.settings) ? data.settings : null,
     gammes: Object.fromEntries(Object.entries(isObject(data.gammes) ? data.gammes : {}).filter(([id, range]) => isDocumentId(id) && isRange(range))),
     file: (Array.isArray(data.file) ? data.file : []).filter(isEntry),
+    personnes,
+    lecteur: typeof data.lecteur === 'string' && knownReader(data.lecteur) ? data.lecteur : null, // null : ancien fichier
+    autresLectures: (Array.isArray(data.autresLectures) ? data.autresLectures : []).filter((record) => isObject(record) && byId.has(record.item)
+      && knownReader(record.lecteur ?? '') && isObject(record.lecture) && !validateItem(overlayItem(byId.get(record.item), record)).length),
     date: typeof data.date === 'string' && !Number.isNaN(Date.parse(data.date)) ? data.date : null,
     bibliotheque: typeof data.bibliotheque?.nom === 'string' ? data.bibliotheque : null,
   };
