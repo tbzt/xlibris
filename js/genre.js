@@ -11,9 +11,12 @@
 
 // Une bande dessinée (805) ou un jeu (793) ne reçoit pas de genre : son type le dit déjà.
 import { isMusicType } from './catalog.js';
+import { normalize } from './search.js';
 const CLASSIFICATION = {
   800: 'Critique littéraire', 801: 'Poésie', 802: 'Théâtre', 803: 'Roman', 804: 'Essai', 809: 'Jeunesse', 920: 'Biographie',
 };
+// Anciens codes, absents de la liste officielle : sens établi par relevé (docs/samples/bnf-anciens-codes.txt, S54).
+const FORMER_CLASSES = { 820: 'Critique littéraire', 821: 'Poésie', 822: 'Théâtre', 823: 'Roman', 83: 'Roman' };
 const NO_GENRE_CLASSES = ['793', '805'];
 const LITERARY = { b: 'Théâtre', c: 'Essai', d: 'Humour', e: 'Lettres', f: 'Nouvelles', g: 'Poésie', h: 'Discours', i: 'Livret' };
 const BIOGRAPHY = ['a', 'b', 'c'];
@@ -21,7 +24,7 @@ const BIOGRAPHY = ['a', 'b', 'c'];
 /** Genres proposés pour les livres, BD, comics et JdR (en plus de ceux déjà utilisés). */
 export const BOOK_GENRES = [
   'Roman', 'Nouvelles', 'Poésie', 'Théâtre', 'Essai', 'Documentaire', 'Biographie', 'Jeunesse', 'Album jeunesse',
-  'Humour', 'Critique littéraire', 'Pratique', 'Beau livre', 'Policier', 'Science-fiction', 'Fantasy',
+  'Humour', 'Critique littéraire', 'Pratique', 'Beau livre', 'Policier', 'Thriller', 'Science-fiction', 'Fantasy', 'Fantastique', 'Horreur',
 ];
 
 /**
@@ -31,7 +34,8 @@ export const BOOK_GENRES = [
 export function genreFromClassification(codes = []) {
   for (const raw of codes) {
     const code = raw?.trim();
-    if (!/^\d{3}$/.test(code)) continue; // ancien cadre (« 83 », « 1 ») : hors liste
+    if (FORMER_CLASSES[code]) return FORMER_CLASSES[code];
+    if (!/^\d{3}$/.test(code) || code.startsWith('82') || code.startsWith('84')) continue; // ancien cadre (« 1 », « 840 ») : trop mêlé
     if (NO_GENRE_CLASSES.includes(code)) return null;
     if (CLASSIFICATION[code]) return CLASSIFICATION[code];
     if (code[0] !== '8') return 'Documentaire';
@@ -51,14 +55,59 @@ export function genreFromUnimarc(coded) {
   return BIOGRAPHY.includes(coded[12]) ? 'Biographie' : null;
 }
 
-/** Genre d'une notice BnF : cadre de classement d'abord, zone 105 ensuite. */
+/** Genre d'une notice BnF : cadre de classement d'abord, zone 105 ensuite ; rien pour une bande dessinée, que son type dit déjà. */
 export function genreFromBnf({ classification, coded }) {
+  // S54 : la BnF classe aussi des BD en 803 (romans) ou 920 (biographies) ; la zone 105 (« t ») tranche.
+  if (typeof coded === 'string' && coded.slice(4, 8).includes('t')) return null;
   const fromClass = genreFromClassification(classification);
   if (fromClass) return fromClass;
   // Une BD ou un jeu classé comme tel : pas de genre, même si la zone 105 en propose un.
   if ((classification ?? []).some((code) => NO_GENRE_CLASSES.includes(code?.trim()))) return null;
   return genreFromUnimarc(coded);
 }
+
+// Forme et genre en toutes lettres (zone 608 du Sudoc, vocabulaire Rameau : « Roman de science-fiction pour la jeunesse »),
+// du plus précis au plus général : le premier motif reconnu l'emporte.
+const FORMS = [
+  [/science[- ]fiction|space opera|dystopi|uchroni|anticipation|cyberpunk|steampunk/, 'Science-fiction'],
+  [/\bfantasy\b/, 'Fantasy'],
+  [/horreur|epouvante|gothique/, 'Horreur'],
+  [/thriller|espionnage/, 'Thriller'],
+  [/polici|roman noir|detective/, 'Policier'],
+  [/fantastique/, 'Fantastique'],
+  [/poesie|poeme/, 'Poésie'],
+  [/theatre|piece de theatre/, 'Théâtre'],
+  [/biograph|memoires\b/, 'Biographie'],
+  [/correspondance/, 'Lettres'],
+  [/humoristi|humour/, 'Humour'],
+  [/\bnouvelles\b/, 'Nouvelles'],
+  [/\bessais?\b/, 'Essai'],
+  [/jeunesse|pour enfants/, 'Jeunesse'],
+  [/^romans?\b(?! graphique)/, 'Roman'],
+];
+
+/** Genre d'après des formes en toutes lettres, ou null (« Bandes dessinées », « Mangas » : le type le dit déjà). */
+export function genreFromForms(forms = []) {
+  const texts = forms.map((form) => normalize(form ?? '').trim());
+  return FORMS.find(([pattern]) => texts.some((text) => pattern.test(text)))?.[1] ?? null;
+}
+
+// Genres de Wikidata (P136, repris par Inventaire), libellés vérifiés le 2026-12-22.
+const WIKIDATA_GENRES = {
+  Q24925: 'Science-fiction', Q905770: 'Science-fiction', Q2630193: 'Science-fiction', Q944250: 'Science-fiction', Q15062348: 'Science-fiction', Q197949: 'Science-fiction',
+  Q132311: 'Fantasy', Q1080374: 'Fantasy', Q193606: 'Horreur', Q16575965: 'Horreur', Q192782: 'Horreur',
+  Q182015: 'Thriller', Q622291: 'Thriller', Q5937792: 'Policier', Q208505: 'Policier', Q1093312: 'Policier', Q6585139: 'Policier', Q186424: 'Policier',
+  Q482: 'Poésie', Q25379: 'Théâtre', Q36279: 'Biographie', Q4184: 'Biographie', Q5977103: 'Humour', Q49084: 'Nouvelles', Q35760: 'Essai',
+  Q11163999: 'Jeunesse', Q56451354: 'Jeunesse', Q8261: 'Roman', Q192239: 'Roman', Q223945: 'Roman', Q858330: 'Roman',
+};
+/** Genre d'après des identifiants Wikidata, dans l'ordre de précision de la liste ci-dessus ; null si aucun n'est connu. */
+export function genreFromWikidata(ids = []) {
+  const known = ids.map((id) => WIKIDATA_GENRES[String(id).replace('wd:', '')]).filter(Boolean);
+  return Object.values(WIKIDATA_GENRES).find((genre) => known.includes(genre)) ?? null;
+}
+
+/** Le plus précis des genres donnés par plusieurs sources : « Roman » cède la place à « Policier », rien d'autre ne se remplace. */
+export const mostPrecise = (genres) => genres.find((genre) => genre && genre !== 'Roman') ?? genres.find(Boolean) ?? null;
 
 /** Genre (le premier, le plus large : « Electronic », « Rock ») et styles d'un résultat Discogs. */
 export function genreFromDiscogs(result) {

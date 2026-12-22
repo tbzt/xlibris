@@ -1,0 +1,14 @@
+Anciens codes littéraires de la zone 686 $a de la BnF, absents de la liste officielle (bnf-cadre-classement.txt).
+Sens établi par relevé, le 2026-12-22 (S54) : SRU, vingt requêtes d'auteurs et de titres connus (Racine, Verlaine, Zola,
+Ionesco, Baudelaire, Molière, Maupassant, Simenon…), textes imprimés, titres des notices relus par code.
+
+code  notices  titres relevés                                                     lecture retenue
+820   60       « Les Fleurs du mal » de Baudelaire (études), « Antigone », Anouilh  Critique littéraire
+821   7        Poésies, Paroles, Mon premier Verlaine                              Poésie
+822   13       Phèdre, Britannicus, Bérénice, Huis clos                            Théâtre (deux études sur le théâtre)
+823   51       Contes de Maupassant, La Boule noire, Crime impuni, Feux rouges    Roman (contes et nouvelles compris)
+83    15       Betty, La Vieille, Le Veuf, Le Train, Novembre                     Roman
+82    5        Huis clos, Contes et nouvelles, Théâtre                            ignoré : trop mêlé
+824   2        Paroles                                                            ignoré : trop peu de notices
+84    4        Colette, Paroles                                                   ignoré
+840   17       Rimbaud (études et œuvres mêlées)                                  ignoré

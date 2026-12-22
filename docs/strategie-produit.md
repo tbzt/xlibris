@@ -336,6 +336,7 @@ La direction « catalogue raisonné » de `docs/revue-design-6.md` reste valable
 | **2. Mieux couvrir** (faite en S51, 1.32.0) | Sudoc, Inventaire, couvertures BnF | Gain mesuré sur le banc, sans hausse des erreurs |
 | **3. File unique** (faite en S52, 1.33.0) | Sûr, à confirmer, à identifier (A4, A8) | 20 objets scannés à la suite, aucun perdu |
 | **4. Confiance** (faite en S53, 1.34.0) | Conflits, états, mauvaise correspondance (A5) | Aucun désaccord silencieux |
+| **4 bis. Genre, série, tome** (ajoutée d'après l'usage ; faite en S54, 1.35.0) | Genres précis, tomes tirés du titre, déductions, recherche par lots | Moins de saisie à la main, à remesurer |
 | **5. Design** | Fondations et fiche en notice, déjà prévues | Contrastes et tests |
 | **6. Gammes** | Entité, page de gamme, types d'ouvrage | Une gamme réelle complète et sourcée |
 | **7. OCR** | Essai, puis décision | ISBN lu sur au moins 24 des 30 ouvrages |

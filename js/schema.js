@@ -75,6 +75,8 @@ export function validateItem(raw) {
   if (item.jdr?.etats != null && !isListOf(item.jdr.etats, RPG_STATE_LABELS)) errors.push('états JdR invalides');
   if (item.dos?.couleur != null && !/^#[0-9a-f]{6}$/i.test(item.dos.couleur)) errors.push('couleur de dos invalide');
   if (item.sources != null && !Array.isArray(item.sources)) errors.push('sources invalides');
+  // S54 : dates des recherches sans résultat, par rubrique de l'Entretien.
+  if (item.recherches != null && !(isObject(item.recherches) && Object.values(item.recherches).every(isDay))) errors.push('recherches invalides');
   // S53 : valeurs concurrentes des sources, par champ.
   if (item.preuves != null && !(isObject(item.preuves) && Object.values(item.preuves).every((values) => Array.isArray(values)
     && values.every((entry) => isObject(entry) && typeof entry.source === 'string' && entry.valeur != null)))) errors.push('preuves invalides');

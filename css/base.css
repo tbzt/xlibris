@@ -337,3 +337,9 @@ a.bookmarklet {
   display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem;
   color: var(--bg); background: var(--accent); border-radius: 2px; text-decoration: none; cursor: grab;
 }
+
+/* Propositions tirées de la bibliothèque (S54) */
+.local-list { list-style: none; margin: .5rem 0; padding: 0; }
+.local-list li { display: flex; align-items: flex-start; gap: .75rem; padding: .625rem 0; border-bottom: 1px solid var(--rule); }
+.local-list input { flex: none; width: 1.25rem; height: 1.25rem; margin: .125rem 0; accent-color: var(--accent); }
+.local-list label { overflow-wrap: anywhere; }

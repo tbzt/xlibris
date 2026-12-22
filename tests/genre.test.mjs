@@ -22,9 +22,12 @@ test('BnF : cadre de classement officiel (686), puis zone 105', async () => {
   assert.equal(genreFromClassification(['804']), 'Essai');
   assert.equal(genreFromClassification(['920']), 'Biographie');
   assert.equal(genreFromClassification(['944']), 'Documentaire');
-  assert.equal(genreFromClassification(['83', '823']), null); // ancien cadre, hors liste
+  // Anciens codes, sens établi par relevé (docs/samples/bnf-anciens-codes.txt, S54) ; les trop mêlés restent ignorés.
+  assert.deepEqual(['83', '823', '821', '822', '820'].map((code) => genreFromClassification([code])), ['Roman', 'Roman', 'Poésie', 'Théâtre', 'Critique littéraire']);
+  assert.deepEqual(['82', '84', '840', '824', '1'].map((code) => genreFromClassification([code])), [null, null, null, null, null]);
   assert.equal(genreFromBnf({ classification: ['805'], coded: '||||z   00|g|' }), null); // BD : le type le dit
-  assert.equal(genreFromBnf({ classification: ['83'], coded: '||||z   00|a|' }), null); // « a » seul : pas « Roman »
+  assert.equal(genreFromBnf({ classification: [], coded: '||||z   00|a|' }), null); // « a » seul : pas « Roman »
+  assert.equal(genreFromBnf({ classification: ['803'], coded: '||||t   00|a|' }), null); // BD classée en romans (S54)
   assert.equal(genreFromBnf({ classification: [], coded: '||||z   00|g|' }), 'Poésie');
   assert.equal(genreFromUnimarc('a   z   00|c|'), 'Essai');
   assert.equal(genreFromUnimarc('a   z   00|fa'), 'Nouvelles');

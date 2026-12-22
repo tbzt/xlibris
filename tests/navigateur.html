@@ -12,7 +12,7 @@
   <script type="module">
     import { compact } from '../js/sources/common.js';
     import { parseResponse } from '../js/sources/bnf.js';
-    import { categoryOfRecord, rangeFromParent } from '../js/sources/unimarc.js';
+    import { categoryOfRecord, rangeFromParent, seriesOf } from '../js/sources/unimarc.js';
 
     import { recordToFields as sudocFields } from '../js/sources/sudoc.js';
 
@@ -118,6 +118,17 @@
       assertEqual(categoryOfRecord(notice(['608', 'a', 'Bandes dessinées'], ['101', 'a', 'eng'])), 'comics');
       assertEqual(categoryOfRecord(notice(['686', 'a', '803'], ['105', 'a', '||||z   00|a|'])), 'livre');
       assertEqual(categoryOfRecord(notice(['105', 'a', '||||z   00|||'])), null); // la BnF code ainsi certains mangas récents
+    });
+
+    await check('Série, tome et titre propre (zones 200 et 461)', async () => {
+      const notice = (...fields) => new DOMParser().parseFromString(`<record>${fields.map(([tag, ...subs]) => `<datafield tag="${tag}">${subs.map(([code, text]) => `<subfield code="${code}">${text}</subfield>`).join('')}</datafield>`).join('')}</record>`, 'application/xml');
+      const read = (...fields) => { const { titre, serie, tome } = seriesOf(notice(...fields)); return [titre, serie, tome]; };
+      assertEqual(read(['200', ['a', 'Scarface']], ['461', ['t', 'Black squaw'], ['v', '2']]), ['Scarface', 'Black squaw', '2']);
+      assertEqual(read(['200', ['a', 'L’atelier des sorciers'], ['h', '10']]), ['L’atelier des sorciers', 'L’atelier des sorciers', '10']);
+      assertEqual(read(['200', ['a', 'Les bijoux de la Castafiore']], ['461', ['t', 'Les aventures de Tintin.']]), ['Les bijoux de la Castafiore', 'Les aventures de Tintin', null]);
+      assertEqual(read(['200', ['a', 'Eos']], ['461', ['t', 'Eos']]), ['Eos', null, null]);
+      assertEqual(read(['200', ['a', 'Iron Man'], ['h', '8'], ['i', '1973']], ['461', ['t', 'Iron Man'], ['v', '8']]), ['Iron Man', 'Iron Man', '8']); // une année n'est pas un titre
+      assertEqual(read(['200', ['a', 'Titre']], ['461', ['t', '[Recueil. Actes Sud]']]), ['Titre', null, null]);
     });
 
     document.title = results.querySelector('.ko') ? 'ÉCHEC' : 'OK';

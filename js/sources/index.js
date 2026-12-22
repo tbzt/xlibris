@@ -16,7 +16,7 @@ import { SITE_LABELS } from './productpage.js';
 const ALL_SOURCES = [bnf, sudoc, openlibrary, googlebooks, inventaire, discogs, musicbrainz, wikidatagames]; // S35 : jeux de société par Wikidata
 const MUSIC = ['cd', 'vinyle'];
 
-export const SOURCE_LABELS = { bnf: 'BnF', sudoc: 'Sudoc', inventaire: 'Inventaire', openlibrary: 'Open Library', googlebooks: 'Google Books', musicbrainz: 'MusicBrainz', discogs: 'Discogs', wikidata: 'Wikidata', 'prefixe-isbn': 'Préfixe ISBN (déduit)', page: 'Page produit', tableur: 'Import d\'un tableur', ...SITE_LABELS };
+export const SOURCE_LABELS = { bnf: 'BnF', sudoc: 'Sudoc', inventaire: 'Inventaire', openlibrary: 'Open Library', googlebooks: 'Google Books', musicbrainz: 'MusicBrainz', discogs: 'Discogs', wikidata: 'Wikidata', 'prefixe-isbn': 'Préfixe ISBN (déduit)', 'vos-volumes': 'Vos autres volumes (déduit)', page: 'Page produit', tableur: 'Import d\'un tableur', ...SITE_LABELS };
 
 /** Clés saisies sur cet appareil, à passer aux adaptateurs (interface BRIEF.md § 4). */
 export const currentKeys = () => Object.fromEntries(KEY_SERVICES.map(({ id }) => [id, getKey(id)]));

@@ -11,6 +11,7 @@ import {
   addItems, canEditLibrary, deleteBurstEntries, getBurst, getItems, getLibrary, getSettings, putBurstEntry,
 } from '../store.js';
 import { triage } from '../triage.js';
+import { inFamily } from '../deduce.js';
 import { disagreements } from '../evidence.js';
 import { el } from './dom.js';
 import { disagreementText } from './trust-view.js';
@@ -166,7 +167,7 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
   }
 
   function addSure(entries, possession) {
-    const items = entries.map((entry) => entryToItem(entry, { bookType: getSettings().ajoutType, possession }));
+    const items = entries.map((entry) => inFamily(entryToItem(entry, { bookType: getSettings().ajoutType, possession }), getItems(), today())); // S54
     const ids = addItems(items);
     deleteBurstEntries(entries.map(({ code }) => code));
     const done = `${plural(items.length, 'volume')} ajouté${items.length > 1 ? 's' : ''} ${possession === 'wishlist' ? 'à la wishlist' : 'à la bibliothèque'}.`;

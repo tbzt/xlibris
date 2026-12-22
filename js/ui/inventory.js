@@ -1,13 +1,16 @@
 // Écrans Inventaire (S16) et Entretien (S25). Inventaire : liste imprimable des volumes possédés (assurance).
 // Entretien : tomes manquants, doublons, fiches à compléter, genres à trouver, cotes des disques.
 
-import { FIELD_LABELS, GENRE_SEARCH, applyCompletion, codeOf, completionFor, describeFields, toComplete } from '../completion.js';
+import { FIELD_LABELS, GENRE_SEARCH, SERIES_SEARCH, applyCompletion, codeOf, completionFor, describeFields, markSearched, toComplete } from '../completion.js';
+import { deduceGenre, withDeducedGenre } from '../deduce.js';
 import { findDuplicates, markWanted } from '../duplicates.js';
+import { markManual } from '../item-edit.js';
+import { withVolume } from '../volume.js';
 import { toEstimate } from '../estimation.js';
 import { STALE_DAYS, quotesOverview, refreshQuote, staleQuotes } from '../market.js';
 import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
 import { formatNumbers, missingTomes, wishlistTome } from '../series.js';
-import { CATEGORY_LABELS, RAYON_LABELS, categoryOf, isMusicType } from '../catalog.js';
+import { CATEGORY_LABELS, RAYON_LABELS, categoryOf, isMusicType, rayonOf } from '../catalog.js';
 import { SUPPORT_LABELS } from '../schema.js';
 import { addItems, canEditLibrary, getItems, getLibrary, saveItem, subscribe } from '../store.js';
 import { el } from './dom.js';
@@ -127,7 +130,7 @@ function missingSection(items, editable) {
 const BATCH = 10;
 const PAUSE_MS = 1100; // MusicBrainz demande au plus une requête par seconde
 // Volumes déjà relancés pendant cette visite (rien trouvé, ou complément refusé), par section.
-const triedBy = { champs: new Set(), genre: new Set() };
+const triedBy = { champs: new Set(), genre: new Set(), serie: new Set() };
 
 /** Fiches à compléter : relance des sources par lots, proposition champ par champ, application validée. */
 // Deux usages du même déroulé : champs essentiels manquants, ou genre seul (S22).
@@ -144,12 +147,18 @@ const COMPLETION_MODES = {
     note: 'Seuls le genre (et les styles d\'un disque) sont proposés ; un genre déjà saisi n\'est jamais remplacé et rien n\'est enregistré sans votre validation. Les notices BnF anciennes (avant les années 2000 environ) ne codent souvent pas le genre : il se choisit alors dans « Modifier », comme celui d\'une BD, d\'un comics ou d\'un JdR. Un volume déjà relancé pendant cette visite n\'est pas reproposé.',
     none: 'Aucun genre à chercher.',
   },
+  serie: {
+    id: 'inventory-series', title: 'Séries et tomes à trouver', search: SERIES_SEARCH,
+    found: (count) => `${count.toLocaleString('fr')} ${count > 1 ? 'volumes' : 'volume'} avec un ISBN, sans série ou sans tome (BD, mangas, comics), ou sans gamme (jeux de rôle).`,
+    note: 'Seuls la série, le tome et la gamme sont proposés ; rien n\'est remplacé ni enregistré sans votre validation. Un volume cherché en vain n\'est pas reproposé avant six mois : un album seul n\'a pas de série.',
+    none: 'Aucune série à chercher.',
+  },
 };
 
 function completionSection(items, editable, mode = 'champs') {
   const config = COMPLETION_MODES[mode];
   const tried = triedBy[mode];
-  const pending = toComplete(items, config.search).filter(({ item }) => !tried.has(item.id));
+  const pending = toComplete(items, { ...config.search, mode, today: today() }).filter(({ item }) => !tried.has(item.id));
   const results = el('div', { 'aria-live': 'polite' });
   const progress = el('p', { className: 'note', role: 'status' });
   const count = Math.min(BATCH, pending.length);
@@ -167,6 +176,8 @@ function completionSection(items, editable, mode = 'champs') {
       tried.add(item.id);
       try {
         const completion = completionFor(item, await lookupGroups(codeOf(item)), today(), config.search);
+        // Rien trouvé : noté, pour ne pas le redemander à chaque visite (S54). La fiche a pu changer pendant la recherche.
+        if (completion.status === 'none' && getItems().includes(item)) saveItem(markSearched(item, mode, today()));
         found.push({ item, completion });
       } catch (error) {
         found.push({ item, completion: { status: 'error', message: error.message } });
@@ -219,6 +230,54 @@ function completionSection(items, editable, mode = 'champs') {
     progress,
     results,
     explain(config.note, pending.length));
+}
+
+const PROPOSALS_SHOWN = 30;
+
+/** Ce que la bibliothèque dit d'elle-même (S54), sans interroger personne : genre des autres tomes, tome resté dans le titre. */
+function localProposals(items) {
+  const genres = items.map((item) => ({ item, found: deduceGenre(item, items) })).filter(({ found }) => found).map(({ item, found }) => ({
+    item,
+    text: `${found.genre}, comme ${found.nombre > 1 ? `vos ${found.nombre} autres volumes` : 'votre autre volume'} ${found.raison}`,
+    apply: (current) => withDeducedGenre(current, found, today()),
+  }));
+  const volumes = items.filter(({ type, meta }) => !isMusicType(type) && rayonOf({ type }) !== 'films' && withVolume(meta) !== meta).map((item) => {
+    const meta = withVolume(item.meta);
+    return {
+      item,
+      text: `titre « ${meta.titre} », série « ${meta.serie} », tome ${meta.tome}`,
+      apply: (current) => {
+        const next = withVolume(current.meta);
+        const changed = ['titre', 'serie', 'tome'].filter((field) => next[field] !== current.meta[field]);
+        return { ...current, meta: next, sources: markManual(current.sources ?? [], changed, today()) };
+      },
+    };
+  });
+  return [...volumes, ...genres];
+}
+
+/** Propositions cochées, appliquées ensemble et annulables ensemble. */
+function localSection(items, editable, rerender) {
+  const proposals = localProposals(items);
+  const boxes = proposals.slice(0, PROPOSALS_SHOWN).map((proposal, index) => {
+    const id = `local-${index}`;
+    const box = el('input', { type: 'checkbox', id, checked: true });
+    return { ...proposal, box, node: el('li', { className: 'check' }, editable ? box : '', el('label', { htmlFor: id }, el('strong', {}, titleOf(proposal.item)), ` — ${proposal.text.replaceAll('« ', '«\u00a0').replaceAll(' »', '\u00a0»')}`)) };
+  });
+  const apply = el('button', { type: 'button', className: 'primary' }, 'Appliquer les propositions cochées');
+  apply.addEventListener('click', () => {
+    const before = boxes.filter(({ box }) => box.checked);
+    // Relu volume par volume : deux propositions peuvent viser la même fiche.
+    for (const { item, apply: change } of before) saveItem(change(getItems().find(({ id }) => id === item.id) ?? item));
+    if (before.length) offerUndo(`${plural(before.length, 'proposition')} appliquée${before.length > 1 ? 's' : ''}.`, () => new Set(before.map(({ item }) => item)).forEach((item) => saveItem(item)));
+    rerender();
+  });
+  return el('section', { 'aria-labelledby': 'inventory-local', className: 'no-print' },
+    el('h2', { id: 'inventory-local' }, 'D\'après vos autres volumes'),
+    boxes.length ? el('ul', { className: 'local-list' }, ...boxes.map(({ node }) => node)) : el('p', { className: 'clear-note' }, 'Rien à proposer.'),
+    proposals.length > PROPOSALS_SHOWN ? el('p', { className: 'note' }, `… et ${plural(proposals.length - PROPOSALS_SHOWN, 'autre proposition')}, après celles-ci.`) : '',
+    boxes.length && editable ? el('div', { className: 'actions' }, apply) : '',
+    explain('Aucune source n\'est interrogée. Le genre vient des autres tomes de la série ou de la gamme, sinon d\'au moins deux livres du même auteur, et seulement s\'ils sont tous d\'accord ; il est noté « déduit » et reste modifiable. Un tome resté dans le titre (« Blacksad - Tome 2 ») rejoint les champs Série et Tome.', boxes.length));
 }
 
 const CONFLICTS_SHOWN = 20;
@@ -399,8 +458,10 @@ function maintenanceSummary(items) {
   const counts = [
     ['inventory-missing', missingTomes(items).length, 'série incomplète', 'séries incomplètes'],
     ['inventory-duplicates', findDuplicates(items).length, 'doublon possible', 'doublons possibles'],
-    ['inventory-completion', toComplete(items).length, 'fiche à compléter', 'fiches à compléter'],
-    ['inventory-genre', toComplete(items, GENRE_SEARCH).length, 'genre à trouver', 'genres à trouver'],
+    ['inventory-completion', toComplete(items, { mode: 'champs', today: today() }).length, 'fiche à compléter', 'fiches à compléter'],
+    ['inventory-series', toComplete(items, { ...SERIES_SEARCH, mode: 'serie', today: today() }).length, 'série ou gamme à trouver', 'séries ou gammes à trouver'],
+    ['inventory-genre', toComplete(items, { ...GENRE_SEARCH, mode: 'genre', today: today() }).length, 'genre à trouver', 'genres à trouver'],
+    ['inventory-local', localProposals(items).length, 'proposition d\'après vos volumes', 'propositions d\'après vos volumes'],
     ['inventory-value', toEstimate(items).length, 'volume de valeur à estimer', 'volumes de valeur à estimer'],
   ].filter(([, count]) => count);
   if (!counts.length) return el('p', {}, 'Rien n\'attend : pas de série incomplète, de doublon ni de fiche à compléter.');
@@ -415,6 +476,7 @@ export function renderMaintenance(root) {
   // Les sections de complétion et de cotes ne sont pas redessinées à chaque changement : une recherche peut être en cours.
   const completion = completionSection(getItems(), canEditLibrary());
   const genres = completionSection(getItems(), canEditLibrary(), 'genre');
+  const series = completionSection(getItems(), canEditLibrary(), 'serie');
   const quotes = quotesSection(getItems(), canEditLibrary()) || el('span');
   const compare = compareBatch();
   function render() {
@@ -425,7 +487,9 @@ export function renderMaintenance(root) {
       maintenanceSummary(items),
       missingSection(items, editable),
       duplicatesSection(items, editable, render),
+      localSection(items, editable, render),
       completion,
+      series,
       genres,
       conflictsSection(items, editable, compare),
       valueSection(items),

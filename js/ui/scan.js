@@ -23,6 +23,7 @@ import { leatherFromCover } from '../cover-color.js';
 import { markWanted } from '../duplicates.js';
 import { photoToDataUrl } from '../photo.js';
 import { formatNumbers } from '../series.js';
+import { inFamily } from '../deduce.js';
 import { settleField } from '../evidence.js';
 import { distinctions, triage } from '../triage.js';
 import { sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
@@ -354,6 +355,7 @@ export function renderScan(root) {
       status.textContent = `« ${getLibrary()?.nom} » est en consultation : choisissez une de vos bibliothèques en haut de l'écran pour ajouter.`;
       return;
     }
+    item = inFamily(item, getItems(), today()); // S54 : genre et nom de la série, comme ses autres tomes
     if (pdfContext) item = withPdf(item, pdfOptions());
     const withPhoto = photo && keepPhoto && !item.meta.couvertureUrl;
     if (withPhoto) item = { ...item, manuel: { ...item.manuel, photoCouverture: today() } };

@@ -1,6 +1,8 @@
 // Lecture d'une notice UNIMARC : outils communs à la BnF (réponse SRU, espace de noms marcxchange) et au Sudoc (sans espace de
 // noms). Extrait de bnf.js en S51. Échantillons : docs/samples/bnf-*.xml, sudoc-*.xml.
 
+import { normalize } from '../search.js';
+import { volumeNumber } from '../volume.js';
 import { splitEdition } from '../words.js';
 
 // Rôles UNIMARC retenus comme auteurs : auteur (070), illustrateur (440), scénariste (690), rôle absent.
@@ -93,4 +95,35 @@ export function categoryOfRecord(record) {
     return origin === 'eng' ? 'comics' : 'bd';
   }
   return classes.some((code) => TEXT_CLASSES.includes(code)) ? 'livre' : null;
+}
+
+const tidy = (text) => text?.replace(/\s*\.$/, '').replace(/^"([^"]+)"$/, '$1').trim() || null;
+export const sameText = (a, b) => normalize(a ?? '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() === normalize(b ?? '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/**
+ * Série, tome et titre propre d'un ouvrage (S54), dans l'ordre de sûreté :
+ *   1. zone 461 numérotée (« Black squaw », 2) ;
+ *   2. zone 200 : ensemble en $a, numéro en $h (« L'atelier des sorciers », 10), titre propre en $i s'il existe ;
+ *   3. zone 461 sans numéro (« Les aventures de Tintin ») : la série, sans tome ; ignorée si elle répète le titre ou
+ *      rassemble un recueil de la BnF.
+ * La zone 225 n'est pas lue : c'est la collection de l'éditeur. Retour : { titre, sousTitre, serie, tome }.
+ */
+export function seriesOf(record, { rpg = false } = {}) {
+  const [title = []] = fieldsOf(record, '200');
+  const head = valueOf(title, 'a');
+  const own = valueOf(title, 'i');
+  const number = volumeNumber(valueOf(title, 'h'));
+  const parents = fieldsOf(record, '461').map((subs) => ({ name: tidy(valueOf(subs, 't')), volume: valueOf(subs, 'v') })).filter(({ name }) => name);
+  const numbered = parents.find(({ volume }) => volume);
+  const plain = { titre: head, sousTitre: valueOf(title, 'e') };
+  if (numbered) {
+    const volume = { serie: numbered.name, tome: volumeNumber(numbered.volume) ?? numbered.volume.replace(/^tome\s*/i, '') };
+    // « One piece », 86, « Opération régicide » : le titre propre. Une année ou une période (« 1973 ») n'en est pas un.
+    if (own && sameText(head, numbered.name) && /\p{L}{3}/u.test(own)) return { ...plain, titre: own, ...volume };
+    return { ...plain, sousTitre: plain.sousTitre ?? own, ...volume };
+  }
+  if (!rpg && (number || own)) return { ...plain, titre: own ?? head, serie: head, tome: number };
+  if (rpg) return { ...plain, serie: null, tome: null }; // l'ensemble parent est la gamme (rangeFromParent)
+  const parent = parents.find(({ name }) => !name.startsWith('[') && !sameText(name, head));
+  return { ...plain, serie: parent?.name ?? null, tome: null };
 }

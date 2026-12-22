@@ -6,7 +6,7 @@ import { parseCode } from '../isbn.js';
 import { genreFromBnf } from '../genre.js';
 import { relevance } from '../ranking.js';
 import { candidate, fetchFrom, imageAt, languageFrom, yearFrom } from './common.js';
-import { authors, categoryOfRecord, fieldsOf, first, names, pages, price, rangeFromParent, rawCoded, recueilName, valueOf } from './unimarc.js';
+import { authors, categoryOfRecord, fieldsOf, first, names, pages, price, rangeFromParent, rawCoded, recueilName, sameText, seriesOf, valueOf } from './unimarc.js';
 
 export const name = 'bnf';
 export const handles = ['livre', 'bd', 'comics', 'jdr', 'film', 'serie'];
@@ -81,29 +81,29 @@ export function recordToFields(record) {
   if (title?.startsWith('[') && !(recueil && isbn)) return null;
   if (!title) return null;
   if (recueil) title = recueil;
-  // Série : lien 461 numéroté ; une mention 225 seule est une collection d'éditeur (« Le Livre de poche ; 145 »).
-  const series = fieldsOf(record, '461').find((subs) => valueOf(subs, 'v')) ?? [];
   const coded = first(record, '100', 'a');
   const type = categoryOfRecord(record);
   const rpg = type === 'jdr';
   // Numérotée, la zone 461 reste une série (tome) ; sinon, pour un jeu de rôle, elle nomme la gamme.
-  const range = rpg && !recueil && !valueOf(series, 't') ? rangeFromParent(first(record, '461', 't')) : { gamme: null, edition: null };
+  const volume = recueil ? { sousTitre: unbracket(first(record, '200', 'e')), serie: null, tome: null } : seriesOf(record, { rpg });
+  const range = rpg && !recueil && !volume.serie ? rangeFromParent(first(record, '461', 't')) : { gamme: null, edition: null };
   const collection = first(record, '225', 'a')?.replace(/\s*\.$/, '') ?? null;
-  const sameAsRange = collection && range.gamme && rangeFromParent(collection).gamme === range.gamme;
+  // Une collection qui répète la gamme ou la série n'apprend rien.
+  const repeated = collection && ((range.gamme && rangeFromParent(collection).gamme === range.gamme) || (volume.serie && sameText(collection, volume.serie)));
 
   return {
     ...(type ? { type } : {}), // catégorie proposée, modifiable avant l'ajout
     meta: {
-      titre: title,
-      sousTitre: recueil ? unbracket(first(record, '200', 'e')) : first(record, '200', 'e'),
+      titre: recueil ?? volume.titre,
+      sousTitre: volume.sousTitre,
       auteurs: authors(record),
       editeur: first(record, '214', 'c') ?? first(record, '210', 'c'),
-      collection: sameAsRange ? null : collection,
-      serie: valueOf(series, 't'),
+      collection: repeated ? null : collection,
+      serie: volume.serie,
       gamme: recueil ?? range.gamme,
       edition: recueil ? first(record, '010', 'b') : range.edition,
       titreOriginal: first(record, '454', 't')?.replace(/\s*\.$/, '') ?? null, // S50 : traduction de…
-      tome: valueOf(series, 'v')?.replace(/^tome\s*/i, ''),
+      tome: volume.tome,
       annee: yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
       pages: pages(first(record, '215', 'a')),
       langue: languageFrom(first(record, '101', 'a')),

@@ -3,9 +3,10 @@
 // par titre (SRU) répond sans en-tête CORS : non utilisée. Licence Ouverte, source et date à garder (provenance).
 // Rôle : relayer la BnF quand elle ne connaît pas un livre ou ne répond pas.
 
+import { genreFromForms } from '../genre.js';
 import { parseCode } from '../isbn.js';
 import { candidate, fetchFrom, languageFrom, yearFrom } from './common.js';
-import { authors, categoryOfRecord, fieldsOf, first, pages, price, rangeFromParent, valueOf } from './unimarc.js';
+import { authors, categoryOfRecord, fieldsOf, first, pages, price, rangeFromParent, seriesOf, valueOf } from './unimarc.js';
 
 export const name = 'sudoc';
 export const handles = ['livre', 'bd', 'comics', 'manga', 'jdr'];
@@ -20,31 +21,28 @@ export const ppnsFrom = (response) => [response?.sudoc?.query?.result ?? []].fla
 const isbn13Of = (text) => parseCode(text ?? '')?.isbn13 ?? null;
 
 /**
- * Notice → champs. Dans une suite, 200 $a est l'ensemble, $h le numéro et $i le titre propre (« One piece », « Tome [86] »,
- * « Opération régicide »). Une même notice peut réunir plusieurs tirages : Pyramides (2000) porte aussi l'ISBN de la
+ * Notice → champs (série et tome : seriesOf, unimarc.js). Une même notice peut réunir plusieurs tirages : Pyramides (2000) porte aussi l'ISBN de la
  * réédition de 2011. Son année et sa pagination ne sont alors pas reprises ; le prix, lui, est noté par ISBN.
  */
 export function recordToFields(record, isbn13) {
-  const [title = []] = fieldsOf(record, '200');
-  const own = valueOf(title, 'i');
-  const head = valueOf(title, 'a');
-  if (!head) return null;
+  if (!first(record, '200', 'a')) return null;
   const numbers = fieldsOf(record, '010');
   const printings = new Set(numbers.map((subs) => isbn13Of(valueOf(subs, 'a'))).filter(Boolean));
   const mine = numbers.find((subs) => isbn13Of(valueOf(subs, 'a')) === isbn13) ?? [];
   const shared = printings.size > 1;
   const type = categoryOfRecord(record);
   const rpg = type === 'jdr';
-  const range = rpg ? rangeFromParent(first(record, '461', 't')) : { gamme: null, edition: null };
+  const volume = seriesOf(record, { rpg });
+  const range = rpg && !volume.serie ? rangeFromParent(first(record, '461', 't')) : { gamme: null, edition: null };
   const coded = first(record, '100', 'a');
   return {
     ...(type ? { type } : {}),
     meta: {
-      titre: own ?? head,
-      sousTitre: valueOf(title, 'e'),
-      serie: own && !rpg ? head : null,
-      gamme: range.gamme ?? (own && rpg ? head : null),
-      tome: own ? valueOf(title, 'h')?.match(/\d+/)?.[0] : null,
+      titre: volume.titre,
+      sousTitre: volume.sousTitre,
+      serie: volume.serie,
+      gamme: range.gamme,
+      tome: volume.tome,
       // Zone 205 (« Nouvelle édition française ») : reprise pour un JdR seulement, où l'édition compte ; ailleurs, du bruit.
       edition: rpg ? first(record, '205', 'a') ?? range.edition : null,
       auteurs: authors(record),
@@ -52,6 +50,7 @@ export function recordToFields(record, isbn13) {
       collection: first(record, '225', 'a'),
       annee: shared ? null : yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
       pages: shared ? null : pages(first(record, '215', 'a')),
+      genre: genreFromForms(fieldsOf(record, '608').map((subs) => valueOf(subs, 'a'))), // S54
       langue: languageFrom(first(record, '101', 'a')),
       titreOriginal: first(record, '454', 't'),
       prixInitial: price(valueOf(mine, 'd'), name),

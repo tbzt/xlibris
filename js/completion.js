@@ -18,6 +18,21 @@ export const FIELD_LABELS = {
 /** Genres à trouver (S22) : livres (BnF, zone 105) et disques (Discogs) ; les autres types n'ont pas de source de genre. */
 export const GENRE_SEARCH = { essential: ['genre'], types: ['livre', 'album', 'single', 'compilation', 'bo'], only: ['genre', 'styles'] };
 
+/**
+ * Séries et tomes à trouver (S54) : bandes dessinées, mangas et comics sans série ou sans tome, jeux de rôle sans gamme.
+ * Un roman seul n'a pas de série à chercher.
+ */
+export const SERIES_SEARCH = {
+  types: ['bd', 'manga', 'comics', 'jdr'], essentialOf: ({ type }) => (type === 'jdr' ? ['gamme'] : ['serie', 'tome']), only: ['serie', 'tome', 'gamme'],
+};
+
+const SEARCH_AGAIN_DAYS = 180;
+/** Cherché en vain il y a moins de six mois (S54) : pas reproposé à chaque visite. */
+const searchedRecently = ({ recherches }, mode, today) => Boolean(mode && today && recherches?.[mode]
+  && (Date.parse(today) - Date.parse(recherches[mode])) / 86400000 < SEARCH_AGAIN_DAYS);
+/** Note une recherche sans résultat. */
+export const markSearched = (item, mode, date) => ({ ...item, recherches: { ...item.recherches, [mode]: date } });
+
 // S27 : catégories de musique (catalog.js).
 const isEmpty = (value) => value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
 
@@ -35,9 +50,9 @@ export function missingFields(item) {
  * les moins complets d'abord. Les champs secondaires (série, collection…) ne suffisent pas à signaler un volume.
  * Options (S22) : autres champs essentiels, types retenus (GENRE_SEARCH).
  */
-export function toComplete(items, { essential = ESSENTIAL, types = null } = {}) {
+export function toComplete(items, { essential = ESSENTIAL, essentialOf = () => essential, types = null, mode = null, today = null } = {}) {
   return items
-    .filter((item) => (!types || types.includes(item.type)) && codeOf(item) && missingFields(item).some((field) => essential.includes(field)))
+    .filter((item) => (!types || types.includes(item.type)) && codeOf(item) && !searchedRecently(item, mode, today) && missingFields(item).some((field) => essentialOf(item).includes(field)))
     .map((item) => ({ item, missing: missingFields(item) }))
     .sort((a, b) => b.missing.length - a.missing.length || a.item.meta.titre.localeCompare(b.item.meta.titre, 'fr'));
 }
@@ -54,8 +69,10 @@ export function completionFor(item, groups, date, { only = null } = {}) {
   if (!Object.keys(firstPicks).length) return { status: 'none' };
   const { picks } = consistentPicks(firstPicks, item.type);
   const merged = mergeCandidates(picks, item.type, date);
-  const mine = words(item.meta.titre);
-  const theirs = words(merged.meta.titre);
+  // S54 : la série compte ; « One Piece » en fiche et « Opération régicide » (One Piece, 86) à la BnF sont le même livre.
+  const named = ({ titre, serie, gamme }) => words([titre, serie, gamme].filter(Boolean).join(' '));
+  const mine = named(item.meta);
+  const theirs = named(merged.meta);
   if (mine.size && theirs.size && ![...theirs].some((word) => mine.has(word))) return { status: 'mismatch', titre: merged.meta.titre };
 
   const fields = {};

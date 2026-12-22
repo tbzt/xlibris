@@ -12,6 +12,7 @@
   <p>Cent ISBN réels (<code>banc-isbn.json</code>) passés dans les vrais adaptateurs, puis dans la vraie fusion. Rien n'est enregistré.
     À lancer avant et après tout changement de source. Un ouvrage toutes les 3,2 s : Open Library limite les couvertures par ISBN
     à 100 en cinq minutes (environ six minutes au total). <code>?sources=bnf</code> n'interroge que les sources nommées, sans attente longue.
+    <code>?jeu=series</code> : banc des séries, tomes et genres (<code>banc-series.json</code>).
     Les sources à clé ne sont interrogées que si la clé est saisie sur cet appareil.</p>
   <button type="button" id="run">Lancer</button>
   <p id="progress" role="status"></p>
@@ -26,7 +27,7 @@
     import { normalize } from '../js/search.js';
 
     const wanted = new URLSearchParams(location.search).get('sources')?.split(',');
-    const { ouvrages } = await fetch('banc-isbn.json').then((response) => response.json());
+    const { ouvrages } = await fetch(`banc-${new URLSearchParams(location.search).get('jeu') === 'series' ? 'series' : 'isbn'}.json`).then((response) => response.json());
     const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
     const same = (a, b) => normalize(a ?? '') === normalize(b ?? '');
 
@@ -63,6 +64,7 @@
       const found = results.filter((result) => result.found.length);
       const rpg = results.filter(({ attendu }) => attendu.type === 'jdr');
       const range = results.filter(({ attendu }) => attendu.gamme);
+      const withSerie = results.filter(({ attendu }) => attendu.serie);
       const others = results.filter(({ attendu }) => attendu.type === 'pas jdr' || !attendu.type);
       return {
         'Ouvrages trouvés': share(results, (result) => result.found.length),
@@ -73,6 +75,14 @@
         'Couverture (parmi les trouvés)': share(found, ({ meta }) => meta.couvertureUrl),
         'JdR reconnus comme tels': share(rpg, ({ type }) => type === 'jdr'),
         'Gamme de JdR juste': share(range, ({ meta, attendu }) => same(meta.gamme, attendu.gamme)),
+        ...(withSerie.length ? {
+          'Série juste': share(withSerie, ({ meta, attendu }) => sharesWord({ titre: meta.serie ?? '' }, attendu.serie)),
+          'Tome juste': share(results.filter(({ attendu }) => attendu.tome), ({ meta, attendu }) => Number(meta.tome) === Number(attendu.tome)),
+          'Tome trouvé (toutes séries)': share(withSerie, ({ meta }) => meta.tome),
+          'Série inventée (ouvrage sans série)': share(results.filter(({ attendu }) => attendu.serie === null), ({ meta }) => meta.serie),
+        } : {}),
+        'Genre (parmi les trouvés)': share(found, ({ meta }) => meta.genre),
+        '… plus précis que « Roman »': share(found, ({ meta }) => meta.genre && meta.genre !== 'Roman'),
         'Pris à tort pour un JdR': share(others, ({ type }) => type === 'jdr'),
         'File : sûrs': share(results, ({ tri }) => tri.etat === 'sur'),
         '… dont titre différent de celui attendu': share(results.filter(({ tri, titre }) => tri.etat === 'sur' && titre), ({ meta, titre }) => !sharesWord(meta, titre)),

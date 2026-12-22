@@ -1,9 +1,11 @@
 // Fusion des candidats renvoyés par les sources, avec la provenance de chaque champ (BRIEF.md § 4).
 
-import { isMusicType, resolveKind } from './catalog.js';
+import { isMusicType, rayonOfType, resolveKind } from './catalog.js';
 import { evidence } from './evidence.js';
 import { validateItem } from './schema.js';
+import { mostPrecise } from './genre.js';
 import { normalize } from './search.js';
+import { withVolume } from './volume.js';
 
 /** Ordre de confiance des sources par type ; une source absente de la liste passe après. */
 export const SOURCE_PRIORITY = {
@@ -122,6 +124,11 @@ export function consistentPicks(picks, type, { trusted = null } = {}) {
  * (S34), gardée en note de la fiche.
  */
 export function mergeCandidates(picks, type, date) {
+  // S54 : un titre qui porte son tome (« James Cook - Tome 01 ») donne la série et le numéro. Pas pour un disque ni un film.
+  const { type: category } = resolveKind(type);
+  if (!isMusicType(category) && rayonOfType(category) !== 'films') {
+    picks = Object.fromEntries(Object.entries(picks).map(([source, pick]) => [source, { ...pick, fields: { ...pick.fields, meta: withVolume(pick.fields.meta) } }]));
+  }
   const order = [...new Set([...priorityOf(type), ...Object.keys(picks)])].filter((source) => picks[source]);
   const meta = {};
   const ids = {};
@@ -132,7 +139,16 @@ export function mergeCandidates(picks, type, date) {
     const fieldOrder = [...new Set([...(FIELD_PRIORITY[field] ?? []), ...order.filter((name) => !last.includes(name)), ...last])].filter((name) => picks[name]);
     // Un sous-titre qui répète le titre n'apprend rien (S51).
     const repeats = (value) => field === 'sousTitre' && meta.titre && normalize(value) === normalize(meta.titre);
-    const source = fieldOrder.find((name) => picks[name].fields.meta?.[field] !== undefined && !repeats(picks[name].fields.meta[field]));
+    // Genre (S54) : le plus précis ; « Roman » (BnF) cède la place à « Policier » (Sudoc).
+    const precise = field === 'genre' ? mostPrecise(fieldOrder.map((name) => picks[name].fields.meta?.genre)) : null;
+    // Tome (S54) : celui d'une autre série que la série retenue ne la numérote pas.
+    const foreign = (name) => field === 'tome' && meta.serie && picks[name].fields.meta.serie && normalize(meta.serie) !== normalize(picks[name].fields.meta.serie)
+      && !shareWord(significantWords(meta.serie), significantWords(picks[name].fields.meta.serie));
+    // Série (S54) : une notice qui nomme la série comme le volume (« New Delhi », 2) s'efface devant celle qui en donne le nom.
+    const titled = (value) => normalize(value ?? '') === normalize(meta.titre ?? '');
+    const named = field === 'serie' && fieldOrder.some((name) => picks[name].fields.meta?.serie && !titled(picks[name].fields.meta.serie));
+    const source = fieldOrder.find((name) => picks[name].fields.meta?.[field] !== undefined && !foreign(name) && !(named && titled(picks[name].fields.meta.serie)) && !repeats(picks[name].fields.meta[field])
+      && (!precise || picks[name].fields.meta.genre === precise));
     if (!source) continue;
     meta[field] = picks[source].fields.meta[field];
     given.get(source).push(field);
