@@ -109,7 +109,7 @@ const filterField = ({ name, label, options, initial }) => el('label', {}, label
     ...Object.entries(options).map(([value, text]) => (
       el('option', { value, defaultSelected: value === initial }, text)))));
 
-const choiceGroup = (label, setting, labels) => el('div', { className: 'choices', role: 'group', 'aria-label': label },
+const choiceGroup = (label, setting, labels) => el('div', { className: 'choices segmented', role: 'group', 'aria-label': label },
   ...Object.entries(labels).map(([value, text]) => el('button', {
     type: 'button',
     'data-setting': setting,
@@ -454,7 +454,7 @@ export function renderCollection(root) {
     record.scrollTop = 0;
     keepInView(target);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      record.animate([{ translate: `${direction * 2.5}rem 0`, opacity: 0.4 }, { translate: '0 0', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+      record.animate([{ translate: `${direction * 2.5}rem 0`, opacity: 0.4 }, { translate: '0 0', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
     }
     return true;
   }

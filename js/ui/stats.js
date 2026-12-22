@@ -139,7 +139,7 @@ export function renderStats(root) {
 
     root.replaceChildren(
       el('h1', {}, 'Bilan'),
-      el('div', { className: 'choices', role: 'group', 'aria-label': 'Année' }, ...years.map((value) => el('button', {
+      el('div', { className: 'choices segmented', role: 'group', 'aria-label': 'Année' }, ...years.map((value) => el('button', {
         type: 'button',
         'aria-pressed': String(value === year),
         onclick: () => {

@@ -7,17 +7,15 @@
 /* Téléphone (S40, revue design n° 3, D10) : modes en segments égaux ; caméra en grand bouton ; photo, PDF et fiche
    copiée en ligne secondaire de même largeur ; le champ et « Chercher » sur une ligne. */
 @media (max-width: 40rem) {
-  .scan-modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
-  .scan-modes button { justify-content: center; text-align: center; font-size: .9375rem; }
-  .scan-modes button + button { border-left: 1px solid var(--rule); }
-  .scan-modes button[aria-pressed="true"] { color: var(--ink); background: var(--card); box-shadow: inset 0 -2px var(--accent); }
-  .scan-inputs > :not(input) { position: relative; flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 .5rem; font-size: .875rem; text-align: center; }
-  .scan-inputs > .primary { flex-basis: 100%; min-height: 3.5rem; font-size: 1.0625rem; }
+  .scan-modes.segmented { display: flex; }
+  .scan-modes button { flex-basis: 0; }
+  .scan-inputs > :not(input) { position: relative; flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 .5rem; font-size: var(--t-s); text-align: center; }
+  .scan-inputs > .primary { flex-basis: 100%; min-height: 3.5rem; font-size: var(--t-m); }
   .scan-inputs .label-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .scan-inputs .label-short { display: inline; }
   /* S41 (D19) : après un résultat, seule la caméra reste (pour le volume suivant), en bouton ordinaire. */
   main:has(.scan-result > .proposal) .scan-inputs > :not(.primary, input) { display: none; }
-  main:has(.scan-result > .proposal) .scan-inputs > .primary { min-height: 2.75rem; font-size: 1rem; }
+  main:has(.scan-result > .proposal) .scan-inputs > .primary { min-height: 2.75rem; font-size: var(--t-m); }
   main:has(.scan-result > .proposal) .scan-inputs { margin: .5rem 0; }
   .proposal-options + div > .scan-actions .primary { flex-basis: 100%; min-height: 3.25rem; }
   .proposal { margin: 0 -1rem; padding: 1rem; }
@@ -32,43 +30,43 @@
 
 .scan-video {
   display: block; width: 100%; max-width: 32rem; aspect-ratio: 4 / 3; object-fit: cover;
-  background: var(--card); border: 1px solid var(--rule); border-radius: 2px;
+  background: var(--card); border: 1px solid var(--rule); border-radius: var(--r);
 }
 .scan-video[hidden] { display: none; }
 
 .scan-result { margin-top: 1rem; max-width: 40rem; }
 
-.verdict { padding: 1rem 1.25rem; background: var(--card); border-left: .5rem solid var(--muted); box-shadow: var(--shadow); }
-.verdict-text { margin: 0; font-family: var(--serif); font-size: 1.75rem; line-height: 1.2; }
+.verdict { padding: 1rem 1.25rem; background: var(--card); border: 1px solid var(--rule); border-left: .5rem solid var(--muted); }
+.verdict-text { margin: 0; font-family: var(--serif); font-size: var(--t-xl); line-height: 1.2; }
 .verdict ul { margin: .5rem 0 0; padding-left: 1.25rem; }
 .verdict-possede { border-left-color: var(--ribbon); }
 .verdict-wishlist { border-left-color: var(--gild); }
 .verdict-emprunte { border-left-color: var(--muted); }
 .verdict-absent { border-left-color: var(--to-read); }
 /* S34 : même œuvre, autre édition (déjà lue à la médiathèque, possédée en poche…) */
-.same-work { margin: .75rem 0; padding: .5rem .75rem; border-left: 4px solid var(--ribbon); background: var(--card); font-weight: 600; }
+.same-work { margin: .75rem 0; padding: .5rem .75rem; border-left: 4px solid var(--ribbon); background: var(--card); font-weight: 500; }
 .same-work p { margin: 0; }
-.work-badge { margin-left: .5rem; padding: 0 .375rem; border: 1px solid var(--ribbon); border-radius: 2px; font-size: .75rem; white-space: nowrap; }
-.scan-history { margin-top: 1rem; font-size: .875rem; }
+.work-badge { margin-left: .5rem; padding: 0 .375rem; border: 1px solid var(--ribbon); border-radius: var(--r); font-size: var(--t-xs); white-space: nowrap; }
+.scan-history { margin-top: 1rem; font-size: var(--t-s); }
 
-.proposal { padding: 1rem 1.25rem; background: var(--card); box-shadow: var(--shadow); }
+.proposal { padding: 1rem 1.25rem; background: var(--card); border: 1px solid var(--rule); }
 .proposal-summary { display: flex; gap: 1rem; align-items: flex-start; }
 .proposal-summary .cover { flex: none; width: 96px; height: auto; aspect-ratio: 2 / 3; object-fit: contain; object-position: top; } /* place réservée : rien ne bouge à l'arrivée de l'image (S41) */
 .proposal h2 { margin: 0 0 .25rem; }
 .proposal p { margin: .25rem 0; }
 .scan-editions { margin: 1rem 0; padding: .5rem 1rem; border: 1px solid var(--rule); }
-.scan-editions legend { font-size: .875rem; padding: 0 .25rem; }
+.scan-editions legend { font-size: var(--t-s); padding: 0 .25rem; }
 .radio { display: flex; gap: .5rem; align-items: baseline; padding: .25rem 0; }
 .radio input { margin: 0; }
 /* S41 (D19, D22) : catégorie en pastilles et prix sur une ligne, puis l'action principale. */
 .proposal-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem 1.5rem; margin-top: 1rem; }
 .scan-type { margin: 0; padding: 0; border: 0; min-width: 0; }
-.scan-type legend { padding: 0; margin-bottom: .25rem; font-size: .875rem; }
+.scan-type legend { padding: 0; margin-bottom: .25rem; font-size: var(--t-s); }
 .type-pills { display: flex; flex-wrap: wrap; gap: .375rem; }
 .type-pill { position: relative; } /* la case cachée reste dans la ligne qui défile */
 .type-pill label {
   display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .875rem; border: 1px solid var(--rule);
-  border-radius: 999px; cursor: pointer; font-size: .875rem; color: var(--muted);
+  border-radius: var(--r-pill); cursor: pointer; font-size: var(--t-s); color: var(--muted);
 }
 .type-pill input:checked + label { color: var(--ink); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .type-pill input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -87,7 +85,7 @@ main:has(.scan-result > :is(.verdict, .proposal)) .scan-status {
 .search-results li { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid var(--rule); }
 .search-results li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .search-cover { flex: none; width: 2.75rem; height: 4rem; object-fit: contain; } /* S50 : place réservée, rien ne bouge à l'arrivée de l'image */
-span.search-cover { border: 1px dashed var(--rule); border-radius: 2px; }
+span.search-cover { border: 1px dashed var(--rule); border-radius: var(--r); }
 .search-distinction { display: block; }
 .add-problem { margin: 0 0 .5rem; padding-left: .5rem; border-left: 3px solid var(--ribbon); }
 
@@ -108,7 +106,7 @@ span.search-cover { border: 1px dashed var(--rule); border-radius: 2px; }
 .borrow-box[hidden] { display: none; }
 .borrow-box .field-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: .5rem 0; }
 .borrow-box label { min-width: 7rem; }
-.borrow-box input { min-height: 2.75rem; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: 2px; }
+.borrow-box input { min-height: 2.75rem; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
 
 /* S41 (D19) : sur téléphone, catégories sur une ligne qui défile et prix à côté de son étiquette (après les règles
    générales ci-dessus, qu'elles remplacent). */
@@ -130,26 +128,26 @@ span.search-cover { border: 1px dashed var(--rule); border-radius: 2px; }
 .queue h2 { margin: 0 0 .25rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
 .queue-progress { min-height: 0; margin: 0; }
 .queue-section { margin: 1rem 0 1.5rem; }
-.queue-section h3 { margin: 0 0 .25rem; font: 600 1.0625rem/1.3 var(--serif); font-variant: small-caps; letter-spacing: .06em; color: var(--muted); }
+.queue-section h3 { margin: 0 0 .25rem; font: var(--label); font-variant: small-caps lining-nums; letter-spacing: .06em; color: var(--muted); }
 .queue-section > .note { margin: 0 0 .25rem; }
 .queue-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .queue-entry { display: flex; align-items: flex-start; gap: .75rem; padding: .625rem 0; border-bottom: 1px solid var(--rule); }
 .queue-entry > input[type="checkbox"] { flex: none; width: 1.25rem; height: 1.25rem; margin: .75rem 0; accent-color: var(--accent); }
 .queue-cover { flex: none; width: 2.5rem; height: 3.625rem; object-fit: contain; object-position: top; }
-span.queue-cover { border: 1px dashed var(--rule); border-radius: 2px; }
+span.queue-cover { border: 1px dashed var(--rule); border-radius: var(--r); }
 .queue-text { flex: 1 1 12rem; min-width: 0; display: flex; flex-direction: column; gap: .125rem; overflow-wrap: anywhere; }
-.queue-text .note { font-size: .8125rem; }
+.queue-text .note { font-size: var(--t-s); }
 .queue-text > strong { padding: .25rem 0; font-weight: 500; }
-button.queue-title { min-height: 1.75rem; padding: .125rem 0; font: 500 1.125rem/1.25 var(--serif); color: var(--ink); text-decoration-color: var(--rule); }
+button.queue-title { min-height: 1.75rem; padding: .125rem 0; font: 500 var(--t-name)/1.25 var(--serif); font-variant-numeric: lining-nums; color: var(--ink); text-decoration-color: var(--rule); }
 /* Une raison est marquée d'un filet et dite en toutes lettres : jamais par la seule couleur. */
-.queue-reason { padding-left: .5rem; border-left: 3px solid var(--gild); font-size: .8125rem; }
+.queue-reason { padding-left: .5rem; border-left: 3px solid var(--gild); font-size: var(--t-s); }
 .queue-actions { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: .5rem; }
-.queue-actions select { min-height: 2.75rem; max-width: 10rem; font: inherit; font-size: .875rem; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 2px; padding: 0 .25rem; }
-.queue-actions button { padding: 0 .75rem; font-size: .9375rem; }
-.queue-actions .queue-drop { min-width: 2.75rem; padding: 0; border: 0; font-size: 1.25rem; color: var(--muted); }
+.queue-actions select { min-height: 2.75rem; max-width: 10rem; font: inherit; font-size: var(--t-s); color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: var(--r); padding: 0 .25rem; }
+.queue-actions button { padding: 0 .75rem; font-size: var(--t-s); }
+.queue-actions .queue-drop { min-width: 2.75rem; padding: 0; border: 0; color: var(--muted); }
 .card-exits { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin: .5rem 0; }
 .proposal-trust.is-doubtful { padding-left: .5rem; border-left: 3px solid var(--gild); color: var(--ink); }
-.manual-photo { display: block; max-width: 9rem; max-height: 12rem; margin: 0 0 .75rem; border-radius: 2px; }
+.manual-photo { display: block; max-width: 9rem; max-height: 12rem; margin: 0 0 .75rem; border-radius: var(--r); }
 .scan-result:focus { outline: none; }
 .scan-result { scroll-margin-top: calc(var(--head, 0px) + 1rem); }
 @media (max-width: 40rem) {

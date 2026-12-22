@@ -7,7 +7,7 @@ import { wishSummary } from '../wish.js';
 import { categoryOf, statusLabelsFor } from '../catalog.js';
 import { describeItem } from '../spine.js';
 import { capitalize } from '../words.js';
-import { el } from './dom.js';
+import { el, icon } from './dom.js';
 import { pdfLink } from './view-helpers.js';
 
 const SECONDARY = ['univers', 'annee', 'ajout']; // masquées sur petit écran
@@ -54,7 +54,7 @@ function header(column, ctx) {
     'aria-sort': active ? direction : 'none',
   }, el('button', { type: 'button', onclick: () => ctx.onSort(column) },
     LIST_COLUMNS[column].label,
-    el('span', { className: active ? 'sort-mark' : 'sort-mark idle', 'aria-hidden': 'true' }, active ? (ctx.sort.descending ? ' ↓' : ' ↑') : ' ⇅')));
+    el('span', { className: active ? 'sort-mark' : 'sort-mark idle', 'aria-hidden': 'true' }, icon(active && ctx.sort.descending ? 'down' : 'up'))));
 }
 
 /** « Trier par » (téléphone) : colonne, puis sens ; mêmes réglages que les en-têtes du tableau. */
@@ -74,7 +74,7 @@ function sortBar(columns, column, ctx) {
         ctx.onSort(column);
         document.querySelector('.list-sort-order')?.focus();
       },
-    }, ctx.sort.descending ? '↓' : '↑'));
+    }, icon(ctx.sort.descending ? 'down' : 'up')));
 }
 
 export function renderList(container, items, ctx) {

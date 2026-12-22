@@ -33,7 +33,7 @@ function foldButton(key, label, ctx) {
     'aria-expanded': 'true',
     'aria-controls': bodyId(key),
     onclick: () => ctx.folding.onFold(key),
-  }, el('span', { className: 'fold-mark', 'aria-hidden': 'true' }, '▾'), ...label);
+  }, el('span', { className: 'fold-mark icon icon-chevron', 'aria-hidden': 'true' }), ...label);
 }
 
 /**

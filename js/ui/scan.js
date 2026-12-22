@@ -1157,7 +1157,7 @@ export function renderScan(root) {
   root.replaceChildren(
     el('h1', {}, 'Scanner'),
     getLibraries().length > 1 ? el('p', { className: 'note' }, `Bibliothèque : ${getLibrary()?.nom ?? ''}${canEditLibrary() ? '' : ' (en consultation : vérification seulement)'} — à changer en haut de l'écran. Le mode Vérifier consulte toutes vos bibliothèques.`) : '',
-    el('div', { className: 'choices scan-modes', role: 'group', 'aria-label': 'Mode' }, ...modeButtons),
+    el('div', { className: 'choices segmented scan-modes', role: 'group', 'aria-label': 'Mode' }, ...modeButtons),
     el('div', { className: 'scan-inputs' },
       hasCamera() ? cameraButton : null,
       el('label', { htmlFor: 'scan-photo', className: 'button' }, ...twoLabels('Lire une photo', 'Photo')),

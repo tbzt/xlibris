@@ -380,16 +380,17 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
 - [ ] **S48 — Le meuble** : planche à chant, porte-étiquettes à la place des plaques, place réservée pour les manquants ; mur aux formats réels, cimaise, trois tailles ; file du Scanner accordée.
 - [ ] **S47 — La notice** : fiche en strates (cartouche, mon exemplaire, dans la gamme ou la série, sources, notice repliée), téléphone et ordinateur.
   - S47 à S49 suivent la maquette du 2026-12-22 (`docs/revue-design-6.md` § 9).
-- [ ] **S46 — Fondations du design**, d'après la revue design n° 6 (`docs/revue-design-6.md`, « catalogue raisonné »), demandée par l'utilisateur le 2026-12-22. Première des quatre sessions suggérées (S47 « La notice », S48 « Le meuble », S49 « Téléphone et Bilan » ensuite).
-  - À faire (CSS surtout, aucun changement de modèle) :
-    - jetons dans `css/base.css` : échelle de texte en 7 crans (`--t-xs` à `--t-3xl`), espacements (`--s-1` à `--s-7`), rayons d'angle (2 px, 8 px, 999 px), durées et courbes (`--ease`, `--spring`) ; les 16 tailles et 7 rayons actuels ramenés à ces valeurs (D39) ;
-    - plus de faux gras : aucune graisse 600 ou 700 en Inter (14 déclarations et les `h3`), 500 à la place (D36) ;
-    - un seul style d'intitulé de section, Cormorant 600 en petites capitales, pour `.record-label`, `.kicker`, `.group-title`, `.view-label`, plaques et serre-livres (D37, D38) ;
-    - boutons en trois sortes (principal, secondaire, discret), choix exclusifs en contrôle segmenté, choix cumulables en puces avec ✓ (D40) ;
-    - élévation en trois niveaux (page, encart, flottant) ;
-    - mouvements ramenés à trois durées ; noms de transition par volume limités à une même vue, pour que les dos ne soient plus étirés en couvertures entre Étagère et Mur (D41) ;
-    - petit jeu d'icônes SVG (étoile, cœur, coche, chevron, fermer) à la place des glyphes ☆ ♡ ☑ ▾ ×.
-  - À vérifier : contrastes AA dans les trois thèmes ; aucune régression visuelle de l'étagère, du mur, de la liste, de la fiche, de « Modifier », du Scanner et des Réglages à 375 et 1 280 px ; tests.
+- [x] **S46 — Fondations du design** (2026-12-22, version 1.36.0), d'après la revue design n° 6 et la maquette validée par l'utilisateur. Styles et rendu ; aucun changement de données.
+  - Jetons en tête de `css/base.css` : texte, espacements, angles, élévation, mouvement, icônes. Tailles (17), angles (7), ombres et durées ramenés à ces valeurs. Les espacements existants n'ont pas tous été convertis : les écrans refaits en S47 à S49 prendront les jetons.
+  - Écart assumé avec la revue : cran le plus petit à .75 rem (et non .6875), notes à .875 (et non .8125) pour la lisibilité ; un huitième cran, `--t-name` (1.125), pour les noms et intitulés en Cormorant.
+  - Plus de faux gras : Inter en 400 et 500 seulement (mesuré : aucun élément au-delà) ; `h3` en Cormorant.
+  - Un seul intitulé de section, Cormorant 600 en petites capitales ; le rayon est un titre. Chiffres alignés en Cormorant (« tome 1 » se lisait « tome ı »).
+  - Choix exclusifs en contrôle segmenté (statut, envie, vue, rangement, thème, année, mode du Scanner) ; cumulables en pastilles cochées (états JdR, écoute) ; bouton discret souligné au survol, toujours souligné dans une phrase.
+  - Icônes au trait (`icon()` dans `js/ui/dom.js`, dessins en CSS) à la place des glyphes.
+  - Transitions : noms propres à chaque vue, les dos ne s'étirent plus en couvertures.
+  - Trouvé en route et corrigé : ombre invalide, donc absente, sur les cartes du Scanner (filet à la place) ; titre de la fiche lettre par lettre à 200 % de texte ; champs « Prix payé » et wishlist sans style ; texte d'invite trop pâle dans les thèmes sombres ; année coupée à la ligne dans la liste.
+  - Vérifié (Chrome sans interface, store simulé) : 11 écrans à 375 px en Vélin et Acajou, étagère et fiche à 1 280 px, écrans choisis en Nuit, 200 % de texte, file du Scanner, sélection groupée, menu rapide ; aucun débordement ni erreur. 244 tests Node, 10 tests navigateur.
+  - **Non vérifié** : vrai téléphone, Firefox, fluidité des transitions à l'œil, lecteur d'écran, Firestore réel, impression.
 - [x] **S45 — Gestes sur téléphone** (2026-12-22, version 1.30.0), demandée par l'utilisateur (« on peut améliorer encore la gestion des gestes sur téléphone non ? », points 1 à 4 retenus ; les vibrations, point 5, laissées de côté).
   - Fait :
     - Retour ferme d'abord ce qui est ouvert, un élément par geste : menu rapide, panneau de la barre de sélection, sélection, « Affichage », « Filtres », caméra du Scanner, puis la fiche ; ensuite seulement on quitte l'écran. Module `js/ui/back-stack.js` : chaque couche ouverte ajoute une étape numérotée à l'historique ; fermée autrement (bouton, Échap, clic à côté), elle retire son étape ; les étapes d'un écran quitté sont sautées au retour (un seul geste). La fiche de la Collection passe par le même module ;

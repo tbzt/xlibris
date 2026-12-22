@@ -46,7 +46,7 @@ function tile(item, ctx) {
     'data-music': String(isMusicType(item.type)), // couverture carrée
     onclick: () => ctx.onPick(item.id),
   }, cover);
-  button.style.viewTransitionName = transitionName(item.id, ctx.animate);
+  button.style.viewTransitionName = transitionName(item.id, ctx.animate, 'mur');
   const caption = captionOf(item, cover.tagName === 'IMG');
   return el('li', {}, button, pdfLink(item), caption ? el('span', { className: 'caption', 'aria-hidden': 'true' }, caption) : '');
 }
@@ -63,7 +63,7 @@ function stack({ family, items }, ctx) {
     'data-music': String(isMusicType(first.type)),
     onclick: () => ctx.onToggle(family),
   }, face(first, ctx, name, null), el('span', { className: 'count', 'aria-hidden': 'true' }, String(items.length)));
-  button.style.viewTransitionName = transitionName(first.id, ctx.animate);
+  button.style.viewTransitionName = transitionName(first.id, ctx.animate, 'mur');
   const caption = button.firstElementChild.tagName === 'IMG' ? name : captionOf(first, false); // D8
   return el('li', {}, button, caption ? el('span', { className: 'caption', 'aria-hidden': 'true' }, caption) : '');
 }

@@ -20,7 +20,7 @@ import {
 } from '../store.js';
 import { formatNumbers, seriesHoldings, tomeNumber, wishlistTome } from '../series.js';
 import { coverImage } from './cover.js';
-import { el } from './dom.js';
+import { el, icon } from './dom.js';
 import { renderEditForm } from './record-edit.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { WISH_LABELS, siteOf, withWish } from '../wish.js';
@@ -317,7 +317,7 @@ function readingBlock(item, rerender) {
     .filter(Boolean).join(', ');
   const block = el('div', { className: 'record-reading' },
     el('p', { className: 'record-label', id: labelId('reading') }, activity, scopeTag('personnel')),
-    el('div', { className: 'choices', role: 'group', 'aria-labelledby': labelId('reading') },
+    el('div', { className: 'choices segmented', role: 'group', 'aria-labelledby': labelId('reading') },
       ...Object.entries(statuses).map(([value, label]) => el('button', {
         type: 'button',
         'aria-pressed': String(current === value),
@@ -330,7 +330,7 @@ function readingBlock(item, rerender) {
     // États cumulables : présentés en cases à cocher, pour ne pas les confondre avec le statut (S20).
     block.append(
       el('p', { className: 'record-label', id: labelId('table') }, 'À la table'),
-      el('div', { className: 'choices states', role: 'group', 'aria-labelledby': labelId('table') },
+      el('div', { className: 'choices chips states', role: 'group', 'aria-labelledby': labelId('table') },
         ...Object.entries(RPG_STATE_LABELS).map(([value, label]) => el('button', {
           type: 'button',
           'aria-pressed': String(etats.includes(value)),
@@ -386,12 +386,12 @@ function listenBlock(item, rerender) {
   const last = item.ecoute?.derniere;
   return el('div', { className: 'record-listen' },
     el('p', { className: 'record-label', id: labelId }, 'Écoute', scopeTag('personnel')),
-    el('div', { className: 'choices', role: 'group', 'aria-labelledby': labelId },
+    el('div', { className: 'choices chips', role: 'group', 'aria-labelledby': labelId },
       el('button', {
         type: 'button',
         'aria-pressed': String(favorite),
         onclick: () => save(toggleFavorite(item), favorite ? 'Retiré des préférés.' : 'Ajouté aux préférés.'),
-      }, el('span', { 'aria-hidden': 'true' }, favorite ? '♥ ' : '♡ '), 'Préféré'),
+      }, icon(favorite ? 'hearted' : 'heart'), ' Préféré'),
       el('button', {
         type: 'button',
         'aria-pressed': String(last === day),
@@ -444,7 +444,7 @@ function reviewBlock(item, rerender, { justFinished = false } = {}) {
       'aria-pressed': String(value === note),
       'aria-label': `${value} étoile${value > 1 ? 's' : ''}`,
       onclick: () => { if (value !== note) save(withReview(item, { note: value })); },
-    }, value <= note ? '★' : '☆')),
+    }, icon(value <= note ? 'starred' : 'star'))),
     note ? el('button', { type: 'button', className: 'link', onclick: () => save(withReview(item, { note: null })) }, 'Retirer la note') : '');
   const id = `review-${item.id}`;
   const text = el('textarea', { id, rows: 3, maxLength: REVIEW_MAX, value: item.avis?.texte ?? '' });
@@ -517,7 +517,7 @@ function wishlistBlock(item, rerender) {
   };
   const labelId = `wish-${item.id}`;
   // Envie (S25) : un geste, annulable ; toucher l'envie active la retire.
-  const envie = el('div', { className: 'choices', role: 'group', 'aria-labelledby': labelId },
+  const envie = el('div', { className: 'choices segmented', role: 'group', 'aria-labelledby': labelId },
     ...Object.entries(WISH_LABELS).map(([value, label]) => el('button', {
       type: 'button',
       'aria-pressed': String(souhait.envie === Number(value)),
@@ -747,7 +747,7 @@ function worksBlocks(item, rerender) {
  * clavier, il fallait repartir du haut de la page. Le bouton de même nom, dans le même groupe, le reprend ; à défaut
  * (« Enregistrer », « Rendu »…), le titre de la fiche.
  */
-// Le texte sans ses parties décoratives (aria-hidden) : « ♡ Préféré » et « ♥ Préféré » sont le même bouton.
+// Le texte sans ses parties décoratives (aria-hidden) : cœur vide ou plein, « Préféré » sont le même bouton.
 const spokenText = (node) => [...node.childNodes].filter((child) => !child.getAttribute?.('aria-hidden')).map((child) => child.textContent).join('').trim();
 const controlKey = (node) => `${node.closest('[role="group"]')?.getAttribute('aria-labelledby') ?? ''}|${node.getAttribute('aria-label') ?? spokenText(node)}`;
 function keepFocus(root) {
@@ -775,8 +775,8 @@ function stepButtons(steps) {
     onclick: () => steps.go(direction),
   }, mark);
   return el('div', { className: 'record-steps' },
-    button(-1, 'Volume précédent', steps.previous, '‹'),
-    button(1, 'Volume suivant', steps.next, '›'));
+    button(-1, 'Volume précédent', steps.previous, icon('previous')),
+    button(1, 'Volume suivant', steps.next, icon('next')));
 }
 
 /** Remplit le panneau root avec la fiche de l'item. */
@@ -806,7 +806,7 @@ export function renderRecord(root, item, options) {
         editable ? trustLink(item, root) : '',
         pdf?.lien && el('p', {}, el('a', { href: pdf.lien, target: '_blank', rel: 'noopener noreferrer' }, `Ouvrir le PDF${pdf.service ? ` (${pdf.service})` : ''}`))),
       el('div', { className: 'record-tools' },
-        el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, '×'),
+        el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, icon('close')),
         stepButtons(options.steps?.()))),
     editable ? '' : el('p', { className: 'note' }, `En consultation (« ${getLibrary()?.nom ?? ''} ») : seuls vos statuts de lecture sont modifiables.`),
     editable && wishlistBlock(item, rerender) || (item.possession === 'wishlist' ? el('p', {}, el('strong', {}, 'En wishlist.')) : ''),

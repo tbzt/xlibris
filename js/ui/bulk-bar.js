@@ -10,7 +10,7 @@ import { genreSuggestions } from '../genre.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { knownPlaces, knownTags } from '../search.js';
 import { canEditLibrary, deleteItems, getItems, getPhoto, putItems, saveReading, savePhoto } from '../store.js';
-import { el } from './dom.js';
+import { el, icon } from './dom.js';
 import { offerUndo } from './undo.js';
 import { plural } from './view-helpers.js';
 
@@ -48,7 +48,7 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
     panel,
     status,
     el('div', { className: 'bulk-line' },
-      el('button', { type: 'button', className: 'bulk-close', 'aria-label': 'Terminer la sélection', title: 'Terminer (Échap)', onclick: () => onDone() }, '✕'),
+      el('button', { type: 'button', className: 'bulk-close', 'aria-label': 'Terminer la sélection', title: 'Terminer (Échap)', onclick: () => onDone() }, icon('close')),
       count, selectAll, actions));
 
   let open = null; // action dont le panneau est ouvert

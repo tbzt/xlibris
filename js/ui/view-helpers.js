@@ -9,12 +9,13 @@ const names = new Map();
 
 /**
  * Nom de transition stable pour un volume : il permet au navigateur d'animer son déplacement
- * d'un rangement ou d'une vue à l'autre. Vide quand l'animation est désactivée (grandes collections).
+ * d'un rangement à l'autre. view le limite à une même vue (S46, D41) : sinon un dos s'étirait en couverture en passant
+ * de l'étagère au mur. Vide quand l'animation est désactivée (grandes collections).
  */
-export function transitionName(id, animate) {
+export function transitionName(id, animate, view) {
   if (!animate) return '';
   if (!names.has(id)) names.set(id, `vol-${names.size}`);
-  return names.get(id);
+  return `${view}-${names.get(id)}`;
 }
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');

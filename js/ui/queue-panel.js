@@ -13,7 +13,7 @@ import {
 import { triage } from '../triage.js';
 import { inFamily } from '../deduce.js';
 import { disagreements } from '../evidence.js';
-import { el } from './dom.js';
+import { el, icon } from './dom.js';
 import { disagreementText } from './trust-view.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { plural } from './view-helpers.js';
@@ -163,7 +163,7 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
           'aria-label': `Relancer la recherche de ${title}`,
           onclick: () => { putBurstEntry({ ...entry, statut: 'attente', refusee: false }); processQueue(showProgress); },
         }, 'Relancer') : '',
-        el('button', { type: 'button', className: 'queue-drop', 'aria-label': `Retirer ${title} de la file`, onclick: () => dropEntry(entry, title) }, '×')));
+        el('button', { type: 'button', className: 'queue-drop', 'aria-label': `Retirer ${title} de la file`, onclick: () => dropEntry(entry, title) }, icon('close'))));
   }
 
   function addSure(entries, possession) {

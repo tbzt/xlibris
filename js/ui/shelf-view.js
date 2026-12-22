@@ -27,7 +27,7 @@ function spine(item, ctx, { withArtist = true } = {}) {
     width: `${width}px`,
     height: `${height}px`,
     backgroundColor: ctx.colorOf(item),
-    viewTransitionName: transitionName(item.id, ctx.animate),
+    viewTransitionName: transitionName(item.id, ctx.animate, 'dos'),
   });
   return el('li', {}, button);
 }
