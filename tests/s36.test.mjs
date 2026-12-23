@@ -37,6 +37,22 @@ test('Fiche copiée : lue comme une page du relais (GRoG), adresse sans ancre ; 
   assert.throws(() => fromClip(clipOf('https://exemple.fr/', '<title>Accueil</title>')), /Page : la page reçue n'est pas une fiche/);
 });
 
+test('Couverture jointe par le favori : photo de la fiche, à la place de l\'adresse ; image douteuse ignorée', () => {
+  const url = 'https://www.legrog.org/jeux/te-deum/x-fr';
+  const clip = (img) => CLIP_PREFIX + JSON.stringify({ v: 1, url, n: grogPage.length, img, html: grogPage });
+  const image = 'data:image/jpeg;base64,/9j/4AAQ';
+  const [page] = fromClip(clip(image));
+  assert.equal(page.photo, image);
+  assert.equal(page.fields.meta.couvertureUrl ?? null, null);
+  assert.equal(page.fields.meta.titre, 'Te Deum Pour un Massacre');
+  for (const bad of ['https://x.fr/a.jpg', 'data:image/svg+xml;base64,AAAA', 'data:image/jpeg;base64,"><script>', 3]) {
+    const [other] = fromClip(clip(bad));
+    assert.equal(other.photo, undefined, String(bad));
+    assert.match(other.rappel, /Refaites le favori/);
+    assert.match(other.fields.meta.couvertureUrl, /legrog\.org\/visuels/, 'fiche d\'un ancien favori : rien ne change');
+  }
+});
+
 test('Site quelconque : JSON-LD d\'un livre, sinon Open Graph d\'un livre ou d\'un produit', () => {
   const book = '<script type="application/ld+json">{"@type":"Book","name":"Le Trône de Fer","isbn":"9788415334439","publisher":{"name":"Edge"}}</script>';
   const [fromLd] = fromClip(clipOf('https://occasion.example/livre/1', book));

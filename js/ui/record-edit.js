@@ -109,6 +109,10 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     preview.hidden = !src;
     if (src) preview.src = src;
   };
+  // Image que son site ne sert plus, ou pas d'ici : pas d'icône cassée, et la suivante proposée est retenue d'office.
+  let broken = false;
+  preview.addEventListener('error', () => { broken = true; preview.hidden = true; });
+  preview.addEventListener('load', () => { broken = false; });
   if (manuel?.photoCouverture) getPhoto(item.id).then((src) => photoChange === 'keep' && showPreview(src));
   else showPreview(meta.couvertureUrl);
 
@@ -151,11 +155,22 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     'aria-label': `Choisir la couverture de ${SOURCE_LABELS[source] ?? source} (« ${title} »)`,
     title: title ?? '',
     onclick: () => {
+      if (src.startsWith('data:')) { // jointe par le favori « Copier la fiche »
+        usePhoto(src);
+        return;
+      }
       form.elements.couvertureUrl.value = src;
       if (photoChange === 'keep' && !manuel?.photoCouverture) showPreview(src);
       coverStatus.textContent = `Couverture de ${SOURCE_LABELS[source] ?? source} retenue, enregistrée avec la fiche.`;
     },
   }, el('img', { src, alt: '' }), el('span', {}, SOURCE_LABELS[source] ?? source), el('small', {}, title ?? ''))));
+  function usePhoto(src) {
+    photoChange = src;
+    showPreview(src);
+    removePhoto.hidden = false;
+    summarize();
+    coverStatus.textContent = 'Couverture de la fiche copiée retenue, enregistrée avec la fiche.';
+  }
   /** Candidats → [[adresse de l'image, { source, title }]], sans doublon d'image. */
   const coversOf = (candidates) => [...new Map(candidates
     .filter(({ fields }) => fields.meta?.couvertureUrl)
@@ -240,8 +255,10 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       // Catégorie (Philibert : rubrique « Jeux de rôle ») : proposée, jamais changée d'office.
       const type = page.fields.type && page.fields.type !== form.elements.type.value ? page.fields.type : null;
       const typeLabel = type ? CATEGORIES[resolveKind(type).type]?.label : null;
-      const covers = coversOf([page]);
+      const covers = page.photo ? [[page.photo, { source: page.source, title: page.fields.meta.titre }]] : coversOf([page]);
       offerCovers(covers);
+      const taken = Boolean(page.photo) && photoChange === 'keep' && !manuel?.photoCouverture && (broken || !form.elements.couvertureUrl.value.trim());
+      if (taken) usePhoto(page.photo);
       const takeAll = differ.length || type ? el('button', { type: 'button', onclick: () => {
         // Notes : la description s'ajoute à la suite des notes déjà écrites, sans les remplacer.
         for (const [name, shown, value] of differ) form.elements[name].value = name === 'notes' ? `${shown}\n\n${value}` : value;
@@ -256,7 +273,8 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         el('p', {}, fill.length
           ? `Repris de ${site} : ${fill.map(([name]) => (/^[A-Z]+$/.test(labelOf(name)) ? labelOf(name) : labelOf(name).toLowerCase())).join(', ')}.`
           : `${site} n'apporte rien aux champs vides.`),
-        covers.length ? el('p', { className: 'note' }, 'Sa couverture est proposée plus bas : choisissez-la pour la retenir.') : null,
+        page.rappel ? el('p', { className: 'note' }, page.rappel) : null,
+        covers.length ? el('p', { className: 'note' }, taken ? 'Sa couverture est retenue.' : 'Sa couverture est proposée plus bas : choisissez-la pour la retenir.') : null,
         differ.length || type ? el('ul', { className: 'page-differ' },
           ...(type ? [el('li', {}, `Catégorie : ${typeLabel}`)] : []),
           ...differ.map(([name, shown, value]) => el('li', {}, name === 'notes'

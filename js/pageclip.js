@@ -9,10 +9,15 @@
 
 export const CLIP_PREFIX = 'XLIBRIS-PAGE ';
 const MAX_CHARS = 6 * 1024 * 1024;
+const IMAGE_SIDE = 480; // px, comme une photo de couverture (photo.js)
+const IMAGE_CHARS = 60000; // le presse-papiers d'Android coupe les textes trop longs
 
 /**
  * Code du favori. Retire les scripts (sauf JSON-LD), styles, SVG, iframes, menus, pied de page et commentaires (les formulaires restent : prix ou options d'une boutique), et
  * resserre les espaces : la copie reste petite (le presse-papiers d'Android refuse les textes trop longs).
+ *
+ * Couverture (1.65.1) : l'image affichée est jointe, réduite, quand la page la sert elle-même. Certains sites (le GRoG) ne la montrent
+ * pas depuis une autre adresse ; et ainsi l'application ne la leur redemande jamais. Venue d'ailleurs, elle est illisible : rien n'est joint.
  *
  * Copie : essayée tout de suite (ordinateur) ; si le navigateur la refuse — Chrome Android, favori lancé depuis la
  * barre d'adresse, donc sans geste sur la page (constaté par l'utilisateur le 2026-12-21) —, un panneau en bas de la
@@ -24,7 +29,14 @@ const h=document.documentElement.outerHTML
 .replace(/<script\\b(?![^>]*ld\\+json)[\\s\\S]*?<\\/script>/gi,'')
 .replace(/<(style|svg|noscript|iframe|nav|footer|template)\\b[\\s\\S]*?<\\/\\1>/gi,'')
 .replace(/<!--[\\s\\S]*?-->/g,'').replace(/\\s{2,}/g,' ');
-const t='${CLIP_PREFIX}'+JSON.stringify({v:1,url:location.href,n:h.length,html:h});
+const g=(()=>{try{const u=document.querySelector('meta[property="og:image"]')?.content;
+const i=[...document.images].find(e=>e.naturalWidth>79&&u&&e.currentSrc===new URL(u,location.href).href)
+??document.querySelector('img.fiche-cover,img[itemprop=image]');
+const k=Math.min(1,${IMAGE_SIDE}/Math.max(i.naturalWidth,i.naturalHeight));const c=document.createElement('canvas');
+c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);const x=c.getContext('2d');
+x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);
+for(const q of [.8,.6,.4]){const d=c.toDataURL('image/jpeg',q);if(d.length<${IMAGE_CHARS})return d;}}catch(e){}})();
+const t='${CLIP_PREFIX}'+JSON.stringify({v:1,url:location.href,n:h.length,img:g,html:h});
 const kb=Math.round(t.length/1024);
 const old=()=>{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');
 a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.append(a);a.focus();a.select();
@@ -38,7 +50,7 @@ p.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647
 const m=document.createElement('p');m.style.cssText='margin:0 0 8px;color:#fff';
 const b=(l,f)=>{const x=document.createElement('button');x.type='button';x.textContent=l;x.onclick=f;
 x.style.cssText='min-height:44px;margin-right:8px;padding:0 16px;font:inherit;color:#1d1d1d;background:#f2e6c9;border:0;border-radius:4px';return x;};
-const done=()=>{m.textContent='Fiche copiée ('+kb+' Ko). Collez-la dans le Scanner (Ajouter) ou dans « Modifier » de la Bibliothèque.';c.remove();};
+const done=()=>{m.textContent='Fiche copiée'+(g?' avec sa couverture':'')+' ('+kb+' Ko). Collez-la dans le Scanner (Ajouter) ou dans « Modifier » de la Bibliothèque.';c.remove();};
 const c=b('Copier la fiche',()=>copy().then(o=>o?done():m.textContent='Copie refusée par ce navigateur.'));
 p.append(m,c,b('Fermer',()=>p.remove()));
 m.textContent='Fiche de cette page prête ('+kb+' Ko) : touchez « Copier la fiche ».';
@@ -61,7 +73,8 @@ export function truncatedClip(body) {
 /** Le texte collé est-il une fiche copiée ? */
 export const isClip = (text) => typeof text === 'string' && text.trimStart().startsWith(CLIP_PREFIX);
 
-/** Texte collé → { url, html } ; lève une erreur lisible s'il est abîmé. */
+const CLIP_IMAGE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+/** Texte collé → { url, html, image } ; image : couverture jointe, ou null ; lève une erreur lisible s'il est abîmé. */
 export function parseClip(text) {
   if (!isClip(text)) throw new Error('Ce texte n\'est pas une fiche copiée par le favori « Copier la fiche ».');
   if (text.length > MAX_CHARS) throw new Error('Fiche copiée trop volumineuse.');
@@ -84,7 +97,8 @@ export function parseClip(text) {
   }
   if (!/^https?:$/.test(url.protocol) || typeof data.html !== 'string') throw new Error('Fiche copiée illisible.');
   url.hash = '';
-  return { url: url.toString(), html: data.html };
+  const image = typeof data.img === 'string' && data.img.length <= 200_000 && CLIP_IMAGE.test(data.img) ? data.img : null;
+  return { url: url.toString(), html: data.html, image };
 }
 
 /** Le navigateur sait-il lire le presse-papiers sur demande (bouton « Coller la fiche ») ? */

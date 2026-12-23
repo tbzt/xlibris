@@ -205,12 +205,15 @@ export function openGraphFields(html, url) {
  * Fiche copiée par le favori « Copier la fiche » (S36, js/pageclip.js) : même lecture qu'une page reçue du relais,
  * pour tout site (analyse propre au GRoG, JSON-LD d'un livre ou d'un produit, sinon Open Graph).
  */
+const OLD_FAVORITE = 'Sans sa couverture : le GRoG ne la montre pas ailleurs que chez lui. Refaites le favori « Copier la fiche » (Réglages → Avancé), qui l\'emporte maintenant.';
 export function fromClip(text) {
-  const { url, html } = parseClip(text);
+  const { url, html, image } = parseClip(text);
   const source = SITES[new URL(url).hostname]?.source ?? name;
   const label = SITE_LABELS[source] ?? 'Page';
   const fields = pageToFields(html, url);
-  if (fields) return [candidate(source, 0.8, fields)];
+  // Couverture jointe (1.65.1) : une photo de la fiche, à la place d'une adresse que le site ne sert peut-être pas ailleurs que chez lui.
+  if (fields && image) return [{ ...candidate(source, 0.8, { ...fields, meta: { ...fields.meta, couvertureUrl: null } }), photo: image }];
+  if (fields) return [{ ...candidate(source, 0.8, fields), ...(source === 'grog' ? { rappel: OLD_FAVORITE } : {}) }];
   throw new Error(`${label} : ${receivedPage(html)}`);
 }
 

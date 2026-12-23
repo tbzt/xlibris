@@ -695,7 +695,7 @@ export function renderScan(root) {
     if (!context.photo || hasCover) return '';
     const box = el('input', { type: 'checkbox', id: 'keep-photo', checked: context.keepPhoto });
     box.addEventListener('change', () => { context.keepPhoto = box.checked; });
-    return el('div', { className: 'check' }, box, el('label', { htmlFor: 'keep-photo' }, 'Garder ma photo comme couverture'));
+    return el('div', { className: 'check' }, box, el('label', { htmlFor: 'keep-photo' }, 'Garder cette photo comme couverture'));
   }
 
   /** Sorties de la carte (S52) : plus tard (l'objet reste dans la file), mauvaise notice, ne pas ajouter. */
@@ -776,7 +776,7 @@ export function renderScan(root) {
     result.replaceChildren(el('article', { className: 'proposal' },
       sameWorkBox(sameWorkNote(typeOf(state), meta, state.code)) || '',
       el('div', { className: 'proposal-summary' },
-        meta.couvertureUrl ? el('img', { className: 'cover', src: meta.couvertureUrl, alt: '' }) : null,
+        meta.couvertureUrl || context.photo ? el('img', { className: 'cover', src: meta.couvertureUrl ?? context.photo, alt: '', onerror: ({ target }) => target.remove() }) : null,
         el('div', {},
           el('h2', {}, [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ')),
           el('p', {}, factsOf(meta)),
@@ -1199,7 +1199,8 @@ export function renderScan(root) {
     }
     const code = page.fields.ids?.isbn ?? page.fields.ids?.ean;
     if (code && findByCode(getItems(), code).length) return addFromCode(code);
-    status.textContent = `Page lue (${SOURCE_LABELS[page.source]})${code ? ` : code ${code}, recherche dans les autres sources.` : '.'}`;
+    if (page.photo) context = { ...context, photo: page.photo, keepPhoto: true }; // couverture jointe par le favori
+    status.textContent = `Page lue (${SOURCE_LABELS[page.source]})${code ? ` : code ${code}, recherche dans les autres sources.` : '.'}${page.rappel ? ` ${page.rappel}` : ''}`;
     if (code) return lookup(code, null, page);
     lookupToken += 1;
     return renderProposal({

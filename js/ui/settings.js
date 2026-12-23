@@ -113,7 +113,7 @@ const template = `
     ou dans « Modifier ». Rien n'est envoyé : la copie reste dans le presse-papiers de l'appareil, et la page n'est
     pas redemandée au site. Sans relais de lecture, c'est la seule façon de lire ces pages.</p>
   <p><a id="clip-bookmarklet" class="bookmarklet">Copier la fiche</a>
-    <span class="note">— sur ordinateur, faites glisser ce lien dans la barre de favoris.</span></p>
+    <span class="note">— sur ordinateur, faites glisser ce lien dans la barre de favoris. Un favori fait avant le 23 décembre 2026 n'emporte pas la couverture : refaites-le.</span></p>
   <p class="note">Sur téléphone : copiez le code, créez un favori de n'importe quelle page, modifiez-le
     (nom « Copier la fiche », adresse : collez le code) ; sur la page de l'ouvrage, tapez « Copier la fiche » dans
     la barre d'adresse et choisissez le favori.</p>
