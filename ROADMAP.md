@@ -793,6 +793,7 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
 
 - [ ] **S32 — Jeux de société par BoardGameGeek.** Choisi par l'utilisateur le 2026-12-20 (dépendance acceptée).
   - Constats du 2026-12-20 : l'API XML2 répond 401 « Unauthorized » sans jeton (appel réel) ; la documentation officielle (« Using the XML API », version du 2025-07-02, et « BGG XML API2 ») impose une application enregistrée sur `boardgamegeek.com/applications` (licence non commerciale gratuite, réponse « une semaine ou plus »), puis un jeton envoyé en `Authorization: Bearer …` ; appels depuis le navigateur admis mais déconseillés (requêtes à réduire au minimum, environ 5 s entre deux) ; logo « Powered by BGG » exigé pour une application publique ; recherche par nom seulement (`search?query=…&type=boardgame`, `thing?id=…`) : aucune recherche par code-barres décrite, le Scanner ne reconnaîtra donc pas une boîte à son code ; la documentation ne montre pas le format des réponses.
+  - **Demande déposée auprès de BoardGameGeek, en cours d'évaluation** (dit par l'utilisateur le 2026-12-23).
   - Préalable utilisateur : demander l'application (non commerciale, usage personnel), puis créer un jeton et le saisir dans Réglages → Avancé (`localStorage`, jamais dans Firestore ni le dépôt).
   - Ensuite : un appel réel avec ce jeton, consigné dans `docs/samples/bgg-*.xml` avant l'adaptateur ; recherche par titre pour les jeux (Scanner, Modifier → couverture) ; mention « Powered by BGG ».
 
