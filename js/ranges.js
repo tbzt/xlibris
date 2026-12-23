@@ -199,7 +199,7 @@ export function markComplete(range, date) {
  * La gamme dans l'ordre de parution (S62) : [{ annee | null, entrees: [{ titre, sousTitre, type, etat, item?, volume? }] }].
  * etat : possession du volume, 'autre' (une autre édition est là) ou 'manque'. Les ouvrages mis de côté n'y sont pas.
  */
-export function rangeTimeline({ presents, autresEditions, manquants, horsListe }) {
+export function rangeTimeline({ presents, autresEditions, manquants, horsListe, chezMoi = [] }) {
   const entries = [];
   const shown = new Set();
   const own = (item, volume) => {
@@ -214,6 +214,7 @@ export function rangeTimeline({ presents, autresEditions, manquants, horsListe }
     entries.push({ annee: volume.annee ?? null, type: volume.type, etat: 'autre', volume });
   }
   for (const { volume } of manquants) entries.push({ annee: volume.annee ?? null, type: volume.type, etat: 'manque', volume });
+  for (const item of chezMoi) own(item); // S70 : aucune liste lue, la chronologie montre au moins ce qu'on a
   const titleOf = ({ item, volume }) => (item ? [item.meta.titre, item.meta.sousTitre] : [volume.titre, volume.sousTitre]).filter(Boolean).join(' ');
   const rank = ({ type }) => (type ? Object.keys(RANGE_TYPES).indexOf(type) : 99);
   const years = [...new Set(entries.map(({ annee }) => annee))].sort((a, b) => (a ?? 9999) - (b ?? 9999));

@@ -12,7 +12,7 @@ import { el } from './dom.js';
 import { trueRatio } from '../cover-ratio.js';
 import { facesOf, toCloth } from '../style.js';
 import { coverImage } from './cover.js';
-import { byRayon, foldSection, foldTag, foldTools, hasRayons, rayonTotal, repeatsRayon, syncFolds } from './fold-view.js';
+import { bandTotal, byRayon, foldSection, foldTag, foldTools, hasRayons, rayonTotal, repeatsRayon, syncFolds } from './fold-view.js';
 import { tableTop } from './showpiece.js';
 import { plural, transitionName } from './view-helpers.js';
 
@@ -151,7 +151,7 @@ function shelfSection(group, ctx, level, bare = false) {
   const label = level === 2 && rayon ? [el('span', { className: 'kicker' }, rayon), name] : [name];
   const { nodes, fill } = layOut(items, ctx);
   return foldSection({
-    key: ctx.folding?.keyOf(group), className: 'shelf', level, label, count: plural(items.length, 'volume'),
+    key: ctx.folding?.keyOf(group), className: 'shelf', level, label, count: level === 2 ? bandTotal(items.length, ctx) : plural(items.length, 'volume'),
     content: [board(nodes, items)], fill: `${fill}px`, bare,
   }, ctx);
 }

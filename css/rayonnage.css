@@ -11,6 +11,8 @@
 [data-style="rayonnage"] {
   & h1, & h2, & h3 { font-weight: 600; }
   & #view:not([data-screen="collection"]) > h1 { font-size: clamp(1.875rem, 7vw, 2.75rem); }
+  & #view[data-screen="collection"]:not(:has(> .search-line)) { max-width: 72rem; margin-inline: auto; padding: 0 1.25rem 3rem; } /* connexion, refus, ouverture */
+  & #view:is([data-screen="florileges"], [data-screen="gamme"]) h1 { font-size: clamp(1.875rem, 7vw, 2.75rem); }
   & .brand { font: 600 var(--t-xl)/1 var(--serif); }
   & .record { --bg: var(--card); }
   & .choices.segmented { gap: 4px; padding: 0; background: none; }
@@ -86,8 +88,9 @@
   & .tile-missing { display: grid; place-items: center; width: 100%; height: calc(var(--tile-h) * var(--scale, 1)); min-height: 0; padding: 0; border: 1px dashed var(--muted); border-bottom: 0; border-radius: 0; background: none; color: var(--muted); font: 600 1.75rem/1 var(--serif); }
 
   /* Sans couverture : une toile et son étiquette collée */
-  & .plate { justify-content: flex-start; gap: 0; padding: 14% 9% 0; border-radius: 0; box-shadow: inset 5px 0 0 var(--spine-shade); font: 600 .8125rem/1.15 var(--serif); }
-  & .plate > span { -webkit-line-clamp: 6; }
+  & .plate { justify-content: flex-start; gap: 0; padding: 14% 5% 0; border-radius: 0; box-shadow: inset 5px 0 0 var(--spine-shade); font: 600 .8125rem/1.15 var(--serif); }
+  & .plate { container-type: inline-size; }
+  & .plate > span { -webkit-line-clamp: 6; font-size: clamp(.6875rem, calc((100cqi - .5rem) / (var(--long, 6) * .54)), 1em); }
   & .plate::before { content: none; }
   & .plate > :is(span, small) { width: 100%; padding: .375rem .25rem; color: var(--niche); background: var(--tag); }
   & .plate small { padding-top: 0; font: 500 .8125rem/1.15 var(--sans); }

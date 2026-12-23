@@ -34,3 +34,6 @@ export function splitEdition(text) {
   const name = match ? text.slice(0, match.index).trim() : '';
   return name ? { name, edition: match[1] } : { name: text.trim(), edition: null };
 }
+
+/** Longueur du mot le plus long (S70) : un titre géant rétrécit pour lui plutôt que de le couper n'importe où. */
+export const longestWord = (text) => Math.max(1, ...String(text ?? '').split(/[\s\-–—/]+/).map((word) => word.length));

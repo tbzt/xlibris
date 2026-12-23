@@ -1,6 +1,6 @@
 /* Seul fichier autorisé à contenir des couleurs (BRIEF.md § 6). */
 /* Dos et pastilles de thème : communs aux trois thèmes. */
-:root {
+:root, .showcase-preview {
   --spine-ink: #F3E9D2;
   --gild: #C9A45C;
   --to-read: #9FD0C4;
@@ -33,7 +33,7 @@
   --look-cabinet: #7A1C31; --look-cabinet-1: #1C3F7C; --look-cabinet-2: #FFD43A;
 }
 
-:root[data-theme="velin"] {
+:root[data-theme="velin"], :root:not([data-style="classique"]) .showcase-preview {
   color-scheme: light;
   --bg: #F3EDE2;
   --ink: #2B241E;

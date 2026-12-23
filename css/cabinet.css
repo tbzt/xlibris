@@ -26,6 +26,8 @@
   & .brand { font: 800 1.625rem/1 var(--serif); }
   & #view:not([data-screen="collection"]) { max-width: 72rem; margin-inline: auto; padding: 0 1.25rem 3rem; }
   & #view:not([data-screen="collection"]) > h1 { font-size: clamp(min(3.25rem, 15vw), 15vw, 6rem); text-wrap: balance; font-weight: 850; line-height: .84; letter-spacing: -.03em; word-spacing: .08em; margin: 1.75rem 0 1.5rem; }
+  & #view[data-screen="collection"]:not(:has(> .search-line)) { max-width: 72rem; margin-inline: auto; padding: 0 1.25rem 3rem; } /* connexion, refus, ouverture */
+  & #view[data-screen="florileges"] h1 { font-size: clamp(min(2.75rem, 12vw), 12vw, 5rem); font-weight: 850; line-height: .9; letter-spacing: -.03em; word-spacing: .08em; text-wrap: balance; overflow-wrap: anywhere; }
   & .invitations { margin-inline: 1.25rem; }
   & nav a { color: var(--chrome-muted); font-weight: 550; }
   & nav a[aria-current="page"] { color: var(--chrome-ink); font-weight: 700; border: 0; box-shadow: inset 0 5px var(--chrome-ink); }
@@ -80,17 +82,20 @@
   & :is(.rayon-head, .folding-view > .groups > section > .shelf-head) .fold-total { font: 650 1.375rem/1 var(--serif); color: var(--ink); }
   & .rayon-head .fold-total > span:first-child { font: inherit; }
   & .fold-total .visually-hidden { font-size: 1rem; }
-  & .folding-view > .groups > section > .shelf-head .fold-total { font-size: 1rem; }
+  & .folding-view > .groups > section > .shelf-head .fold-total > span:first-child { font: inherit; }
   & .rayon-head .fold-mark, & .folding-view > .groups > section > .shelf-head .fold-mark { display: none; } /* repliée, la salle devient une bande : cela suffit */
   & .rayon-head .shelf-fold { min-height: 2.75rem; }
   & .fold-inner { overflow-clip-margin: 0; }
   & .folding-view > .rayon.is-folded > .rayon-head { padding-block: .875rem .625rem; }
   & .folding-view > .rayon.is-folded > .rayon-head h2 { font-size: clamp(1.75rem, 10cqi, 2.625rem); line-height: 1; margin: 0; }
-  & .folding-view > .groups > section > .shelf-head h2 { font-size: clamp(2rem, 11cqi, 3.75rem); line-height: .95; hyphens: auto; }
+  & .folding-view > .groups > section > .shelf-head h2 { font-size: max(1.125rem, min(3.75rem, 11cqi, calc((100cqi - 5rem) / (var(--long, 8) * .58)))); line-height: .95; }
+  & .folding-view > .groups > section > .shelf-head h2[data-long] { font-size: max(1.125rem, min(2.75rem, 7.5cqi, calc((100cqi - 5rem) / (var(--long, 8) * .58)))); line-height: 1; }
+  & .folding-view > .groups > section.is-folded > .shelf-head { padding-block: .75rem .625rem; border: 0; }
   & .folding-view > .groups > section > .shelf-head .fold-total { flex: none; white-space: nowrap; }
   & .rayon > .fold-body > .fold-inner { padding: 0 1.25rem; }
   & .rayon:not(.is-folded) > .fold-body > .fold-inner { padding-bottom: 2rem; }
   & .folding-view > .groups > section > .fold-body { padding: 0 1.25rem; }
+  & .folding-view > .groups > section:not(.is-folded) > .fold-body > .fold-inner { padding: .375rem 0 1.25rem; }
   & .groups { column-gap: 2rem; }
   & .rayon > .fold-body > .fold-inner > .groups:first-child { padding-top: .875rem; } /* sans grande couverture (recherche) */
   & .groups .shelf-head h3 { font: 750 1.25rem/1.15 var(--serif); }
@@ -117,7 +122,8 @@
   & .wall li, & .hero li { position: relative; }
   & .status-word { display: block; width: max-content; padding: .3125rem .4375rem; font: 700 .8125rem/1 var(--sans); color: var(--signal-ink); background: var(--signal); }
   & .wall .status-word { position: absolute; left: 0; bottom: 0; }
-  & .caption { height: 1.625rem; margin: 0; padding-top: .25rem; font-size: .8125rem; text-align: left; overflow: visible; }
+  & .caption { height: 1.625rem; margin: 0; padding-top: .25rem; font-size: .8125rem; text-align: left; }
+  & .wall ul:not(:has(.caption:not(:empty), .status-word)) .caption { height: 0; padding: 0; } /* rien à dire : pas de place gardée */
   & .status-word + .caption { visibility: hidden; }
   & .stack { box-shadow: 5px -5px 0 -1px var(--muted); }
   & .stack.is-thick { box-shadow: 5px -5px 0 -1px var(--muted), 10px -10px 0 -2px color-mix(in srgb, var(--muted) 55%, var(--bg)); }
@@ -131,7 +137,8 @@
   & .plate::before { content: none; }
   & .plate small { font: 600 .8125rem/1.15 var(--sans); letter-spacing: 0; }
   & [data-size="petite"] .tile-plate { font-size: .75rem; }
-  & .plate > span { -webkit-line-clamp: 6; }
+  & .plate { container-type: inline-size; }
+  & .plate > span { -webkit-line-clamp: 6; width: 100%; font-size: clamp(.6875rem, calc(100cqi / (var(--long, 6) * .54)), 1em); }
   & [data-size="grande"] .tile-plate { font-size: 1.5rem; }
   & .hero .tile-plate { font-size: 2.25rem; }
 
@@ -230,9 +237,11 @@
   & .year-band h3 > span:last-child { font: 750 min(1.375rem, 7.5vw)/1 var(--serif); overflow-wrap: anywhere; }
   & .year-band ul { grid-column: 2; display: flex; flex-wrap: wrap; align-items: flex-end; gap: .25rem .5rem; margin: 0; padding: 0; list-style: none; }
   & .year-band :is(a, li > span) { display: block; }
-  & .year-band :is(img, .plate) { display: block; height: 5.25rem; aspect-ratio: var(--ratio); object-fit: cover; }
-  & .year-band .plate { font-size: .6875rem; padding: .25rem; }
-  & .year-band small { display: block; min-height: 1.125rem; font-size: .8125rem; line-height: 1.125rem; color: var(--muted); }
+  & :is(.year-band, .range-hanging) .plate { display: flex; }
+  & .year-band img, & .range-hanging img { display: block; }
+  & .year-band :is(img, .plate) { height: 5.25rem; aspect-ratio: var(--ratio); object-fit: cover; }
+  & .year-band .plate { font-size: .75rem; padding: .25rem; }
+  & .year-band li > small { display: block; min-height: 1.125rem; font-size: .8125rem; line-height: 1.125rem; color: var(--muted); }
 
   /* Gamme : la chronologie accrochée ; un cadre vide au nom de ce qui manque (S69) */
   & #view[data-screen="gamme"] { --bg: var(--jdr); --ink: var(--jdr-ink); --muted: var(--jdr-soft); --card: var(--jdr); --rule: var(--jdr-soft); --accent: var(--jdr-ink); --gild: var(--jdr-ink); min-height: calc(100dvh - 3rem); background: var(--bg); color: var(--ink); }
@@ -245,8 +254,8 @@
   & .range-hanging ul { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.125rem .875rem; margin: 0; padding: 0; list-style: none; }
   & .range-hanging ul li { width: 6.75rem; max-width: 100%; }
   & .range-hanging a { display: block; }
-  & .range-hanging :is(img, .plate) { display: block; width: 100%; aspect-ratio: var(--ratio); object-fit: cover; }
-  & .range-hanging small { display: block; font-size: .8125rem; line-height: 1.25; color: var(--muted); }
+  & .range-hanging :is(img, .plate) { width: 100%; aspect-ratio: var(--ratio); object-fit: cover; }
+  & .range-hanging li > small { display: block; font-size: .8125rem; line-height: 1.25; color: var(--muted); }
   & .frame-title { margin: .4375rem 0 .125rem; font: 700 1rem/1.08 var(--serif); hyphens: auto; overflow-wrap: anywhere; }
   & .frame-empty { box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: .5rem; width: 100%; min-height: 9rem; padding: .5rem; text-align: left; color: var(--muted); background: none; border: 2px dashed var(--muted); font: 700 .9375rem/1.1 var(--serif); hyphens: auto; overflow-wrap: anywhere; }
   & .frame-empty small { font: 400 .8125rem/1.25 var(--sans); }
@@ -313,7 +322,7 @@
 @media (min-width: 64rem) {
   [data-style="cabinet"] {
     & .year-hall { display: grid; grid-template-columns: 5fr 7fr; margin-top: 1rem; }
-    & .year-count { padding-right: 2.5rem; }
+    & .year-count { position: sticky; top: calc(var(--head) + 1rem); align-self: start; padding-right: 2.5rem; }
     & .year-number { font-size: min(22vw, 19rem); }
     & .year-bands { display: flex; flex-direction: column; }
     & .year-band { flex: 1 0 auto; align-content: start; grid-template-columns: 9rem minmax(0, 1fr); padding: 1.5rem var(--gut) 1.25rem 2rem; }

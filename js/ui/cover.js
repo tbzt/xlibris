@@ -1,6 +1,7 @@
 // Image de couverture d'un item : photo personnelle (Firestore), sinon adresse d'image, sinon rien.
 
 import { getPhoto } from '../store.js';
+import { longestWord } from '../words.js';
 import { el } from './dom.js';
 
 /** Retourne un <img>, ou null si l'item n'a pas de couverture. La photo se charge après coup. */
@@ -21,5 +22,6 @@ export function coverImage(item, props = {}) {
 export function plate(className, color, title, detail) {
   const node = el('div', { className: `${className} plate`, 'aria-hidden': 'true' }, el('span', {}, title), detail ? el('small', {}, detail) : '');
   node.style.backgroundColor = color;
+  node.style.setProperty('--long', longestWord(title)); // S70
   return node;
 }

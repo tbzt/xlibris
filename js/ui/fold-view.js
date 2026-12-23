@@ -10,6 +10,7 @@
 // absent pendant une recherche ou un filtre (tout déplié, aucun résultat caché).
 
 import { byRayon, hasRayons as rayons, rayonCount, repeatsRayon } from '../folding.js';
+import { longestWord } from '../words.js';
 import { plural } from './view-helpers.js';
 import { el } from './dom.js';
 
@@ -20,13 +21,16 @@ export const hasRayons = (groups) => rayons(groups) || Boolean(groups[0]?.salle)
 
 /** Total d'un rayon : catégories et volumes ; hors du Classique, les volumes seulement (le nombre seul est écrit au Cabinet). */
 export function rayonTotal(groups, ctx) {
-  if (ctx.style === 'classique' || !ctx.style) return rayonCount(groups);
   const total = groups.reduce((sum, { items }) => sum + items.length, 0);
-  if (ctx.style === 'rayonnage') return plural(total, 'volume');
-  return el('span', {}, total.toLocaleString('fr'), el('span', { className: 'visually-hidden' }, ` volume${total > 1 ? 's' : ''}`));
+  return (ctx.style ?? 'classique') === 'classique' ? rayonCount(groups) : bandTotal(total, ctx);
 }
 
+/** Total écrit à côté du titre d'une bande : au Cabinet, le nombre seul (« volumes » est lu, pas écrit). */
+export const bandTotal = (total, ctx) => (ctx.style === 'cabinet'
+  ? el('span', {}, total.toLocaleString('fr'), el('span', { className: 'visually-hidden' }, ` volume${total > 1 ? 's' : ''}`)) : plural(total, 'volume'));
+
 const FOLDED_FILL = '220px'; // largeur réclamée par une partie repliée : elle partage une rangée avec d'autres
+const LONG_NAME = 26; // caractères : au-delà, un titre géant prendrait l'écran
 const FOLD_DURATION = 320; // ms, comme la transition de .fold-body
 
 /** Identifiant de corps (aria-controls) tiré d'une clé : court, stable, sans caractère spécial. */
@@ -56,6 +60,9 @@ export function foldSection({ key, className, level, label, count, content, fill
   // Seule catégorie d'un rayon, au même nom (« Films › Films ») : pas de second titre, le rayon suffit.
   if (bare) return el('section', { className: `${className} fold-bare` }, ...content);
   const heading = el(`h${level}`, {}, ...(ctx.folding ? [foldButton(key, label, ctx)] : label));
+  const name = String(label.at(-1));
+  heading.style.setProperty('--long', longestWord(name)); // S70 : taille du titre au Cabinet
+  if (name.length > LONG_NAME) heading.dataset.long = '';
   const body = el('div', { className: 'fold-body' }, el('div', { className: 'fold-inner' }, ...content));
   if (ctx.folding) body.id = bodyId(key);
   const section = el('section', { className: `${className} fold-section` },

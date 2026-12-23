@@ -9,7 +9,7 @@ import { coverRatio, describeItem, familyOf, spineSize } from '../spine.js';
 import { capitalize, countOf } from '../words.js';
 import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
-import { byRayon, foldSection, foldTools, hasRayons, rayonTotal, repeatsRayon, syncFolds } from './fold-view.js';
+import { bandTotal, byRayon, foldSection, foldTools, hasRayons, rayonTotal, repeatsRayon, syncFolds } from './fold-view.js';
 import { learnRatio, trueRatio } from '../cover-ratio.js';
 import { missingTomes, seriesId, withReserved } from '../series.js';
 import { heroOf, toCloth } from '../style.js';
@@ -162,7 +162,7 @@ function wallSection(group, ctx, level, bare = false) {
   const list = el('ul', {}, ...tiles);
   list.style.setProperty('--tall', Math.max(...shown.map((item) => spineSize(item).height)) / LIVRE); // S68 : niche haute comme son plus grand volume
   return foldSection({
-    key: ctx.folding?.keyOf(group), className: 'wall', level, label, count: plural(group.total ?? items.length, 'volume'),
+    key: ctx.folding?.keyOf(group), className: 'wall', level, label, count: level === 2 ? bandTotal(items.length, ctx) : plural(group.total ?? items.length, 'volume'),
     content: [list], fill: `calc(var(--tile-h) * ${ratios.toFixed(2)} + ${tiles.length * TILE_GAP}px)`, bare,
   }, ctx);
 }

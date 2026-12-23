@@ -7,7 +7,7 @@
 .show-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 var(--s-6); }
 .show-groups > section { min-width: 0; }
 .show-groups > .is-wide { grid-column: 1 / -1; }
-.showcase section > h2 { margin: var(--s-6) 0 var(--s-2); font: var(--label); font-variant: small-caps; letter-spacing: .06em; color: var(--muted); }
+.showcase section > h2 { margin: var(--s-6) 0 var(--s-2); font: var(--label); font-variant: var(--caps); letter-spacing: var(--caps-space); color: var(--muted); }
 .showcase ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--s-5); margin: var(--s-4) 0 0; padding: 0; list-style: none; }
 .showcase li { display: flex; gap: var(--s-4); min-width: 0; }
 .show-face { flex: 0 0 6rem; }
@@ -40,6 +40,13 @@
 .showcase-link { overflow-wrap: anywhere; }
 .showcase-preview { margin: var(--s-4) 0; padding: var(--s-4); border: 1px solid var(--rule); }
 .showcase-preview .showcase header h2 { font-size: var(--t-2xl); }
+/* L'aperçu montre la page des visiteurs, toujours au Classique, quel que soit le style de l'application (S70). */
+.showcase-preview {
+  --serif: "Cormorant Garamond", Garamond, Georgia, serif; --sans: Inter, system-ui, sans-serif;
+  --caps: small-caps lining-nums; --caps-space: .06em; --label: 600 1.125rem/1.25 var(--serif); --r: 2px; --object: 0 6px 10px -6px var(--shadow);
+  font-family: var(--sans); color: var(--ink); background: var(--bg);
+}
+.showcase-preview .showcase :is(header h2, h3) { letter-spacing: normal; word-spacing: normal; }
 .showcase-form .field { margin: var(--s-3) 0; }
 #show-title, #show-address { box-sizing: border-box; width: 100%; max-width: 32rem; }
 
