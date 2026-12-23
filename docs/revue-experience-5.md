@@ -2,7 +2,7 @@
 
 Archipel, exploration et découverte. Fait suite à `docs/revue-experience-4.md`, dont les trois sessions sont livrées (S86 à S88). Porte sur ce qui a été construit depuis : S93 Dériver et l'Archipel, S94 la promenade, S95 Hors de vos étagères, S96 les marées, S97 Nos îles communes. **Aucun fichier de l'application n'a été modifié pour l'écrire.**
 
-**Suite donnée** : la session 1 (A, F, P10) est faite, S98, version 1.80.0 ; la session 3 (C, D, G) aussi, S99, version 1.81.0. Le texte ci-dessous décrit l'état d'avant.
+**Suite donnée** : la session 1 (A, F, P10) est faite, S98, version 1.80.0 ; la session 3 (C, D, G) aussi, S99, version 1.81.0 ; la session 2 (B, E) aussi, S100, version 1.82.0, sans attendre T1 et T3. Le texte ci-dessous décrit l'état d'avant.
 
 ## Méthode
 

@@ -1268,6 +1268,12 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
   padding: calc(3px / var(--z)) calc(8px / var(--z)); border-radius: calc(8px / var(--z)); background: color-mix(in srgb, var(--bg) 72%, transparent); z-index: 1; /* S96 : on devine les cases sous le nom */
 }
 .isle-sea.is-overview .isle-name[aria-pressed="true"] { background: var(--ink); }
+/* S100 (revue n° 5) : île de catégorie (sans genre) en italique ; noms qui en recouvriraient un autre effacés, rendus au
+   focus et au survol de leur île ; traits d'une carte dense seulement autour de l'île choisie. */
+.isle-name.is-category { font-style: italic; }
+.isle-name.is-quiet { opacity: 0; pointer-events: none; }
+.isle:hover > .isle-name.is-quiet, .isle-name.is-quiet:focus-visible { opacity: 1; pointer-events: auto; z-index: 3; }
+.isle-sea.is-dense .isle-links line:not(.is-lit) { display: none; }
 [data-style="cabinet"] .archipelago .isle-cell { box-shadow: none; }
 [data-style="cabinet"] .isle-shore path { stroke: var(--ink); stroke-width: 2; }
 .isle-list summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; }

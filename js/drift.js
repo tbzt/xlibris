@@ -5,7 +5,7 @@
 // auteur. Tous les volumes ont la même case : ni taille ni couleur ne disent la valeur ou la popularité.
 // Les voisins viennent de ce que l'on possède (ou emprunte encore), chacun avec sa raison, tirée d'un champ ni absent ni déduit.
 
-import { isMusicType } from './catalog.js';
+import { categoryOf, isMusicType } from './catalog.js';
 import { layoutGraph } from './culture.js';
 import { fieldState } from './evidence.js';
 import { isOnShelf } from './finds.js';
@@ -39,16 +39,28 @@ export function islandNames(item) {
 }
 
 /**
- * Îles : [{ id, nom, items }], un volume dans l'île de son premier nom (style ou genre), les autres noms faisant pont ; la
- * plus peuplée d'abord, le rivage « Sans genre » à la fin. Liens : [{ a, b, poids }] — styles ou auteurs partagés.
+ * S100 (revue n° 5, P1) : île d'un volume sans genre ni style. Une BD, un comics, un jeu… n'ont pas de genre dans les notices
+ * (la BnF ne le donne pas : la catégorie le dit déjà, js/genre.js) ; ils se rangent dans l'île de leur catégorie, marquée
+ * comme telle. Un livre sans genre reste sur le rivage : sa catégorie ne dit rien de plus. → { id, nom } ou null.
+ */
+export function categoryIsland(item) {
+  const { key, plural } = categoryOf(item);
+  return key.startsWith('livre') ? null : { id: `§${key}`, nom: plural };
+}
+
+/**
+ * Îles : [{ id, nom, categorie, items }], un volume dans l'île de son premier nom (style ou genre), les autres noms faisant
+ * pont ; sans nom, dans l'île de sa catégorie (categorie: true), sinon sur le rivage « Sans genre » (id '') ; la plus
+ * peuplée d'abord, le rivage à la fin. Liens : [{ a, b, poids }] — styles ou auteurs partagés.
  */
 export function islandsOf(items) {
   const islands = new Map();
   const home = new Map(); // id du volume → id de son île
   for (const item of items) {
     const [first] = islandNames(item);
-    const id = first ? keyOf(first) : '';
-    if (!islands.has(id)) islands.set(id, { id, nom: first || SHORE, items: [] });
+    const fallback = first ? null : categoryIsland(item);
+    const id = first ? keyOf(first) : fallback?.id ?? '';
+    if (!islands.has(id)) islands.set(id, { id, nom: first || fallback?.nom || SHORE, categorie: Boolean(fallback), items: [] });
     islands.get(id).items.push(item);
     home.set(item.id, id);
   }
@@ -186,7 +198,7 @@ function shoreline(cells, pad) {
 }
 
 /**
- * Carte : { width, height, cell, islands: [{ id, nom, x, y, width, height, contour, cells: [{ item, x, y }] }], links } en unités
+ * Carte : { width, height, cell, islands: [{ id, nom, categorie, x, y, width, height, contour, cells: [{ item, x, y }] }], links } en unités
  * de carte, origine en haut à gauche. La carte est plus grande que l'écran : on s'y promène (js/ui/archipelago-view.js).
  * minWidth : la largeur du cadre, en dessous de laquelle la carte ne descend pas.
  */
@@ -220,10 +232,10 @@ export function archipelago(items, { minWidth = 360 } = {}) {
     height: Math.max(0, ...[...corners.values()].map(({ y, height: tall }) => y + tall)) + MAP_MARGIN,
     cell: CELL,
     links,
-    islands: islands.map(({ id, nom, items: members }) => {
+    islands: islands.map(({ id, nom, categorie, items: members }) => {
       const { cells, width: wide, height: tall, contour } = shapes.get(id);
       const { x, y } = corners.get(id);
-      return { id, nom, x, y, width: wide, height: tall, contour, cells: members.map((item, rank) => ({ item, ...cells[rank] })) };
+      return { id, nom, categorie, x, y, width: wide, height: tall, contour, cells: members.map((item, rank) => ({ item, ...cells[rank] })) };
     }),
   };
 }
