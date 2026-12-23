@@ -1149,3 +1149,25 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .shelve-row .spine-volume:empty { display: none; }
 @media (max-width: 40rem) { .shelve-scene { bottom: calc(7.5rem + env(safe-area-inset-bottom)); } }
 @media print { .shelve-scene { display: none; } }
+
+/* S90 « Tamponner » : fiche de dates du volume. Encre des tampons dans les thèmes (--stamp-ink), contraste AA à l'encrage
+   le plus pâle (0,82) ; inclinaison, décalage et encrage viennent de js/stamps.js, identiques sur tous les appareils. */
+.date-card {
+  margin: .75rem 0 0; padding: .5rem .75rem .75rem;
+  background: var(--card); border: 1px solid var(--rule); border-radius: var(--r);
+}
+.date-card .stamps { display: flex; flex-wrap: wrap; gap: .625rem .75rem; margin: .375rem 0 0; padding: .25rem; list-style: none; }
+.stamp {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-height: 2.25rem;
+  padding: .125rem .5rem; border: 2px solid currentColor; border-radius: var(--r);
+  color: var(--stamp-ink); opacity: var(--ink-strength, 1);
+  transform: translateY(var(--offset, 0)) rotate(var(--tilt, 0deg));
+  font: 600 var(--t-xs)/1.15 var(--serif); font-variant: all-small-caps; letter-spacing: .06em; text-align: center;
+}
+.stamp-word { font-size: 1.15em; }
+.stamp-date { white-space: nowrap; font-variant-numeric: lining-nums; }
+.date-older summary { font-size: var(--t-s); color: var(--muted); }
+.date-slip { margin: .625rem 0 0; padding: .375rem .625rem; border-left: 3px solid var(--rule); white-space: pre-line; overflow-wrap: anywhere; }
+.date-slip p { color: var(--ink); font-style: italic; }
+.date-slip small { display: block; margin-top: .125rem; color: var(--muted); }
+@media print { .date-card .stamp { opacity: 1; } }

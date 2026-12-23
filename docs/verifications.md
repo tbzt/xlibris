@@ -41,6 +41,7 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 
 ## Fiche et « Modifier »
 
+- [ ] **Fiche de dates** (S90, 1.73.0), sur le téléphone : ouvrir un livre relu, un JdR mené, un disque souvent écouté → la fiche de dates est-elle lisible, assez courte, à sa place sous Lecture ou Écoute ? Les tampons sont-ils les mêmes sur l'ordinateur ? Toucher « Relu aujourd'hui », puis « Annuler » → un tampon apparaît puis disparaît. Un livre dont un passage est noté : le passage est-il bien le dernier ? Acajou et Bibliothèque clair : l'encre se lit-elle ?
 - [ ] **La fiche parle de l'objet** (S87, 1.70.0), sur le téléphone : un jeu de société → joueurs, durée et âge sous le titre, « À jouer » et « Joué » seulement ; un jeu de rôle → son type et son système ; « Modifier » un film → pas de Pages ni d'ISBN, « Montrer tous les champs » les rend ; dans la Collection, chercher « 4 joueurs ». Un disque de la médiathèque → « Je l'écoute aujourd'hui ».
 - [ ] **Fiche** : étoiles (S20 : l'étoile active ne fait plus rien, « Retirer la note » efface), avis enregistré, rechargé après actualisation.
 - [ ] **Modifier** : emplacement (valeurs proposées), étiquettes ; filtres Étiquette, Emplacement, Ma note.

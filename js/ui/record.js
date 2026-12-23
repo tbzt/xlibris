@@ -29,6 +29,7 @@ import {
 import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
 import { THOUGHT_MAX, canTrack, forgetPlace, inPercent, noteProgress, progressOf, removeThought, spotText, thoughtsOf } from '../progress.js';
 import { MEMORY_MAX, PLAY_LABELS, WITH_MAX, addPlay, knownCompany, playsOf, removePlay, tableSummary } from '../play.js';
+import { stampCard } from './stamp-card.js';
 import { friendVolume } from '../circle.js';
 import { WORD_MAX, canBeAsked, requestText } from '../requests.js';
 import { exlibris } from './plate.js';
@@ -1268,6 +1269,7 @@ export function renderRecord(root, item, options) {
       orderBlock(item, rerender) ?? '',
       readingBlock(item, rerender) ?? '',
       listenBlock(item, rerender) ?? '',
+      stampCard(item) ?? '', // S90 : fiche de dates, tirée des lectures, parties et écoutes
       reviewBlock(item, rerender, { justFinished }),
       el('div', { className: 'record-actions' },
         editable ? el('button', {
