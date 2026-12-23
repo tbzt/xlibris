@@ -2,6 +2,11 @@
 .search { margin: .25rem 0 1.5rem; }
 .search-line { display: flex; align-items: center; gap: .75rem; margin-top: 1rem; border-bottom: 1px solid var(--muted); }
 .search-line[hidden] { display: none; }
+/* S84 (F3) : exemples de recherche sous le champ vide ; la ligne passe à deux rangs le temps qu'ils sont là. */
+.search-line:has(> .search-hints:not([hidden])) { flex-wrap: wrap; }
+.search-hints { order: 1; flex: 1 0 100%; margin: 0 0 .5rem; font-size: var(--t-s); color: var(--muted); }
+.search-hints[hidden] { display: none; }
+.search-hints button.link { min-height: 2.75rem; padding-inline: .125rem; }
 /* Téléphone (S25) : la recherche reste en haut de l'écran pendant le défilement. */
 @media (max-width: 40rem) {
   .search-line { position: sticky; top: 0; z-index: 2; gap: 0; background: var(--bg); }
@@ -70,7 +75,11 @@ details:not([open]) > summary::before { transform: rotate(-90deg); }
   border: 1px solid var(--muted);
   border-radius: var(--r);
 }
-.filters-toggle { display: inline-flex; align-items: center; gap: .375rem; padding: 0; border: 0; font-size: var(--t-s); }
+.filters-toggle, .display-toggle { display: inline-flex; align-items: center; gap: .375rem; padding: 0; border: 0; font-size: var(--t-s); }
+/* S84 (F1) : grand écran, « Affichage » à côté de « Filtres » ; ses réglages se déplient dessous. */
+.filters-line > .display-toggle { margin-right: 1.5rem; }
+.filters-line > .view-bar { margin: .5rem 0 .75rem; }
+.filters-line > .view-bar[hidden] { display: none; }
 .filter-count { min-width: 1.125rem; padding: 0 .25rem; border-radius: var(--r-pill); background: var(--accent); color: var(--bg); font: 500 var(--t-xs)/1.125rem var(--sans); text-align: center; font-variant-numeric: tabular-nums; }
 .filter-count:empty { display: none; }
 @media (max-width: 40rem) {

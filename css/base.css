@@ -352,7 +352,14 @@ details.settings-group:first-of-type, section > details.settings-group { margin-
 /* Page de garde (S80) */
 .bookplate-page { display: grid; gap: 1.5rem; margin: 1rem 0 2rem; }
 .bookplate-page h1 { margin: 0 0 .5rem; overflow-wrap: anywhere; }
-.plate-figure { width: min(17rem, 72%); margin: 0 auto; box-shadow: var(--object); }
+/* S84 (F13) : la page de garde, sommaire de la bibliothèque. */
+.plate-contents { margin-bottom: 1rem; }
+.plate-contents h2 { margin: .75rem 0 .25rem; }
+.plate-contents ul { margin: 0; padding: 0; list-style: none; }
+.plate-contents li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; border-bottom: 1px solid var(--rule); }
+.plate-contents li a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }
+.plate-contents li .note { margin: 0; }
+.plate-figure { width: min(11rem, 50%); margin: 0 auto; box-shadow: var(--object); } /* S84 : téléphone, le sommaire en vue sous la vignette */
 .plate-side { min-width: 0; }
 .plate-labels { margin-top: 2rem; }
 .plate-labels select { min-height: 2.75rem; max-width: 100%; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: var(--r); }

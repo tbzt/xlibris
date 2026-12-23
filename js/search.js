@@ -192,6 +192,12 @@ function splitExclusions(query) {
   };
 }
 
+/**
+ * S84 (revue n° 3, F2) : à qui un volume a été prêté, de quelle campagne il vient. Cherchés par la Collection seulement :
+ * Vérifier (filterItems) n'y lit pas, « Julien » n'y ferait pas croire qu'un livre est possédé.
+ */
+const dealWords = ({ prets, commande }) => normalize([...(prets ?? []).map(({ a }) => a), commande?.campagne].filter(Boolean).join(' '));
+
 const ownWords = ({ manuel, avis, jdr, suivi }) => normalize([manuel?.notes, avis?.texte, ...(suivi?.notes ?? []).map(({ texte }) => texte), ...(jdr?.parties ?? []).flatMap(({ avec, souvenir }) => [avec, souvenir])].filter(Boolean).join(' '));
 
 /**
@@ -205,7 +211,7 @@ export function searchItems(items, { query = '', ...filters }, { notes = false }
   const refused = excluded.map(wideMatcher);
   return filterItems(items, filters).filter((item) => {
     if (!wanted.length && !refused.length) return true;
-    const text = searchableText(item);
+    const text = `${searchableText(item)} ${dealWords(item)}`;
     if (refused.some((matches) => matches(item, text))) return false;
     const wider = notes ? `${text} ${ownWords(item)}` : text;
     return wanted.every((matches) => matches(item, wider));
@@ -269,4 +275,59 @@ export function savedSearches(raw) {
     seen.add(normalize(nom));
     return [{ nom, criteres }];
   }).slice(0, MAX_SAVED_SEARCHES);
+}
+
+// --- S84 (revue n° 3, F2 et F3) : les mots d'un état, et des exemples tirés de la collection ---
+
+/** Mots qu'on tape pour un état et non pour un titre : la vue filtrée qu'ils désignent. */
+const STATE_VIEWS = [
+  { words: ['en cours', 'en lecture', 'commence', 'commences'], label: 'En cours', values: { possession: '', statut: 'en_cours' } },
+  { words: ['a lire', 'pile a lire', 'pile', 'pal', 'pas lu', 'pas lus', 'non lu', 'non lus'], label: 'Pile à lire', values: { possession: 'chez_moi', statut: 'pile' } },
+  { words: ['lu', 'lus', 'deja lu', 'deja lus', 'fini', 'finis', 'termine', 'termines'], label: 'Lus', values: { possession: '', statut: 'lu' } },
+  { words: ['abandonne', 'abandonnes'], label: 'Abandonnés', values: { possession: '', statut: 'abandonne' } },
+  { words: ['wishlist', 'envie', 'envies', 'souhait', 'souhaits', 'liste d envies', 'a acheter'], label: 'Wishlist', values: { possession: 'wishlist' } },
+  { words: ['prete', 'pretes', 'pretee', 'pretees', 'pret', 'prets', 'en pret'], label: 'Prêtés', values: { possession: '', pret: 'oui' } },
+  { words: ['attendu', 'attendus', 'commande', 'commandes', 'precommande', 'precommandes', 'en commande'], label: 'Attendus', values: { possession: 'attendu' } },
+  { words: ['a rendre'], label: 'À rendre', values: { possession: '', emprunt: 'a_rendre' } },
+  { words: ['emprunte', 'empruntes', 'emprunts', 'mediatheque', 'bibliotheque municipale'], label: 'Médiathèque', values: { possession: 'emprunte' } },
+];
+
+/** « En cours », « wishlist », « prêtés »… → { label, values } de la vue ; un autre texte → null. */
+export function stateView(query) {
+  const text = normalize(String(query ?? '')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return STATE_VIEWS.find(({ words }) => words.includes(text)) ?? null;
+}
+
+/** Le plus fréquent d'une liste de valeurs (null si vide). */
+function mostFrequent(values) {
+  const counts = new Map();
+  for (const value of values) if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+/**
+ * Exemples de recherche pris dans la collection : une gamme ou une série, un auteur, une année, une étiquette, une langue
+ * étrangère, une exclusion. Chacun trouve au moins un volume (sinon il n'est pas proposé) ; quatre au plus.
+ */
+export function searchExamples(items, max = 4) {
+  const owned = items.filter(({ possession }) => possession !== 'wishlist');
+  const range = mostFrequent(owned.map(({ meta }) => meta.gamme || meta.serie));
+  const author = mostFrequent(owned.flatMap(({ meta }) => meta.auteurs ?? []).filter((name) => !/fictif|collectif|anonyme/i.test(name)));
+  const year = mostFrequent(owned.map(({ meta }) => meta.annee).filter((annee) => Number.isInteger(annee)));
+  const tag = mostFrequent(owned.flatMap(({ etiquettes }) => etiquettes ?? []));
+  const languages = Object.entries(LANGUAGE_WORDS).filter(([, code]) => code !== 'fr');
+  const language = languages.find(([, code]) => owned.some(({ meta }) => normalize(meta.langue ?? '').startsWith(code)))?.[0];
+  const lastName = author?.split(/\s+/).at(-1);
+  // Une exclusion : la gamme la plus fournie, sans son type d'ouvrage le plus courant (« shadowrun -scénario »).
+  const inRange = range ? owned.filter(({ meta }) => (meta.gamme || meta.serie) === range) : [];
+  const kind = mostFrequent(inRange.map(({ meta }) => meta.typeOuvrage).filter(Boolean));
+  const exclusion = range && kind && inRange.some(({ meta }) => meta.typeOuvrage !== kind) ? `${range} -${kind}` : null;
+  const candidates = [range, lastName, year && String(year), tag, language, exclusion].filter(Boolean);
+  const seen = new Set();
+  return candidates.filter((query) => {
+    const key = normalize(query);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return searchItems(items, { query }).length > 0;
+  }).slice(0, max);
 }

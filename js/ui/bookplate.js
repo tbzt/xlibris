@@ -3,7 +3,8 @@
 
 import { categoryOf } from '../catalog.js';
 import { mainLibraryId } from '../libraries.js';
-import { getExlibris, getItems, getLibraries, getLibrary, getUser, ownsLibrary, selectLibrary, subscribe } from '../store.js';
+import { rangesOf } from '../ranges.js';
+import { getAnthologies, getCircle, getExlibris, getItems, getLibraries, getLibrary, getShowcase, getUser, ownsLibrary, selectLibrary, subscribe } from '../store.js';
 import { countOf } from '../words.js';
 import { el } from './dom.js';
 import { exlibrisWorkshop } from './exlibris.js';
@@ -28,6 +29,30 @@ function contents(items) {
   const rest = all.slice(3).reduce((sum, { count }) => sum + count, 0);
   if (rest) parts.push(countOf(rest, 'autre'));
   return `${countOf(owned.length, 'volume')}\u00a0: ${parts.join(', ').replace(/, ([^,]*)$/, ' et $1')}.`;
+}
+
+/**
+ * S84 (revue n° 3, F13) : la page de garde est le sommaire de la bibliothèque. Chaque écran qui n'a pas sa place dans la barre
+ * de navigation y a une ligne, avec ce qu'il contient ou « pas encore » : on le trouve avant de s'en être servi.
+ */
+function summary(items, mine) {
+  const owned = items.filter(({ possession }) => possession === 'possede').length;
+  const ranges = rangesOf(items).length;
+  const anthologies = getAnthologies().length;
+  const { amis, recues } = getCircle();
+  const showcase = getShowcase();
+  const year = new Date().getFullYear();
+  const lines = [
+    ['#/gamme', 'Gammes', ranges ? countOf(ranges, 'gamme') : 'pas encore'],
+    ['#/florileges', 'Florilèges', anthologies ? countOf(anthologies, 'florilège') : 'pas encore'],
+    ['#/inventaire', 'Inventaire', owned ? `${countOf(owned, 'volume')}, valeur, impression` : 'pas encore'],
+    ['#/recit', 'Récit de l\'année', `${year}, mois par mois`],
+    ['#/cercle', 'Cercle', recues.length ? countOf(recues.length, 'invitation reçue', 'invitations reçues') : amis.length ? countOf(amis.length, 'ami') : 'pas encore'],
+    mine && ['#/vitrine', 'Vitrine', showcase ? 'en ligne' : 'pas encore'],
+  ].filter(Boolean);
+  return el('section', { className: 'plate-contents', 'aria-labelledby': 'contents-title' },
+    el('h2', { id: 'contents-title' }, 'Sommaire'),
+    el('ul', {}, ...lines.map(([href, label, note]) => el('li', {}, el('a', { href }, label), el('span', { className: 'note' }, note)))));
 }
 
 export function renderBookplate(root) {
@@ -75,6 +100,7 @@ export function renderBookplate(root) {
       el('div', { className: 'plate-side' },
         el('h1', {}, library?.nom ?? 'Ex-libris'),
         el('p', {}, contents(getItems())),
+        summary(getItems(), mine),
         mine ? el('div', { className: 'actions' }, compose, el('a', { className: 'button', href: '#/' }, 'Entrer dans la bibliothèque'))
           : el('div', { className: 'actions' }, el('a', { className: 'button primary', href: '#/' }, 'Entrer dans la bibliothèque'),
             main ? el('button', { type: 'button', onclick: () => selectLibrary(main.id) }, 'Voir le mien') : ''),

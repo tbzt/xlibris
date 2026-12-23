@@ -11,13 +11,13 @@ import { foldAll, rayonKey, shelfKey, toggleFold } from '../folding.js';
 import { syncFolds } from './fold-view.js';
 import { RAYON_LABELS, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownTags, searchItems, suggestQuery } from '../search.js';
+import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownTags, searchExamples, searchItems, stateView, suggestQuery } from '../search.js';
 import { suggestNext, suggestible } from '../next-read.js';
-import { rangesOf } from '../ranges.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, themeOf } from '../style.js';
-import { addItems, canEditLibrary, getAnthologies, getCircle, getExlibris, getItems, getLibrary, getRequests, getSettings, getUser, putItems, requestKey, saveSettings, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getCircle, getExlibris, getItems, getLibraries, getLibrary, getRequests, getSettings, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
+import { mainLibraryId } from '../libraries.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
 import { exlibris } from './plate.js';
@@ -100,13 +100,15 @@ const SHORTCUTS = [
   { label: 'À rendre', values: { possession: '', emprunt: 'a_rendre' }, onlyIfAny: true, alert: true },
   { label: 'Pile à lire', values: { possession: 'chez_moi', statut: 'pile' } },
   { label: 'En cours', values: { possession: '', statut: 'en_cours' } },
-  { label: 'Wishlist', values: { possession: 'wishlist' } },
+  // S84 (revue n° 3, F1) : Wishlist, Attendus et Médiathèque ne sont sur la ligne que s'ils signalent quelque chose (ou
+  // choisis) ; sinon, le filtre Possession, ou leur nom tapé dans la recherche (stateView).
+  { label: 'Wishlist', values: { possession: 'wishlist' }, onlyIfAlert: true },
   // S57 : commandés, pas encore arrivés ; point rouge si une livraison annoncée est passée.
-  { label: 'Attendus', values: { possession: 'attendu' }, onlyIfAny: true },
+  { label: 'Attendus', values: { possession: 'attendu' }, onlyIfAlert: true },
   { label: 'Prêtés', values: { possession: '', pret: 'oui' }, onlyIfAny: true }, // S33 (R10) : caché à zéro, comme Médiathèque
   // S29 : emprunts à la médiathèque encore à la maison ; le raccourci n'apparaît qu'avec des emprunts.
   // S33 (R1) : tous les emprunts, chez soi et rendus (lus sur place compris) ; ceux de la maison sont aussi sur l'étagère.
-  { label: 'Médiathèque', values: { possession: 'emprunte' }, onlyIfAny: true },
+  { label: 'Médiathèque', values: { possession: 'emprunte' }, onlyIfAlert: true },
 ];
 
 // Au-delà, les volumes ne sont plus animés un à un (coût de la capture) : simple fondu.
@@ -220,6 +222,15 @@ function noteRecord(id) {
   else if (recordInHistory()) dropStep(history.state.ficheCouche ?? 0);
 }
 
+/**
+ * Pose la valeur d'un champ. S84 : un groupe de boutons radio (RadioNodeList) ignore « value = '' » dans Chrome : « Tout »
+ * (possession vide) n'était jamais coché, et « En cours », « Prêtés », « Tout montrer » gardaient « Chez moi ».
+ */
+function setControl(control, value) {
+  if (control instanceof RadioNodeList) for (const radio of control) radio.checked = radio.value === value;
+  else control.value = value;
+}
+
 /** Retourne la fonction qui détache la vue du store. */
 export function renderCollection(root) {
   // Champ de recherche hors du formulaire, rattaché par l'attribut form (S25) : seul lui reste collé en haut
@@ -229,9 +240,12 @@ export function renderCollection(root) {
   for (const control of [queryInput, countOutput]) control.setAttribute('form', 'collection-search'); // propriété en lecture seule
   // Sélection de plusieurs volumes pour une action groupée (S28).
   const pickToggle = el('button', { type: 'button', className: 'link pick-toggle', title: 'Ou maintenir l\'appui sur un volume (Ctrl+clic, Maj+clic sur ordinateur)' }, 'Sélectionner');
-  const searchLine = el('div', { className: 'search-line', role: 'search' }, icon('search'), queryInput, countOutput, pickToggle);
+  // S84 (revue n° 3, F3) : champ vide et touché, quelques recherches prises dans la collection, et ce que « - » veut dire.
+  const searchHints = el('p', { className: 'search-hints', id: 'search-hints', hidden: true });
+  queryInput.setAttribute('aria-describedby', searchHints.id);
+  const searchLine = el('div', { className: 'search-line', role: 'search' }, icon('search'), queryInput, countOutput, pickToggle, searchHints);
   // S49 : sur téléphone, « Affichage » et « Filtres » sont deux icônes au bout de la recherche ; chacune ouvre une feuille.
-  const displayToggle = el('button', { type: 'button', className: 'display-toggle', 'aria-haspopup': 'dialog', onclick: () => showDisplay(true) });
+  const displayToggle = el('button', { type: 'button', className: 'display-toggle', 'aria-haspopup': 'dialog', onclick: () => showDisplay(phoneQuery.matches || form.querySelector('.view-bar').hidden) });
   const filterCount = el('span', { className: 'filter-count', 'aria-hidden': 'true' });
   const filtersToggle = el('button', {
     type: 'button', className: 'filters-toggle', 'aria-expanded': 'false', 'aria-controls': 'filters-panel', onclick: () => showFilters(!filtersOpen),
@@ -247,10 +261,10 @@ export function renderCollection(root) {
   const filtersSheet = createSheet('Filtres', { onClose: () => showFilters(false), footer: el('div', { className: 'sheet-foot' }, showFound) });
   const libraryPicker = el('div', { className: 'library-picker' });
   const stopLibraryPicker = mountLibraryPicker(libraryPicker, 'library-select-collection');
-  const anthologiesLink = el('a', { className: 'shortcut-link', href: '#/florileges' }); // S66
-  const bookplateLink = el('a', { className: 'shortcut-link bookplate-link', href: '#/ex-libris' }); // S80
+  // S84 (revue n° 3, F1, F13) : la vignette d'ex-libris ouvre la page de garde, sommaire de la bibliothèque (Gammes,
+  // Florilèges, Cercle, Inventaire, Récit, Vitrine) ; la ligne des raccourcis ne garde que des vues filtrées.
+  const bookplateLink = el('a', { className: 'shortcut-link bookplate-link', href: '#/ex-libris', title: 'Sommaire : gammes, florilèges, cercle, inventaire…' }); // S80
   const circleLink = el('a', { className: 'shortcut-link', href: '#/cercle' }); // S82
-  const rangesLink = el('a', { className: 'shortcut-link', href: '#/gamme' }); // S72
   const keepSearch = el('button', { type: 'button', className: 'keep-search', hidden: true, 'aria-controls': 'save-search' }); // S72
   const form = el('form', { id: 'collection-search', className: 'search', 'aria-label': 'Affichage et filtres' },
     el('div', { className: 'view-bar' },
@@ -262,12 +276,12 @@ export function renderCollection(root) {
     el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
       bookplateLink,
       libraryPicker,
+      circleLink, // S84 : ici seulement avec une invitation reçue ; sinon au sommaire (page de garde)
       keepSearch,
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
       el('span', { className: 'saved-searches', style: 'display: contents' }), // recherches gardées (S72)
       el('span', { className: 'pinned-tags', style: 'display: contents' }), // étiquettes épinglées (S26)
-      el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?'),
-      anthologiesLink, rangesLink, circleLink),
+      el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?')),
     // S39 (revue design n° 3, D1) : « Tout replier / déplier » sur la ligne des filtres, plus sur une ligne à eux.
     el('div', { className: 'filters-line' },
       filtersToggle, filtersPanel, el('div', { className: 'fold-slot' })),
@@ -288,10 +302,19 @@ export function renderCollection(root) {
       filtersSheet.body.append(filtersPanel);
       filtersToggle.setAttribute('aria-haspopup', 'dialog');
     } else {
-      displayToggle.remove();
-      form.prepend(bar);
-      line.append(filtersToggle, filtersPanel, slot);
+      // S84 (revue n° 3, F1) : grand écran aussi, les réglages d'affichage derrière leur bouton, dépliés sous la ligne.
+      line.append(displayToggle, filtersToggle, bar, filtersPanel, slot);
+      bar.id = 'display-panel';
+      bar.hidden = true;
+      displayToggle.setAttribute('aria-controls', bar.id);
+      displayToggle.setAttribute('aria-expanded', 'false');
+      displayToggle.removeAttribute('aria-haspopup');
       filtersToggle.removeAttribute('aria-haspopup');
+    }
+    if (phone) {
+      displayToggle.setAttribute('aria-haspopup', 'dialog');
+      bar.hidden = false;
+      displayToggle.removeAttribute('aria-expanded');
     }
     filtersPanel.hidden = !phone; // dans la feuille, c'est elle qui se ferme
   }
@@ -304,6 +327,7 @@ export function renderCollection(root) {
   phoneQuery.addEventListener('change', onScreenChange);
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
   const backupNote = el('p', { className: 'loan-reminder backup-note', hidden: true }); // S74
+  const readOnlyNote = el('p', { className: 'loan-reminder read-only-note', hidden: true }); // S84 (F10)
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
   const saveForm = el('form', { id: 'save-search', className: 'save-search', hidden: true });
   const elsewhere = el('p', { className: 'search-elsewhere', hidden: true }); // S44 : résultats hors de « Chez moi »
@@ -321,7 +345,7 @@ export function renderCollection(root) {
     },
     onDone: () => setPicking(false),
   });
-  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, backupNote, reminder, nextRead, elsewhere, content, record, bulk.node);
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, readOnlyNote, backupNote, reminder, nextRead, elsewhere, content, record, bulk.node);
 
   /** En mode sélection, chaque dos, couverture ou titre devient une case à cocher. */
   function markPicked() {
@@ -355,7 +379,12 @@ export function renderCollection(root) {
   const displayLayer = createLayer(() => showDisplay(false));
   const filtersLayer = createLayer(() => showFilters(false));
   function showDisplay(open) {
-    displaySheet.toggle(open);
+    if (phoneQuery.matches) displaySheet.toggle(open);
+    else {
+      form.querySelector('.view-bar').hidden = !open;
+      displayToggle.setAttribute('aria-expanded', String(open));
+      if (open) showFilters(false); // un seul panneau déplié à la fois
+    }
     displayLayer.sync(open);
   }
   let filtersOpen = false;
@@ -363,6 +392,7 @@ export function renderCollection(root) {
     if (open === filtersOpen) return;
     filtersOpen = open;
     filtersToggle.setAttribute('aria-expanded', String(open));
+    if (open && !phoneQuery.matches && !form.querySelector('.view-bar').hidden) showDisplay(false);
     if (phoneQuery.matches || filtersSheet.node.open) filtersSheet.toggle(open);
     else filtersPanel.hidden = !open;
     filtersLayer.sync(open);
@@ -816,7 +846,7 @@ export function renderCollection(root) {
     form.querySelector('[data-choice="meuble"]').hidden = vue !== 'etagere';
     form.querySelector('[data-choice="murTaille"]').hidden = vue !== 'mur';
     content.dataset.size = murTaille; // hauteur des couvertures du mur (css/shelf.css)
-    displayToggle.replaceChildren(icon({ etagere: 'shelf', mur: 'wall', liste: 'list' }[vue]));
+    displayToggle.replaceChildren(icon({ etagere: 'shelf', mur: 'wall', liste: 'list' }[vue]), el('span', { className: 'filters-word' }, 'Affichage'));
     displayToggle.setAttribute('aria-label', `Affichage : ${VIEW_LABELS[vue]}${vue === 'liste' ? '' : `, ${ARRANGEMENT_LABELS[rangement].toLowerCase()}`}`);
 
     form.hidden = !all.length;
@@ -835,35 +865,37 @@ export function renderCollection(root) {
     filtersToggle.setAttribute('aria-label', active ? `Filtres, ${countOf(active, 'posé')}` : 'Filtres');
     const oldLoans = activeLoans(all, new Date().toISOString().slice(0, 10)).filter(({ ancien }) => ancien).length;
     const lateOrders = all.filter((item) => isLate(item, new Date().toISOString().slice(0, 10))).length;
-    for (const button of form.querySelectorAll('[data-shortcut]')) {
-      const { label, values, alert } = SHORTCUTS[Number(button.dataset.shortcut)];
+    // S84 (F1) : une vue vide est cachée (sauf choisie) ; celles qui signalent un retard passent en tête.
+    const shortcutButtons = [...form.querySelectorAll('[data-shortcut]')];
+    for (const button of shortcutButtons) {
+      const { label, values, alert, onlyIfAlert } = SHORTCUTS[Number(button.dataset.shortcut)];
       button.setAttribute('aria-pressed', String(shortcutActive(values)));
       const total = searchItems(all, values).length;
       const old = values.pret === 'oui' && oldLoans ? `dont ${oldLoans.toLocaleString('fr')} depuis plus de trois mois`
         : values.possession === 'attendu' && lateOrders ? `dont ${lateOrders.toLocaleString('fr')} en retard` : '';
       button.title = old;
+      button.dataset.alert = String(Boolean(total && (alert || old)));
       button.replaceChildren(...[(alert || old) && el('span', { className: 'alert-dot', 'aria-hidden': 'true' }), `${label} `,
         el('span', { className: 'shortcut-count' }, total.toLocaleString('fr')), old && el('span', { className: 'visually-hidden' }, `, ${old}`)].filter(Boolean));
-      if (SHORTCUTS[Number(button.dataset.shortcut)].onlyIfAny) button.hidden = !total && !shortcutActive(values);
+      button.hidden = (!total || (onlyIfAlert && !old)) && !shortcutActive(values);
     }
-    const { amis, recues } = getCircle();
-    circleLink.hidden = !amis.length && !recues.length;
-    circleLink.replaceChildren(...[recues.length && el('span', { className: 'alert-dot', 'aria-hidden': 'true' }), 'Cercle ', el('span', { className: 'shortcut-count' }, amis.length.toLocaleString('fr')), recues.length && el('span', { className: 'visually-hidden' }, `, ${countOf(recues.length, 'invitation')}`)].filter(Boolean));
+    const firstView = form.querySelector('.saved-searches');
+    for (const button of [...shortcutButtons.filter((b) => b.dataset.alert === 'true'), ...shortcutButtons.filter((b) => b.dataset.alert !== 'true')]) {
+      firstView.before(button); // ordre du DOM : celui de la lecture et du clavier
+    }
+    const { recues } = getCircle();
+    circleLink.hidden = !recues.length;
+    circleLink.replaceChildren(...[recues.length && el('span', { className: 'alert-dot', 'aria-hidden': 'true' }), 'Cercle ', el('span', { className: 'shortcut-count' }, recues.length.toLocaleString('fr')), recues.length && el('span', { className: 'visually-hidden' }, ` ${recues.length > 1 ? 'invitations reçues' : 'invitation reçue'}`)].filter(Boolean));
     const plate = getExlibris();
     if (bookplateLink.dataset.key !== JSON.stringify(plate)) {
       bookplateLink.dataset.key = JSON.stringify(plate);
-      bookplateLink.setAttribute('aria-label', `Ex-libris : ${plate.nom || 'le vôtre'}`);
+      bookplateLink.setAttribute('aria-label', `Sommaire de la bibliothèque, ex-libris : ${plate.nom || 'le vôtre'}`);
       bookplateLink.replaceChildren(exlibris(plate, 'is-small'));
     }
-    const anthologies = getAnthologies().length;
-    anthologiesLink.hidden = !anthologies;
-    anthologiesLink.replaceChildren('Florilèges ', el('span', { className: 'shortcut-count' }, anthologies.toLocaleString('fr')));
-    const ranges = rangesOf(all).length;
-    rangesLink.hidden = !ranges;
-    rangesLink.replaceChildren('Gammes ', el('span', { className: 'shortcut-count' }, ranges.toLocaleString('fr')));
     showPinnedTags(all);
     showSavedSearches(all);
     showOldLoans(all);
+    showReadOnly();
     showBackupReminder(all, Boolean(queryInput.value.trim()) || active > 0);
     showNextRead(all);
     // S72 : rien dans les fiches, nulle part ? Vos notes et vos avis, alors ; sinon ils ne sont montrés que si on le demande.
@@ -871,6 +903,10 @@ export function renderCollection(root) {
     if (asked !== notesFor) notesFor = null;
     const inNotes = Boolean(asked) && (notesFor === asked || !searchItems(all, { query: asked }).length);
     found = searchItems(all, criteria, { notes: inNotes });
+    if (!found.length) { // S84 (F2) : on ne garde pas une recherche qui ne trouve rien
+      keepSearch.hidden = true;
+      saveForm.hidden = true;
+    }
     colorOf = createColorLookup(all);
     // S43 (revue design n° 5, D32) : le compte dit ce qu'il compte. Par défaut, « 15 chez moi » (possédés et emprunts
     // en cours ; wishlist et emprunts rendus à part) ; avec une recherche ou un filtre, « 4 sur 18 ».
@@ -970,7 +1006,7 @@ export function renderCollection(root) {
   /** Pose les filtres (les autres reviennent à leur valeur de départ) et redessine. */
   function setFilters(values, { focus = true } = {}) {
     if (values.query != null) queryInput.value = values.query; // S72 : recherche gardée ou nom touché
-    for (const { name, initial } of FILTERS) form.elements[name].value = values[name] ?? initial;
+    for (const { name, initial } of FILTERS) setControl(form.elements[name], values[name] ?? initial);
     update();
     closeIfHidden();
     if (focus) content.focus({ preventScroll: true });
@@ -989,17 +1025,21 @@ export function renderCollection(root) {
     const notes = noted ? [`${countOf(noted, 'autre volume', 'autres volumes')} dans vos notes et avis. `,
       el('button', { type: 'button', className: 'link', onclick: () => { notesFor = asked; update(); content.focus({ preventScroll: true }); } }, 'Les montrer')]
       : inNotes && found.length ? ['Trouvé dans vos notes et avis.'] : [];
-    elsewhere.hidden = !hidden && !notes.length;
+    // S84 (F2) : un titre contient « pile » ou « cours » ; l'état du même nom reste à un geste.
+    const state = asked && found.length ? stateView(asked) : null;
+    const stateCount = state ? searchItems(all, state.values).length : 0;
+    const stateParts = stateCount ? [`« ${asked} » est aussi un état. `, el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...state.values, query: '' }) }, `Voir « ${state.label} » (${stateCount.toLocaleString('fr')})`), ' '] : [];
+    elsewhere.hidden = !hidden && !notes.length && !stateParts.length;
     if (elsewhere.hidden) return;
     if (!hidden) {
-      elsewhere.replaceChildren(...notes);
+      elsewhere.replaceChildren(...stateParts, ...notes);
       return;
     }
     const wished = searchItems(all, { ...criteria, possession: 'wishlist' }, { notes: inNotes }).length;
     const awaited = searchItems(all, { ...criteria, possession: 'attendu' }, { notes: inNotes }).length;
     const returned = hidden - wished - awaited;
     const parts = [wished && `${wished.toLocaleString('fr')} en wishlist`, awaited && countOf(awaited, 'attendu'), returned && plural(returned, 'emprunt') + (returned > 1 ? ' rendus' : ' rendu')];
-    elsewhere.replaceChildren(`${found.length ? 'Aussi' : 'Pas chez vous'} : ${parts.filter(Boolean).join(', ')}. `,
+    elsewhere.replaceChildren(...stateParts, `${found.length ? 'Aussi' : 'Pas chez vous'} : ${parts.filter(Boolean).join(', ')}. `,
       el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...criteria, possession: '' }) }, 'Tout montrer'), ...(notes.length ? [' ', ...notes] : []));
   }
 
@@ -1011,6 +1051,16 @@ export function renderCollection(root) {
       update();
       content.focus({ preventScroll: true });
     };
+    // S84 (revue n° 3, F2) : « en cours », « wishlist », « prêtés » sont des états ; la vue qu'ils désignent, d'un geste.
+    const state = text ? stateView(text) : null;
+    if (state) {
+      const count = searchItems(all, state.values).length;
+      return el('div', { className: 'no-result' },
+        el('p', {}, count ? `« ${text} » est un état, pas un titre.` : `Aucun volume « ${state.label} » pour l'instant.`),
+        el('div', { className: 'actions' },
+          count ? el('button', { type: 'button', className: 'primary', onclick: () => setFilters({ ...state.values, query: '' }) }, `Voir « ${state.label} » (${count.toLocaleString('fr')})`) : '',
+          el('button', { type: 'button', onclick: () => { search(''); queryInput.focus(); } }, 'Effacer la recherche')));
+    }
     const suggestion = text ? suggestQuery(all, text) : null;
     const everywhere = text && active ? searchItems(all, { query: text }).length : 0;
     return el('div', { className: 'no-result' },
@@ -1088,6 +1138,16 @@ export function renderCollection(root) {
   }
 
   /** S74 : une ligne, une fois par mois au plus, au propriétaire seulement ; pas pendant une recherche. */
+  /** S84 (revue n° 3, F10) : la bibliothèque d'un autre, ouverte en lecteur, le dit avant toute tentative de la changer. */
+  function showReadOnly() {
+    const library = getLibrary();
+    readOnlyNote.hidden = !library || canEditLibrary();
+    if (readOnlyNote.hidden) return;
+    const main = getLibraries().find(({ id }) => id === mainLibraryId(getUser()?.uid));
+    readOnlyNote.replaceChildren(`« ${library.nom} » : en consultation. Vous parcourez ses rayons et pouvez demander un volume, sans rien y changer.`,
+      ...(main && main.id !== library.id ? [' ', el('button', { type: 'button', className: 'link', onclick: () => selectLibrary(main.id) }, `Revenir à « ${main.nom} »`)] : []));
+  }
+
   function showBackupReminder(all, searching) {
     const library = getLibrary();
     const day = new Date().toISOString().slice(0, 10);
@@ -1277,6 +1337,20 @@ export function renderCollection(root) {
   };
   form.addEventListener('input', onInput);
   searchLine.addEventListener('input', onInput); // hors du formulaire : l'événement ne remonte pas jusqu'à lui
+  // S84 (F3) : exemples montrés tant que le champ est vide et que le focus est dans la ligne de recherche.
+  const syncHints = () => {
+    const wanted = !queryInput.value && searchLine.contains(document.activeElement);
+    if (wanted && searchHints.hidden) {
+      const examples = searchExamples(getItems());
+      searchHints.replaceChildren(...(examples.length ? ['Essayez\u00a0: ', ...examples.flatMap((query, index) => [index ? ' · ' : '',
+        el('button', { type: 'button', className: 'link', onmousedown: (event) => event.preventDefault(), onclick: () => { queryInput.value = query; update(); queryInput.focus(); syncHints(); } }, query)]), '. '] : []),
+        'Un «\u00a0-\u00a0» devant un mot l\'exclut ; un état («\u00a0en cours\u00a0», «\u00a0prêtés\u00a0») mène à sa vue.');
+    }
+    searchHints.hidden = !wanted;
+  };
+  queryInput.addEventListener('focus', syncHints);
+  queryInput.addEventListener('input', syncHints);
+  searchLine.addEventListener('focusout', () => setTimeout(syncHints));
   form.addEventListener('reset', () => setTimeout(() => { update(); closeIfHidden(); })); // après la remise à zéro des champs
   form.addEventListener('submit', (event) => event.preventDefault());
   // S45 : onglet de la Collection touché alors qu'on y est — retour à l'état de départ de l'écran (app.js remonte).
@@ -1323,7 +1397,7 @@ export function renderCollection(root) {
   }
   if (kept?.library === library) {
     refreshDynamicFilters(form, getItems()); // les choix d'abord, pour pouvoir y remettre les valeurs
-    for (const [name, value] of Object.entries(kept.fields)) form.elements[name].value = value;
+    for (const [name, value] of Object.entries(kept.fields)) setControl(form.elements[name], value);
     for (const { name, initial } of FILTERS) if (form.elements[name].selectedIndex < 0) form.elements[name].value = initial;
     for (const family of kept.expanded) expanded.add(family);
     Object.assign(sort, kept.sort);

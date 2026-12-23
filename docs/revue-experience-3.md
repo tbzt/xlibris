@@ -268,6 +268,8 @@ Chaque session garde les données et les règles Firestore telles qu'elles sont.
 
 ### Session A — « Une porte par usage » (Collection, recherche, navigation)
 
+> **Faite le 2026-12-23 (S84, version 1.67.0).** Recherches 5 sur 5, Inventaire et Cercle en 2 gestes ; ligne des raccourcis 1,49 écran sans alerte (2,45 quand trois alertes sont allumées) ; hauteur avant le premier rayon sur grand écran 295 → 249 px (240 visés). Détail dans `ROADMAP.md`.
+
 **Objectif** : sur la Collection, ne garder que ce qui sert tous les jours, et donner une place unique à tout le reste. Contenu : F1, F13, F2, F3, F10.
 
 1. La ligne des raccourcis ne contient que des **vues filtrées**, alertes d'abord, celles à zéro cachées, puis les recherches gardées et les étiquettes épinglées. « Que lire ensuite ? » reste à la fin, comme action.
