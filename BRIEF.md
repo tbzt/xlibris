@@ -86,7 +86,7 @@ Diagnostic (S63) : `soupcon` { titre, date } et `verifie` { anomalie: jour }, co
 
 Personnes sans compte (S61) : `users/{uid}/settings/lecteurs` { personnes: [{ id, nom }], parBibliotheque } ; leurs lectures portent `lecteur` et la clé `{bibliothèque}__{volume}__{personne}`.
 
-Demandes d'emprunt (S78) : `libraries/{id}/demandes/{volume}__{uid}` { de, nom, item, titre, mot, pour, etat: 'demande' | 'plus_tard' | 'non' | 'prete' | 'rend', cree, maj, vu }, lue par celui qui demande et ceux qui gèrent la bibliothèque. Ex-libris : `users/{uid}/settings/profil` { nom, motif, couleur }, recopié dans `profils` des bibliothèques partagées ; jamais de photo.
+Demandes d'emprunt (S78) : `libraries/{id}/demandes/{volume}__{uid}` { de, nom, item, titre, mot, pour, etat: 'demande' | 'plus_tard' | 'non' | 'prete' | 'rend', cree, maj, vu }, lue par celui qui demande et ceux qui gèrent la bibliothèque. Ex-libris : `users/{uid}/settings/profil` { nom, motif, couleur, cadre, ornement, lettrage, papier, devise } (S80), recopié dans `profils` des bibliothèques partagées ; celui d'une bibliothèque autre que la principale est dans `profils.bibliotheque` ; jamais de photo.
 
 Où j'en suis (S75) : `suivi` { page | pourcent, le, notes: [{ date, page | pourcent, texte }] }, facultatif et personnel (`users/{uid}/lectures`), jamais partagé.
 

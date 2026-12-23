@@ -17,9 +17,10 @@ import { rangesOf } from '../ranges.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, themeOf } from '../style.js';
-import { addItems, canEditLibrary, getAnthologies, getItems, getLibrary, getRequests, getSettings, getUser, putItems, requestKey, saveSettings, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getAnthologies, getExlibris, getItems, getLibrary, getRequests, getSettings, getUser, putItems, requestKey, saveSettings, subscribe } from '../store.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
+import { exlibris } from './exlibris.js';
 import { createBulkBar } from './bulk-bar.js';
 import { el, icon } from './dom.js';
 import { renderList } from './list-view.js';
@@ -238,6 +239,7 @@ export function renderCollection(root) {
   const libraryPicker = el('div', { className: 'library-picker' });
   const stopLibraryPicker = mountLibraryPicker(libraryPicker, 'library-select-collection');
   const anthologiesLink = el('a', { className: 'shortcut-link', href: '#/florileges' }); // S66
+  const bookplateLink = el('a', { className: 'shortcut-link bookplate-link', href: '#/ex-libris' }); // S80
   const rangesLink = el('a', { className: 'shortcut-link', href: '#/gamme' }); // S72
   const keepSearch = el('button', { type: 'button', className: 'keep-search', hidden: true, 'aria-controls': 'save-search' }); // S72
   const form = el('form', { id: 'collection-search', className: 'search', 'aria-label': 'Affichage et filtres' },
@@ -248,6 +250,7 @@ export function renderCollection(root) {
       choiceField('Taille', 'murTaille', { petite: 'Petite', moyenne: 'Moyenne', grande: 'Grande' }),
       choiceField('Style', 'style', STYLE_LABELS)), // S68 : téléphone ; sur grand écran, dans les Réglages
     el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
+      bookplateLink,
       libraryPicker,
       keepSearch,
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
@@ -832,6 +835,12 @@ export function renderCollection(root) {
       button.replaceChildren(...[(alert || old) && el('span', { className: 'alert-dot', 'aria-hidden': 'true' }), `${label} `,
         el('span', { className: 'shortcut-count' }, total.toLocaleString('fr')), old && el('span', { className: 'visually-hidden' }, `, ${old}`)].filter(Boolean));
       if (SHORTCUTS[Number(button.dataset.shortcut)].onlyIfAny) button.hidden = !total && !shortcutActive(values);
+    }
+    const plate = getExlibris();
+    if (bookplateLink.dataset.key !== JSON.stringify(plate)) {
+      bookplateLink.dataset.key = JSON.stringify(plate);
+      bookplateLink.setAttribute('aria-label', `Ex-libris : ${plate.nom || 'le vôtre'}`);
+      bookplateLink.replaceChildren(exlibris(plate, 'is-small'));
     }
     const anthologies = getAnthologies().length;
     anthologiesLink.hidden = !anthologies;

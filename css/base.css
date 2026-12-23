@@ -329,23 +329,69 @@ details.settings-group:first-of-type, section > details.settings-group { margin-
 .request > div { flex: 1 1 10rem; /* texte agrandi : sous l'ex-libris */ min-width: 0; overflow-wrap: anywhere; }
 .request p { margin: 0 0 .5rem; }
 .request-word { display: block; margin-top: .25rem; color: var(--muted); }
+/* Encre et fond : teinté (encre claire sur la couleur) ou ivoire (l'inverse). */
+.exlibris, .bookplate { --ex-ink: var(--spine-ink); --ex-ground: var(--ex); }
+:is(.exlibris, .bookplate).is-ivoire { --ex-ink: var(--ex); --ex-ground: var(--paper); }
+.bookplate.is-white { --ex-ground: var(--ex-white); }
 .exlibris { flex: none; width: 2.5rem; height: 3.25rem; }
 .exlibris.is-small { width: 1.375rem; height: 1.8125rem; vertical-align: middle; }
-.exlibris.is-large { width: 6.25rem; height: 8.125rem; }
-.exlibris-ground { fill: var(--ex); }
-.exlibris-frame { fill: none; stroke: var(--spine-ink); stroke-width: .75; }
-.exlibris-line { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.exlibris .exlibris-line { stroke: var(--spine-ink); }
-.exlibris-name { fill: var(--spine-ink); font: 600 9px/1 var(--serif); letter-spacing: .12em; }
-.exlibris-editor { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: flex-start; }
-.exlibris-editor > div:last-child { flex: 1 1 16rem; min-width: 0; }
-.exlibris-choices { display: flex; flex-wrap: wrap; gap: .25rem; margin: .75rem 0; padding: 0; border: 0; }
-.exlibris-choices legend { margin-bottom: .25rem; padding: 0; font-size: var(--t-s); }
-.exlibris-choices label { position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid transparent; border-radius: var(--r); cursor: pointer; }
-.exlibris-choices label:has(:checked) { border-color: var(--ink); }
-.exlibris-choices label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.exlibris-choices svg { width: 1.75rem; height: 1.75rem; }
-.exlibris-dot { width: 1.75rem; height: 1.75rem; border-radius: 50%; }
+.bookplate { display: block; width: 100%; height: auto; }
+.ex-ground { fill: var(--ex-ground, none); }
+.ex-line { fill: none; stroke: var(--ex-ink, currentColor); stroke-linecap: round; stroke-linejoin: round; }
+.ex-line[d*="M12 308"], rect.ex-line:not([stroke-dasharray]) { stroke-linejoin: miter; }
+.ex-fill { fill: var(--ex-ink, currentColor); }
+.ex-word, .ex-head { fill: var(--ex-ink, currentColor); }
+.ex-head { letter-spacing: .3em; }
+.ex-elzevir { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-variant-numeric: lining-nums; }
+.ex-capitales { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-variant-numeric: lining-nums; }
+.ex-word.ex-capitales { letter-spacing: .1em; }
+.ex-grasse { font-family: 'Piazzolla', serif; font-weight: 800; }
+.ex-cursive { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; }
+.exlibris-entry { display: flex; gap: 1rem; align-items: flex-start; padding: .5rem 0; }
+.exlibris-entry p { margin: 0; }
+/* Page de garde (S80) */
+.bookplate-page { display: grid; gap: 1.5rem; margin: 1rem 0 2rem; }
+.bookplate-page h1 { margin: 0 0 .5rem; overflow-wrap: anywhere; }
+.plate-figure { width: min(17rem, 72%); margin: 0 auto; box-shadow: var(--object); }
+.plate-side { min-width: 0; }
+.plate-labels { margin-top: 2rem; }
+.plate-labels select { min-height: 2.75rem; max-width: 100%; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: var(--r); }
+.is-editing .plate-figure { position: sticky; z-index: 2; top: 0; width: 100%; padding: .5rem 0; background: var(--bg); box-shadow: none; } /* l'aperçu reste en vue sans couvrir les choix */
+.is-editing .plate-figure .bookplate { width: 6.5rem; margin: 0 auto; box-shadow: var(--object); }
+.ex-workshop h3 { margin: 0 0 .5rem; }
+.ex-idea-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr)); gap: .5rem; max-width: 30rem; }
+.ex-idea-list button { display: block; align-self: stretch; height: auto; min-width: 0; align-content: start; padding: .375rem; text-align: left; font-size: var(--t-s); line-height: 1.3; white-space: normal; }
+.ex-idea-list span { display: block; margin-top: .375rem; overflow-wrap: anywhere; }
+.ex-choices { display: flex; flex-wrap: wrap; gap: .25rem; margin: 1rem 0; padding: 0; border: 0; min-width: 0; }
+.ex-choices legend { margin-bottom: .25rem; padding: 0; font-size: var(--t-s); }
+.ex-motifs { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.ex-motifs .ex-choices { margin: .5rem 0; }
+.ex-option { position: relative; display: grid; place-items: center; min-width: 2.75rem; height: 2.75rem; border: 1px solid transparent; border-radius: var(--r); cursor: pointer; }
+.ex-option:has(:checked) { border-color: var(--ink); background: var(--card); }
+.ex-option:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ex-option.is-cadre { height: 4rem; width: 3.25rem; }
+.ex-option.is-ornement, .ex-option.is-papier { padding: 0 .75rem; font-size: var(--t-s); }
+.ex-face { width: 1.75rem; height: 1.75rem; }
+.is-cadre .ex-face { width: 2.5rem; height: 3.375rem; }
+.is-ornement .ex-face { width: 4.5rem; }
+.ex-dot { width: 1.75rem; height: 1.75rem; border-radius: 50%; }
+.ex-sample { font-size: 1.5rem; }
+.ex-sample.ex-capitales { text-transform: uppercase; font-size: 1.25rem; }
+.ex-save { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: 1rem; }
+.shortcuts .bookplate-link { padding: 0 .375rem 0 0; }
+@media (min-width: 60rem) {
+  .bookplate-page { grid-template-columns: 20rem minmax(0, 1fr); gap: 3.5rem; align-items: start; }
+  .plate-figure, .is-editing .plate-figure { width: 100%; padding: 0; position: sticky; top: 5.5rem; background: none; }
+  .is-editing .plate-figure .bookplate { width: 100%; }
+}
+.labels-sheet { display: none; }
+@page etiquettes { size: A4; margin: 10mm; }
+@media print {
+  .labels-sheet { page: etiquettes; display: grid; grid-template-columns: repeat(var(--columns), max-content); justify-content: center; }
+  .labels-sheet > div { box-sizing: border-box; width: 45mm; height: 60mm; outline: .2mm dashed var(--rule); break-inside: avoid; }
+  .labels-sheet.is-grande > div { width: 60mm; height: 80mm; }
+  .labels-sheet .bookplate { width: 100%; height: 100%; print-color-adjust: exact; }
+}
 .request-state { display: flex; gap: .625rem; align-items: center; margin: 0 0 .5rem; }
 .record-request .loan-form { align-items: flex-end; }
 .invitation { padding: .75rem 1rem; background: var(--card); border-left: .25rem solid var(--accent); }

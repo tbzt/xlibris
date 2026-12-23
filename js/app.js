@@ -16,6 +16,7 @@ import { queueScanLaunch, queueScanShared, renderScan } from './ui/scan.js';
 import { renderStats } from './ui/stats.js';
 import { renderShowcase } from './ui/showcase.js';
 import { renderChronicle } from './ui/chronicle.js';
+import { renderBookplate } from './ui/bookplate.js';
 import { renderAnthologies } from './ui/anthologies.js';
 import { renderRange } from './ui/range.js';
 import { applyTheme } from './ui/theme-picker.js';
@@ -36,6 +37,7 @@ const routes = {
   '#/gamme': { title: 'Gamme', render: withAccount(renderRange) }, // S55 : « #/gamme?nom=… »
   '#/florileges': { title: 'Florilèges', render: withAccount(renderAnthologies) }, // S66 : « #/florileges?id=… »
   '#/recit': { title: 'Récit de l\'année', render: withAccount(renderChronicle) }, // S71 : « #/recit?annee=… »
+  '#/ex-libris': { title: 'Ex-libris', render: withAccount(renderBookplate) }, // S80 : page de garde de la bibliothèque
   '#/vitrine': { title: 'Vitrine', render: withAccount(renderShowcase) }, // S64
   '#/reglages': { title: 'Réglages', render: renderSettings },
   '#/sources': { title: 'Essai des sources', render: renderSourcesTest },

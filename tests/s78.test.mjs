@@ -34,7 +34,8 @@ test('À traiter, réponses, ma demande', () => {
 
 test('Ex-libris : valeurs stables sans choix, valeurs inconnues écartées', () => {
   assert.deepEqual(cleanProfile(null, 'Camille'), cleanProfile({}, 'Camille'));
-  assert.deepEqual(cleanProfile({ nom: ' Cam ', exlibris: { motif: 'hibou', couleur: 3 } }), { nom: 'Cam', motif: 'hibou', couleur: 3 });
+  const { nom, motif, couleur, cadre } = cleanProfile({ nom: ' Cam ', exlibris: { motif: 'hibou', couleur: 3 } }); // enregistré avant S80
+  assert.deepEqual([nom, motif, couleur, cadre], ['Cam', 'hibou', 3, 'double']);
   assert.equal(cleanProfile({ motif: '<svg>', couleur: 99 }, 'A').motif, 'livre');
   assert.equal(initials('Camille Dupont-Martin'), 'CM');
   assert.equal(initials('élise'), 'É');

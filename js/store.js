@@ -903,8 +903,8 @@ const libraryRef = (id) => doc(db, 'libraries', id);
 /** Mon nom et mon ex-libris (S78), complétés par le nom du compte. */
 export const getProfile = () => cleanProfile(state.profil, state.user?.displayName ?? '');
 const myProfile = () => {
-  const { nom, motif, couleur } = getProfile();
-  return { nom, email: normalizeEmail(state.user.email ?? ''), exlibris: { motif, couleur } };
+  const { nom, ...exlibris } = getProfile();
+  return { nom, email: normalizeEmail(state.user.email ?? ''), exlibris };
 };
 
 /** Enregistre mon profil, puis le recopie dans les bibliothèques partagées, où les autres membres le lisent. */
@@ -916,6 +916,31 @@ export async function saveProfile(profile) {
   // Avant les règles v6, un membre non propriétaire ne peut pas changer son profil : il reste enregistré chez lui.
   const results = await Promise.allSettled(shared.map(({ id }) => updateDoc(libraryRef(id), { [`profils.${state.user.uid}`]: myProfile() })));
   return results.every(({ status }) => status === 'fulfilled');
+}
+/**
+ * Ex-libris d'une bibliothèque (S80). Ma bibliothèque principale porte le mien ; une autre que je possède a le sien, rangé dans
+ * profils.bibliotheque (ce n'est l'identifiant d'aucun compte) ; celle d'un autre porte le sien ou celui de son propriétaire.
+ */
+export function getExlibris(library = getLibrary()) {
+  const uid = state.user?.uid;
+  if (!library) return getProfile();
+  if (library.id === mainLibraryId(uid)) return getProfile();
+  const own = library.profils?.bibliotheque;
+  if (own) return cleanProfile(own, library.nom);
+  return library.proprietaire === uid ? cleanProfile(null, library.nom) : cleanProfile(library.profils?.[library.proprietaire], library.nom);
+}
+export const ownsLibrary = (library = getLibrary()) => Boolean(library) && library.proprietaire === state.user?.uid;
+/** Enregistre l'ex-libris de la bibliothèque affichée. Retourne false si les autres membres ne le voient pas encore. */
+export async function saveExlibris(design) {
+  const library = getLibrary();
+  if (!library || library.id === mainLibraryId(state.user.uid)) return saveProfile(design);
+  const { nom, ...exlibris } = cleanProfile(design, library.nom);
+  try {
+    await track(updateDoc(libraryRef(library.id), { 'profils.bibliotheque': { nom, exlibris } }));
+    return true;
+  } catch {
+    return false;
+  }
 }
 /** Profil d'un membre d'une bibliothèque. */
 export const memberProfile = (libraryId, uid, name = '') => cleanProfile(state.libraries.find(({ id }) => id === libraryId)?.profils?.[uid], name);

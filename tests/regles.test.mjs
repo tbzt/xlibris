@@ -92,6 +92,9 @@ test('Profil : chacun change le sien, sans rien d\'autre', () => {
   const change = (uid, values, extra = {}) => ({ key: 'libraries/L', data: { ...library, ...extra, profils: { ...library.profils, [uid]: values } } });
   assert.ok(start().write(reader, change('reader', { ...profile(reader), nom: 'Rita' })));
   assert.ok(start().write(other, change('other', profile(other))), 'premier profil');
+  // S80 : l'ex-libris d'une bibliothèque se range parmi les profils ; seul son propriétaire l'écrit.
+  assert.ok(start().write(owner, change('bibliotheque', { nom: 'Léo', exlibris: { motif: 'chat' } })));
+  assert.equal(start().write(reader, change('bibliotheque', { nom: 'Léo', exlibris: {} })), false);
   assert.equal(start().write(reader, change('owner', { ...profile(owner), nom: 'Usurpé' })), false);
   assert.equal(start().write(reader, change('reader', { ...profile(reader), email: owner.email })), false, 'pas le courriel d\'un autre');
   assert.equal(start().write(reader, change('reader', profile(reader), { nom: 'Volée' })), false);
