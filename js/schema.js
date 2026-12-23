@@ -80,6 +80,8 @@ export function validateItem(raw) {
   if (item.emprunts != null && !(Array.isArray(item.emprunts) && item.emprunts.every((past) => isObject(past) && typeof past.lieu === 'string'
     && [past.depuis, past.rendu].every((day) => day == null || isDay(day))))) errors.push('emprunts passés invalides');
   if (item.jdr?.etats != null && !isListOf(item.jdr.etats, RPG_STATE_LABELS)) errors.push('états JdR invalides');
+  if (item.jdr?.parties != null && !(Array.isArray(item.jdr.parties) && item.jdr.parties.every((play) => isObject(play) && isDay(play.date) && ['mene', 'joue'].includes(play.role)
+    && [play.avec, play.souvenir].every((text) => text == null || typeof text === 'string')))) errors.push('parties invalides'); // S73
   if (item.dos?.couleur != null && !/^#[0-9a-f]{6}$/i.test(item.dos.couleur)) errors.push('couleur de dos invalide');
   if (item.sources != null && !Array.isArray(item.sources)) errors.push('sources invalides');
   // S54 : dates des recherches sans résultat, par rubrique de l'Entretien.

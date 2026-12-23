@@ -11,6 +11,7 @@ Préalable : règles **v5** (S64 ; v4 suffit pour tout sauf la vitrine) (`firest
 - [ ] **Inventaire** : totaux, tableau par type, impression (aperçu noir sur blanc, en-têtes répétés).
 - [ ] **Entretien → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
 - [ ] **Entretien → Tomes manquants** : ajout en wishlist d'un tome manquant.
+- [ ] **À la table** (S73), facultatif : fiche d'un jeu de rôle → « Noter une partie » ; la retrouver dans le Bilan et le récit de l'année, et sur l'autre appareil.
 - [ ] **Retrouver** (S72) : chercher « jdr », « scénario » et le nom d'une gamme, un mot d'une de vos notes ; toucher l'auteur d'une fiche, puis geste Retour → la même fiche ; « Garder cette recherche », la retrouver sur l'autre appareil.
 - [ ] **Récit de l'année** (S71) : Bilan → « Lire 2026, mois par mois » : les mois disent-ils vrai ? Toucher un titre ; décocher les avis ; « Imprimer ou enregistrer en PDF » depuis le téléphone (couvertures présentes ?).
 - [x] (2026-12-23, confirmé par l'utilisateur sur son téléphone) **Revue des pages** (S70) : version 1.54.1, noms de genre longs, gammes sans liste.

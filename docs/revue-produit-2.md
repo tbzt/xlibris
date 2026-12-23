@@ -80,7 +80,7 @@ Une troisième remarque porte sur la méthode : `docs/verifications.md` compte 7
 - Le même carnet peut servir plus tard aux jeux de société.
 - **Données** : dans l'espace personnel, à côté des lectures. Les règles Firestore actuelles couvrent déjà cet espace. Les prénoms des joueurs y restent : ni vitrine, ni partage familial.
 - **Limite à tenir** : un carnet, pas un gestionnaire de campagne. Notes de séance, personnages et cartes ont leurs outils, par exemple [Kanka](https://kanka.io/use-cases/players) ou [Chronicle](https://bafring.itch.io/chronicle).
-- **Hypothèse à confirmer** : que l'utilisateur ait envie de noter ses parties. Une seule question suffit avant de commencer.
+- **Hypothèse à confirmer** : que l'utilisateur ait envie de noter ses parties. Réponse du 2026-12-23 : il n'est pas sûr de s'en servir, mais veut que ce soit prévu ; d'où une version légère.
 
 ### À ne pas faire maintenant
 
@@ -97,7 +97,7 @@ Une troisième remarque porte sur la méthode : `docs/verifications.md` compte 7
 | Session | Contenu |
 |---|---|
 | **S72 — Retrouver** (faite, 1.56.0) | Recherche qui comprend, noms cliquables, recherches enregistrées, accès aux gammes |
-| **S73 — À la table** | Carnet de parties, « Que mener ensuite ? », récit et Bilan |
+| **S73 — À la table** (faite, 1.57.0, version légère) | Carnet de parties, récit et Bilan ; « Que mener ensuite ? » laissé de côté |
 | **S74 — En poche** | « Partager vers », couvertures hors ligne, rappel de sauvegarde |
 | **S75 — Entretien en cinq minutes** | Une tâche à la fois |
 

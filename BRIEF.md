@@ -86,6 +86,8 @@ Diagnostic (S63) : `soupcon` { titre, date } et `verifie` { anomalie: jour }, co
 
 Personnes sans compte (S61) : `users/{uid}/settings/lecteurs` { personnes: [{ id, nom }], parBibliotheque } ; leurs lectures portent `lecteur` et la clé `{bibliothèque}__{volume}__{personne}`.
 
+Carnet de parties (S73) : `jdr.parties` [{ date, role: 'mene' | 'joue', avec, souvenir }], facultatif et personnel (`parties` dans `users/{uid}/lectures`), jamais partagé.
+
 Historique (S60) : `lecture.passees` [{ statut, debut, fin }] et `ecoute.passees` [jours], personnels ; `emprunts` [{ lieu, depuis, rendu }], commun.
 
 Commandes (S57) : `commande: { lien, campagne, montant, commandeLe, livraison (AAAA-MM), recu }` pour un volume attendu, gardée une fois arrivé (`recu`) ; les objets d'une campagne partagent son nom, son montant vaut pour l'ensemble.

@@ -21,9 +21,11 @@ import {
 } from '../reading.js';
 import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
+  getReadings,
   addItems, cancelGift, canEditLibrary, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
 } from '../store.js';
 import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
+import { MEMORY_MAX, PLAY_LABELS, WITH_MAX, addPlay, knownCompany, playsOf, removePlay } from '../play.js';
 import { companions, headingOf, sameName } from '../companions.js';
 import { searchItems } from '../search.js';
 import { coverRatio, describeItem, spineTitle } from '../spine.js';
@@ -397,6 +399,52 @@ function pastReadings(item, save) {
   }).reverse());
 }
 
+/**
+ * Carnet de parties (S73) : les parties notées, repliées, et de quoi en noter une. Tout est facultatif, sauf la date et le rôle ;
+ * cocher « Mené » ou « Joué » n'ouvre rien : ce peut être une partie d'il y a dix ans.
+ */
+function playsBlock(item, save) {
+  const plays = playsOf(item);
+  const block = el('div', { className: 'record-plays' });
+  const openForm = () => {
+    const id = (name) => `play-${name}-${item.id}`;
+    const day = el('input', { id: id('date'), type: 'date', value: today(), max: today(), required: true });
+    const first = item.jdr?.etats?.includes('joue') && !item.jdr.etats.includes('mene') ? 'joue' : 'mene';
+    const roles = Object.entries(PLAY_LABELS).map(([value, label]) => el('label', { className: 'check' }, el('input', { type: 'radio', name: id('role'), value, checked: value === first }), label));
+    const company = el('input', { id: id('avec'), autocomplete: 'off', maxLength: WITH_MAX, list: id('connus') });
+    const memory = el('textarea', { id: id('souvenir'), rows: 2, maxLength: MEMORY_MAX });
+    const error = el('p', { className: 'note', role: 'alert' });
+    const form = el('form', { className: 'play-form' },
+      el('div', { className: 'field' }, el('label', { htmlFor: day.id }, 'Date de la partie'), day),
+      el('fieldset', { className: 'play-role' }, el('legend', { className: 'visually-hidden' }, 'Votre rôle'), ...roles),
+      el('div', { className: 'field' }, el('label', { htmlFor: company.id }, 'Avec (facultatif)'), company,
+        el('datalist', { id: id('connus') }, ...knownCompany(getReadings()).map((value) => el('option', { value })))),
+      el('div', { className: 'field' }, el('label', { htmlFor: memory.id }, 'Un souvenir (facultatif)'), memory),
+      el('p', { className: 'note' }, 'Personnel : ni les membres de vos bibliothèques ni vos vitrines ne le montrent.'),
+      el('div', { className: 'actions' }, el('button', { className: 'primary' }, 'Noter la partie'),
+        el('button', { type: 'button', onclick: () => { show(); block.querySelector('.play-add').focus(); } }, 'Annuler')), error);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      try {
+        const role = form.querySelector('input[type="radio"]:checked')?.value;
+        save(addPlay(item, { date: day.value, role, avec: company.value, souvenir: memory.value }), 'Partie notée.');
+      } catch (problem) {
+        error.textContent = problem.message;
+      }
+    });
+    block.replaceChildren(form);
+    day.focus();
+  };
+  const show = () => block.replaceChildren(
+    plays.length ? historyList(countOf(plays.length, 'partie notée', 'parties notées'), plays.map(({ date, role, avec, souvenir }, index) => {
+      const text = `${PLAY_LABELS[role]} le ${formatDay(date)}${avec ? `, avec ${avec}` : ''}`;
+      return { text: souvenir ? el('span', {}, text, el('br'), souvenir) : text, label: text, remove: () => save(removePlay(item, index), 'Partie retirée.') };
+    }).reverse()) : '',
+    el('button', { type: 'button', className: 'link play-add', onclick: openForm }, 'Noter une partie'));
+  show();
+  return block;
+}
+
 function readingBlock(item, rerender) {
   const statuses = statusLabelsFor(item); // S27 : à lire, à voir, à jouer ; rien pour la musique
   if (!statuses) return null;
@@ -445,7 +493,8 @@ function readingBlock(item, rerender) {
           type: 'button',
           'aria-pressed': String(etats.includes(value)),
           onclick: () => save(toggleRpgState(item, value), `${label} : ${etats.includes(value) ? 'retiré' : 'coché'}.`),
-        }, label))));
+        }, label))),
+      playsBlock(item, save));
   }
   return block;
 }

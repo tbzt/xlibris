@@ -3,6 +3,7 @@
 import { activityOfType } from './catalog.js';
 import { readingsAsItems } from './libraries.js';
 import { expandReadings, isMusic, listeningDays } from './reading.js';
+import { yearPlays } from './play.js';
 import { seriesId, tomeNumber } from './series.js';
 import { salleOf } from './style.js';
 import { countOf } from './words.js';
@@ -32,24 +33,25 @@ function seriesCaughtUp(items, year) {
 }
 
 /**
- * L'année, mois par mois, du premier au dernier : [{ mois, salle, finis, ecoutes, achats, series }], sans les mois où rien n'est daté.
+ * L'année, mois par mois, du premier au dernier : [{ mois, salle, finis, parties, ecoutes, achats, series }], sans les mois où rien n'est daté.
  * records : lectures personnelles d'une personne (getReadings), toutes bibliothèques ; items : volumes de la bibliothèque affichée ;
  * volumeOf : clé de lecture → volume complet, ou rien.
  * purchases : false pour une personne dont ce n'est pas la bibliothèque : ces achats ne sont pas les siens.
  * finis : lectures, visionnages et parties terminés [{ cle, activite, volume, ici, debut, fin, relecture, avis }] ;
- * ecoutes : [{ volume, ici, jours }] ; achats : volumes possédés, à leur date d'achat (jamais à celle de leur ajout, qui date le catalogage).
+ * parties : [{ volume, ici, date, role, avec, souvenir }] (S73) ; ecoutes : [{ volume, ici, jours }] ; achats : volumes possédés, à leur date d'achat (jamais à celle de leur ajout, qui date le catalogage).
  */
 export function yearChronicle({ records, items, volumeOf = () => null, purchases = true }, year) {
   const months = new Map();
   const chapter = (day) => {
     const mois = monthOf(day);
-    if (!months.has(mois)) months.set(mois, { mois, finis: [], ecoutes: [], achats: [], series: [] });
+    if (!months.has(mois)) months.set(mois, { mois, finis: [], parties: [], ecoutes: [], achats: [], series: [] });
     return months.get(mois);
   };
   for (const record of records) {
     const [simple] = readingsAsItems([record]);
     const full = volumeOf(simple.id);
     const volume = full ?? simple;
+    for (const { record: ignored, ...play } of yearPlays([record], year)) chapter(play.date).parties.push({ volume, ici: Boolean(full), ...play });
     if (isMusic(simple)) {
       const days = listeningDays(record).filter((day) => inYear(day, year));
       for (const day of new Map(days.map((value) => [monthOf(value), value])).values()) { // un jour par mois écouté
@@ -75,6 +77,7 @@ export function yearChronicle({ records, items, volumeOf = () => null, purchases
   for (const [mois, series] of seriesCaughtUp(items, year)) chapter(`${year}-${String(mois).padStart(2, '0')}-01`).series = series;
   return [...months.values()].sort((a, b) => a.mois - b.mois).map((month) => {
     month.finis.sort((a, b) => a.fin.localeCompare(b.fin));
+    month.parties.sort((a, b) => a.date.localeCompare(b.date));
     month.achats.sort((a, b) => a.manuel.dateAchat.localeCompare(b.manuel.dateAchat));
     month.ecoutes.sort((a, b) => b.jours - a.jours);
     return { ...month, salle: mainSalle(month) };
@@ -82,20 +85,21 @@ export function yearChronicle({ records, items, volumeOf = () => null, purchases
 }
 
 /** Salle la plus présente dans le mois : d'abord ce qui a été lu, vu ou joué, puis écouté, puis acheté. */
-function mainSalle({ finis, ecoutes, achats }) {
-  const types = [finis, ecoutes].find((list) => list.length)?.map(({ volume }) => volume.type) ?? achats.map(({ type }) => type);
+function mainSalle({ finis, parties, ecoutes, achats }) {
+  const types = [finis, parties, ecoutes].find((list) => list.length)?.map(({ volume }) => volume.type) ?? achats.map(({ type }) => type);
   const counts = new Map();
   for (const type of types) counts.set(salleOf(type), (counts.get(salleOf(type)) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'livres';
 }
 
 /** « 3 lectures, dont 1 relecture, 1 film ou série vu » ; '' si rien n'a été terminé ce mois-là. */
-export function monthSummary({ finis }) {
+export function monthSummary({ finis, parties }) {
   const count = (activite) => finis.filter((entry) => entry.activite === activite).length;
   const again = finis.filter(({ activite, relecture }) => activite === 'lecture' && relecture).length;
   return [
     count('lecture') && `${countOf(count('lecture'), 'lecture')}${again ? `, dont ${countOf(again, 'relecture')}` : ''}`,
     count('film') && countOf(count('film'), 'film ou série vu', 'films ou séries vus'),
+    parties.length && countOf(parties.length, 'partie'),
     count('jeu') && countOf(count('jeu'), 'jeu joué', 'jeux joués'),
   ].filter(Boolean).join(', ');
 }

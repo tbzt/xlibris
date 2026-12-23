@@ -678,7 +678,7 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .stars button.star { display: inline-flex; align-items: center; justify-content: center; }
 .stars .icon { width: 1.5rem; height: 1.5rem; }
 .stars button.star.on { color: var(--accent); } /* --gild n'atteint pas 3:1 sur Vélin */
-.review-form textarea { box-sizing: border-box; width: 100%; padding: .5rem .75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
+:is(.review-form, .play-form) textarea { box-sizing: border-box; width: 100%; padding: .5rem .75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
 
 /* Complétion des fiches, pages JdR à lire (S18). */
 .completion-list > li { margin: 0 0 1rem; }
@@ -1080,3 +1080,12 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .save-search .note:empty { display: none; }
 .search .shortcuts .keep-search { color: var(--accent); }
 .keep-search[hidden] { display: none; }
+
+/* Carnet de parties (S73). */
+.play-form { margin: .5rem 0; }
+.play-form .field { margin: .5rem 0; }
+.play-form .field input { box-sizing: border-box; width: 100%; min-width: 0; max-width: 20rem; } /* texte agrandi : le champ n'élargit pas la fiche */
+.play-form .field input[type="date"] { max-width: 12rem; }
+.play-role { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0; padding: 0; border: 0; }
+.record-plays { min-width: 0; }
+.record-plays .record-history li > span { min-width: 0; overflow-wrap: anywhere; }

@@ -2,6 +2,7 @@
 
 import { dateReading, doubtfulReadings, expandReadings, statYears, yearStats } from '../reading.js';
 import { readingsAsItems } from '../libraries.js';
+import { playsSentence, yearPlays } from '../play.js';
 import { ME, readerKey, readerName, readingsOf } from '../readers.js';
 import { MONTH_NAMES, collectionHistory, enrichReadings, monthlySpending, readingTops, yearStory } from '../insights.js';
 import { borrowedBy, familyYearStats, familyYears, loanDuration } from '../family.js';
@@ -229,8 +230,9 @@ export function renderStats(root) {
     if (reader !== ME && !personnes.some(({ id }) => id === reader)) reader = ME;
     const name = readerName(getReaders(), reader);
     const items = getItemsReadBy(reader);
-    const readings = expandReadings(readingsAsItems(readingsOf(getReadings(), reader))); // une entrée par lecture terminée (S60) ; mes lectures, toutes bibliothèques
-    const years = [...new Set([...statYears(items, currentYear, readings), ...(family ? familyYears(family.readings, currentYear) : [])])]
+    const records = readingsOf(getReadings(), reader);
+    const readings = expandReadings(readingsAsItems(records)); // une entrée par lecture terminée (S60) ; mes lectures, toutes bibliothèques
+    const years = [...new Set([...statYears(items, currentYear, readings), ...records.flatMap(({ parties = [] }) => parties.map(({ date }) => Number(date.slice(0, 4)))), ...(family ? familyYears(family.readings, currentYear) : [])])]
       .sort((a, b) => b - a);
     if (!years.includes(year)) year = currentYear;
     // Lectures de la bibliothèque affichée : complétées par le volume (éditeur, univers des lectures antérieures à S18).
@@ -243,6 +245,8 @@ export function renderStats(root) {
     const libraryName = several ? ` — ${getLibrary()?.nom ?? ''}` : '';
     const here = new Set(items.map(({ id }) => id));
     const [headline, ...story] = yearStory(stats, tops, currentYear, name);
+    const plays = yearPlays(records, year); // S73
+    if (plays.length) story.push(playsSentence(plays));
     const hall = getSettings().style === 'cabinet' && stats.lus > 0; // S69
 
     root.replaceChildren(
@@ -271,7 +275,7 @@ export function renderStats(root) {
         el('h2', { id: 'stats-reading', className: 'visually-hidden' }, `Lectures ${year}`),
         hall ? yearHall(stats, story, name, byKey, items) : el('p', { className: 'story' }, headline),
         !hall && story.length ? el('p', { className: 'story-more' }, story.join(' ')) : '',
-        stats.lus || (stats.achats && reader === getLibraryReader().id) ? el('p', {}, el('a', { className: 'button', href: chronicleHref(year, reader) }, `Lire ${year}, mois par mois`)) : '',
+        stats.lus || plays.length || (stats.achats && reader === getLibraryReader().id) ? el('p', {}, el('a', { className: 'button', href: chronicleHref(year, reader) }, `Lire ${year}, mois par mois`)) : '',
         reader === getLibraryReader().id ? doubtfulBlock(items, year, doubt) : '',
         hall ? '' : yearShelf(stats.titresLus, byKey, items),
         topsBlock(tops),

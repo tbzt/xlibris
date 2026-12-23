@@ -4,6 +4,7 @@ import { monthSummary, spanText, yearChronicle } from '../chronicle.js';
 import { learnRatio, trueRatio } from '../cover-ratio.js';
 import { MONTH_NAMES, enrichReadings, readingTops, yearStory } from '../insights.js';
 import { readingsAsItems } from '../libraries.js';
+import { PLAY_LABELS, playsSentence, yearPlays } from '../play.js';
 import { ME, readerKey, readerName, readingsOf } from '../readers.js';
 import { doubtfulReadings, expandReadings, yearStats } from '../reading.js';
 import { createColorLookup, spineTitle } from '../spine.js';
@@ -58,6 +59,8 @@ export function renderChronicle(root) {
     const months = yearChronicle({ records, items, purchases: own, volumeOf: (key) => byKey.get(key) }, year);
     const stats = yearStats(items, year, enrichReadings(expandReadings(readingsAsItems(records)), byKey));
     const [headline, ...story] = yearStory(stats, readingTops(stats.titresLus), thisYear(), name);
+    const played = playsSentence(yearPlays(records, year)); // S73
+    if (played) story.push(played);
     const doubtful = own ? doubtfulReadings(items, year).length : 0; // vérifiables dans le Bilan de cette personne
     const colorOf = createColorLookup([...items, ...months.flatMap(({ finis }) => finis.map(({ volume }) => volume))]);
 
@@ -86,11 +89,16 @@ export function renderChronicle(root) {
         el('ul', {}, ...entries.slice(0, MAX_NAMED).map((entry) => el('li', {}, ...entry)), more > 0 ? el('li', {}, `et ${countOf(more, 'autre')}`) : ''));
     }
 
+    /** Parties du mois (S73) ; « avec qui » et le souvenir se retirent avec les avis. */
+    const playEntry = ({ volume, ici, date, role, avec, souvenir }) => [titleOf(volume, ici), `, ${PLAY_LABELS[role].toLowerCase()} ${spanText(null, date)}${withReviews && avec ? `, avec ${avec}` : ''}`,
+      withReviews && souvenir ? el('blockquote', {}, souvenir) : ''];
+
     const chapterOf = (month) => el('section', { 'aria-labelledby': `month-${month.mois}`, 'data-salle': month.salle },
       el('header', {}, el('h2', { id: `month-${month.mois}` }, capitalize(MONTH_NAMES[month.mois - 1])), el('p', { className: 'note' }, monthSummary(month))),
       el('div', { className: 'chronicle-body' },
         month.finis.length ? el('ul', { className: 'chronicle-finished' }, ...month.finis.map(finishedEntry)) : '',
         ...month.series.map(({ serie, tomes }) => el('p', { className: 'chronicle-series' }, `« ${serie} » : les ${tomes} tomes possédés sont tous lus.`)),
+        named('À la table', month.parties.map(playEntry)),
         named('Écouté', month.ecoutes.map(({ volume, ici, jours }) => [titleOf(volume, ici), volume.meta.auteurs?.[0] ? `, ${volume.meta.auteurs[0]}` : '', jours > 1 ? ` (${jours} jours)` : ''])),
         named('Acheté', month.achats.map((volume) => [titleOf(volume, true)]))));
 
@@ -103,7 +111,8 @@ export function renderChronicle(root) {
         root.querySelector('#chronicle-reviews')?.focus();
       },
     });
-    const hasReviews = months.some(({ finis }) => finis.some(({ avis }) => avis?.note || avis?.texte));
+    const told = months.some(({ parties }) => parties.some(({ avec, souvenir }) => avec || souvenir));
+    const hasReviews = told || months.some(({ finis }) => finis.some(({ avis }) => avis?.note || avis?.texte));
     const statsHref = `#/bilan?annee=${year}${reader ? `&qui=${encodeURIComponent(reader)}` : ''}`;
     const reading = year === thisYear() ? records.filter(({ lecture }) => lecture?.statut === 'en_cours') : [];
 
@@ -115,7 +124,7 @@ export function renderChronicle(root) {
       doubtful ? el('p', { className: 'note no-print' }, `${countOf(doubtful, 'lecture porte peut-être', 'lectures portent peut-être')} la date de leur ajout, pas celle de la lecture. `,
         el('a', { href: statsHref }, 'Les vérifier dans le Bilan')) : '',
       ...months.map(chapterOf),
-      months.length ? '' : el('p', {}, `Rien n'est daté en ${year} : ni lecture terminée, ni écoute, ni achat.`),
+      months.length ? '' : el('p', {}, `Rien n'est daté en ${year} : ni lecture terminée, ni partie, ni écoute, ni achat.`),
       reading.length ? el('section', { className: 'chronicle-now', 'aria-labelledby': 'chronicle-now' },
         el('h2', { id: 'chronicle-now' }, 'Encore en cours'),
         el('ul', { className: 'record-list' }, ...reading.map((record) => {
@@ -124,7 +133,7 @@ export function renderChronicle(root) {
           return el('li', {}, titleOf(full ?? simple, Boolean(full)));
         }))) : '',
       months.length ? el('footer', { className: 'no-print' },
-        hasReviews ? el('p', { className: 'check' }, reviewBox, el('label', { htmlFor: reviewBox.id }, name ? 'Avec ses avis et ses notes' : 'Avec mes avis et mes notes')) : '',
+        hasReviews ? el('p', { className: 'check' }, reviewBox, el('label', { htmlFor: reviewBox.id }, `Avec ${name ? 'ses' : 'mes'} avis et ${name ? 'ses' : 'mes'} notes${told ? ', et le détail des parties' : ''}`)) : '',
         el('div', { className: 'actions' }, printButton),
         el('p', { className: 'note' }, `Un livre lu sans date, un abandon ou un achat sans date n'y figurent pas.${own && getLibraries().length > 1 ? ` Les achats sont ceux de « ${getLibrary()?.nom ?? ''} ».` : ''}`)) : ''));
   }

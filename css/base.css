@@ -545,6 +545,8 @@ a.bookmarklet {
 .chronicle-line { margin: 1rem 0 0; }
 .chronicle-line h3 { margin: 0; }
 .chronicle-line ul { margin: .125rem 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+
+.chronicle-line blockquote { margin: .125rem 0 .5rem; }
 @media print {
   .chronicle { max-width: none; }
   .chronicle a { color: inherit; text-decoration: none; }

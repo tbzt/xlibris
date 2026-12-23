@@ -74,15 +74,17 @@ export function splitItem(item) {
   const { lecture, jdr, avis, ecoute, ...rest } = item;
   const shared = { ...rest };
   if (jdr) {
-    const { etats, ...otherRpg } = jdr;
+    const { etats, parties, ...otherRpg } = jdr;
     if (Object.keys(otherRpg).length) shared.jdr = otherRpg;
   }
   if (!isMusic(item)) shared.lecture = { statut: null }; // forme commune attendue par le schéma
   const etats = jdr?.etats?.length ? [...jdr.etats] : [];
-  const personal = hasReading(lecture) || etats.length || hasReview(avis) || hasListening(ecoute)
+  const parties = jdr?.parties ?? []; // S73 : carnet, personnel comme les états
+  const personal = hasReading(lecture) || etats.length || parties.length || hasReview(avis) || hasListening(ecoute)
     ? {
       lecture: { statut: lecture?.statut ?? null, debut: lecture?.debut ?? null, fin: lecture?.fin ?? null, ...(lecture?.passees?.length ? { passees: lecture.passees } : {}) },
       etats,
+      ...(parties.length ? { parties } : {}),
       ...(hasReview(avis) ? { avis: { note: avis.note ?? null, texte: avis.texte ?? '' } } : {}),
       ...(hasListening(ecoute) ? { ecoute: { prefere: ecoute.prefere === true, derniere: ecoute.derniere ?? null, ...(ecoute.passees?.length ? { passees: ecoute.passees } : {}) } } : {}),
     }
@@ -102,7 +104,9 @@ export function overlayItem(item, personal) {
   }
   const { avis: ignored, ecoute: alsoIgnored, ...shared } = item;
   const result = { ...shared, ...avis, lecture: personal?.lecture ? { ...personal.lecture } : { statut: null } };
-  if (item.type === 'jdr' || personal?.etats?.length) result.jdr = { ...item.jdr, etats: [...(personal?.etats ?? [])] };
+  if (item.type === 'jdr' || personal?.etats?.length || personal?.parties?.length) {
+    result.jdr = { ...item.jdr, etats: [...(personal?.etats ?? [])], ...(personal?.parties?.length ? { parties: personal.parties } : {}) };
+  }
   return result;
 }
 
