@@ -6,6 +6,8 @@ rules_version = '2';
 // Version 6 (S78, 2026-12-23) : demandes d'emprunt entre membres ; chacun change son propre profil (ex-libris) ; la liste des
 // courriels autorisés n'est plus lisible que par l'administrateur.
 // Version 7 (S79, 2026-12-23) : seul un membre peut quitter une bibliothèque (un autre compte autorisé pouvait y écrire un profil).
+// Version 8 (S82, 2026-12-23) : cercle d'amis — liens entre deux comptes, copie limitée d'une bibliothèque lue par les amis choisis,
+// demandes d'emprunt ouvertes à ces amis.
 // Essayées par tests/regles.test.mjs avant publication.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -69,6 +71,49 @@ service cloud.firestore {
         && request.resource.data.role in ['lecteur', 'editeur'];
       allow delete: if allowed()
         && (resource.data.email == myEmail() || resource.data.proprietaire == request.auth.uid);
+    }
+
+    // Cercle d'amis (S82). Lien : liens/{uid}__{courriel}, posé par celui qui invite, accepté par l'invité, lu et défait par ces deux
+    // comptes seulement. Un lien ne donne accès à rien : c'est le catalogue de chacun qui nomme ses lecteurs.
+    match /liens/{link} {
+      function sent() {
+        return request.resource.data;
+      }
+      allow read, delete: if allowed()
+        && (resource.data.de == request.auth.uid || resource.data.vers == myEmail());
+      allow create: if allowed()
+        && sent().keys().hasOnly(['de', 'nom', 'exlibris', 'vers', 'etat', 'cree', 'maj'])
+        && sent().de == request.auth.uid && sent().etat == 'invite'
+        && link == request.auth.uid + '__' + sent().vers
+        && sent().vers == sent().vers.lower() && sent().vers != myEmail()
+        && sent().nom is string && sent().nom.size() <= 100;
+      allow update: if allowed() && (
+        (resource.data.vers == myEmail() && resource.data.de != request.auth.uid
+          && sent().diff(resource.data).affectedKeys().hasOnly(['etat', 'uid', 'nomVers', 'exlibrisVers', 'maj'])
+          && sent().etat == 'accepte' && sent().uid == request.auth.uid
+          && sent().nomVers is string && sent().nomVers.size() <= 100)
+        || (resource.data.de == request.auth.uid
+          && sent().diff(resource.data).affectedKeys().hasOnly(['nom', 'exlibris', 'maj'])
+          && sent().nom is string && sent().nom.size() <= 100));
+    }
+
+    // Catalogue : catalogues/{uid}__{bibliothèque}, copie limitée écrite par le propriétaire de la bibliothèque, lue par ses lecteurs.
+    match /catalogues/{copy} {
+      allow read: if allowed()
+        && (resource.data.de == request.auth.uid || request.auth.uid in resource.data.lecteurs);
+      allow create, update: if allowed()
+        && request.resource.data.keys().hasOnly(['de', 'nom', 'exlibris', 'bibliotheque', 'titre', 'lecteurs', 'publie', 'volumes'])
+        && request.resource.data.de == request.auth.uid
+        && copy == request.auth.uid + '__' + request.resource.data.bibliotheque
+        && isOwner(request.resource.data.bibliotheque)
+        && request.resource.data.lecteurs is list && request.resource.data.lecteurs.size() <= 50
+        && request.resource.data.volumes is list;
+      allow delete: if allowed() && resource.data.de == request.auth.uid;
+    }
+    // Ami à qui le propriétaire montre cette bibliothèque : il peut y demander un emprunt, rien d'autre.
+    function isFriendReader(lib) {
+      return allowed()
+        && request.auth.uid in get(/databases/$(database)/documents/catalogues/$(libraryData(lib).proprietaire + '__' + lib)).data.lecteurs;
     }
 
     // Vitrine publique (S64) : copie d'une wishlist, à part des bibliothèques. Tout le monde peut lire UN document dont il a
@@ -200,17 +245,18 @@ service cloud.firestore {
             && asked().titre is string && asked().titre.size() <= 200
             && asked().get('mot', '') is string && asked().get('mot', '').size() <= 300;
         }
-        allow read: if canWrite(lib) || (isMember(lib) && mine());
-        allow create: if isMember(lib) && !isOwner(lib) && validRequest() && asked().etat == 'demande';
+        // Sa propre demande se lit et se retire même après avoir quitté la bibliothèque ou le cercle.
+        allow read: if canWrite(lib) || (allowed() && mine());
+        allow create: if (isMember(lib) || isFriendReader(lib)) && !isOwner(lib) && validRequest() && asked().etat == 'demande';
         allow update: if (canWrite(lib)
             && asked().diff(resource.data).affectedKeys().hasOnly(['etat', 'maj', 'vu'])
             && asked().etat in ['demande', 'plus_tard', 'non', 'prete', 'rend'])
-          || (isMember(lib) && mine() && validRequest() && asked().item == resource.data.item
+          || ((isMember(lib) || isFriendReader(lib)) && mine() && validRequest() && asked().item == resource.data.item
             && (asked().etat == resource.data.etat
               || (asked().etat == 'demande' && resource.data.etat in ['plus_tard', 'non'])
               || (asked().etat == 'rend' && resource.data.etat == 'prete')
               || (asked().etat == 'prete' && resource.data.etat == 'rend')));
-        allow delete: if canWrite(lib) || (isMember(lib) && mine());
+        allow delete: if canWrite(lib) || (allowed() && mine());
       }
       // Lecture partagée par un membre (sur accord, Réglages → Famille) : document {uid}__{volume}, lu par les membres,
       // écrit et effacé par ce membre seul.

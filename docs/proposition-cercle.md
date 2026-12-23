@@ -30,7 +30,7 @@ Deux conditions avant d'inviter quelqu'un hors de la famille :
 | Palier | Qui | Ce qu'on y gagne | Effort | Avis |
 |---|---|---|---|---|
 | **1. Demander** (fait, 1.62.0) | Membres actuels (famille) | Demande d'emprunt, accord, suivi ; profil avec ex-libris | 1 à 2 sessions, règles v6 | **À faire** |
-| **2. Cercle** | Amis invités | Rayons choisis, wishlist, « qui a ce livre ? » dans tout le cercle | 2 à 3 sessions, règles v7 | **À faire si des amis sont prêts à venir** |
+| **2. Cercle** (fait, 1.65.0) | Amis invités | Rayons choisis, wishlist, « qui a ce livre ? » dans tout le cercle | 2 à 3 sessions, règles v7 | **À faire si des amis sont prêts à venir** |
 | **3. Club** | Le cercle | Recommander un volume, fil des nouveautés, table de jeu de rôle à plusieurs | 2 sessions ou plus | Plus tard, d'après l'usage |
 | **4. Réseau ouvert** | Inconnus | Découverte | Autre projet | **Déconseillé** |
 

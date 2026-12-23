@@ -1,6 +1,8 @@
 // Scanner : mode Ajouter (sources → fiche ; tout objet reste dans la file jusqu'à son ajout, S52, queue-panel.js),
 // mode Vérifier (anti-doublon, sans écriture).
 
+import { friendsWith } from '../circle.js';
+import { circleNote } from './circle.js';
 import { createLayer } from './back-stack.js';
 import { ageText, durationText, playersText } from '../games.js';
 import { isPeriodical, parseCode } from '../isbn.js';
@@ -29,9 +31,9 @@ import { formatNumbers } from '../series.js';
 import { inFamily } from '../deduce.js';
 import { settleField } from '../evidence.js';
 import { distinctions, triage } from '../triage.js';
-import { sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
+import { parseTitleQuery, sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
 import {
-  addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getItems, getItem, getLibraries, getLibrary, getSettings, getSync, putBurstEntry, putItems, saveItem, savePhoto, saveSettings, subscribe,
+  addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getFriendCatalogues, getItems, getItem, getLibraries, getLibrary, getSettings, getSync, putBurstEntry, putItems, saveItem, savePhoto, saveSettings, subscribe,
 } from '../store.js';
 import { queueRecordOpen } from './collection.js';
 import { coverChoices, disagreementList } from './trust-view.js';
@@ -335,6 +337,11 @@ export function renderScan(root) {
       query.value = text;
       verify(text, { byTitle: true });
     });
+    // S82 : quelqu'un du cercle l'a peut-être ; d'après les copies déjà reçues, donc aussi hors ligne.
+    const title = byTitle ? parseTitleQuery(code) : null;
+    const known = verdict.found[0]?.item.meta;
+    const friends = circleNote(friendsWith(getFriendCatalogues(), title ? { titre: title.words.join(' '), tome: title.tome } : { code, titre: known?.titre, tome: known?.tome }));
+    if (friends) card.append(friends);
     result.replaceChildren(...[card, previous].filter(Boolean));
     checkOtherEdition(verdict, card);
   }

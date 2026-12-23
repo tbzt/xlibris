@@ -17,7 +17,7 @@ import { rangesOf } from '../ranges.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, themeOf } from '../style.js';
-import { addItems, canEditLibrary, getAnthologies, getExlibris, getItems, getLibrary, getRequests, getSettings, getUser, putItems, requestKey, saveSettings, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getAnthologies, getCircle, getExlibris, getItems, getLibrary, getRequests, getSettings, getUser, putItems, requestKey, saveSettings, subscribe } from '../store.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
 import { exlibris } from './plate.js';
@@ -240,6 +240,7 @@ export function renderCollection(root) {
   const stopLibraryPicker = mountLibraryPicker(libraryPicker, 'library-select-collection');
   const anthologiesLink = el('a', { className: 'shortcut-link', href: '#/florileges' }); // S66
   const bookplateLink = el('a', { className: 'shortcut-link bookplate-link', href: '#/ex-libris' }); // S80
+  const circleLink = el('a', { className: 'shortcut-link', href: '#/cercle' }); // S82
   const rangesLink = el('a', { className: 'shortcut-link', href: '#/gamme' }); // S72
   const keepSearch = el('button', { type: 'button', className: 'keep-search', hidden: true, 'aria-controls': 'save-search' }); // S72
   const form = el('form', { id: 'collection-search', className: 'search', 'aria-label': 'Affichage et filtres' },
@@ -257,7 +258,7 @@ export function renderCollection(root) {
       el('span', { className: 'saved-searches', style: 'display: contents' }), // recherches gardées (S72)
       el('span', { className: 'pinned-tags', style: 'display: contents' }), // étiquettes épinglées (S26)
       el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?'),
-      anthologiesLink, rangesLink),
+      anthologiesLink, rangesLink, circleLink),
     // S39 (revue design n° 3, D1) : « Tout replier / déplier » sur la ligne des filtres, plus sur une ligne à eux.
     el('div', { className: 'filters-line' },
       filtersToggle, filtersPanel, el('div', { className: 'fold-slot' })),
@@ -836,6 +837,9 @@ export function renderCollection(root) {
         el('span', { className: 'shortcut-count' }, total.toLocaleString('fr')), old && el('span', { className: 'visually-hidden' }, `, ${old}`)].filter(Boolean));
       if (SHORTCUTS[Number(button.dataset.shortcut)].onlyIfAny) button.hidden = !total && !shortcutActive(values);
     }
+    const { amis, recues } = getCircle();
+    circleLink.hidden = !amis.length && !recues.length;
+    circleLink.replaceChildren(...[recues.length && el('span', { className: 'alert-dot', 'aria-hidden': 'true' }), 'Cercle ', el('span', { className: 'shortcut-count' }, amis.length.toLocaleString('fr')), recues.length && el('span', { className: 'visually-hidden' }, `, ${countOf(recues.length, 'invitation')}`)].filter(Boolean));
     const plate = getExlibris();
     if (bookplateLink.dataset.key !== JSON.stringify(plate)) {
       bookplateLink.dataset.key = JSON.stringify(plate);

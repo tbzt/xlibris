@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { ADMIN_UID } from '../js/firebase-config.js';
+import { acceptedLink, buildCatalogue, catalogueId, linkId, newLink } from '../js/circle.js';
 import { newReservation, sharedReading, sharedReadingId } from '../js/family.js';
 import { invitationId, newLibrary } from '../js/libraries.js';
 import { newRequest, requestId } from '../js/requests.js';
@@ -194,6 +195,69 @@ test('Vitrine : lue sans compte par son adresse, jamais listée, tenue par son a
   assert.ok(db.write(owner, { key: mark, delete: true }, { key, delete: true }));
 });
 
+// --- Cercle d'amis (S82) ---
+const friend = stranger; // ni membre ni proche : un compte autorisé, rien de plus
+const LINK = `liens/${linkId('owner', friend.email)}`;
+const me = (auth) => ({ uid: auth.uid, nom: auth.uid, motif: 'livre', couleur: 1 });
+const invited = newLink(me(owner), friend.email, day);
+const accepted = acceptedLink(invited, me(friend), day);
+const COPY = `catalogues/${catalogueId('owner', 'L')}`;
+const copy = (readers = ['stranger']) => buildCatalogue(me(owner), { id: 'L', nom: 'Maison' }, [{ ...item, id: 'v1' }], { salles: ['jdr'], envies: false }, readers, day);
+
+test('Lien : proposé, accepté par son destinataire, défait par l\'un ou l\'autre, invisible des autres', () => {
+  const db = start();
+  assert.ok(db.write(owner, { key: LINK, data: invited }));
+  for (const auth of [owner, friend]) assert.ok(db.get(auth, LINK));
+  for (const auth of [reader, editor]) assert.equal(db.get(auth, LINK), false);
+  assert.equal(db.write(owner, { key: LINK, data: accepted }), false, 'on n\'accepte pas à la place de l\'autre');
+  assert.equal(db.write(reader, { key: LINK, data: { ...accepted, uid: 'reader' } }), false);
+  assert.equal(db.write(friend, { key: LINK, data: { ...accepted, uid: 'reader' } }), false);
+  assert.ok(db.write(friend, { key: LINK, data: accepted }));
+  assert.ok(db.write(owner, { key: LINK, data: { ...accepted, nom: 'Nouveau nom' } }));
+  assert.ok(db.write(friend, { key: LINK, data: { ...db.db.get(LINK), nomVers: 'Zoé' } }));
+  assert.equal(db.write(owner, { key: LINK, data: { ...db.db.get(LINK), nomVers: 'Autre' } }), false);
+  assert.equal(db.write(friend, { key: LINK, data: { ...db.db.get(LINK), nom: 'Autre' } }), false);
+  assert.ok(db.list(friend, 'liens', ({ vers }) => vers === friend.email));
+  assert.equal(db.write(reader, { key: LINK, delete: true }), false);
+  assert.ok(db.write(friend, { key: LINK, delete: true }));
+});
+
+test('Lien accepté : il n\'ouvre rien à lui seul', () => {
+  const db = start({ [LINK]: accepted });
+  for (const key of ['libraries/L', 'libraries/L/items/v1', 'libraries/L/photos/v1', 'users/owner/lectures/x']) assert.equal(db.get(friend, key), false, key);
+  assert.equal(db.list(friend, 'libraries/L/items'), false);
+  assert.equal(db.write(friend, { key: 'libraries/L/demandes/v1__stranger', data: ask(friend) }), false, 'pas de demande sans catalogue');
+});
+
+test('Catalogue : écrit par le propriétaire, lu par les amis nommés ; retiré, l\'accès cesse', () => {
+  const db = start({ [LINK]: accepted });
+  assert.ok(db.write(owner, { key: COPY, data: copy() }));
+  assert.ok(db.get(friend, COPY));
+  assert.ok(db.list(friend, 'catalogues', ({ lecteurs }) => lecteurs.includes('stranger')));
+  for (const auth of [reader, null, unlisted]) assert.equal(db.get(auth, COPY), false);
+  for (const key of ['libraries/L', 'libraries/L/items/v1']) assert.equal(db.get(friend, key), false, `toujours fermé : ${key}`);
+  assert.equal(db.write(friend, { key: COPY, data: copy() }), false);
+  assert.equal(db.write(editor, { key: `catalogues/${catalogueId('editor', 'L')}`, data: { ...copy(), de: 'editor' } }), false, 'pas la bibliothèque d\'un autre');
+  assert.ok(db.write(owner, { key: COPY, data: copy([]) }));
+  assert.equal(db.get(friend, COPY), false);
+  assert.equal(db.write(friend, { key: COPY, delete: true }), false);
+  assert.ok(db.write(owner, { key: COPY, delete: true }));
+});
+
+test('Emprunt entre amis : demander et suivre, sans rien voir d\'autre ; hors du cercle, plus de nouvelle demande', () => {
+  const key = 'libraries/L/demandes/v1__stranger';
+  const db = start({ [COPY]: copy() });
+  assert.ok(db.write(friend, { key, data: ask(friend) }));
+  assert.ok(db.list(friend, 'libraries/L/demandes', ({ de }) => de === 'stranger'));
+  assert.ok(db.write(owner, { key, data: { ...ask(friend), etat: 'prete' } }));
+  assert.ok(db.write(friend, { key, data: { ...ask(friend), etat: 'rend' } }));
+  assert.equal(db.write(friend, { key: 'libraries/L/items/v1', data: item }), false);
+  assert.ok(db.write(owner, { key: COPY, data: copy([]) }));
+  assert.ok(db.get(friend, key), 'sa demande reste lisible');
+  assert.equal(db.write(friend, { key: 'libraries/L/demandes/v2__stranger', data: ask(friend, { item: 'v2' }) }), false);
+  assert.ok(db.write(friend, { key, delete: true }));
+});
+
 // Chaque ligne ne viole qu'une condition : la retirer des règles fait échouer l'essai.
 test('Écritures presque bonnes, toutes refusées', () => {
   const no = (label, auth, documents, ...operations) => assert.equal(start(documents).write(auth, ...operations), false, label);
@@ -211,6 +275,24 @@ test('Écritures presque bonnes, toutes refusées', () => {
   no('courriel en capitales', owner, {}, { key: 'invitations/L__A@B.test', data: { ...invite, email: 'A@B.test' } });
   no('invité propriétaire', owner, {}, { key: place, data: { ...invite, role: 'proprietaire' } });
   no('invitation d\'un autre effacée', reader, { [place]: invite }, { key: place, delete: true });
+
+  const link = (values, key = LINK) => ({ key, data: { ...invited, ...values } });
+  no('lien : champ en trop', owner, {}, link({ x: 1 }));
+  no('lien au nom d\'un autre', owner, {}, link({ de: 'reader' }));
+  no('lien accepté d\'avance', owner, {}, link({ etat: 'accepte' }));
+  no('lien mal rangé', owner, {}, link({}, 'liens/ailleurs'));
+  no('lien : courriel en capitales', owner, {}, link({ vers: 'A@B.test' }, 'liens/owner__A@B.test'));
+  no('lien avec soi-même', owner, {}, link({ vers: owner.email }, `liens/owner__${owner.email}`));
+  no('lien : nom trop long', owner, {}, link({ nom: 'x'.repeat(101) }));
+  no('acceptation : état inconnu', friend, { [LINK]: invited }, { key: LINK, data: { ...accepted, etat: 'chef' } });
+  no('acceptation : nom trop long', friend, { [LINK]: invited }, { key: LINK, data: { ...accepted, nomVers: 'x'.repeat(101) } });
+  no('lien : nom changé trop long', owner, { [LINK]: accepted }, { key: LINK, data: { ...accepted, nom: 'x'.repeat(101) } });
+  const shared = (values, key = COPY) => ({ key, data: { ...copy(), ...values } });
+  no('catalogue : champ en trop', owner, {}, shared({ prix: 1 }));
+  no('catalogue au nom d\'un autre', owner, {}, shared({ de: 'reader' }));
+  no('catalogue mal rangé', owner, {}, shared({}, 'catalogues/ailleurs'));
+  no('catalogue : trop de lecteurs', owner, {}, shared({ lecteurs: Array.from({ length: 51 }, (_, n) => `u${n}`) }));
+  no('catalogue : volumes illisibles', owner, {}, shared({ volumes: 'x' }));
 
   const id = '0123456789abcdef0123456789abcdef';
   const [show, mark] = [`vitrines/${id}`, `vitrines/${id}/prive/proprietaire`];

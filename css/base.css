@@ -384,6 +384,28 @@ details.settings-group:first-of-type, section > details.settings-group { margin-
   .plate-figure, .is-editing .plate-figure { width: 100%; padding: 0; position: sticky; top: 5.5rem; background: none; }
   .is-editing .plate-figure .bookplate { width: 100%; }
 }
+/* Cercle d'amis (S82) */
+.circle-page > h2 { margin-top: 2rem; }
+.circle-page p.check { display: flex; margin: 0; }
+.friend-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 1.5rem 1.25rem; margin: 1rem 0 1.5rem; padding: 0; list-style: none; }
+.friend-list a { display: block; text-decoration: none; font: 500 var(--t-name)/1.3 var(--serif); overflow-wrap: anywhere; }
+.friend-list .bookplate { margin-bottom: .5rem; box-shadow: var(--object); }
+.friend-head { display: flex; flex-wrap: wrap; gap: 1.25rem; margin: 1rem 0; }
+.friend-head > .bookplate { flex: none; width: 7.5rem; box-shadow: var(--object); }
+.friend-head > div { flex: 1 1 12rem; min-width: 0; }
+.friend-head h1 { margin: 0 0 .25rem; overflow-wrap: anywhere; }
+#friend-search { box-sizing: border-box; width: 100%; max-width: 30rem; min-height: 2.75rem; padding: 0 .75rem; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: var(--r); }
+.friend-volumes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: 1.25rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+.friend-volumes > li { display: flex; gap: .875rem; align-items: flex-start; min-width: 0; }
+.friend-volumes > li > :is(img, .plate) { flex: none; box-sizing: border-box; width: min(4.5rem, 25%); height: auto; object-fit: cover; }
+.friend-volumes .plate { aspect-ratio: .72; }
+.friend-volumes .plate { display: flex; padding: .25rem; font-size: .75rem; overflow: hidden; }
+.friend-volumes > li > div:last-child { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.friend-volumes :is(h3, p) { margin: 0 0 .25rem; }
+.friend-volumes h3 { font: 500 var(--t-name)/1.3 var(--serif); font-variant-numeric: lining-nums; }
+.friend-ask { display: flex; flex-wrap: wrap; gap: .5rem; }
+.friend-ask input { flex: 1 1 10rem; box-sizing: border-box; min-width: 0; min-height: 2.75rem; padding: 0 .75rem; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: var(--r); }
+.circle-note p { margin: .5rem 0 0; }
 /* Signature (S81) */
 .signature { width: 7rem; margin: 2.5rem auto 1rem; }
 .labels-sheet { display: none; }

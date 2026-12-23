@@ -2,7 +2,7 @@
 // notification de l'application : sans serveur, rien ne peut s'afficher quand elle est fermée.
 
 import {
-  confirmReturn, getAnswers, getInbox, getLibraries, getStatus, grantRequest, cancelRequest, markAnswerSeen, memberProfile, setRequestState, subscribe,
+  confirmReturn, getAnswers, getInbox, getStatus, grantRequest, cancelRequest, markAnswerSeen, memberProfile, ownerOf, setRequestState, subscribe,
 } from '../store.js';
 import { countOf } from '../words.js';
 import { el } from './dom.js';
@@ -57,7 +57,7 @@ export function mountRequestsBanner(root) {
     ['Pas encore', () => setRequestState(request, 'prete'), 'Le prêt continue.', () => setRequestState(request, 'rend')],
   ]);
   const answered = (request) => {
-    const owner = getLibraries().find(({ id }) => id === request.bibliotheque)?.proprietaire;
+    const owner = ownerOf(request.bibliotheque);
     return row({ ...request, from: owner, nom: 'Le propriétaire' }, (nom) => (request.etat === 'prete' ? [`${nom} vous prête `, title(request), '.'] : [`${nom} ne peut pas vous prêter `, title(request), ' pour l\'instant.']), [
       ['Compris', () => (request.etat === 'non' ? cancelRequest(request) : markAnswerSeen(request)), '', null, true],
     ]);

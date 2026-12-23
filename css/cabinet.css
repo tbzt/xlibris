@@ -253,6 +253,9 @@
   & .chronicle h3 { font: 700 1.1875rem/1.15 var(--serif); }
   & .chronicle > :is(footer, .chronicle-now) { margin-top: 1.75rem; border: 0; }
 
+  /* Cercle : sur la page, une plaque prend la couleur de sa salle (S82) */
+  & .friend-volumes [data-salle] .plate { color: var(--room-ink); background: var(--room) !important; }
+
   /* Gamme : la chronologie accrochée ; un cadre vide au nom de ce qui manque (S69) */
   & #view[data-screen="gamme"] { --bg: var(--jdr); --ink: var(--jdr-ink); --muted: var(--jdr-soft); --card: var(--jdr); --rule: var(--jdr-soft); --accent: var(--jdr-ink); --gild: var(--jdr-ink); min-height: calc(100dvh - 3rem); background: var(--bg); color: var(--ink); }
   & #view[data-screen="gamme"] h1 { margin: .75rem 0 1rem; font-size: clamp(min(2.75rem, 13vw), 13vw, 6.5rem); font-weight: 850; line-height: .86; letter-spacing: -.03em; word-spacing: .08em; overflow-wrap: anywhere; hyphens: auto; }

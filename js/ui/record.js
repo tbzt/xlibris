@@ -22,11 +22,12 @@ import {
 import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
   getReadings,
-  addItems, askToBorrow, cancelGift, cancelRequest, canEditLibrary, clearGranted, getMyRequest, memberProfile, requestsOpen, setRequestState, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
+  addItems, askToBorrow, cancelGift, cancelRequest, canEditLibrary, clearGranted, getMyRequest, getSharing, memberProfile, ownsLibrary, requestsOpen, setRequestState, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
 } from '../store.js';
 import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
 import { THOUGHT_MAX, canTrack, forgetPlace, inPercent, noteProgress, progressOf, removeThought, spotText, thoughtsOf } from '../progress.js';
 import { MEMORY_MAX, PLAY_LABELS, WITH_MAX, addPlay, knownCompany, playsOf, removePlay } from '../play.js';
+import { friendVolume } from '../circle.js';
 import { WORD_MAX, canBeAsked, requestText } from '../requests.js';
 import { exlibris } from './plate.js';
 import { companions, headingOf, sameName } from '../companions.js';
@@ -384,6 +385,19 @@ function requestBlock(item, loan) {
   }
   show();
   return block;
+}
+
+/** Montré au cercle d'amis, ou retiré (S82) ; seulement si son rayon est montré. */
+function circleToggle(item, rerender) {
+  if (!ownsLibrary() || !(item.horsCercle || friendVolume(item, getSharing()))) return '';
+  const id = `circle-${item.id}`;
+  return el('p', { className: 'check' }, el('input', { type: 'checkbox', id, checked: !item.horsCercle, onchange: () => {
+    const { horsCercle, ...rest } = item;
+    const next = horsCercle ? rest : { ...item, horsCercle: true };
+    saveItem(next);
+    rerender(next);
+    offerUndo(horsCercle ? 'Montré à votre cercle.' : 'Retiré de votre cercle.', () => saveItem(item));
+  } }), el('label', { htmlFor: id }, 'Montré à mon cercle d\'amis'));
 }
 
 /** Ligne de prêt : état courant et action (prêter, marquer comme rendu). */
@@ -1219,6 +1233,7 @@ export function renderRecord(root, item, options) {
       el('details', { open: wideScreen.matches },
         el('summary', {}, el('span', {}, el('span', { className: 'record-label' }, 'Notice complète'), scopeTag('commun'))), notice(item, options.onBrowse)),
       loanHistory(item) ?? '',
+      circleToggle(item, rerender),
       works.links),
   );
   // La bande s'ouvre sur ce volume, pas sur le tome 1.

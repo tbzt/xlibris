@@ -58,6 +58,7 @@ const template = `
       <label for="share-readings">Partager mes lectures avec les membres de mes bibliothèques</label>
     </div>
     <p id="family-status" role="status"></p>
+    <p><a href="#/cercle">Cercle d'amis</a> <span class="note">— montrer une partie de vos rayons à des amis, voir les leurs, s'emprunter des volumes.</span></p>
     <p id="showcase-entry"></p>
     <p><a href="#/florileges">Florilèges</a> <span class="note">— des volumes réunis à la main, à garder pour vous ou à montrer par un lien.</span></p>
     </details>

@@ -42,6 +42,7 @@ import { newReservation, sharedReading, sharedReadingId } from './family.js';
 import { ME, cleanReaders, mergeReaders, readerKey, readerName, readerOf, renamedReader, withLibraryReader, withReader, withoutReader } from './readers.js';
 import { carryReading, compareVersions, unknownOf } from './keep.js';
 import { APP_VERSION } from './version.js';
+import { acceptedLink, buildCatalogue, catalogueId, catalogueKey, cleanSharing, linkId, newLink, readLinks, sharesNothing } from './circle.js';
 import { cleanProfile } from './profile.js';
 import { answers, assertFree, inbox, myRequest, newRequest, requestId } from './requests.js';
 import { giveBack, lend } from './item-edit.js';
@@ -106,6 +107,11 @@ const state = {
   gammes: new Map(), // listes de gammes lues dans les sources (users/{uid}/gammes, S55), toutes bibliothèques
   demandes: [], // demandes d'emprunt : les miennes, et celles des bibliothèques que je gère (S78)
   demandesOuvertes: new Set(), // bibliothèques où les demandes sont permises (règles v6 publiées)
+  liens: null, // liens d'amitié (S82) ; null tant qu'ils ne sont pas lus, ou si les règles v8 manquent
+  catalogues: [], // copies limitées que des amis me montrent
+  mesCatalogues: null, // les miennes, par bibliothèque ; null tant qu'elles ne sont pas lues
+  partages: {}, // ce que chacune de mes bibliothèques montre au cercle (users/{uid}/settings/cercle)
+  cercleErreur: '',
   profil: null, // users/{uid}/settings/profil : nom choisi et ex-libris (S78)
   florileges: new Map(), // florilèges de ce compte (users/{uid}/florileges, S66), toutes bibliothèques
   vitrines: new Map(), // vitrines publiées par ce compte, par bibliothèque (users/{uid}/vitrines, S64)
@@ -288,7 +294,9 @@ function closeRequests() {
 }
 function openRequests() {
   const uid = state.user?.uid;
-  const shared = new Map(state.libraries.filter(({ pending, membresIds }) => !pending && (membresIds?.length ?? 0) > 1).map((library) => [library.id, canEdit(library, uid)]));
+  // Bibliothèque partagée avec des membres, ou montrée à des amis (S82).
+  const shared = new Map(state.libraries.filter(({ id, pending, membresIds }) => !pending && ((membresIds?.length ?? 0) > 1 || state.mesCatalogues?.has(id))).map((library) => [library.id, canEdit(library, uid)]));
+  for (const { bibliotheque } of state.catalogues) if (!shared.has(bibliotheque)) shared.set(bibliotheque, false);
   const publish = () => update({
     demandes: [...requestWatches].flatMap(([bibliotheque, { list }]) => (list ?? []).map((request) => ({ ...request, bibliotheque }))),
     demandesOuvertes: new Set([...requestWatches].filter(([, { list }]) => list).map(([id]) => id)),
@@ -312,6 +320,81 @@ function openRequests() {
     }, () => {});
   }
   if (changed) publish();
+}
+
+/**
+ * Cercle d'amis (S82) : liens reçus et envoyés, catalogues qu'on me montre, les miens et leurs réglages. Règles v8 pas encore
+ * publiées : tout est refusé, liens reste null et l'application ne propose rien.
+ */
+function openCircle({ uid, email }) {
+  const parts = { envoyes: null, recus: null };
+  const links = (part) => (snapshot) => {
+    parts[part] = snapshot.docs.map((document) => ({ ...document.data(), id: document.id }));
+    if (!parts.envoyes || !parts.recus) return;
+    update({ liens: [...new Map([...parts.envoyes, ...parts.recus].map((link) => [link.id, link])).values()] });
+    planCatalogue();
+  };
+  const quiet = () => {};
+  const stops = [
+    onSnapshot(query(collection(db, 'liens'), where('de', '==', uid)), links('envoyes'), quiet),
+    onSnapshot(query(collection(db, 'liens'), where('vers', '==', normalizeEmail(email ?? ''))), links('recus'), quiet),
+    onSnapshot(query(collection(db, 'catalogues'), where('lecteurs', 'array-contains', uid)), (snapshot) => {
+      update({ catalogues: snapshot.docs.map((document) => document.data()).filter(({ de, volumes }) => de !== uid && Array.isArray(volumes)) });
+      openRequests();
+    }, quiet),
+    onSnapshot(query(collection(db, 'catalogues'), where('de', '==', uid)), (snapshot) => {
+      update({ mesCatalogues: new Map(snapshot.docs.map((document) => [document.data().bibliotheque, document.data()])) });
+      openRequests();
+      planCatalogue();
+    }, quiet),
+    onSnapshot(doc(db, 'users', uid, 'settings', 'cercle'), (snapshot) => {
+      update({ partages: snapshot.data()?.partages ?? {} });
+      planCatalogue();
+    }, quiet),
+  ];
+  listeners.add(planCatalogue); // volumes, profil ou bibliothèque changés
+  return () => {
+    clearTimeout(cataloguePlan);
+    listeners.delete(planCatalogue);
+    for (const stop of stops) stop();
+  };
+}
+
+const CATALOGUE_DELAY_MS = 4000; // plusieurs gestes de suite ne font qu'une écriture
+let cataloguePlan = 0;
+let catalogueInputs = [];
+/** Met à jour la copie montrée au cercle, si elle a changé. Rien n'est écrit tant que tout n'est pas lu du serveur. */
+function planCatalogue() {
+  const inputs = [state.items, state.liens, state.partages, state.mesCatalogues, state.profil, state.libraries, state.libraryId, state.fromCache];
+  if (inputs.every((value, index) => value === catalogueInputs[index])) return;
+  catalogueInputs = inputs;
+  clearTimeout(cataloguePlan);
+  cataloguePlan = setTimeout(syncCatalogues, CATALOGUE_DELAY_MS);
+}
+function syncCatalogues() {
+  const { uid } = state.user ?? {};
+  if (!uid || state.status !== 'ready' || state.fromCache || !state.liens || !state.mesCatalogues || !navigator.onLine) return;
+  const friends = getCircle().amis.map((friend) => friend.uid).sort();
+  const library = getLibrary();
+  // Les copies des autres bibliothèques : seuls leurs lecteurs peuvent être à jour sans en lire les volumes.
+  for (const [id, copy] of state.mesCatalogues) {
+    if (id !== library?.id && JSON.stringify([...copy.lecteurs].sort()) !== JSON.stringify(friends)) track(updateDoc(doc(db, 'catalogues', catalogueId(uid, id)), { lecteurs: friends }));
+  }
+  if (library?.proprietaire !== uid) return;
+  const known = state.mesCatalogues.get(library.id);
+  const ref = doc(db, 'catalogues', catalogueId(uid, library.id));
+  const sharing = cleanSharing(state.partages[library.id]);
+  if (sharesNothing(sharing) || !friends.length) {
+    if (known) track(deleteDoc(ref));
+    return;
+  }
+  try {
+    const copy = JSON.parse(JSON.stringify(buildCatalogue({ uid, ...getProfile() }, library, state.items, sharing, friends, now().slice(0, 10))));
+    if (!known || catalogueKey(known) !== catalogueKey(copy)) track(setDoc(ref, copy));
+    if (state.cercleErreur) update({ cercleErreur: '' });
+  } catch (error) {
+    if (state.cercleErreur !== error.message) update({ cercleErreur: error.message });
+  }
 }
 let creatingMainLibrary = false;
 let mainLibraryChecked = false; // bibliothèque principale et migration vérifiées pour ce compte
@@ -456,6 +539,8 @@ function startSync(user) {
     applyActiveLibrary();
   });
 
+  const stopCircle = openCircle(user);
+
   const stopProfile = onSnapshot(doc(db, 'users', uid, 'settings', 'profil'), (snapshot) => update({ profil: snapshot.data() ?? null }), () => {});
 
   const stopReadings = onSnapshot(collection(db, 'users', uid, 'lectures'), (snapshot) => {
@@ -505,6 +590,7 @@ function startSync(user) {
     stopReservations();
     stopReservations = () => {};
     stopProfile();
+    stopCircle();
     closeRequests();
     openedLibraryId = null;
   };
@@ -518,7 +604,7 @@ onAuthStateChanged(auth, (user) => {
   readersLoaded = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [], gammes: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), profil: null,
+    reservations: new Map(), rafale: [], gammes: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), profil: null, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -839,6 +925,7 @@ export async function deleteLibrary(id) {
   const library = state.libraries.find((candidate) => candidate.id === id);
   if (!library || library.proprietaire !== state.user?.uid) throw new Error('Seul le propriétaire peut supprimer cette bibliothèque.');
   if (id === mainLibraryId(state.user.uid)) throw new Error('La bibliothèque principale ne se supprime pas.');
+  if (state.mesCatalogues?.has(id)) await deleteDoc(doc(db, 'catalogues', catalogueId(state.user.uid, id))); // S82 : avant tout, tant que la bibliothèque prouve à qui il est
   const [items, photos, requests] = await Promise.all([
     getDocs(collection(db, 'libraries', id, 'items')),
     getDocs(collection(db, 'libraries', id, 'photos')),
@@ -948,8 +1035,49 @@ export async function saveExlibris(design) {
     return false;
   }
 }
-/** Profil d'un membre d'une bibliothèque. */
-export const memberProfile = (libraryId, uid, name = '') => cleanProfile(state.libraries.find(({ id }) => id === libraryId)?.profils?.[uid], name);
+/** Profil de quelqu'un : membre de la bibliothèque, sinon ami du cercle (S82). */
+export function memberProfile(libraryId, uid, name = '') {
+  const member = state.libraries.find(({ id }) => id === libraryId)?.profils?.[uid];
+  const friend = member ? null : state.catalogues.find(({ de }) => de === uid) ?? getCircle().amis.find((one) => one.uid === uid)?.profil;
+  return cleanProfile(member ?? friend, name);
+}
+/** À qui est une bibliothèque, la sienne ou celle d'un ami. */
+export const ownerOf = (libraryId) => state.libraries.find(({ id }) => id === libraryId)?.proprietaire ?? state.catalogues.find(({ bibliotheque }) => bibliotheque === libraryId)?.de;
+
+// --- Cercle d'amis (S82) ---
+
+export const circleOpen = () => state.liens !== null;
+export const getCircle = () => readLinks(state.liens ?? [], state.user?.uid);
+export const getFriendCatalogues = () => state.catalogues;
+export const getCircleError = () => state.cercleErreur;
+export const getSharing = (libraryId = state.libraryId) => cleanSharing(state.partages[libraryId]);
+export function saveSharing(sharing) {
+  const partages = { ...state.partages, [state.libraryId]: cleanSharing(sharing) };
+  update({ partages });
+  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'cercle'), { partages }));
+}
+/** Propose un lien à un courriel. Retourne l'adresse, en minuscules. */
+export async function inviteFriend(email) {
+  const address = normalizeEmail(email);
+  if (address === normalizeEmail(state.user.email ?? '')) throw new Error('C\'est votre propre courriel.');
+  const { envoyees, amis } = getCircle();
+  if (envoyees.some(({ vers }) => vers === address)) throw new Error('Cette personne est déjà invitée.');
+  if (amis.some(({ liens }) => liens.some(({ vers }) => vers === address))) throw new Error('Cette personne est déjà dans votre cercle.');
+  await track(setDoc(doc(db, 'liens', linkId(state.user.uid, address)), newLink({ uid: state.user.uid, ...getProfile() }, address, now())));
+  return address;
+}
+export function acceptFriend({ id, ...link }) {
+  const { etat, uid, nomVers, exlibrisVers, maj } = acceptedLink(link, { uid: state.user.uid, ...getProfile() }, now());
+  return track(updateDoc(doc(db, 'liens', id), { etat, uid, nomVers, exlibrisVers, maj }));
+}
+export const dropLink = ({ id }) => track(deleteDoc(doc(db, 'liens', id)));
+/** Retire un ami : son accès cesse avec cette écriture ; ses demandes déjà faites restent à traiter. */
+export async function removeFriend({ uid, liens }) {
+  const batch = writeBatch(db);
+  for (const { id } of liens) batch.delete(doc(db, 'liens', id));
+  for (const [id, { lecteurs }] of state.mesCatalogues ?? []) if (lecteurs.includes(uid)) batch.update(doc(db, 'catalogues', catalogueId(state.user.uid, id)), { lecteurs: arrayRemove(uid) });
+  await track(batch.commit());
+}
 
 // --- Demandes d'emprunt (S78) ---
 
@@ -961,11 +1089,11 @@ export const getAnswers = () => answers(state.demandes, state.user?.uid);
 /** Change quand une demande change : la fiche se redessine alors. */
 export const getRequests = () => state.demandes;
 export const requestKey = (itemId) => JSON.stringify([requestsOpen(), getMyRequest(itemId)]);
-export const getMyRequest = (itemId) => myRequest(state.demandes, state.user?.uid, state.libraryId, itemId);
+export const getMyRequest = (itemId, libraryId = state.libraryId) => myRequest(state.demandes, state.user?.uid, libraryId, itemId);
 
-export function askToBorrow(item, wish) {
+export function askToBorrow(item, wish, libraryId = state.libraryId) {
   const request = newRequest({ uid: state.user.uid, nom: getProfile().nom }, item, wish, now());
-  return track(setDoc(requestRef(state.libraryId, requestId(item.id, state.user.uid)), request));
+  return track(setDoc(requestRef(libraryId, requestId(item.id, state.user.uid)), request));
 }
 export const cancelRequest = ({ bibliotheque, id }) => track(deleteDoc(requestRef(bibliotheque, id)));
 /** Change l'état d'une demande. */

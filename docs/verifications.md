@@ -3,7 +3,7 @@
 Points que Claude ne peut pas vérifier seul : ils demandent un compte Google connecté, parfois un second compte,
 ou le téléphone. Cocher au fur et à mesure ; signaler tout écart (message affiché, capture) pour correction.
 
-Préalable : règles **v7** (S79), v6 au moins pour les demandes d'emprunt, ou à défaut **v5** (S64 ; v4 suffit pour tout sauf la vitrine) (`firestore.rules`) publiées dans la console Firebase (Firestore Database → Règles).
+Préalable : règles **v8** (S82, cercle), v6 au moins pour les demandes d'emprunt, ou à défaut **v5** (S64 ; v4 suffit pour tout sauf la vitrine) (`firestore.rules`) publiées dans la console Firebase (Firestore Database → Règles).
 
 ## Compte principal
 
@@ -15,7 +15,8 @@ Préalable : règles **v7** (S79), v6 au moins pour les demandes d'emprunt, ou �
 - [x] (2026-12-23, confirmé par l'utilisateur : « Règles publiées, ça marche ») **Emprunts entre membres** (S78), après les règles, avec le second compte (rôle lecteur) : « Demander à l'emprunter » → bandeau chez le propriétaire → « Prêter » → « vous prête » chez l'autre → « Je l'ai rendu » → « C'est bien rendu ». Ex-libris changé par le second compte, vu par le premier (Réglages → Bibliothèques → Partage).
 - [ ] **Ex-libris** (S80) : toucher la vignette en tête de la Collection → « Composer » : les propositions ressemblent-elles à votre bibliothèque ? Enregistrer, retrouver sur l'autre appareil ; imprimer une feuille d'étiquettes et mesurer (45 × 60 mm) ; composer celui d'une seconde bibliothèque.
 - [ ] **Signatures** (S81) : florilège → « Montrer par un lien » → cocher « Signer de mon ex-libris » → « Mettre à jour la vitrine » → ouvrir en navigation privée ; décocher, mettre à jour : la signature disparaît.
-- [ ] **Règles version 7** (S79) : publier `firestore.rules` ; bibliothèques, lectures, ex-libris et demandes marchent toujours avec les deux comptes.
+- [ ] **Règles version 8** (S82, comprend la version 7) : publier `firestore.rules` ; bibliothèques, lectures, ex-libris et demandes marchent toujours avec les deux comptes.
+- [ ] **Cercle** (S82), avec un second compte **non membre** de votre bibliothèque : inviter, accepter ; il ne voit rien ; cocher un rayon → il le voit ; il demande un volume ; décocher → il ne le voit plus ; le retirer du cercle.
 - [ ] **Appareils accordés** (S77), une fois 1.61.0 sur tous : à la version suivante, laisser l'application ouverte, y revenir plus tard → « Une nouvelle version est prête. Recharger ».
 - [ ] **Entretien en cinq minutes** (S76), sur la vraie collection : les premières tâches proposées sont-elles les plus utiles ? « Ouvrir la fiche », corriger, geste Retour → la suivante.
 - [ ] **Où j'en suis** (S75), facultatif : livre en cours → « Noter ma page » ; la retrouver sur l'autre appareil ; marquer « Lu » → la page disparaît, le passage reste.

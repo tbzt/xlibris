@@ -2,7 +2,7 @@
 
 Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, comics, jeux de rôle (papier et PDF), CD et vinyles. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et trois rangements visuels (étagère, mur de couvertures, liste).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.64.0.
+Site : https://tbzt.github.io/xlibris/ — version 1.65.0.
 
 ## Fonctions
 
@@ -24,6 +24,7 @@ Site : https://tbzt.github.io/xlibris/ — version 1.64.0.
 - **Bilan** : l'année en phrases et en étagère (un mois par étiquette), achats, auteurs, univers et éditeurs les plus lus, dépenses par mois, collection d'année en année ; **récit de l'année**, mois par mois (lectures, avis, parties de jeu de rôle, écoutes, achats), à imprimer ou à garder en PDF.
 - **Import d'un tableur** : CSV (tableur, Goodreads, Babelio), colonnes associées, aperçu avant ajout, depuis les Réglages.
 - **Emprunts entre membres** : demander un volume dans la bibliothèque d'un autre, accepter, remettre à plus tard ou refuser, confirmer le retour ; un ex-libris pour chacun.
+- **Cercle d'amis** : montrer à des amis invités les rayons de son choix (copie limitée, sans prix ni notes), voir les leurs, demander un emprunt, savoir en boutique qui a déjà un livre.
 - **Ex-libris** : page de garde de chaque bibliothèque ; motif, cadre, ornement, lettrage, papier et devise, ou proposés d'après ses thèmes et ses couvertures ; étiquettes A4 à imprimer et à coller dans ses livres ; il signe les florilèges, le récit de l'année, l'inventaire imprimé et, sur accord, les vitrines.
 - **Famille** : wishlist cadeaux (« Je l'offre » : réservation vue des autres membres, jamais du destinataire), prêt relié au compte d'un membre, rappel des prêts de plus de trois mois, Bilan familial pour les membres qui partagent leurs lectures (Réglages → Famille).
 - **Installable** : « Installer l'application » dans Chrome (bureau et Android) ; démarrage hors ligne grâce au service worker `sw.js`.
