@@ -63,7 +63,7 @@ const SETTING_VALUES = {
   theme: ['velin', 'acajou', 'nuit'],
   rayonnageAmbiance: ['rayonnage', 'rayonnage-nuit'],
   cabinetAmbiance: ['cabinet', 'cabinet-clair', 'cabinet-nuit'],
-  vue: ['etagere', 'mur', 'liste'],
+  vue: ['etagere', 'mur', 'liste', 'archipel'], // archipel : S93
   rangement: ['type', 'univers', 'genre', 'teinte'],
   // S48 : continues par défaut. Nouvelle clé : « tablettes » (S34) valait « separees » sans qu'on l'ait choisi.
   meuble: ['continues', 'separees'],

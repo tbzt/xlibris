@@ -36,6 +36,7 @@ import { renderShelves } from './shelf-view.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { canTransition, formatDay, plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
+import { leaveArchipelago, renderArchipelago } from './archipelago-view.js';
 import { showcaseLink } from './showcase.js';
 
 // S49 : peu de choix fixes → pastilles (boutons radio) ; choix tirés des volumes (dynamic) → liste.
@@ -857,12 +858,12 @@ export function renderCollection(root) {
     for (const button of form.querySelectorAll('[data-setting]')) {
       button.setAttribute('aria-pressed', String(getSettings()[button.dataset.setting] === button.dataset.value));
     }
-    form.querySelector('[data-choice="rangement"]').hidden = vue === 'liste'; // la liste se trie par colonne
+    form.querySelector('[data-choice="rangement"]').hidden = vue === 'liste' || vue === 'archipel'; // la liste se trie par colonne, l'archipel par genre
     form.querySelector('[data-choice="meuble"]').hidden = vue !== 'etagere';
-    form.querySelector('[data-choice="murTaille"]').hidden = vue !== 'mur';
+    form.querySelector('[data-choice="murTaille"]').hidden = vue !== 'mur' && vue !== 'archipel'; // S93 : taille des cases
     content.dataset.size = murTaille; // hauteur des couvertures du mur (css/shelf.css)
-    displayToggle.replaceChildren(icon({ etagere: 'shelf', mur: 'wall', liste: 'list' }[vue]), el('span', { className: 'filters-word' }, 'Affichage'));
-    displayToggle.setAttribute('aria-label', `Affichage : ${VIEW_LABELS[vue]}${vue === 'liste' ? '' : `, ${ARRANGEMENT_LABELS[rangement].toLowerCase()}`}`);
+    displayToggle.replaceChildren(icon({ etagere: 'shelf', mur: 'wall', liste: 'list', archipel: 'isles' }[vue]), el('span', { className: 'filters-word' }, 'Affichage'));
+    displayToggle.setAttribute('aria-label', `Affichage : ${VIEW_LABELS[vue]}${vue === 'liste' || vue === 'archipel' ? '' : `, ${ARRANGEMENT_LABELS[rangement].toLowerCase()}`}`);
 
     form.hidden = !all.length;
     searchLine.hidden = !all.length;
@@ -992,11 +993,22 @@ export function renderCollection(root) {
     };
 
     showElsewhere(all, criteria, inNotes);
+    if (vue !== 'archipel') leaveArchipelago(content);
     if (!found.length) {
       if (picking) bulk.refresh();
       content.replaceChildren(noResult(all, criteria, active));
     } else if (vue === 'liste') {
       renderList(content, found, ctx);
+    } else if (vue === 'archipel') {
+      renderArchipelago(content, found, {
+        ...ctx,
+        size: getSettings().murTaille,
+        onZoom: (step) => {
+          const sizes = ['petite', 'moyenne', 'grande'];
+          const next = sizes[sizes.indexOf(getSettings().murTaille) + step];
+          if (next) saveSettings({ ...getSettings(), murTaille: next });
+        },
+      });
     } else {
       const arranged = arrangeItems(found, rangement, (item) => toHex(colorOf(item)));
       const groups = getSettings().style !== 'classique' && rangement === 'type' ? intoSalles(arranged) : arranged;

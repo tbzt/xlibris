@@ -38,6 +38,7 @@ import { companions, headingOf, sameName } from '../companions.js';
 import { searchItems } from '../search.js';
 import { coverRatio, describeItem, spineTitle } from '../spine.js';
 import { coverImage, plate } from './cover.js';
+import { dailyPick, driftFrom } from '../drift.js';
 import { el, icon } from './dom.js';
 import { renderEditForm } from './record-edit.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
@@ -650,6 +651,25 @@ function folding(key, summary, ...content) {
  * La série ou la gamme du volume (S23, en bande depuis S47) : chaque volume ouvre sa fiche ; dans une série numérotée,
  * les tomes manquants ont leur place, à ajouter en wishlist d'un geste (annulable). Rien pour un volume seul.
  */
+/**
+ * Dériver (S93) : trois voisins au plus parmi ce que l'on a, chacun avec sa raison vraie, puis un volume « au hasard », dit tel
+ * (le même toute la journée). Toucher un voisin ouvre sa fiche : on passe de proche en proche. Sans voisin vrai, rien.
+ */
+function driftBlock(item, { colorOf, onOpen }) {
+  if (!onOpen) return null;
+  const { voisins, hasard } = driftFrom(item, getItems(), dailyPick(item.id, localDay()));
+  if (!voisins.length) return null;
+  const entry = (other, reason) => {
+    const face = coverImage(other, { className: 'strip-cover', loading: 'lazy' }) ?? plate('strip-cover', colorOf(other), spineTitle(other));
+    return el('li', {}, el('button', { type: 'button', 'aria-label': `${describeItem(other)}. ${reason}`, onclick: () => onOpen(other.id) },
+      face, el('span', { 'aria-hidden': 'true' }, el('span', { className: 'drift-title' }, other.meta.titre), el('span', { className: 'drift-reason' }, reason))));
+  };
+  return strate('record-drift', 'Dériver', 'parmi vos volumes',
+    el('ul', { className: 'drift-list' },
+      ...voisins.map(({ item: other, raison }) => entry(other, raison)),
+      hasard ? entry(hasard, 'Au hasard, sans autre raison') : ''));
+}
+
 function companionsBlock(item, { colorOf, onOpen }) {
   const found = companions(getItems(), item);
   const gamme = item.type === 'jdr' && item.meta.gamme?.trim();
@@ -1288,6 +1308,7 @@ export function renderRecord(root, item, options) {
         }, 'Modifier') : '',
         lendingNow ? '' : loan)),
     companionsBlock(item, options) ?? '',
+    driftBlock(item, options) ?? '',
     editable && estimationBlock(item, rerender) || '',
     editable && manualEstimationBlock(item, rerender) || '',
     trustBlock(item, rerender, editable) ?? '',

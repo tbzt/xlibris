@@ -5,7 +5,7 @@ import { READING_LABELS } from './schema.js';
 import { artistSortName, compareItems, familyOf, spineArtist } from './spine.js';
 import { compareWish } from './wish.js';
 
-export const VIEW_LABELS = { etagere: 'Étagère', mur: 'Mur', liste: 'Liste' };
+export const VIEW_LABELS = { etagere: 'Étagère', mur: 'Mur', archipel: 'Archipel', liste: 'Liste' }; // archipel : S93
 // S27 : la valeur « type » est gardée dans les réglages ; elle range désormais par rayon, puis catégorie.
 export const ARRANGEMENT_LABELS = { type: 'Rayon', univers: 'Univers', genre: 'Genre', teinte: 'Teinte' };
 const NO_UNIVERSE = 'Sans univers';

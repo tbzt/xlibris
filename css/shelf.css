@@ -1197,3 +1197,40 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 @media (max-width: 40rem) { .hand-row { grid-template-columns: 1fr 1fr; } .hand-row input[name="mainNom"] { grid-column: 1 / -1; grid-row: 2; } }
 .hand-row :is(input, select) { box-sizing: border-box; min-width: 0; min-height: 2.75rem; padding: 0 .5rem; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--muted); border-radius: var(--r); }
 [data-style="cabinet"] .hand-row :is(input, select) { border-width: 2px; border-color: var(--ink); }
+
+/* S93 : archipel. Une île par genre ; toutes les cases ont la même taille ; un volume lu, vu, joué ou écouté porte un liseré
+   (les autres ne pâlissent pas). Couleurs : variables de thème seulement ; le Cabinet n'a ni ombre ni dorure. */
+.archipelago { display: grid; gap: .75rem; }
+.isle-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.isle-head .note { margin: 0; }
+.isle-zooms { display: inline-flex; gap: .25rem; }
+.isle-zoom { min-width: 2.75rem; min-height: 2.75rem; font: inherit; font-size: 1.25rem; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: var(--r); }
+.isle-zoom:disabled { opacity: .45; }
+.isle-sea { position: relative; touch-action: pan-x pan-y; }
+.isle-links { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.isle-links line { stroke: var(--rule); stroke-linecap: round; }
+.isle { position: absolute; box-sizing: border-box; background: var(--card); border: 1px solid var(--rule); border-radius: 18px; }
+.isle.is-shore { background: transparent; border-style: dashed; border-color: var(--muted); }
+.isle-name { position: absolute; top: 4px; left: 10px; right: 10px; margin: 0; font-size: .8125rem; font-weight: 600; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.archipelago .isle-cell { position: absolute; overflow: hidden; padding: 0; border-radius: 3px; box-shadow: 0 1px 2px var(--shadow); }
+.archipelago .isle-cell > :is(img, .plate) { width: 100%; height: 100%; object-fit: cover; }
+.archipelago .isle-cell .plate { font-size: 7px; padding: 2px; }
+.archipelago .isle-cell .plate small { display: none; }
+.archipelago .isle-cell.is-lit { outline: 2px solid var(--accent); outline-offset: 1px; }
+.archipelago .isle-cell[aria-expanded="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
+.archipelago .isle-cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; z-index: 1; }
+[data-style="cabinet"] .archipelago .isle-cell { box-shadow: none; }
+[data-style="cabinet"] .isle { border-width: 2px; border-color: var(--ink); }
+.isle-list summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; }
+.isle-list h3 { font-size: 1rem; margin: .75rem 0 .25rem; }
+.isle-list ul { margin: 0; padding-left: 1.25rem; }
+.isle-entry { padding: .25rem 0; min-height: 2.25rem; font: inherit; text-align: left; color: var(--ink); background: none; border: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* S93 : Dériver, sur la fiche. Trois voisins au plus avec leur raison, puis un « au hasard » annoncé. */
+.drift-list { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.drift-list button { display: grid; grid-template-columns: 2.5rem 1fr; gap: .625rem; align-items: center; width: 100%; min-height: 3.25rem; padding: .25rem; font: inherit; text-align: left; color: var(--ink); background: none; border: 0; border-radius: var(--r); cursor: pointer; }
+.drift-list button:hover { background: var(--card); }
+.drift-list .strip-cover { width: 2.5rem; height: 3.25rem; object-fit: cover; border-radius: 2px; }
+.drift-list .plate { font-size: 6px; overflow: hidden; }
+.drift-list .drift-title { display: block; font-weight: 600; }
+.drift-list .drift-reason { display: block; font-size: .875rem; color: var(--muted); }
