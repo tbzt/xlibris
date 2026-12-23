@@ -104,6 +104,9 @@ export function islandsOf(items) {
   return { islands: ordered, links };
 }
 
+/** S100 : carte où presque toutes les îles se touchent ; ses traits n'apparaissent qu'autour de l'île choisie. */
+export const isDense = ({ links, islands }) => links.length > 20 && links.length > 2 * islands.length;
+
 /** Pourquoi deux îles sont reliées, en une phrase courte : « Jean Ray (4 volumes), Thomas Owen (2 volumes) » ou « 3 disques portent les deux styles ». */
 export function linkReason({ styles, auteurs }) {
   const parts = [];
@@ -299,7 +302,7 @@ export function driftFrom(item, items, pick = () => 0) {
       const reason = pass === 'distinct' ? allowed.find(({ kind }) => !usedKinds.has(kind)) : allowed[0];
       if (!reason) continue;
       usedKinds.add(reason.kind);
-      voisins.push({ item: other, raison: reason.texte });
+      voisins.push({ item: other, raison: reason.texte, sorte: reason.kind }); // sorte : S101, pour le relevé
     }
   }
   const rest = shelf.filter((other) => !voisins.some((voisin) => voisin.item.id === other.id)).sort(compareItems);

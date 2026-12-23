@@ -1,8 +1,13 @@
 // Essai des sources : interroge chaque adaptateur et affiche les candidats bruts, sans rien enregistrer.
 
+import { isOnShelf } from '../finds.js';
 import { manualFields } from '../insights.js';
+import { surveyCollection, surveyText } from '../map-survey.js';
+import { createColorLookup } from '../spine.js';
+import { APP_VERSION } from '../version.js';
+import { leaveArchipelago, renderArchipelago } from './archipelago-view.js';
 import { parseCode } from '../isbn.js';
-import { getItems } from '../store.js';
+import { getItems, getSettings } from '../store.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
 import { el } from './dom.js';
 
@@ -64,6 +69,82 @@ function manualSection() {
         el('th', { scope: 'row' }, label(champ)), el('td', {}, String(corriges)), el('td', {}, String(completes)))))) : '');
 }
 
+/**
+ * S101 : la carte dessinée hors de l'écran, à la largeur de la page, pour chronométrer l'ouverture et un cran de zoom sur
+ * cet appareil, et compter les noms d'îles affichés en plan général. → { largeur, ouvertureMs, zoomMs, nomsAffiches, nomsTotal } ou null.
+ */
+function measureDevice(items, width) {
+  const shelf = items.filter(isOnShelf);
+  if (!shelf.length) return null;
+  const host = el('div', { 'aria-hidden': 'true', inert: true });
+  host.style.cssText = `position:absolute;left:-10000px;top:0;width:${width}px`;
+  document.body.append(host);
+  try {
+    const ctx = {
+      all: items, colorOf: createColorLookup(shelf), style: getSettings().style, selectedId: null, onPick: () => {},
+      isles: { zoom: null, left: 0, top: 0, trail: [], focus: null, tide: { mode: null, year: null } },
+    };
+    const start = performance.now();
+    renderArchipelago(host, shelf, ctx);
+    void host.offsetHeight;
+    const opened = performance.now();
+    const names = host.querySelectorAll('.isle-name');
+    const shown = [...names].filter((name) => !name.classList.contains('is-quiet')).length;
+    const closer = [...host.querySelectorAll('.isle-zoom')].find((button) => Number(button.dataset.step) > 0);
+    const before = performance.now();
+    closer?.click();
+    void host.offsetHeight;
+    const zoomed = performance.now();
+    return { largeur: width, ouvertureMs: Math.round(opened - start), zoomMs: Math.round(zoomed - before), nomsAffiches: shown, nomsTotal: names.length };
+  } finally {
+    leaveArchipelago(host);
+    host.remove();
+  }
+}
+
+/** S101 (suite de la revue n° 5) : le relevé de la carte, à copier dans la conversation. */
+function surveySection(root) {
+  const status = el('p', { role: 'status', className: 'note' });
+  const output = el('pre', { className: 'survey-text', tabIndex: 0, hidden: true });
+  const withNames = el('input', { type: 'checkbox', id: 'survey-names', checked: true, onchange: () => show() });
+  let survey = null;
+  let device = null;
+  const text = () => surveyText(survey, device, { withNames: withNames.checked, version: APP_VERSION });
+  const show = () => {
+    if (!survey) return;
+    output.textContent = text();
+    output.hidden = false;
+  };
+  const copy = el('button', { type: 'button', hidden: true, onclick: () => {
+    navigator.clipboard?.writeText(text())
+      .then(() => { status.textContent = 'Relevé copié : collez-le dans la conversation.'; })
+      .catch(() => { status.textContent = 'Copie impossible ici : sélectionnez le texte du relevé.'; });
+  } }, 'Copier le relevé');
+  const run = el('button', { type: 'button', className: 'primary', onclick: async () => {
+    status.textContent = 'Relevé en cours…';
+    run.disabled = true;
+    await new Promise((resolve) => { setTimeout(resolve, 30); }); // la phrase s'affiche avant le calcul
+    try {
+      const items = getItems();
+      survey = surveyCollection(items);
+      device = measureDevice(items, Math.max(280, Math.floor(root.clientWidth || innerWidth)));
+      show();
+      copy.hidden = false;
+      status.textContent = 'Relevé fait sur cet appareil. Rien n\'a été enregistré ni envoyé.';
+    } catch (error) {
+      status.textContent = `Relevé impossible : ${error.message}`;
+    } finally {
+      run.disabled = false;
+    }
+  } }, 'Relever ma carte');
+  return el('section', { 'aria-labelledby': 'map-survey' },
+    el('h2', { id: 'map-survey' }, 'Votre archipel, mesuré ici'),
+    el('p', { className: 'note' }, 'Pour la revue d\'expérience n° 5 : la carte, le temps qu\'elle met à s\'ouvrir sur cet appareil, les marées et Dériver, d\'après la bibliothèque affichée. Le texte ne contient que des nombres et, si vous le voulez, les noms des plus grandes îles ; ni titre ni auteur. Faites-le une fois sur l\'ordinateur, une fois sur le téléphone.'),
+    el('div', { className: 'field-row' }, run, copy),
+    el('p', { className: 'check' }, withNames, ' ', el('label', { htmlFor: 'survey-names' }, 'Avec les noms des plus grandes îles')),
+    status, output);
+}
+
 export function renderSourcesTest(root) {
   const input = el('input', { id: 'source-query', type: 'search', autocomplete: 'off', placeholder: 'ISBN, ou titre et auteur' });
   const status = el('p', { role: 'status' });
@@ -95,5 +176,5 @@ export function renderSourcesTest(root) {
   root.replaceChildren(
     el('h1', {}, 'Essai des sources'),
     el('p', { className: 'note' }, 'Outil de mise au point : affiche ce que chaque source renvoie (livres par ISBN, disques par EAN), sans fusion ni enregistrement.'),
-    form, status, results, manualSection());
+    form, status, results, manualSection(), surveySection(root));
 }

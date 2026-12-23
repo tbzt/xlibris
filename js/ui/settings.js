@@ -121,7 +121,7 @@ const template = `
   <p id="clip-status" role="status"></p>
 
   <h3>Outils</h3>
-  <p><a href="#/sources">Essai des sources</a> <span class="note">— ce que renvoient les sources pour un ISBN, un code-barres (disque, film) ou un titre.</span></p>
+  <p><a href="#/sources">Essai des sources</a> <span class="note">— ce que renvoient les sources pour un ISBN, un code-barres (disque, film) ou un titre ; ce que vous saisissez à la main ; le relevé de votre carte.</span></p>
 
   </details>
   <p class="note">Bibliothèque, version ${APP_VERSION}.</p>`;

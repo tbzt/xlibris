@@ -7,7 +7,7 @@
 // laisse une trace, d'île en île. Le chemin n'est gardé que pendant la visite (ctx.isles, tenu par collection.js).
 // Chaque case est un vrai bouton ; la même carte existe en liste, plus bas. Le dessin est le même pour les mêmes volumes.
 
-import { SHORE, archipelago, driftFrom, linkReason } from '../drift.js';
+import { SHORE, archipelago, driftFrom, isDense, linkReason } from '../drift.js';
 import { stampsOf } from '../stamps.js';
 import { TIDES, shownAt, tideNotes, tideSentence, tideYears } from '../tide.js';
 import { describeItem } from '../spine.js';
@@ -396,7 +396,7 @@ export function renderArchipelago(container, items, ctx) {
   const named = map.islands.length - (shore ? 1 : 0) - byCategory.length;
   // S100 (P5) : quand presque toutes les îles se touchent, les traits ne disent plus rien ; ils n'apparaissent qu'autour de
   // l'île choisie ou survolée.
-  const dense = map.links.length > 20 && map.links.length > 2 * map.islands.length;
+  const dense = isDense(map);
   const zoomButton = (step, label, sign) => el('button', {
     type: 'button', className: 'isle-zoom', 'aria-label': label, title: label, 'data-step': step,
     onclick: () => setZoom(view, view.zoom * (step > 0 ? ZOOM_STEP : 1 / ZOOM_STEP)),
