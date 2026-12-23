@@ -234,7 +234,7 @@ export function renderStats(root) {
     const items = getItemsReadBy(reader);
     const records = readingsOf(getReadings(), reader);
     const readings = expandReadings(readingsAsItems(records)); // une entrée par lecture terminée (S60) ; mes lectures, toutes bibliothèques
-    const years = [...new Set([...statYears(items, currentYear, readings), ...eventYears(records), ...(family ? familyYears(family.readings, currentYear) : [])])]
+    const years = [...new Set([...statYears(items, currentYear, readings), ...eventYears(records, reader === getLibraryReader().id ? items : []), ...(family ? familyYears(family.readings, currentYear) : [])])]
       .sort((a, b) => b - a);
     if (!years.includes(year)) year = currentYear;
     // Lectures de la bibliothèque affichée : complétées par le volume (éditeur, univers des lectures antérieures à S18).

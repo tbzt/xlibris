@@ -60,7 +60,7 @@ export function renderChronicle(root) {
     const own = reader === getLibraryReader().id; // la bibliothèque affichée est celle de cette personne
     const all = yearChronicle({ records, items, purchases: own, volumeOf: (key) => byKey.get(key) }, year);
     // S75 : sans les avis, un mois qui n'a que des passages notés n'a plus rien à dire.
-    const months = withReviews ? all : all.filter((month) => ['finis', 'parties', 'ecoutes', 'achats', 'series'].some((list) => month[list].length));
+    const months = withReviews ? all : all.filter((month) => ['finis', 'parties', 'ecoutes', 'achats', 'prets', 'emprunts', 'series'].some((list) => month[list].length));
     const stats = yearStats(items, year, enrichReadings(expandReadings(readingsAsItems(records)), byKey));
     const [headline, ...story] = yearStory(stats, readingTops(stats.titresLus), thisYear(), name);
     const played = playsSentence(yearPlays(records, year)); // S73
@@ -98,6 +98,9 @@ export function renderChronicle(root) {
     const playEntry = ({ volume, ici, date, role, avec, souvenir }) => [titleOf(volume, ici), `, ${PLAY_LABELS[role].toLowerCase()} ${spanText(null, date)}${withReviews && avec ? `, avec ${avec}` : ''}`,
       withReviews && souvenir ? el('blockquote', {}, souvenir) : ''];
 
+    /** Prêts et emprunts du mois (S88) ; le nom se retire avec les avis. */
+    const loanEntry = (quoted) => ({ volume, date, avec, rendu }) => [titleOf(volume, true), withReviews && avec ? `, à ${quoted ? `« ${avec} »` : avec}` : '', `, ${spanText(null, date)}`, rendu && rendu > date ? `, rendu ${rendu.slice(0, 4) === date.slice(0, 4) ? spanText(null, rendu) : `en ${rendu.slice(0, 4)}`}` : ''];
+
     const chapterOf = (month) => el('section', { 'aria-labelledby': `month-${month.mois}`, 'data-salle': month.salle },
       el('header', {}, el('h2', { id: `month-${month.mois}` }, capitalize(MONTH_NAMES[month.mois - 1])), el('p', { className: 'note' }, monthSummary(month))),
       el('div', { className: 'chronicle-body' },
@@ -106,7 +109,9 @@ export function renderChronicle(root) {
         named('À la table', month.parties.map(playEntry)),
         withReviews ? named('Noté en lisant', month.passages.map((note) => [titleOf(note.volume, note.ici), spotText(note) ? `, ${spotText(note)}` : '', el('blockquote', {}, note.texte)])) : '',
         named('Écouté', month.ecoutes.map(({ volume, ici, jours }) => [titleOf(volume, ici), volume.meta.auteurs?.[0] ? `, ${volume.meta.auteurs[0]}` : '', jours > 1 ? ` (${jours} jours)` : ''])),
-        named('Acheté', month.achats.map((volume) => [titleOf(volume, true)]))));
+        named('Acheté', month.achats.map((volume) => [titleOf(volume, true)])),
+        named('Emprunté', month.emprunts.map(loanEntry(true))),
+        named('Prêté', month.prets.map(loanEntry(false)))));
 
     const printButton = el('button', { type: 'button', className: 'primary', onclick: () => printPage(root, printButton) }, 'Imprimer ou enregistrer en PDF');
     const reviewBox = el('input', {
@@ -118,7 +123,8 @@ export function renderChronicle(root) {
       },
     });
     const told = all.some(({ parties }) => parties.some(({ avec, souvenir }) => avec || souvenir));
-    const hasReviews = told || all.some(({ passages }) => passages.length) || all.some(({ finis }) => finis.some(({ avis }) => avis?.note || avis?.texte));
+    const lent = all.some(({ prets, emprunts }) => [...prets, ...emprunts].some(({ avec }) => avec));
+    const hasReviews = told || lent || all.some(({ passages }) => passages.length) || all.some(({ finis }) => finis.some(({ avis }) => avis?.note || avis?.texte));
     const statsHref = `#/bilan?annee=${year}${reader ? `&qui=${encodeURIComponent(reader)}` : ''}`;
     const reading = year === thisYear() ? records.filter(({ lecture }) => lecture?.statut === 'en_cours') : [];
 
@@ -130,7 +136,7 @@ export function renderChronicle(root) {
       doubtful ? el('p', { className: 'note no-print' }, `${countOf(doubtful, 'lecture porte peut-être', 'lectures portent peut-être')} la date de leur ajout, pas celle de la lecture. `,
         el('a', { href: statsHref }, 'Les vérifier dans le Bilan')) : '',
       ...months.map(chapterOf),
-      months.length ? '' : el('p', {}, `Rien n'est daté en ${year} : ni lecture terminée, ni partie, ni passage noté, ni écoute, ni achat.`),
+      months.length ? '' : el('p', {}, `Rien n'est daté en ${year} : ni lecture terminée, ni partie, ni passage noté, ni écoute, ni achat, ni prêt.`),
       reading.length ? el('section', { className: 'chronicle-now', 'aria-labelledby': 'chronicle-now' },
         el('h2', { id: 'chronicle-now' }, 'Encore en cours'),
         el('ul', { className: 'record-list' }, ...reading.map((record) => {
@@ -141,9 +147,9 @@ export function renderChronicle(root) {
         }))) : '',
       months.length ? signature(own ? getSignature() : null) : '', // S81
       all.length ? el('footer', { className: 'no-print' },
-        hasReviews ? el('p', { className: 'check' }, reviewBox, el('label', { htmlFor: reviewBox.id }, `Avec ${name ? 'ses' : 'mes'} avis et ${name ? 'ses' : 'mes'} notes${told ? ', et le détail des parties' : ''}`)) : '',
+        hasReviews ? el('p', { className: 'check' }, reviewBox, el('label', { htmlFor: reviewBox.id }, `Avec ${name ? 'ses' : 'mes'} avis et ${name ? 'ses' : 'mes'} notes${told ? ', le détail des parties' : ''}${lent ? ', le nom des emprunteurs et des prêteurs' : ''}`)) : '',
         el('div', { className: 'actions' }, printButton),
-        el('p', { className: 'note' }, `Un livre lu sans date, un abandon ou un achat sans date n'y figurent pas.${own && getLibraries().length > 1 ? ` Les achats sont ceux de « ${getLibrary()?.nom ?? ''} ».` : ''}`)) : ''));
+        el('p', { className: 'note' }, `Un livre lu sans date, un abandon, un achat ou un prêt sans date n'y figurent pas.${own && getLibraries().length > 1 ? ` Les achats et les prêts sont ceux de « ${getLibrary()?.nom ?? ''} ».` : ''}`)) : ''));
   }
 
   render();

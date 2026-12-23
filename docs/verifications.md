@@ -15,6 +15,7 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 
 ## Collection : vues, recherche, raccourcis, sélection
 
+- [ ] **Et maintenant ?** (S88, 1.71.0), sur le téléphone : ouvrir le bouton et passer d'une activité à l'autre → les propositions ont-elles un sens, et la raison est-elle vraie sur la fiche ? Une activité attendue manque : le dire. Récit de l'année : les prêts et emprunts y sont, et leurs noms disparaissent sans les avis.
 - [ ] **Des dates justes, un geste rapide** (S86, 1.69.0), sur le téléphone : toucher « Lu » sur une fiche → la réponse est-elle plus vive ? Sélectionner deux souhaits → Possession → « Possédé » → « sans date d'achat » ; puis « Annuler ». Une lecture ou une partie notée après minuit porte la date du jour.
 - [ ] **Une porte par usage** (S84, 1.67.0), sur le téléphone : la ligne des raccourcis commence par ce qui est en retard ; toucher la vignette d'ex-libris → les six lignes du sommaire sans défiler ; taper « en cours » puis « Voir » ; le nom d'un emprunteur ; ouvrir la bibliothèque d'un membre en lecteur → bandeau « en consultation ».
 - [ ] **Ex-libris** (S80) : toucher la vignette en tête de la Collection → « Composer » : les propositions ressemblent-elles à votre bibliothèque ? Enregistrer, retrouver sur l'autre appareil ; imprimer une feuille d'étiquettes et mesurer (45 × 60 mm) ; composer celui d'une seconde bibliothèque.
@@ -31,7 +32,7 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 - [ ] **Revue n° 2** (S33) : un emprunt « chez moi » apparaît sur l'étagère en pointillés ; raccourci « Médiathèque » ; disques regroupés derrière la plaque de leur artiste ; Réglages sans « Ancien emplacement » (sauf ancienne copie) ; livre emprunté marqué « médiathèque » dans la liste du Bilan.
 - [ ] **Fondations du design** (S46), sur le téléphone : tailles de texte, contrôles segmentés (statut, Affichage), pastilles des états JdR, icônes ; passer d'Étagère à Mur : plus de dos étirés.
 - [ ] **Étagères repliables** (S37) : replier deux étagères sur l'ordinateur, puis ouvrir la Collection sur le téléphone → mêmes étagères repliées ; « Tout replier » ; une recherche montre tout.
-- [ ] **Que lire ensuite ?** (S23) : trois propositions de la vraie pile, dont la suite d'une série entamée ; un titre ouvre la fiche.
+- [ ] **Que lire ensuite ?** (S23 ; devenu « Et maintenant ? » → Lire, S88) : trois propositions de la vraie pile, dont la suite d'une série entamée ; un titre ouvre la fiche.
 - [ ] **Modifier → Genre** (S22) : genres déjà utilisés proposés ; rangement « Genre » et filtres « Genre », « Éditeur ou label » sur la vraie collection.
 - [x] (2026-12-23, confirmé par l'utilisateur sur son téléphone) **Couvertures de Philibert** (1.60.1) : au mur et dans la fiche, plus de bandes blanches d'aucun côté, et aucune couverture trop rognée.
 - [x] **Vues de la collection** (S43, confirmée sur le téléphone le 2026-12-21) : Liste sans glissement de côté, tri par « Trier par » ; Étagère en tablettes continues par défaut ; « Affichage » avec ses intitulés ; « 15 chez moi » à côté de la recherche.

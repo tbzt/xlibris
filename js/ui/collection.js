@@ -13,7 +13,7 @@ import { syncFolds } from './fold-view.js';
 import { RAYON_LABELS, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownTags, searchExamples, searchItems, stateView, suggestQuery } from '../search.js';
-import { suggestNext, suggestible } from '../next-read.js';
+import { NEXT_LABELS, candidatesFor, openActivities, suggestFor } from '../next-read.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, themeOf } from '../style.js';
@@ -296,7 +296,7 @@ export function renderCollection(root) {
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
       el('span', { className: 'saved-searches', style: 'display: contents' }), // recherches gardées (S72)
       el('span', { className: 'pinned-tags', style: 'display: contents' }), // étiquettes épinglées (S26)
-      el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?')),
+      el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Et maintenant ?')),
     // S39 (revue design n° 3, D1) : « Tout replier / déplier » sur la ligne des filtres, plus sur une ligne à eux.
     el('div', { className: 'filters-line' },
       filtersToggle, filtersPanel, el('div', { className: 'fold-slot' })),
@@ -1091,20 +1091,45 @@ export function renderCollection(root) {
         text && elsewhere.hidden && canEditLibrary() ? el('a', { className: 'button', href: '#/scanner', onclick: () => queueScanSearch(text) }, 'Chercher pour l\'ajouter') : ''));
   }
 
-  // « Que lire ensuite ? » (S23) : trois volumes de la pile ; le tirage reste le même tant qu'on ne le relance pas.
+  // « Et maintenant ? » (S23, S88) : trois volumes au plus, pour l'activité choisie parmi celles qui ont quelque chose à
+  // proposer ; le tirage reste le même tant qu'on ne le relance pas.
   let picks = null;
+  let activity = null; // gardée le temps de la visite
+  let offered = { items: null, day: '', activities: [] }; // recalculé quand les volumes ou le jour changent, pas à chaque lettre
+  function draw(next) {
+    activity = next;
+    picks = suggestFor(activity, getItems());
+    update();
+  }
+  function openNextRead() {
+    const { activities } = offered;
+    draw(activities.includes(activity) ? activity : activities[0]);
+    nextRead.querySelector('h2')?.focus();
+  }
   function showNextRead(all) {
     const nextButton = form.querySelector('[data-next]');
-    const pile = suggestible(all); // pile à lire et emprunts pas encore lus (S29)
-    nextButton.hidden = !pile.length;
-    if (picks) picks = picks.filter(({ item }) => pile.some(({ id }) => id === item.id)); // lus ou retirés entre-temps
-    if (picks && !picks.length) picks = pile.length ? suggestNext(all) : null;
+    const day = localDay();
+    if (offered.items !== all || offered.day !== day) {
+      offered = { items: all, day, activities: openActivities(all, day) };
+      if (picks) {
+        const left = new Set(candidatesFor(activity, all, day).map(({ item }) => item.id)); // lus ou retirés entre-temps
+        picks = picks.filter(({ item }) => left.has(item.id));
+        if (!picks.length) {
+          activity = offered.activities.includes(activity) ? activity : offered.activities[0] ?? null;
+          picks = activity ? suggestFor(activity, all) : null;
+        }
+      }
+    }
+    nextButton.hidden = !offered.activities.length;
     nextButton.setAttribute('aria-expanded', String(Boolean(picks)));
     nextRead.hidden = !picks;
     if (!picks) return;
     const byId = new Map(all.map((item) => [item.id, item]));
+    const again = (next, selector) => () => { draw(next); nextRead.querySelector(selector)?.focus(); };
     nextRead.replaceChildren(
-      el('h2', { id: 'next-read-title', tabIndex: -1 }, 'Que lire ensuite ?'),
+      el('h2', { id: 'next-read-title', tabIndex: -1 }, 'Et maintenant ?'),
+      offered.activities.length > 1 ? el('div', { className: 'choices chips', role: 'group', 'aria-labelledby': 'next-read-title' },
+        ...offered.activities.map((name) => el('button', { type: 'button', 'aria-pressed': String(name === activity), onclick: again(name, '[aria-pressed="true"]') }, NEXT_LABELS[name]))) : '',
       el('ul', {}, ...picks.map(({ item, raison }) => {
         const current = byId.get(item.id) ?? item;
         return el('li', {},
@@ -1113,7 +1138,7 @@ export function renderCollection(root) {
           el('span', { className: 'note' }, ` — ${raison}`));
       })),
       el('div', { className: 'actions' },
-        pile.length > picks.length ? el('button', { type: 'button', onclick: () => { picks = suggestNext(getItems()); update(); } }, 'Autre tirage') : '',
+        candidatesFor(activity, all, day).length > picks.length ? el('button', { type: 'button', 'data-again': '', onclick: again(activity, '[data-again]') }, 'Autre tirage') : '',
         el('button', { type: 'button', onclick: () => { picks = null; update(); nextButton.focus(); } }, 'Fermer')));
   }
 
@@ -1305,9 +1330,10 @@ export function renderCollection(root) {
   }
   form.addEventListener('click', (event) => {
     if (event.target.closest('[data-next]')) {
-      picks = picks ? null : suggestNext(getItems());
-      update();
-      if (picks) nextRead.querySelector('h2')?.focus();
+      if (picks) {
+        picks = null;
+        update();
+      } else openNextRead();
       return;
     }
     if (event.target.closest('.keep-search')) {
