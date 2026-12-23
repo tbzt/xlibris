@@ -1089,3 +1089,6 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .play-role { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0; padding: 0; border: 0; }
 .record-plays { min-width: 0; }
 .record-plays .record-history li > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Rappel de sauvegarde (S74). */
+.backup-note a { color: inherit; }

@@ -1,12 +1,16 @@
 // Service worker : démarrage hors ligne de l'application installée (S15).
 // Fichiers de l'application : réseau d'abord (toujours la dernière version en ligne), copie locale hors ligne.
 // Bibliothèques externes à version épinglée (Firebase, pdf.js, lecteur de codes-barres) : copie locale d'abord.
+// Couvertures vues : copie locale d'abord (S74), mille au plus.
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.57.0';
+const VERSION = '1.58.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
+// Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
+const COVERS = 'couvertures-1';
+const MAX_COVERS = 1000;
 
 const APP_FILES = [
   './',
@@ -43,6 +47,7 @@ const APP_FILES = [
   'js/readers.js',
   'js/chronicle.js',
   'js/play.js',
+  'js/share.js',
   'js/ui/chronicle.js',
   'js/ui/readers-settings.js',
   'js/batches.js',
@@ -231,10 +236,56 @@ async function cacheFirst(request) {
   return response;
 }
 
+const closedHosts = new Set(); // sites dont les images ne se laissent pas garder (sans CORS)
+let sinceTrim = 0;
+
+/**
+ * Image d'un autre site : la copie gardée d'abord, sinon le réseau. Demandée avec CORS : sans cela, le navigateur compte chaque
+ * image pour plusieurs mégaoctets dans l'espace du site. Un site qui le refuse est servi comme avant, sans copie.
+ */
+async function cover(request) {
+  const cache = await caches.open(COVERS).catch(() => null);
+  const cached = await cache?.match(request.url);
+  if (cached) return cached;
+  const { host } = new URL(request.url);
+  if (!cache || closedHosts.has(host)) return fetch(request);
+  let response;
+  try {
+    response = await fetch(request.url, { mode: 'cors', credentials: 'omit', referrerPolicy: request.referrerPolicy || 'no-referrer' });
+  } catch {
+    const plain = await fetch(request); // hors ligne : échoue aussi, le site n'est pas mis de côté
+    closedHosts.add(host);
+    return plain;
+  }
+  if (!response.ok) return fetch(request);
+  if (response.headers.get('content-type')?.startsWith('image/')) {
+    const copy = response.clone();
+    cache.put(request.url, copy).then(() => trimCovers(cache)).catch(() => {}); // espace plein : l'image s'affiche quand même
+  }
+  return response;
+}
+
+/** Les plus anciennes au-delà de MAX_COVERS sont retirées, de temps en temps. */
+async function trimCovers(cache) {
+  sinceTrim += 1;
+  if (sinceTrim % 25 !== 1) return;
+  const keys = await cache.keys();
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_COVERS)).map((key) => cache.delete(key)));
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  if (request.destination === 'image' && url.origin !== self.location.origin && url.protocol.startsWith('http')) {
+    event.respondWith(cover(request));
+    return;
+  }
+  // S74 : ouverture par « Partager ». La page est demandée sans ce qui a été partagé : rien n'en part au serveur, rien n'en est gardé.
+  if (request.mode === 'navigate' && isAppFile(url) && [...url.searchParams.keys()].some((name) => name.startsWith('partage_'))) {
+    event.respondWith(networkFirst(new Request(self.registration.scope), { pageId: event.resultingClientId }));
+    return;
+  }
   if (PINNED.some((prefix) => request.url.startsWith(prefix))) event.respondWith(cacheFirst(request));
   else if (isAppFile(url)) event.respondWith(networkFirst(request, { clientId: event.clientId, pageId: request.mode === 'navigate' ? event.resultingClientId : '' }));
 });

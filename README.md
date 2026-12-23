@@ -2,7 +2,7 @@
 
 Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, comics, jeux de rôle (papier et PDF), CD et vinyles. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et trois rangements visuels (étagère, mur de couvertures, liste).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.57.0.
+Site : https://tbzt.github.io/xlibris/ — version 1.58.0.
 
 ## Fonctions
 
@@ -18,6 +18,7 @@ Site : https://tbzt.github.io/xlibris/ — version 1.57.0.
 - **Partage** : invitation par courriel Google, comme lecteur (consultation, statuts de lecture personnels) ou éditeur ; en boutique, Vérifier consulte toutes les bibliothèques accessibles.
 - **Rangement et avis** : emplacement, étiquettes, note (étoiles) et avis personnels, filtres correspondants.
 - **Inventaire** : liste imprimable (ou PDF) des volumes possédés avec prix payés et estimations, fiches à compléter (sources relancées par ISBN, validation champ par champ), tomes manquants des séries (ajout en wishlist), doublons.
+- **En poche** : « Partager » une page ou un titre vers l'application (Android, application installée) ; couvertures déjà vues gardées pour le mode avion ; rappel de sauvegarde mensuel.
 - **Bilan** : l'année en phrases et en étagère (un mois par étiquette), achats, auteurs, univers et éditeurs les plus lus, dépenses par mois, collection d'année en année ; **récit de l'année**, mois par mois (lectures, avis, parties de jeu de rôle, écoutes, achats), à imprimer ou à garder en PDF.
 - **Import d'un tableur** : CSV (tableur, Goodreads, Babelio), colonnes associées, aperçu avant ajout, depuis les Réglages.
 - **Famille** : wishlist cadeaux (« Je l'offre » : réservation vue des autres membres, jamais du destinataire), prêt relié au compte d'un membre, rappel des prêts de plus de trois mois, Bilan familial pour les membres qui partagent leurs lectures (Réglages → Famille).

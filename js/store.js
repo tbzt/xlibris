@@ -40,6 +40,7 @@ import {
 } from './libraries.js';
 import { newReservation, sharedReading, sharedReadingId } from './family.js';
 import { ME, cleanReaders, mergeReaders, readerKey, readerName, readerOf, renamedReader, withLibraryReader, withReader, withoutReader } from './readers.js';
+import { backupDates } from './backup.js';
 import { pinnedTags, savedSearches } from './search.js';
 import { foldedShelves } from './folding.js';
 import { migrateItem } from './catalog.js';
@@ -131,6 +132,7 @@ function cleanSettings(raw) {
     bibliotheque: typeof raw?.bibliotheque === 'string' ? raw.bibliotheque : '',
     partageLectures: raw?.partageLectures === true, // lectures visibles des membres (Bilan familial), sur accord
     raccourcis: pinnedTags(raw?.raccourcis), // S26 : étiquettes épinglées en raccourcis de la Collection
+    sauvegardes: backupDates(raw?.sauvegardes), // S74 : dernière sauvegarde, tous appareils, et rappel remis à plus tard
     recherches: savedSearches(raw?.recherches), // S72 : recherches gardées en raccourcis
     etageresRepliees: foldedShelves(raw?.etageresRepliees), // S37 : étagères repliées (clés de folding.js)
   };

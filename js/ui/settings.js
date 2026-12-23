@@ -58,7 +58,7 @@ const template = `
     </details>
   </section>
 
-<details class="settings-group"><summary><h2>Sauvegarde</h2></summary>
+<details class="settings-group" id="backup-group"><summary><h2>Sauvegarde</h2></summary>
   <div id="backup"></div>
   </details>
 
@@ -194,6 +194,13 @@ export function renderSettings(root) {
   }));
   const detach = ready ? renderLibrariesSection(find('#libraries')) : () => {};
   renderBackupPanel(find('#backup'));
+  if (new URLSearchParams(location.hash.split('?')[1] ?? '').get('ouvrir') === 'sauvegarde') { // S74 : venu du rappel
+    find('#backup-group').open = true;
+    requestAnimationFrame(() => {
+      find('#backup-group').scrollIntoView();
+      find('#backup-group > summary').focus({ preventScroll: true });
+    });
+  }
   for (const button of root.querySelectorAll('#demo-load, #demo-remove')) button.disabled = !ready;
   // Bibliothèque en consultation : pas de jeu fictif (ni de restauration : backup-panel.js).
   if (ready && !canEditLibrary()) {

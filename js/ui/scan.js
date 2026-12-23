@@ -188,7 +188,16 @@ export function queueScanSearch(text) {
   pendingLaunch = 'ajouter';
 }
 
+/** Page ou texte reçu du menu « Partager » (S74, js/share.js) : lu au prochain affichage du Scanner. */
+let pendingShared = null;
+export function queueScanShared(content) {
+  pendingShared = content;
+  pendingLaunch = 'ajouter';
+}
+
 export function renderScan(root) {
+  const shared = pendingShared;
+  pendingShared = null;
   const searched = pendingSearch;
   pendingSearch = null;
   const launch = pendingLaunch;
@@ -1131,7 +1140,7 @@ export function renderScan(root) {
    * Adresse d'une page produit collée : lue par le relais, puis complétée par les sources si elle porte un code.
    * scannedCode : ISBN déjà scanné, gardé dans la fiche si la page n'en porte pas.
    */
-  async function readPage(url, scannedCode = null, clip = null) {
+  async function readPage(url, scannedCode = null, clip = null, titre = '') {
     const token = ++lookupToken;
     result.replaceChildren();
     // S57 : page d'un financement participatif, copiée par le favori ou par sa seule adresse → une commande à noter.
@@ -1155,7 +1164,11 @@ export function renderScan(root) {
     }
     if (!clip && !isKnownPage(url)) {
       status.textContent = 'Pages lisibles : fiches d\'ouvrage du GRoG, pages produit de Black Book Éditions et de Philibert.';
-      if (canEditLibrary()) result.replaceChildren(el('p', {}, 'Vous l\'avez commandé sur ce site\u00a0? ', el('button', { type: 'button', className: 'link', onclick: () => renderOrder({ lien: url }) }, 'Noter la commande')));
+      if (titre) {
+        status.textContent = 'Ce site ne peut pas être lu directement.';
+        result.replaceChildren(el('div', { className: 'actions' }, el('button', { type: 'button', className: 'primary', onclick: () => { query.value = titre; searchText(titre); } }, `Chercher « ${titre} »`)));
+      }
+      if (canEditLibrary()) result[titre ? 'append' : 'replaceChildren'](el('p', {}, 'Vous l\'avez commandé sur ce site\u00a0? ', el('button', { type: 'button', className: 'link', onclick: () => renderOrder({ lien: url }) }, 'Noter la commande')));
       return;
     }
     status.textContent = clip ? 'Lecture de la fiche copiée…' : 'Lecture de la page…';
@@ -1185,6 +1198,17 @@ export function renderScan(root) {
     return renderProposal({
       kind: page.fields.type && !isBookKind(page.fields.type) ? 'objet' : 'isbn', code: null, label: '', objectType: null, sources: [], groups: { [page.source]: [page] }, choice: {}, errors: {}, pending: new Set(),
     });
+  }
+
+  /** S74 : une page que l'application sait lire est lue ; sinon l'ISBN de son adresse ; sinon son titre. */
+  function receiveShared({ url, titre, code }) {
+    setContext();
+    query.value = url ?? code ?? titre;
+    if (!canEditLibrary()) return code ? verify(code) : verify(titre, { byTitle: true });
+    if (url && (isCampaignPage(url) || (isKnownPage(url) && getRelay()))) return readPage(url);
+    if (code) return onCode(code);
+    if (url) return readPage(url, null, null, titre);
+    return searchText(titre);
   }
 
   function onCode(code) {
@@ -1346,7 +1370,8 @@ export function renderScan(root) {
     viewfinder ? '' : video, form, orderEntry, status, pdfBox, result, queueBox);
   showMode();
   // Lancé depuis l'icône (appui long) : la caméra s'ouvre d'elle-même ; sans caméra, le champ de saisie prend le focus.
-  if (searched) {
+  if (shared) receiveShared(shared);
+  else if (searched) {
     query.value = searched;
     form.requestSubmit();
   } else if (launch) {

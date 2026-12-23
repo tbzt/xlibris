@@ -1,8 +1,9 @@
 // Collection : recherche, filtres, choix de la vue et du rangement, fiche.
 // Le rendu est confié à l'une des trois vues (étagère, mur, liste).
 
+import { backupReminder } from '../backup.js';
 import { activeLoans, loanDuration } from '../family.js';
-import { dueBorrows, dueText } from '../borrow.js';
+import { addDays, dueBorrows, dueText } from '../borrow.js';
 import { deliveryText, isLate } from '../orders.js';
 import { ARRANGEMENT_LABELS, LIST_COLUMNS, VIEW_LABELS, arrangeItems } from '../arrangement.js';
 import { leatherFromCover } from '../cover-color.js';
@@ -16,8 +17,9 @@ import { rangesOf } from '../ranges.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, themeOf } from '../style.js';
-import { addItems, canEditLibrary, getAnthologies, getItems, getLibrary, getSettings, putItems, saveSettings, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getAnthologies, getItems, getLibrary, getSettings, getUser, putItems, saveSettings, subscribe } from '../store.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
+import { lastBackups } from './backup-panel.js';
 import { createBulkBar } from './bulk-bar.js';
 import { el, icon } from './dom.js';
 import { renderList } from './list-view.js';
@@ -30,7 +32,7 @@ import { mountLibraryPicker } from './library-picker.js';
 import { createSheet } from './sheet.js';
 import { renderShelves } from './shelf-view.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
-import { canTransition, plural, withTransition } from './view-helpers.js';
+import { canTransition, formatDay, plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
 import { showcaseLink } from './showcase.js';
 
@@ -288,6 +290,7 @@ export function renderCollection(root) {
   };
   phoneQuery.addEventListener('change', onScreenChange);
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
+  const backupNote = el('p', { className: 'loan-reminder backup-note', hidden: true }); // S74
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
   const saveForm = el('form', { id: 'save-search', className: 'save-search', hidden: true });
   const elsewhere = el('p', { className: 'search-elsewhere', hidden: true }); // S44 : résultats hors de « Chez moi »
@@ -305,7 +308,7 @@ export function renderCollection(root) {
     },
     onDone: () => setPicking(false),
   });
-  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, reminder, nextRead, elsewhere, content, record, bulk.node);
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, backupNote, reminder, nextRead, elsewhere, content, record, bulk.node);
 
   /** En mode sélection, chaque dos, couverture ou titre devient une case à cocher. */
   function markPicked() {
@@ -839,6 +842,7 @@ export function renderCollection(root) {
     showPinnedTags(all);
     showSavedSearches(all);
     showOldLoans(all);
+    showBackupReminder(all, Boolean(queryInput.value.trim()) || active > 0);
     showNextRead(all);
     // S72 : rien dans les fiches, nulle part ? Vos notes et vos avis, alors ; sinon ils ne sont montrés que si on le demande.
     const asked = criteria.query.trim();
@@ -1059,6 +1063,25 @@ export function renderCollection(root) {
         '.'));
     }
     reminder.replaceChildren(...sentences.flatMap((sentence, index) => (index ? [' ', sentence] : [sentence])));
+  }
+
+  /** S74 : une ligne, une fois par mois au plus, au propriétaire seulement ; pas pendant une recherche. */
+  function showBackupReminder(all, searching) {
+    const library = getLibrary();
+    const day = new Date().toISOString().slice(0, 10);
+    const dates = getSettings().sauvegardes?.[library?.id] ?? {};
+    const faite = [dates.faite, lastBackups()[library?.id]].filter(Boolean).sort().at(-1) ?? null; // d'avant S74 : cet appareil seul
+    const due = !searching && library?.proprietaire === getUser()?.uid ? backupReminder(all, { ...dates, faite, today: day }) : null;
+    backupNote.hidden = !due;
+    if (!due) return;
+    const later = () => {
+      saveSettings({ ...getSettings(), sauvegardes: { ...getSettings().sauvegardes, [library.id]: { ...dates, plusTard: addDays(day, 30) } } });
+      update();
+      content.focus({ preventScroll: true });
+    };
+    backupNote.replaceChildren(due.depuis ? `Dernière sauvegarde le ${formatDay(due.depuis)} ; ${countOf(due.changes, 'fiche a changé', 'fiches ont changé')} depuis. ` : 'Cette bibliothèque n\'a encore jamais été sauvegardée. ',
+      el('a', { href: '#/reglages?ouvrir=sauvegarde' }, 'Sauvegarder'), ' · ',
+      el('button', { type: 'button', className: 'link', onclick: later }, 'Dans un mois'));
   }
 
   // Étiquettes épinglées (S26) : un raccourci par étiquette encore utilisée ; épinglées depuis le filtre Étiquette.

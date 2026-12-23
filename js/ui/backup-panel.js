@@ -13,7 +13,7 @@ const LAST_KEY = 'bibliotheque.sauvegardes'; // { idBibliothèque: jour }, sur c
 const SHOWN = 5;
 const volumes = (count) => countOf(count, 'volume', 'volumes', { none: 'aucun volume' });
 
-function lastBackups() {
+export function lastBackups() {
   try {
     return JSON.parse(localStorage.getItem(LAST_KEY)) ?? {};
   } catch {
@@ -38,7 +38,10 @@ async function exportLibrary(library, suffix = '') {
   const slug = library.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   download(createBackup(items, getSettings(), photos, { id: library.id, nom: library.nom }, personal), `${slug || 'bibliotheque'}-sauvegarde-${day}${suffix}.json`);
   const problems = backupProblems(items, photos);
-  if (!problems.photosAbsentes) localStorage.setItem(LAST_KEY, JSON.stringify({ ...lastBackups(), [library.id]: day }));
+  if (!problems.photosAbsentes) {
+    localStorage.setItem(LAST_KEY, JSON.stringify({ ...lastBackups(), [library.id]: day }));
+    saveSettings({ ...getSettings(), sauvegardes: { ...getSettings().sauvegardes, [library.id]: { faite: day } } }); // S74 : le rappel vaut pour tous les appareils
+  }
   return { library, items, photos, ...problems, gammes: Object.keys(personal.gammes).length };
 }
 
@@ -112,7 +115,7 @@ export function renderBackupPanel(root) {
       const file = backup.file.filter(({ code }) => !queued.has(code));
       const florileges = Object.fromEntries(Object.entries(backup.florileges).filter(([id]) => mode === 'replace' || !Object.hasOwn(before.florileges, id)));
       await restoreBackup({ florileges, items: backup.items, photos: backup.photos, removed: plan.retires, gammes, file, lecteur: backup.lecteur ?? undefined, personnes: backup.personnes, autresLectures: backup.autresLectures });
-      if (mode === 'replace' && backup.settings) saveSettings({ ...backup.settings, bibliotheque: library.id });
+      if (mode === 'replace' && backup.settings) saveSettings({ ...backup.settings, sauvegardes: getSettings().sauvegardes, bibliotheque: library.id });
 
       const touched = new Set([...backup.items.map(({ id }) => id), ...plan.retires]);
       const here = new Set(before.items.map(({ id }) => id));

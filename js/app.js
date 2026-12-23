@@ -9,7 +9,8 @@ import { mountInvitationsBanner } from './ui/invitations-banner.js';
 import { mountLibraryPicker } from './ui/library-picker.js';
 import { renderSignIn } from './ui/sign-in.js';
 import { renderSourcesTest } from './ui/sources-test.js';
-import { queueScanLaunch, renderScan } from './ui/scan.js';
+import { sharedContent } from './share.js';
+import { queueScanLaunch, queueScanShared, renderScan } from './ui/scan.js';
 import { renderStats } from './ui/stats.js';
 import { renderShowcase } from './ui/showcase.js';
 import { renderChronicle } from './ui/chronicle.js';
@@ -103,6 +104,13 @@ subscribe(() => {
   }
   dismissSplash();
 });
+
+// S74 : ouvert par « Partager » depuis une autre application ; l'adresse reçue quitte aussitôt celle de la page.
+const shared = sharedContent(location.search);
+if (shared) {
+  queueScanShared(shared);
+  history.replaceState(null, '', `${location.pathname}#/scanner`);
+}
 
 // S44 : le défilement est géré ici et par la Collection (retour là où on l'avait laissée), pas par le navigateur.
 history.scrollRestoration = 'manual';

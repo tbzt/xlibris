@@ -4,7 +4,7 @@ import { isAnthology } from './anthology.js';
 import { migrateItem } from './catalog.js';
 import { overlayItem } from './libraries.js';
 import { cleanReaders } from './readers.js';
-import { validateItem } from './schema.js';
+import { isDay, validateItem } from './schema.js';
 
 const FORMAT = 'bibliotheque';
 const VERSION = 1; // S59 : gammes et file s'ajoutent sans changer de version ; une application plus ancienne les ignore
@@ -30,6 +30,33 @@ export function createBackup(items, settings, photos = {}, library = null, { gam
 }
 
 const nameOf = (item, index) => (typeof item?.meta?.titre === 'string' && item.meta.titre.trim() ? `« ${item.meta.titre} »` : `Volume n° ${index + 1}`);
+
+// --- Rappel (S74) ---
+
+const REMIND_DAYS = 30;
+const FIRST_DAYS = 14;
+const MIN_VOLUMES = 20;
+
+/** Réglage « sauvegardes » : { idBibliothèque: { faite, plusTard } }, dates AAAA-MM-JJ. */
+export const backupDates = (raw) => Object.fromEntries(Object.entries(isObject(raw) ? raw : {}).flatMap(([id, dates]) => {
+  const known = Object.fromEntries(['faite', 'plusTard'].filter((name) => isDay(dates?.[name])).map((name) => [name, dates[name]]));
+  return Object.keys(known).length ? [[id, known]] : [];
+}));
+
+/**
+ * Faut-il rappeler la sauvegarde ? Un mois après la dernière si des fiches ont changé depuis ; jamais faite : après deux semaines
+ * d'usage. Rien pour une petite bibliothèque, ni avant plusTard. → { depuis: jour | null, changes: n } ou null.
+ */
+export function backupReminder(items, { faite = null, plusTard = null, today }) {
+  if (items.length < MIN_VOLUMES || (plusTard && plusTard > today)) return null;
+  const daysSince = (day) => (Date.parse(today) - Date.parse(day.slice(0, 10))) / 86400000;
+  if (!faite) {
+    const first = items.map(({ dates }) => dates?.ajout).filter(Boolean).sort()[0];
+    return first && daysSince(first) >= FIRST_DAYS ? { depuis: null, changes: items.length } : null;
+  }
+  const changes = items.filter(({ dates }) => (dates?.maj ?? dates?.ajout ?? '').slice(0, 10) > faite).length;
+  return changes && daysSince(faite) >= REMIND_DAYS ? { depuis: faite, changes } : null;
+}
 
 /** Ce qu'une sauvegarde faite maintenant ne saurait pas restituer (S59) : volumes refusés à l'import, photos non lues. */
 export function backupProblems(items, photos = {}) {
