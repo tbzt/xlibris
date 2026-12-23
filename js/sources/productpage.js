@@ -8,6 +8,7 @@
 // dans la fiche technique ; âge, durée et joueurs dans un bandeau à part (« product-top-features »).
 // Une seule page, choisie par l'utilisateur : pas de recherche ni de parcours du site.
 
+import { bestCover } from '../cover-url.js';
 import { philibertTopFeatures } from '../games.js';
 import { parseCode } from '../isbn.js';
 import { normalize } from '../search.js';
@@ -157,7 +158,7 @@ export function pageToFields(html, url) {
       dureeMax: play.dureeMax ?? null,
       ageMin: play.ageMin ?? null,
       langue: LANGUAGES[normalize(property(product, 'Langue') ?? row('langue') ?? '')] ?? null,
-      couvertureUrl: firstImage(product.image),
+      couvertureUrl: bestCover(firstImage(product.image)),
       // Prix : celui de la boutique de l'éditeur (Black Book) ; chez Philibert (S34, demandé par l'utilisateur), le prix
       // de vente du jour, qui pour un livre neuf suit le prix public (loi du 10 août 1981 sur le prix du livre).
       prixInitial: (site.publisherShop || site.source === 'philibert') && Number.isFinite(price) && price > 0 && offer?.priceCurrency

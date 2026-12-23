@@ -11,6 +11,7 @@ Préalable : règles **v5** (S64 ; v4 suffit pour tout sauf la vitrine) (`firest
 - [ ] **Inventaire** : totaux, tableau par type, impression (aperçu noir sur blanc, en-têtes répétés).
 - [ ] **Entretien → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
 - [ ] **Entretien → Tomes manquants** : ajout en wishlist d'un tome manquant.
+- [ ] **Couvertures de Philibert** (1.58.1) : au mur et dans la fiche, elles sont nettes, sans bandes blanches sur les côtés.
 - [ ] **En poche** (S74), sur le téléphone : dans Chrome, page d'un livre → Partager → Bibliothèque (si elle n'y est pas : fermer et rouvrir l'application, attendre un jour, ou la réinstaller) ; faire défiler le mur, passer en mode avion, rouvrir : couvertures présentes, sauf disques Discogs et images Google Books.
 - [ ] **À la table** (S73), facultatif : fiche d'un jeu de rôle → « Noter une partie » ; la retrouver dans le Bilan et le récit de l'année, et sur l'autre appareil.
 - [ ] **Retrouver** (S72) : chercher « jdr », « scénario » et le nom d'une gamme, un mot d'une de vos notes ; toucher l'auteur d'une fiche, puis geste Retour → la même fiche ; « Garder cette recherche », la retrouver sur l'autre appareil.

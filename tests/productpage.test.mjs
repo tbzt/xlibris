@@ -29,7 +29,7 @@ test('Page Philibert : éditeur d\'après « Par éditeurs », EAN, prix du jour
   assert.deepEqual(meta.prixInitial, { montant: 149.95, devise: 'EUR', source: 'philibert' });
   assert.equal(ids.isbn, null);
   assert.equal(ids.ean, '3701551706799');
-  assert.match(meta.couvertureUrl, /^https:\/\/cdn1\.philibertnet\.com\//);
+  assert.match(meta.couvertureUrl, /^https:\/\/cdn1\.philibertnet\.com\/\d+-thickbox_default\//, 'la grande image, pas la miniature');
 });
 
 test('Page produit : JSON-LD mal formé ignoré, page sans produit → null', () => {

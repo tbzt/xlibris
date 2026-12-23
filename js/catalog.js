@@ -3,6 +3,8 @@
 // Le support (papier, CD, DVD, boîte…) dit sur quoi le volume est enregistré, pas ce qu'il est.
 // Fonctions pures.
 
+import { bestCover } from './cover-url.js';
+
 export const RAYON_LABELS = { livres: 'Livres', musique: 'Musique', films: 'Films', ludotheque: 'Ludothèque' };
 
 /**
@@ -60,8 +62,22 @@ export function resolveKind(value) {
   return { type, supports: [support && SUPPORT_LABELS[support] ? support : fallback] };
 }
 
+/** Miniature enregistrée avant 1.58.1 → grande image (cover-url.js), pour la couverture et celles proposées à côté. */
+function withBestCover(item) {
+  const url = item?.meta?.couvertureUrl;
+  const others = item?.preuves?.couvertureUrl;
+  const small = (value) => bestCover(value) !== value;
+  if (!small(url) && !(Array.isArray(others) && others.some((other) => small(other?.valeur)))) return item;
+  return {
+    ...item,
+    meta: { ...item.meta, ...(url ? { couvertureUrl: bestCover(url) } : {}) },
+    ...(Array.isArray(others) ? { preuves: { ...item.preuves, couvertureUrl: others.map((other) => ({ ...other, valeur: bestCover(other?.valeur) })) } } : {}),
+  };
+}
+
 /** Volume d'avant S27 → forme actuelle (cd, vinyle → album, avec le support). Sans effet sur un volume à jour. */
-export function migrateItem(item) {
+export function migrateItem(raw) {
+  const item = withBestCover(raw);
   const legacy = LEGACY[item?.type];
   if (!legacy) return item;
   const supports = Array.isArray(item.supports) ? item.supports : [];
