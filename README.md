@@ -2,7 +2,7 @@
 
 Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, comics, jeux de rôle (papier et PDF), CD et vinyles. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et trois rangements visuels (étagère, mur de couvertures, liste).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.58.1.
+Site : https://tbzt.github.io/xlibris/ — version 1.59.0.
 
 ## Fonctions
 
@@ -14,6 +14,7 @@ Site : https://tbzt.github.io/xlibris/ — version 1.58.1.
 - **Lecture** : statut en un geste (à lire, en cours, lu, abandonné) avec dates, états des JdR, signets sur les dos, raccourcis, écran **Bilan** par année.
 - **Valeur** : disques, cote Discogs (prix le plus bas demandé, lien et date ; historique des relevés, évolution, actualisation groupée dans l'Inventaire) ; autres types, annonces relevées à la main (adresse, prix, date) et fourchette. Aucune estimation sans annonce sourcée.
 - **Vues** : étagère (dos générés), mur de couvertures (séries empilées), liste triable ; rangement par type, univers ou teinte ; trois thèmes (Vélin, Acajou, Nuit).
+- **Où j'en suis** : page ou pourcentage d'un livre en cours, passages notés ; facultatif, sans rappel.
 - **Bibliothèques** : plusieurs par compte (par exemple celle d'un enfant), choisies en haut de l'écran ; statuts de lecture et états JdR personnels ; Bilan sur toutes les bibliothèques.
 - **Partage** : invitation par courriel Google, comme lecteur (consultation, statuts de lecture personnels) ou éditeur ; en boutique, Vérifier consulte toutes les bibliothèques accessibles.
 - **Rangement et avis** : emplacement, étiquettes, note (étoiles) et avis personnels, filtres correspondants.

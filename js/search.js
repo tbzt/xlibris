@@ -192,7 +192,7 @@ function splitExclusions(query) {
   };
 }
 
-const ownWords = ({ manuel, avis, jdr }) => normalize([manuel?.notes, avis?.texte, ...(jdr?.parties ?? []).flatMap(({ avec, souvenir }) => [avec, souvenir])].filter(Boolean).join(' '));
+const ownWords = ({ manuel, avis, jdr, suivi }) => normalize([manuel?.notes, avis?.texte, ...(suivi?.notes ?? []).map(({ texte }) => texte), ...(jdr?.parties ?? []).flatMap(({ avec, souvenir }) => [avec, souvenir])].filter(Boolean).join(' '));
 
 /**
  * filterItems pour la Collection (S72). notes : cherche aussi dans les notes et les avis ; à part, car une note peut être la

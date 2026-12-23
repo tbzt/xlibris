@@ -33,18 +33,18 @@ function seriesCaughtUp(items, year) {
 }
 
 /**
- * L'année, mois par mois, du premier au dernier : [{ mois, salle, finis, parties, ecoutes, achats, series }], sans les mois où rien n'est daté.
+ * L'année, mois par mois, du premier au dernier : [{ mois, salle, finis, parties, passages, ecoutes, achats, series }], sans les mois où rien n'est daté.
  * records : lectures personnelles d'une personne (getReadings), toutes bibliothèques ; items : volumes de la bibliothèque affichée ;
  * volumeOf : clé de lecture → volume complet, ou rien.
  * purchases : false pour une personne dont ce n'est pas la bibliothèque : ces achats ne sont pas les siens.
  * finis : lectures, visionnages et parties terminés [{ cle, activite, volume, ici, debut, fin, relecture, avis }] ;
- * parties : [{ volume, ici, date, role, avec, souvenir }] (S73) ; ecoutes : [{ volume, ici, jours }] ; achats : volumes possédés, à leur date d'achat (jamais à celle de leur ajout, qui date le catalogage).
+ * parties : [{ volume, ici, date, role, avec, souvenir }] (S73) ; passages : [{ volume, ici, date, page | pourcent, texte }] (S75) ; ecoutes : [{ volume, ici, jours }] ; achats : volumes possédés, à leur date d'achat (jamais à celle de leur ajout, qui date le catalogage).
  */
 export function yearChronicle({ records, items, volumeOf = () => null, purchases = true }, year) {
   const months = new Map();
   const chapter = (day) => {
     const mois = monthOf(day);
-    if (!months.has(mois)) months.set(mois, { mois, finis: [], parties: [], ecoutes: [], achats: [], series: [] });
+    if (!months.has(mois)) months.set(mois, { mois, finis: [], parties: [], passages: [], ecoutes: [], achats: [], series: [] });
     return months.get(mois);
   };
   for (const record of records) {
@@ -52,6 +52,7 @@ export function yearChronicle({ records, items, volumeOf = () => null, purchases
     const full = volumeOf(simple.id);
     const volume = full ?? simple;
     for (const { record: ignored, ...play } of yearPlays([record], year)) chapter(play.date).parties.push({ volume, ici: Boolean(full), ...play });
+    for (const note of record.suivi?.notes ?? []) if (inYear(note.date, year)) chapter(note.date).passages.push({ volume, ici: Boolean(full), ...note });
     if (isMusic(simple)) {
       const days = listeningDays(record).filter((day) => inYear(day, year));
       for (const day of new Map(days.map((value) => [monthOf(value), value])).values()) { // un jour par mois écouté
@@ -78,6 +79,7 @@ export function yearChronicle({ records, items, volumeOf = () => null, purchases
   return [...months.values()].sort((a, b) => a.mois - b.mois).map((month) => {
     month.finis.sort((a, b) => a.fin.localeCompare(b.fin));
     month.parties.sort((a, b) => a.date.localeCompare(b.date));
+    month.passages.sort((a, b) => a.date.localeCompare(b.date));
     month.achats.sort((a, b) => a.manuel.dateAchat.localeCompare(b.manuel.dateAchat));
     month.ecoutes.sort((a, b) => b.jours - a.jours);
     return { ...month, salle: mainSalle(month) };
@@ -85,8 +87,8 @@ export function yearChronicle({ records, items, volumeOf = () => null, purchases
 }
 
 /** Salle la plus présente dans le mois : d'abord ce qui a été lu, vu ou joué, puis écouté, puis acheté. */
-function mainSalle({ finis, parties, ecoutes, achats }) {
-  const types = [finis, parties, ecoutes].find((list) => list.length)?.map(({ volume }) => volume.type) ?? achats.map(({ type }) => type);
+function mainSalle({ finis, parties, passages, ecoutes, achats }) {
+  const types = [finis, parties, passages, ecoutes].find((list) => list.length)?.map(({ volume }) => volume.type) ?? achats.map(({ type }) => type);
   const counts = new Map();
   for (const type of types) counts.set(salleOf(type), (counts.get(salleOf(type)) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'livres';

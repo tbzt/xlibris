@@ -2,6 +2,7 @@
 
 import { activityOfType, isMusicType } from './catalog.js';
 import { closeBorrow } from './borrow.js';
+import { forgetPlace } from './progress.js';
 import { RPG_STATE_LABELS } from './schema.js';
 import { awaitedSummary, isAwaited, orderSpending } from './orders.js';
 
@@ -142,7 +143,9 @@ export function setReadingStatus(item, statut, date, { dated = isFollowed(item) 
     lecture = { statut: statut || null, debut: null, fin: null };
   }
   const closed = FINISHED.includes(previous.statut) && !FINISHED.includes(statut) && previous.fin !== date && (statut || previous.fin);
-  return { ...item, lecture: withPast(lecture, closed ? archived(item) : previous.passees) };
+  // S75 : la place notée n'a plus de sens une fois le livre lu ; elle reste si on le met de côté.
+  const kept = statut === 'lu' || !statut ? forgetPlace(item) : item;
+  return { ...kept, lecture: withPast(lecture, closed ? archived(item) : previous.passees) };
 }
 
 /** Coche ou décoche un état JdR (cumulables entre eux et avec le statut de lecture). */

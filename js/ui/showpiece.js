@@ -5,12 +5,16 @@
 import { statusLabelsFor } from '../catalog.js';
 import { describeItem, spineTitle } from '../spine.js';
 import { onTable, toCloth } from '../style.js';
+import { progressOf, spotText } from '../progress.js';
 import { trueRatio } from '../cover-ratio.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
 
-/** Mot du statut (À lire, En cours ; À voir…), ou '' s'il n'apprend rien au mur. */
-export const statusWord = (item) => (['pile', 'en_cours'].includes(item.lecture?.statut) ? statusLabelsFor(item)?.[item.lecture.statut] ?? '' : '');
+/** Mot du statut (À lire, En cours ; À voir…), avec la place si elle est notée (S75), ou '' s'il n'apprend rien au mur. */
+export function statusWord(item) {
+  const word = ['pile', 'en_cours'].includes(item.lecture?.statut) ? statusLabelsFor(item)?.[item.lecture.statut] ?? '' : '';
+  return word && progressOf(item) ? `${word}, ${spotText(item.suivi).replace('page', 'p.')}` : word;
+}
 
 const opener = (item, ctx, props, ...children) => el('button', {
   type: 'button', 'aria-label': describeItem(item), 'aria-controls': 'record', 'aria-expanded': String(item.id === ctx.selectedId), 'data-hero': item.id, onclick: () => ctx.onHero(item.id), ...props,

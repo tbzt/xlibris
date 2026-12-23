@@ -86,6 +86,8 @@ Diagnostic (S63) : `soupcon` { titre, date } et `verifie` { anomalie: jour }, co
 
 Personnes sans compte (S61) : `users/{uid}/settings/lecteurs` { personnes: [{ id, nom }], parBibliotheque } ; leurs lectures portent `lecteur` et la clé `{bibliothèque}__{volume}__{personne}`.
 
+Où j'en suis (S75) : `suivi` { page | pourcent, le, notes: [{ date, page | pourcent, texte }] }, facultatif et personnel (`users/{uid}/lectures`), jamais partagé.
+
 Carnet de parties (S73) : `jdr.parties` [{ date, role: 'mene' | 'joue', avec, souvenir }], facultatif et personnel (`parties` dans `users/{uid}/lectures`), jamais partagé.
 
 Historique (S60) : `lecture.passees` [{ statut, debut, fin }] et `ecoute.passees` [jours], personnels ; `emprunts` [{ lieu, depuis, rendu }], commun.

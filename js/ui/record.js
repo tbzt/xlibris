@@ -25,6 +25,7 @@ import {
   addItems, cancelGift, canEditLibrary, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
 } from '../store.js';
 import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
+import { THOUGHT_MAX, canTrack, forgetPlace, inPercent, noteProgress, progressOf, removeThought, spotText, thoughtsOf } from '../progress.js';
 import { MEMORY_MAX, PLAY_LABELS, WITH_MAX, addPlay, knownCompany, playsOf, removePlay } from '../play.js';
 import { companions, headingOf, sameName } from '../companions.js';
 import { searchItems } from '../search.js';
@@ -400,6 +401,58 @@ function pastReadings(item, save) {
 }
 
 /**
+ * Où j'en suis (S75) : un lien pour qui veut noter sa page ; rien n'est demandé, compté ni rappelé à qui ne le touche pas.
+ * Une fois une page notée, elle se lit avec son trait d'avancement. Les passages notés restent après la lecture, repliés.
+ * started : « Commencé le … », sur la même ligne : le lien n'ajoute rien à la hauteur de la fiche.
+ */
+function progressBlock(item, save, started) {
+  const thoughts = thoughtsOf(item);
+  const track = canTrack(item);
+  if (!track && !thoughts.length) return '';
+  const block = el('div', { className: 'record-progress' });
+  const openForm = () => {
+    const percent = inPercent(item);
+    const id = (name) => `progress-${name}-${item.id}`;
+    const place = el('input', { id: id('place'), type: 'text', inputMode: 'numeric', autocomplete: 'off', maxLength: 6, value: item.suivi?.page ?? item.suivi?.pourcent ?? '' });
+    const thought = el('textarea', { id: id('texte'), rows: 2, maxLength: THOUGHT_MAX });
+    const error = el('p', { className: 'note', role: 'alert' });
+    const total = !percent && item.meta.pages ? ` (sur ${item.meta.pages.toLocaleString('fr')})` : '';
+    const form = el('form', { className: 'progress-form' },
+      el('div', { className: 'field' }, el('label', { htmlFor: place.id }, percent ? 'Où j\'en suis, en %' : `Page${total}`), place),
+      el('div', { className: 'field' }, el('label', { htmlFor: thought.id }, 'Un passage, une pensée (facultatif)'), thought),
+      el('div', { className: 'actions' }, el('button', { className: 'primary' }, 'Enregistrer'),
+        el('button', { type: 'button', onclick: () => { show(); block.querySelector('.progress-add').focus(); } }, 'Annuler'),
+        item.suivi?.le ? el('button', { type: 'button', className: 'link', onclick: () => save(forgetPlace(item), percent ? 'Avancement oublié.' : 'Page oubliée.') }, percent ? 'Oublier l\'avancement' : 'Oublier la page') : ''), error);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      try {
+        save(noteProgress(item, { place: place.value, texte: thought.value }, today()), thought.value.trim() ? 'Passage noté.' : percent ? 'Avancement noté.' : 'Page notée.');
+      } catch (problem) {
+        error.textContent = problem.message;
+        place.focus();
+      }
+    });
+    block.replaceChildren(started ? el('p', { className: 'note reading-dates' }, started) : '', form);
+    place.focus();
+    place.select();
+  };
+  function show() {
+    const at = progressOf(item);
+    const bar = at?.part != null ? el('div', { className: 'progress-bar', 'aria-hidden': 'true' }, el('span')) : '';
+    if (bar) bar.firstChild.style.width = `${Math.min(100, at.part * 100)}%`;
+    const link = track ? el('button', { type: 'button', className: 'link progress-add', onclick: openForm }, at ? 'Mettre à jour' : inPercent(item) ? 'Noter où j\'en suis' : 'Noter ma page') : '';
+    block.replaceChildren(
+      track ? el('p', { className: 'note reading-dates' }, started ? `${started} ` : '', at ? `${capitalize(at.texte)}, le ${formatDay(item.suivi.le)}. ` : '', link) : '', bar,
+      thoughts.length ? historyList(countOf(thoughts.length, 'passage noté', 'passages notés'), thoughts.map((note, index) => {
+        const where = [spotText(note), formatDay(note.date)].filter(Boolean).join(', ');
+        return { text: el('span', { className: 'thought' }, note.texte, el('small', {}, capitalize(where))), label: where, remove: () => save(removeThought(item, index), 'Passage retiré.') };
+      }).reverse()) : '');
+  }
+  show();
+  return block;
+}
+
+/**
  * Carnet de parties (S73) : les parties notées, repliées, et de quoi en noter une. Tout est facultatif, sauf la date et le rôle ;
  * cocher « Mené » ou « Joué » n'ouvre rien : ce peut être une partie d'il y a dix ans.
  */
@@ -481,7 +534,8 @@ function readingBlock(item, rerender) {
         onclick: () => save(setReadingStatus(item, current === value ? null : value, today()),
           current === value ? `Statut « ${label} » retiré.` : `${activity} : ${label.toLowerCase()}.`),
       }, label))),
-    dates || done ? el('p', { className: 'note reading-dates' }, dates ? `${dates.charAt(0).toUpperCase()}${dates.slice(1)}. ` : `${undated} `, dated, ...again) : '',
+    (dates || done) && !canTrack(item) ? el('p', { className: 'note reading-dates' }, dates ? `${dates.charAt(0).toUpperCase()}${dates.slice(1)}. ` : `${undated} `, dated, ...again) : '',
+    progressBlock(item, save, dates && `${capitalize(dates)}.`),
     pastReadings(item, save));
   if (item.type === 'jdr') {
     const etats = item.jdr?.etats ?? [];

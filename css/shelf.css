@@ -678,7 +678,7 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .stars button.star { display: inline-flex; align-items: center; justify-content: center; }
 .stars .icon { width: 1.5rem; height: 1.5rem; }
 .stars button.star.on { color: var(--accent); } /* --gild n'atteint pas 3:1 sur Vélin */
-:is(.review-form, .play-form) textarea { box-sizing: border-box; width: 100%; padding: .5rem .75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
+:is(.review-form, .play-form, .progress-form) textarea { box-sizing: border-box; width: 100%; padding: .5rem .75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
 
 /* Complétion des fiches, pages JdR à lire (S18). */
 .completion-list > li { margin: 0 0 1rem; }
@@ -1083,8 +1083,8 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 
 /* Carnet de parties (S73). */
 .play-form { margin: .5rem 0; }
-.play-form .field { margin: .5rem 0; }
-.play-form .field input { box-sizing: border-box; width: 100%; min-width: 0; max-width: 20rem; } /* texte agrandi : le champ n'élargit pas la fiche */
+:is(.play-form, .progress-form) .field { margin: .5rem 0; }
+:is(.play-form, .progress-form) .field input { box-sizing: border-box; width: 100%; min-width: 0; max-width: 20rem; } /* texte agrandi : le champ n'élargit pas la fiche */
 .play-form .field input[type="date"] { max-width: 12rem; }
 .play-role { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0; padding: 0; border: 0; }
 .record-plays { min-width: 0; }
@@ -1092,3 +1092,11 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 
 /* Rappel de sauvegarde (S74). */
 .backup-note a { color: inherit; }
+
+/* Où j'en suis (S75). */
+.record-progress { min-width: 0; }
+.progress-form .field input { max-width: 8rem; }
+.progress-bar { height: 3px; margin: .5rem 0; background: var(--rule); }
+.progress-bar > span { display: block; height: 100%; background: var(--accent); }
+.thought { min-width: 0; padding: .5rem 0; white-space: pre-line; overflow-wrap: anywhere; }
+.thought small { display: block; margin-top: .125rem; color: var(--muted); }

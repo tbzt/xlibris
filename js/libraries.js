@@ -4,6 +4,7 @@
 // Le statut de lecture et les états JdR sont personnels (users/{uid}/lectures/{clé}) :
 // le store les retire du volume à l'écriture et les y replace à la lecture.
 
+import { hasProgress } from './progress.js';
 import { isMusic } from './reading.js';
 
 export const ROLE_LABELS = { proprietaire: 'Propriétaire', editeur: 'Éditeur', lecteur: 'Lecteur' };
@@ -71,7 +72,7 @@ const hasListening = (ecoute) => Boolean(ecoute && (ecoute.prefere || ecoute.der
  * personal vaut null quand il n'y a rien de personnel à garder.
  */
 export function splitItem(item) {
-  const { lecture, jdr, avis, ecoute, ...rest } = item;
+  const { lecture, jdr, avis, ecoute, suivi, ...rest } = item;
   const shared = { ...rest };
   if (jdr) {
     const { etats, parties, ...otherRpg } = jdr;
@@ -80,11 +81,12 @@ export function splitItem(item) {
   if (!isMusic(item)) shared.lecture = { statut: null }; // forme commune attendue par le schéma
   const etats = jdr?.etats?.length ? [...jdr.etats] : [];
   const parties = jdr?.parties ?? []; // S73 : carnet, personnel comme les états
-  const personal = hasReading(lecture) || etats.length || parties.length || hasReview(avis) || hasListening(ecoute)
+  const personal = hasReading(lecture) || etats.length || parties.length || hasProgress(suivi) || hasReview(avis) || hasListening(ecoute)
     ? {
       lecture: { statut: lecture?.statut ?? null, debut: lecture?.debut ?? null, fin: lecture?.fin ?? null, ...(lecture?.passees?.length ? { passees: lecture.passees } : {}) },
       etats,
       ...(parties.length ? { parties } : {}),
+      ...(hasProgress(suivi) ? { suivi } : {}), // S75
       ...(hasReview(avis) ? { avis: { note: avis.note ?? null, texte: avis.texte ?? '' } } : {}),
       ...(hasListening(ecoute) ? { ecoute: { prefere: ecoute.prefere === true, derniere: ecoute.derniere ?? null, ...(ecoute.passees?.length ? { passees: ecoute.passees } : {}) } } : {}),
     }
@@ -96,14 +98,14 @@ export function splitItem(item) {
 export function overlayItem(item, personal) {
   const avis = personal?.avis ? { avis: { ...personal.avis } } : {};
   if (isMusic(item)) {
-    const { lecture, avis: ignored, ecoute: alsoIgnored, ...rest } = item;
+    const { lecture, avis: ignored, ecoute: alsoIgnored, suivi, ...rest } = item;
     const ecoute = personal?.ecoute && hasListening(personal.ecoute)
       ? { ecoute: Object.fromEntries(Object.entries(personal.ecoute).filter(([, value]) => value)) }
       : {};
     return { ...rest, ...avis, ...ecoute };
   }
-  const { avis: ignored, ecoute: alsoIgnored, ...shared } = item;
-  const result = { ...shared, ...avis, lecture: personal?.lecture ? { ...personal.lecture } : { statut: null } };
+  const { avis: ignored, ecoute: alsoIgnored, suivi: ignoredToo, ...shared } = item;
+  const result = { ...shared, ...avis, ...(hasProgress(personal?.suivi) ? { suivi: personal.suivi } : {}), lecture: personal?.lecture ? { ...personal.lecture } : { statut: null } };
   if (item.type === 'jdr' || personal?.etats?.length || personal?.parties?.length) {
     result.jdr = { ...item.jdr, etats: [...(personal?.etats ?? [])], ...(personal?.parties?.length ? { parties: personal.parties } : {}) };
   }

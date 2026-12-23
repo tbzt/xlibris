@@ -99,7 +99,8 @@ Une troisième remarque porte sur la méthode : `docs/verifications.md` compte 7
 | **S72 — Retrouver** (faite, 1.56.0) | Recherche qui comprend, noms cliquables, recherches enregistrées, accès aux gammes |
 | **S73 — À la table** (faite, 1.57.0, version légère) | Carnet de parties, récit et Bilan ; « Que mener ensuite ? » laissé de côté |
 | **S74 — En poche** (faite, 1.58.0) | « Partager vers », couvertures hors ligne, rappel de sauvegarde |
-| **S75 — Entretien en cinq minutes** | Une tâche à la fois |
+| **S75 — Où j'en suis** (faite, 1.59.0 ; ajoutée après l'étude de PLOT) | Page du livre en cours, passages notés ; facultatif |
+| **S76 — Entretien en cinq minutes** | Une tâche à la fois |
 
 S72 passe d'abord : elle sert à chaque ouverture, ne touche pas aux données et rend S73 plus utile (« scénarios Shadowrun jamais menés »).
 
