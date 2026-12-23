@@ -11,6 +11,7 @@ Préalable : règles **v5** (S64 ; v4 suffit pour tout sauf la vitrine) (`firest
 - [ ] **Inventaire** : totaux, tableau par type, impression (aperçu noir sur blanc, en-têtes répétés).
 - [ ] **Entretien → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
 - [ ] **Entretien → Tomes manquants** : ajout en wishlist d'un tome manquant.
+- [ ] **Entretien en cinq minutes** (S76), sur la vraie collection : les premières tâches proposées sont-elles les plus utiles ? « Ouvrir la fiche », corriger, geste Retour → la suivante.
 - [ ] **Où j'en suis** (S75), facultatif : livre en cours → « Noter ma page » ; la retrouver sur l'autre appareil ; marquer « Lu » → la page disparaît, le passage reste.
 - [ ] **Couvertures de Philibert** (1.58.1) : au mur et dans la fiche, elles sont nettes, sans bandes blanches sur les côtés.
 - [ ] **En poche** (S74), sur le téléphone : dans Chrome, page d'un livre → Partager → Bibliothèque (si elle n'y est pas : fermer et rouvrir l'application, attendre un jour, ou la réinstaller) ; faire défiler le mur, passer en mode avion, rouvrir : couvertures présentes, sauf disques Discogs et images Google Books.

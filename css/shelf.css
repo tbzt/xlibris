@@ -1100,3 +1100,13 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .progress-bar > span { display: block; height: 100%; background: var(--accent); }
 .thought { min-width: 0; padding: .5rem 0; white-space: pre-line; overflow-wrap: anywhere; }
 .thought small { display: block; margin-top: .125rem; color: var(--muted); }
+
+/* Entretien, une chose à la fois (S76). */
+.upkeep-card { max-width: 40rem; margin: 1rem 0 1.5rem; padding: 1rem 1.25rem; background: var(--card); border-radius: var(--r); }
+.upkeep-card h2 { margin: 0; }
+.upkeep-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; margin-bottom: .5rem; }
+.upkeep-volume { display: flex; gap: 1rem; }
+.upkeep-volume > img { flex: none; width: min(4.5rem, 25%); height: auto; align-self: flex-start; }
+.upkeep-volume > div { min-width: 0; overflow-wrap: anywhere; }
+.upkeep-volume p { margin: 0 0 .25rem; }
+.upkeep-all > summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font: 500 var(--t-name)/1.3 var(--serif); }

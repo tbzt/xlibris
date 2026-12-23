@@ -14,6 +14,8 @@ import { formatNumbers, missingTomes, wishlistTome } from '../series.js';
 import { CATEGORY_LABELS, RAYON_LABELS, categoryOf, isMusicType, rayonOf } from '../catalog.js';
 import { POSSESSION_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { addItems, canEditLibrary, getItems, getLibrary, putItems, saveItem, subscribe } from '../store.js';
+import { coverImage } from './cover.js';
+import { IN_A_ROW, pickTask } from '../upkeep.js';
 import { el } from './dom.js';
 import { disagreements, settleField } from '../evidence.js';
 import { ANOMALIES, diagnose, harmonize, markNormal, withSuspicion } from '../diagnosis.js';
@@ -23,7 +25,7 @@ import { queueRecordOpen } from './collection.js';
 import { disagreementList, disagreementText } from './trust-view.js';
 import { deleteWithUndo, offerUndo, offerUndoAdd } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
-import { agree, countOf } from '../words.js';
+import { agree, capitalize, countOf } from '../words.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const money = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });
@@ -249,7 +251,7 @@ function completionSection(items, editable, mode = 'champs') {
     pending.length && editable ? el('div', { className: 'actions' }, start) : '',
     progress,
     results,
-    explain(config.note, pending.length));
+    explain(config.note, 0)); // S76 : toujours repliée
 }
 
 const PROPOSALS_SHOWN = 30;
@@ -290,12 +292,15 @@ function localProposals(items) {
   return [...volumes, ...uniform, ...genres];
 }
 
+/** Un guillemet ne reste pas seul en bout de ligne. */
+const unbreakable = (text) => text.replaceAll('« ', '«\u00a0').replaceAll(' »', '\u00a0»');
+
 /** Propositions cochées, appliquées ensemble et annulables ensemble. */
 function localSection(proposals, editable, rerender) {
   const boxes = proposals.slice(0, PROPOSALS_SHOWN).map((proposal, index) => {
     const id = `local-${index}`;
     const box = el('input', { type: 'checkbox', id, checked: !proposal.unsure });
-    return { ...proposal, box, node: el('li', { className: 'check' }, editable ? box : '', el('label', { htmlFor: id }, el('strong', {}, titleOf(proposal.item)), ` — ${proposal.text.replaceAll('« ', '«\u00a0').replaceAll(' »', '\u00a0»')}`)) };
+    return { ...proposal, box, node: el('li', { className: 'check' }, editable ? box : '', el('label', { htmlFor: id }, el('strong', {}, titleOf(proposal.item)), ` — ${unbreakable(proposal.text)}`)) };
   });
   const apply = el('button', { type: 'button', className: 'primary' }, 'Appliquer les propositions cochées');
   apply.addEventListener('click', () => {
@@ -430,8 +435,8 @@ function quotesSection(items, editable) {
     el('p', { className: 'note' }, 'Chaque relevé s\'ajoute à l\'historique du disque (fiche → Historique de la cote).'));
 }
 
-/** Volumes en double : garder chacun exprès, ou en supprimer un. */
-function duplicatesSection(groups, editable, rerender) {
+/** Un groupe de doublons : ses fiches, et les deux réponses possibles. */
+function duplicateEntry({ raison, items: members }, editable, rerender) {
   const deleteButton = (item) => {
     const button = el('button', { type: 'button', className: 'danger' }, 'Supprimer celui-ci');
     button.addEventListener('click', async () => { // annulable quelques secondes (S20)
@@ -441,9 +446,7 @@ function duplicatesSection(groups, editable, rerender) {
     });
     return button;
   };
-  return el('section', { 'aria-labelledby': 'inventory-duplicates', className: 'no-print' },
-    el('h2', { id: 'inventory-duplicates' }, 'Doublons'),
-    groups.length ? el('ul', { className: 'duplicate-list' }, ...groups.map(({ raison, items: members }) => el('li', {},
+  return [
       el('p', {}, el('strong', {}, titleOf(members[0])), ` — ${members.length} fiches, ${raison === 'code' ? 'même ISBN ou EAN' : 'même titre, tome et édition'}`),
       el('ul', {}, ...members.map((item) => el('li', {},
         [
@@ -459,7 +462,14 @@ function duplicatesSection(groups, editable, rerender) {
           for (const item of members) if (!item.manuel?.doublonVu) saveItem(markWanted(item));
           rerender();
         },
-      }, 'Ce sont des exemplaires voulus')) : ''))) : el('p', { className: 'clear-note' }, 'Aucun doublon repéré.'),
+      }, 'Ce sont des exemplaires voulus')) : ''];
+}
+
+/** Volumes en double : garder chacun exprès, ou en supprimer un. */
+function duplicatesSection(groups, editable, rerender) {
+  return el('section', { 'aria-labelledby': 'inventory-duplicates', className: 'no-print' },
+    el('h2', { id: 'inventory-duplicates' }, 'Doublons'),
+    groups.length ? el('ul', { className: 'duplicate-list' }, ...groups.map((group) => el('li', {}, ...duplicateEntry(group, editable, rerender)))) : el('p', { className: 'clear-note' }, 'Aucun doublon repéré.'),
     explain('Repérés par ISBN ou EAN, ou par titre, tome et mention d\'édition identiques.', groups.length));
 }
 
@@ -538,16 +548,100 @@ function maintenanceSummary(items, { duplicates, proposals }) {
   if (!counts.length) return el('p', {}, 'Rien d\'autre n\'attend : pas de série incomplète, de doublon ni de fiche à compléter.');
   return el('p', { className: 'maintenance-summary' }, 'Aussi : ', ...counts.flatMap(([id, count, one, many], index) => [
     index ? ' · ' : '',
-    el('a', { href: `#${id}`, onclick: (event) => { event.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+    el('a', { href: `#${id}`, onclick: (event) => { event.preventDefault(); openAll(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
       `${count.toLocaleString('fr')} ${count > 1 ? many : one}`),
   ]));
 }
 
+// --- Une chose à la fois (S76) ---
+
+// Gardés d'un écran à l'autre : on revient de la fiche corrigée là où l'on en était.
+const visit = { skipped: new Set(), done: {}, allOpen: false };
+const openAll = () => {
+  const all = document.getElementById('upkeep-all');
+  if (all) all.open = true;
+};
+const SEARCHES = { serie: SERIES_SEARCH, genre: GENRE_SEARCH, champs: {} };
+
+/** Tâches en attente, par sorte (js/upkeep.js). */
+function upkeepQueues(items, { duplicates, proposals }) {
+  const queues = {
+    local: proposals.map((proposal) => ({ cle: `local:${proposal.item.id}:${proposal.text}`, proposal })),
+    doublon: duplicates.map((group) => ({ cle: `doublon:${group.items.map(({ id }) => id).join('+')}`, group })),
+  };
+  for (const { anomalie, volumes } of diagnose(items)) queues[anomalie] = volumes.map((entry) => ({ cle: `${anomalie}:${entry.item.id}`, ...entry }));
+  if (navigator.onLine) {
+    for (const [mode, search] of Object.entries(SEARCHES)) {
+      const waiting = toComplete(items, { ...search, mode, today: today() }).filter(({ item }) => !triedBy[mode].has(item.id)).length;
+      queues[mode] = waiting ? [{ cle: `${mode}:${waiting}`, waiting }] : [];
+    }
+  }
+  return queues;
+}
+
+/** La carte : une tâche, ses réponses, « Passer ». searchNode(mode) : la rubrique de recherche, prêtée à la carte. */
+function taskCard({ sorte, tache, reste }, { next, searchNode }) {
+  const id = 'upkeep-task';
+  const card = (title, count, ...children) => el('section', { className: 'upkeep-card', 'aria-labelledby': id },
+    el('div', { className: 'upkeep-head' }, el('h2', { id, tabIndex: -1 }, title), count ? el('span', { className: 'note' }, count) : ''), ...children);
+  const skip = (label = 'Passer') => el('button', { type: 'button', className: 'link', onclick: () => { visit.skipped.add(tache.cle); next(sorte); } }, label);
+  const volume = (item, ...text) => el('div', { className: 'upkeep-volume' },
+    coverImage(item) ?? '', el('div', {}, el('p', {}, el('strong', {}, titleOf(item))), ...text));
+  const waiting = countOf(reste, 'à voir', 'à voir');
+
+  if (sorte === 'local') {
+    const { proposal } = tache;
+    const apply = () => {
+      const current = getItems().find((item) => item.id === proposal.item.id);
+      if (current) {
+        saveItem(proposal.apply(current));
+        offerUndo(`${titleOf(current)} : proposition appliquée.`, () => saveItem(current));
+      }
+      next(sorte);
+    };
+    return card('D\'après vos autres volumes', waiting, volume(proposal.item, el('p', {}, unbreakable(capitalize(proposal.text)))),
+      el('div', { className: 'actions' }, el('button', { type: 'button', className: 'primary', onclick: apply }, 'Appliquer'), skip()));
+  }
+  if (sorte === 'doublon') {
+    return card('Doublon\u00a0?', waiting, ...duplicateEntry(tache.group, true, () => next(sorte)), el('div', { className: 'actions' }, skip()));
+  }
+  if (SEARCHES[sorte]) return el('div', { className: 'upkeep-card' }, searchNode(sorte), el('div', { className: 'actions' }, el('button', { type: 'button', className: 'link', onclick: () => next(sorte, IN_A_ROW) }, 'Passer à autre chose')));
+
+  const { item, texte } = tache;
+  const { titre, aide } = ANOMALIES[sorte];
+  if (sorte === 'desaccord') {
+    return card(titre, waiting, volume(item), disagreementList(item, (field, valeur) => {
+      saveItem(settleField(item, field, valeur, today()));
+      offerUndo(`${titleOf(item)} : votre choix est gardé.`, () => saveItem(item));
+      next(sorte);
+    }), el('div', { className: 'actions' }, skip()));
+  }
+  return card(titre, waiting, volume(item, el('p', {}, unbreakable(texte))), el('p', { className: 'note' }, aide),
+    el('div', { className: 'actions' },
+      el('a', { className: 'button primary', href: '#/', onclick: () => queueRecordOpen(item.id) }, 'Ouvrir la fiche'),
+      el('button', { type: 'button', onclick: () => {
+        saveItem(markNormal(item, sorte, today()));
+        offerUndo(`${titleOf(item)} : noté normal.`, () => saveItem(item));
+        next(sorte);
+      } }, 'C\'est normal'), skip()));
+}
+
 export function renderMaintenance(root) {
   // Les sections de complétion et de cotes ne sont pas redessinées à chaque changement : une recherche peut être en cours.
-  const completion = completionSection(getItems(), canEditLibrary());
-  const genres = completionSection(getItems(), canEditLibrary(), 'genre');
-  const series = completionSection(getItems(), canEditLibrary(), 'serie');
+  const searches = Object.fromEntries(Object.keys(SEARCHES).map((mode) => [mode, completionSection(getItems(), canEditLibrary(), mode)]));
+  let lent = null; // recherche montrée dans la carte : elle y reste tant qu'on n'en sort pas, même si les fiches changent
+  /** Tâche suivante ; une recherche par lot compte pour une série entière. */
+  function next(sorte, count = 1) {
+    visit.done[sorte] = (visit.done[sorte] ?? 0) + count;
+    if (lent) {
+      searches[lent] = completionSection(getItems(), canEditLibrary(), lent); // prête pour les suivantes
+      lent = null;
+    }
+    render();
+    const heading = root.querySelector('.upkeep-card h2, .upkeep-done');
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
   const quotes = quotesSection(getItems(), canEditLibrary()) || el('span');
   const compare = compareBatch();
   function render() {
@@ -555,17 +649,27 @@ export function renderMaintenance(root) {
     const editable = canEditLibrary();
     const duplicates = findDuplicates(items);
     const proposals = localProposals(items);
+    const task = !editable ? null : lent ? { sorte: lent, tache: {}, reste: 0 } : pickTask(upkeepQueues(items, { duplicates, proposals }), visit);
+    if (task && SEARCHES[task.sorte]) lent = task.sorte;
+    const inList = (mode) => (mode === lent ? el('p', { className: 'note' }, `${COMPLETION_MODES[mode].title} : en haut de l'écran.`) : searches[mode]);
+    // Une chose à la fois ; toutes les rubriques restent dessous, repliées.
+    const all = el('details', { id: 'upkeep-all', className: 'upkeep-all', open: visit.allOpen || !editable, ontoggle: ({ target }) => { if (editable) visit.allOpen = target.open; } }, el('summary', {}, 'Toutes les rubriques'));
     root.replaceChildren(
       el('h1', {}, 'Entretien'),
+      task ? taskCard(task, { next, searchNode: (mode) => searches[mode] })
+        : editable ? el('p', { className: 'upkeep-done', tabIndex: -1 }, visit.skipped.size ? 'Plus rien à voir, à part ce que vous avez passé.' : 'Rien à faire : vos fiches sont en ordre.') : '',
+      editable ? rangesSection(items) : '',
+      all);
+    all.append(
       diagnosisSection(items, editable),
       maintenanceSummary(items, { duplicates, proposals }),
       missingSection(items, editable),
-      rangesSection(items),
+      editable ? '' : rangesSection(items),
       duplicatesSection(duplicates, editable, render),
       localSection(proposals, editable, render),
-      completion,
-      series,
-      genres,
+      inList('champs'),
+      inList('serie'),
+      inList('genre'),
       conflictsSection(items, editable, compare),
       valueSection(items),
       quotes,
