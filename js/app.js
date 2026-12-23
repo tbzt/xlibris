@@ -1,6 +1,7 @@
 // Démarrage et navigation par fragment d'URL (compatible GitHub Pages).
 
 import { getLibrary, getStatus, getSync, getUser, subscribe } from './store.js';
+import { syncText } from './sync.js';
 import { renderSettings } from './ui/settings.js';
 import { renderInventory, renderMaintenance } from './ui/inventory.js';
 import { renderCollection } from './ui/collection.js';
@@ -79,14 +80,22 @@ function navigate({ moveFocus = true } = {}) {
   }
 }
 
+// S85 (revue n° 3, F9) : combien reste à envoyer, hors ligne comme en ligne ; « Tout est envoyé. » quelques secondes quand
+// la dernière modification en attente arrive au serveur.
+let hadPending = false;
+let sentTimer = 0;
 function showSync() {
-  const { pendingWrites, fromCache, error } = getSync();
-  let text = '';
-  if (error) text = error;
-  else if (getStatus() === 'ready' && !navigator.onLine) text = 'Hors ligne : copie locale';
-  else if (pendingWrites) text = 'Envoi des modifications…';
-  else if (getStatus() === 'ready' && fromCache) text = 'Synchronisation…';
-  syncStatus.textContent = text;
+  const sync = getSync();
+  const text = syncText(sync, { online: navigator.onLine, ready: getStatus() === 'ready' });
+  const pending = sync.pendingWrites || sync.pendingCount > 0;
+  if (hadPending && !pending && !text && navigator.onLine) {
+    clearTimeout(sentTimer);
+    syncStatus.textContent = 'Tout est envoyé.';
+    sentTimer = setTimeout(() => { if (syncStatus.textContent === 'Tout est envoyé.') syncStatus.textContent = ''; }, 4000);
+  } else if (text || syncStatus.textContent !== 'Tout est envoyé.') {
+    syncStatus.textContent = text;
+  }
+  hadPending = pending;
 }
 
 /** Écran d'ouverture (S65) : effacé dès que l'on sait quoi montrer — la bibliothèque, la connexion ou un refus. */

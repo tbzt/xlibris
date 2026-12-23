@@ -44,6 +44,12 @@ export const backupDates = (raw) => Object.fromEntries(Object.entries(isObject(r
 }));
 
 /**
+ * Dernière sauvegarde connue d'une bibliothèque (S85, revue n° 3, F11) : la plus récente entre celle notée pour tous les
+ * appareils (réglage « sauvegardes ») et celle que cet appareil a gardée avant S74. Les Réglages et le rappel disent la même.
+ */
+export const lastBackupDay = (dates, local = null) => [dates?.faite, local].filter((value) => isDay(value)).sort().at(-1) ?? null;
+
+/**
  * Faut-il rappeler la sauvegarde ? Un mois après la dernière si des fiches ont changé depuis ; jamais faite : après deux semaines
  * d'usage. Rien pour une petite bibliothèque, ni avant plusTard. → { depuis: jour | null, changes: n } ou null.
  */

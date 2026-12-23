@@ -44,7 +44,7 @@ import { carryReading, compareVersions, unknownOf } from './keep.js';
 import { APP_VERSION } from './version.js';
 import { acceptedLink, buildCatalogue, catalogueId, catalogueKey, cleanSharing, linkId, newLink, readLinks, sharesNothing } from './circle.js';
 import { cleanProfile } from './profile.js';
-import { answers, assertFree, inbox, myRequest, newRequest, requestId } from './requests.js';
+import { answers, assertFree, borrowedFromFriends, inbox, myRequest, newRequest, requestId } from './requests.js';
 import { giveBack, lend } from './item-edit.js';
 import { backupDates } from './backup.js';
 import { pinnedTags, savedSearches } from './search.js';
@@ -173,7 +173,7 @@ export const getUser = () => state.user;
 export const getItems = () => state.items;
 export const getItem = (id) => state.items.find((item) => item.id === id);
 export const getSettings = () => state.settings;
-export const getSync = () => ({ pendingWrites: state.pendingWrites, fromCache: state.fromCache, syncedAt: state.syncedAt, error: state.error });
+export const getSync = () => ({ pendingWrites: state.pendingWrites, pendingCount: state.pendingCount ?? 0, fromCache: state.fromCache, syncedAt: state.syncedAt, error: state.error });
 export const getLibraries = () => state.libraries;
 export const getLibrary = () => state.libraries.find(({ id }) => id === state.libraryId) ?? null;
 export const canEditLibrary = () => canEdit(getLibrary(), state.user?.uid);
@@ -426,6 +426,7 @@ function openLibrary(libraryId, attempt = 0) {
       rawItems,
       items: changed ? overlaid(rawItems) : state.items,
       pendingWrites: snapshot.metadata.hasPendingWrites,
+      pendingCount: snapshot.metadata.hasPendingWrites ? snapshot.docs.filter((document) => document.metadata.hasPendingWrites).length : 0, // S85
       fromCache: snapshot.metadata.fromCache,
     });
   }, (error) => {
@@ -1086,6 +1087,7 @@ const manages = (libraryId) => canEdit(state.libraries.find(({ id }) => id === l
 export const requestsOpen = (libraryId = state.libraryId) => state.demandesOuvertes.has(libraryId);
 export const getInbox = () => inbox(state.demandes, state.user?.uid, manages);
 export const getAnswers = () => answers(state.demandes, state.user?.uid);
+export const getBorrowedFromFriends = () => borrowedFromFriends(state.demandes, state.user?.uid); // S85
 /** Change quand une demande change : la fiche se redessine alors. */
 export const getRequests = () => state.demandes;
 export const requestKey = (itemId) => JSON.stringify([requestsOpen(), getMyRequest(itemId)]);
@@ -1319,7 +1321,7 @@ async function commitShowcase(fill) {
   try {
     await batch.commit();
   } catch (error) {
-    if (error.code === 'permission-denied') throw new Error('Firebase refuse : la règle « vitrines » n\'est sans doute pas encore publiée (fichier firestore.rules, version 5).');
+    if (error.code === 'permission-denied') throw new Error('Firebase refuse : les règles à jour (fichier firestore.rules) ne sont sans doute pas publiées dans la console Firebase.');
     throw new Error(describe(error));
   }
 }

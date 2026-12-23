@@ -1,7 +1,7 @@
 // Collection : recherche, filtres, choix de la vue et du rangement, fiche.
 // Le rendu est confié à l'une des trois vues (étagère, mur, liste).
 
-import { backupReminder } from '../backup.js';
+import { backupReminder, lastBackupDay } from '../backup.js';
 import { activeLoans, loanDuration } from '../family.js';
 import { addDays, dueBorrows, dueText } from '../borrow.js';
 import { deliveryText, isLate } from '../orders.js';
@@ -16,7 +16,7 @@ import { suggestNext, suggestible } from '../next-read.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, themeOf } from '../style.js';
-import { addItems, canEditLibrary, getCircle, getExlibris, getItems, getLibraries, getLibrary, getRequests, getSettings, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExlibris, getItems, getLibraries, getLibrary, getRequests, getSettings, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
 import { mainLibraryId } from '../libraries.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
@@ -870,7 +870,7 @@ export function renderCollection(root) {
     for (const button of shortcutButtons) {
       const { label, values, alert, onlyIfAlert } = SHORTCUTS[Number(button.dataset.shortcut)];
       button.setAttribute('aria-pressed', String(shortcutActive(values)));
-      const total = searchItems(all, values).length;
+      const total = searchItems(all, values).length + (values.emprunt === 'a_rendre' ? getBorrowedFromFriends().length : 0); // S85 : prêtés par un ami
       const old = values.pret === 'oui' && oldLoans ? `dont ${oldLoans.toLocaleString('fr')} depuis plus de trois mois`
         : values.possession === 'attendu' && lateOrders ? `dont ${lateOrders.toLocaleString('fr')} en retard` : '';
       button.title = old;
@@ -1064,7 +1064,9 @@ export function renderCollection(root) {
     const suggestion = text ? suggestQuery(all, text) : null;
     const everywhere = text && active ? searchItems(all, { query: text }).length : 0;
     return el('div', { className: 'no-result' },
-      elsewhere.hidden ? el('p', {}, text ? `Aucun volume pour « ${text} »${active ? ' avec ces filtres' : ''}.` : 'Aucun volume ne correspond à ces filtres.') : '',
+      elsewhere.hidden ? el('p', {}, text ? `Aucun volume pour « ${text} »${active ? ' avec ces filtres' : ''}.`
+        : form.elements.emprunt.value === 'a_rendre' && getBorrowedFromFriends().length ? 'Rien de vos rayons à rendre ; ce que vos amis vous ont prêté est au-dessus.'
+          : 'Aucun volume ne correspond à ces filtres.') : '',
       suggestion && el('p', {}, 'Vouliez-vous dire ', el('button', { type: 'button', className: 'link', onclick: () => search(suggestion) }, suggestion), '\u00a0?'),
       el('div', { className: 'actions' },
         everywhere ? el('button', { type: 'button', onclick: () => setFilters({ possession: '' }) }, `Chercher sans les filtres (${everywhere.toLocaleString('fr')})`) : '',
@@ -1107,9 +1109,10 @@ export function renderCollection(root) {
     const today = new Date().toISOString().slice(0, 10);
     const old = form.elements.pret.value === 'oui' ? activeLoans(all, today).filter(({ ancien }) => ancien) : [];
     const due = form.elements.emprunt.value === 'a_rendre' ? dueBorrows(all, today) : [];
+    const friends = form.elements.emprunt.value === 'a_rendre' ? getBorrowedFromFriends() : []; // S85 (F12)
     const late = form.elements.possession.value === 'attendu' ? all.filter((item) => isLate(item, today)) : []; // S57
     const share = form.elements.possession.value === 'wishlist' ? showcaseLink() : ''; // S64
-    reminder.hidden = !old.length && !due.length && !late.length && !share;
+    reminder.hidden = !old.length && !due.length && !friends.length && !late.length && !share;
     if (reminder.hidden) return;
     const link = (item) => el('button', { type: 'button', className: 'link', onclick: () => select(item.id) }, item.meta.titre);
     const sentences = [];
@@ -1123,6 +1126,16 @@ export function renderCollection(root) {
         'Emprunts à rendre : ',
         ...due.flatMap(({ item, jours }, index) => [index ? ', ' : '', link(item), ` (${dueText(jours)})`]),
         '.'));
+    }
+    if (friends.length) {
+      // S85 (revue n° 3, F12) : prêtés par un ami ; « Je l'ai rendu » ici, sans retrouver sa bibliothèque.
+      const lender = (request) => memberProfile(request.bibliotheque, ownerOf(request.bibliotheque), 'un ami').nom;
+      sentences.push(el('span', {}, friends.length > 1 ? 'Prêtés par des amis : ' : 'Prêté par un ami : ',
+        ...friends.flatMap((request, index) => [index ? ' ; ' : '', el('strong', {}, request.titre), ` (${lender(request)}, depuis le ${formatDay(request.maj.slice(0, 10))}) `,
+          el('button', { type: 'button', className: 'link', onclick: ({ currentTarget: button }) => {
+            button.disabled = true; // la ligne disparaît quand l'état change ; l'ami confirme ensuite le retour
+            setRequestState(request, 'rend').catch(() => { button.disabled = false; });
+          } }, 'Je l\'ai rendu')]), '.'));
     }
     if (late.length) {
       sentences.push(el('span', {}, 'Pas encore arrivé : ', ...late.flatMap((item, index) => [index ? ', ' : '', link(item), ` (${deliveryText(item, today)})`]), '.'));
@@ -1152,7 +1165,7 @@ export function renderCollection(root) {
     const library = getLibrary();
     const day = new Date().toISOString().slice(0, 10);
     const dates = getSettings().sauvegardes?.[library?.id] ?? {};
-    const faite = [dates.faite, lastBackups()[library?.id]].filter(Boolean).sort().at(-1) ?? null; // d'avant S74 : cet appareil seul
+    const faite = lastBackupDay(dates, lastBackups()[library?.id]); // S85 : la même que dans les Réglages
     const due = !searching && library?.proprietaire === getUser()?.uid ? backupReminder(all, { ...dates, faite, today: day }) : null;
     backupNote.hidden = !due;
     if (!due) return;
@@ -1427,8 +1440,10 @@ export function renderCollection(root) {
   }
   let requests = getRequests();
   const unsubscribe = subscribe(() => {
+    let requestsChanged = false;
     if (requests !== getRequests()) { // S78 : réponse reçue, fiche ouverte
       requests = getRequests();
+      requestsChanged = true;
       if (selectedId && record.dataset.mode !== 'edit') select(selectedId);
     }
     const { vue, rangement, meuble, murTaille } = getSettings();
@@ -1445,6 +1460,8 @@ export function renderCollection(root) {
       computeMissingColors();
     } else if (foldSignature(getSettings().etageresRepliees) !== shown.folds) {
       update(); // S37 : étagère repliée ou dépliée sur un autre appareil (ici, applyFolds a déjà tout fait)
+    } else if (requestsChanged) {
+      update(); // S85 : un prêt d'ami accordé ou rendu change « À rendre »
     }
   });
   return () => {

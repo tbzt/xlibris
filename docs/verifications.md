@@ -3,7 +3,7 @@
 Points que Claude ne peut pas vérifier seul : ils demandent un compte Google connecté, parfois un second compte,
 ou le téléphone. Cocher au fur et à mesure ; signaler tout écart (message affiché, capture) pour correction.
 
-Préalable : règles **v8** (S82, cercle), v6 au moins pour les demandes d'emprunt, ou à défaut **v5** (S64 ; v4 suffit pour tout sauf la vitrine) (`firestore.rules`) publiées dans la console Firebase (Firestore Database → Règles).
+Règles en vigueur : **version 8** (`firestore.rules`), publiée par l'utilisateur le 2026-12-23 ; elle comprend toutes les précédentes. À republier seulement si une session change `firestore.rules`, ce que son compte rendu dit alors.
 
 ## Compte principal
 
@@ -16,6 +16,7 @@ Préalable : règles **v8** (S82, cercle), v6 au moins pour les demandes d'empru
 - [ ] **Ex-libris** (S80) : toucher la vignette en tête de la Collection → « Composer » : les propositions ressemblent-elles à votre bibliothèque ? Enregistrer, retrouver sur l'autre appareil ; imprimer une feuille d'étiquettes et mesurer (45 × 60 mm) ; composer celui d'une seconde bibliothèque.
 - [ ] **Signatures** (S81) : florilège → « Montrer par un lien » → cocher « Signer de mon ex-libris » → « Mettre à jour la vitrine » → ouvrir en navigation privée ; décocher, mettre à jour : la signature disparaît.
 - [ ] **Règles version 8** (S82, comprend la version 7) : publiées par l'utilisateur le 2026-12-23 ; reste à vérifier : bibliothèques, lectures, ex-libris et demandes marchent toujours avec les deux comptes.
+- [ ] **Savoir où en sont ses données** (S85, 1.68.0) : en mode avion, changer trois statuts → « Hors ligne : 3 modifications à envoyer » ; réseau revenu → « Tout est envoyé. » puis rien. Sauvegarder sur l'ordinateur → Réglages du téléphone : la même date. Avec le second compte : un volume prêté par vous, « Compris » touché → il reste dans « À rendre » chez lui, avec « Je l'ai rendu ».
 - [ ] **Une porte par usage** (S84, 1.67.0), sur le téléphone : la ligne des raccourcis commence par ce qui est en retard ; toucher la vignette d'ex-libris → les six lignes du sommaire sans défiler ; taper « en cours » puis « Voir » ; le nom d'un emprunteur ; ouvrir la bibliothèque d'un membre en lecteur → bandeau « en consultation ».
 - [ ] **La fiche et le Scanner** (S83, 1.66.0), sur le téléphone : scanner un livre sans l'ajouter, puis Vérifier depuis l'ordinateur → « Scanné, pas encore ajouté » ; ajouter trois livres de la file → « Les ranger » → leur donner un emplacement ; fiche d'un JdR « papier et PDF » → « Relier le PDF » ; geste Retour depuis la sélection.
 - [ ] **Couverture par le favori** (1.65.1) : refaire le favori, copier une fiche du GRoG sur ordinateur et sur téléphone, la coller au Scanner puis dans « Modifier » d'une fiche sans couverture.

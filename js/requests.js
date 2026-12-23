@@ -37,6 +37,13 @@ export function inbox(requests, uid, manages) {
 /** Réponses reçues par ce compte et pas encore lues. */
 export const answers = (requests, uid) => requests.filter(({ de, etat, vu }) => de === uid && ['prete', 'non'].includes(etat) && !vu);
 
+/**
+ * S85 (revue n° 3, F12) : ce qu'on m'a prêté et que je dois rendre, après « Compris » aussi. Le prêt dure tant que je n'ai pas
+ * dit l'avoir rendu ; le plus ancien d'abord.
+ */
+export const borrowedFromFriends = (requests, uid) => requests.filter(({ de, etat }) => de === uid && etat === 'prete')
+  .sort((a, b) => (a.maj ?? '').localeCompare(b.maj ?? ''));
+
 /** Ma demande pour ce volume, ou null. */
 export const myRequest = (requests, uid, libraryId, itemId) => requests.find((request) => request.de === uid && request.bibliotheque === libraryId && request.item === itemId) ?? null;
 

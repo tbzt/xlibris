@@ -1,7 +1,7 @@
 // Sauvegarde et restauration (Réglages). S59 : l'export dit ce qu'il n'a pas pu garder ; l'import montre ce qu'il changera
 // avant de rien enregistrer, attend la confirmation du serveur, et s'annule.
 
-import { backupProblems, createBackup, parseBackup, planRestore } from '../backup.js';
+import { backupProblems, createBackup, lastBackupDay, parseBackup, planRestore } from '../backup.js';
 import {
   canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getReadings, getSettings, getStatus, restoreBackup, saveSettings,
 } from '../store.js';
@@ -65,9 +65,10 @@ export function renderBackupPanel(root) {
   let busy = false;
 
   const showLast = () => {
-    const day = lastBackups()[getLibrary()?.id];
+    const id = getLibrary()?.id;
+    const day = lastBackupDay(getSettings().sauvegardes?.[id], lastBackups()[id]); // S85 : tous appareils, comme le rappel
     last.textContent = !ready ? 'Connectez-vous pour exporter ou importer.'
-      : day ? `Dernière sauvegarde de « ${getLibrary().nom} » faite sur cet appareil : ${formatDay(day)}.` : `« ${getLibrary()?.nom ?? ''} » n'a jamais été sauvegardée depuis cet appareil.`;
+      : day ? `Dernière sauvegarde de « ${getLibrary().nom} » : ${formatDay(day)}.` : `« ${getLibrary()?.nom ?? ''} » n'a encore jamais été sauvegardée.`;
   };
 
   /** Une action à la fois ; une erreur se lit ici. */
