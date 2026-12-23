@@ -7,22 +7,48 @@ export const isPadded = (url) => /^https:\/\/cdn\d*\.philibertnet\.com\//.test(u
 /** La fiche technique d'une page Philibert ne cite que la miniature du panier ; la grande est à la même adresse, au nom de taille près. */
 export const bestCover = (url) => (typeof url === 'string' ? url.replace(SMALL, '$1-thickbox_default/') : url);
 
+const WHITE = 240; // le JPEG salit un peu le blanc
+const STRAY = 0.01; // part de points non blancs admise sur une ligne vide
+const EDGE = 0.4; // un bord de couverture est coloré sur une bonne part de sa longueur ; du texte sur fond blanc, non
+const LOOSE = 0.02; // marge laissée quand le bord n'est pas net (boîte photographiée de biais, couverture blanche)
+const SMALLEST = 0.35;
+
 /**
- * Rapport largeur / hauteur de la couverture dans une image carrée, blanche à gauche et à droite. pixels : RVBA à plat. Si du blanc
- * l'entoure aussi en haut et en bas, on ne sait pas où la couverture s'arrête (elle peut être blanche) : l'image entière est gardée.
+ * Où est la couverture dans une image de boutique entourée de blanc : { top, right, bottom, left }, parts à retirer de chaque côté
+ * (0 à 1), ou null s'il n'y a rien à retirer ou si le résultat serait douteux. pixels : RVBA à plat.
  */
-export function contentRatio(pixels, width, height) {
-  const blank = (x, y) => {
+export function contentBox(pixels, width, height) {
+  const filled = (x, y) => {
     const at = (y * width + x) * 4;
-    return pixels[at + 3] < 16 || Math.min(pixels[at], pixels[at + 1], pixels[at + 2]) > 243;
+    return pixels[at + 3] > 16 && Math.min(pixels[at], pixels[at + 1], pixels[at + 2]) < WHITE;
   };
-  const every = (length, test) => Array.from({ length }, (_, index) => index).every(test);
-  const columnBlank = (x) => every(height, (y) => blank(x, y));
-  const rowBlank = (y) => every(width, (x) => blank(x, y));
-  const whole = width / height;
-  const edge = Math.ceil(height * 0.08);
-  if (every(edge, rowBlank) || every(edge, (y) => rowBlank(height - 1 - y))) return whole;
-  let side = 0; // l'image est rognée des deux côtés à la fois : la marge la plus mince décide
-  while (side < width / 2 && columnBlank(side) && columnBlank(width - 1 - side)) side += 1;
-  return (width - 2 * side) / height;
+  const share = (length, test) => {
+    let count = 0;
+    for (let index = 0; index < length; index += 1) if (test(index)) count += 1;
+    return count / length;
+  };
+  const row = (y, from = 0, to = width) => share(to - from, (index) => filled(from + index, y));
+  const column = (x, from = 0, to = height) => share(to - from, (index) => filled(x, from + index));
+  let [left, right, top, bottom] = [0, width - 1, 0, height - 1];
+  while (top < bottom && row(top) <= STRAY) top += 1;
+  while (bottom > top && row(bottom) <= STRAY) bottom -= 1;
+  while (left < right && column(left) <= STRAY) left += 1;
+  while (right > left && column(right) <= STRAY) right -= 1;
+  const [wide, high] = [right - left + 1, bottom - top + 1];
+  if (wide < width * SMALLEST || high < height * SMALLEST) return null;
+  // Bord net : deux lignes de plus, encore pâles, sont retirées. Bord flou : un peu d'air est gardé.
+  const inside = 2;
+  const sharpRow = (y) => row(y, left, right + 1) >= EDGE;
+  const sharpColumn = (x) => column(x, top, bottom + 1) >= EDGE;
+  const cut = (removed, sharp, length) => (removed ? Math.max(0, sharp ? (removed + 2) / length : removed / length - LOOSE) : 0);
+  const box = {
+    top: cut(top, sharpRow(top + inside), height),
+    right: cut(width - 1 - right, sharpColumn(right - inside), width),
+    bottom: cut(height - 1 - bottom, sharpRow(bottom - inside), height),
+    left: cut(left, sharpColumn(left + inside), width),
+  };
+  return Object.values(box).some((part) => part > 0) ? box : null;
 }
+
+/** Rapport largeur / hauteur de ce qui reste d'une image une fois box retirée. */
+export const boxRatio = (box, width, height) => (width * (1 - (box?.left ?? 0) - (box?.right ?? 0))) / (height * (1 - (box?.top ?? 0) - (box?.bottom ?? 0)));

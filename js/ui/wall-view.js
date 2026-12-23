@@ -31,6 +31,7 @@ function fit(li, item, ctx) {
   li.style.setProperty('--ratio', trueRatio(item));
   li.style.setProperty('--scale', spineSize(item).height / LIVRE);
   const image = li.querySelector('.tile > img');
+  image?.addEventListener('measured', () => li.style.setProperty('--ratio', trueRatio(item))); // marges blanches retirées
   image?.addEventListener('load', () => {
     learnRatio(item, image);
     li.style.setProperty('--ratio', trueRatio(item)); // même déjà connu : la vue a pu être redessinée entre-temps

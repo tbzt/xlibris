@@ -67,6 +67,7 @@ function cover(item, color) {
   const styled = document.documentElement.dataset.style !== 'classique'; // S68 : proportions vraies, hors du Classique
   node.style.setProperty('--ratio', styled ? trueRatio(item) : coverRatio(item));
   if (styled && node.tagName === 'IMG') {
+    node.addEventListener('measured', () => node.style.setProperty('--ratio', trueRatio(item)));
     node.addEventListener('load', () => {
       learnRatio(item, node);
       node.style.setProperty('--ratio', trueRatio(item));

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { migrateItem } from '../js/catalog.js';
-import { bestCover, contentRatio } from '../js/cover-url.js';
+import { bestCover, boxRatio, contentBox } from '../js/cover-url.js';
 
 const small = 'https://cdn1.philibertnet.com/560363-cart_default/livre-9782490703227.jpg';
 const large = 'https://cdn1.philibertnet.com/560363-thickbox_default/livre-9782490703227.jpg';
@@ -30,9 +30,26 @@ function picture({ left, right, top, bottom }) {
   return pixels;
 }
 
-test('Marges blanches des côtés retirées ; image gardée entière dans le doute', () => {
-  assert.equal(contentRatio(picture({ left: 15, right: 85, top: 0, bottom: 100 }), 100, 100), 0.7);
-  assert.equal(contentRatio(picture({ left: 10, right: 85, top: 1, bottom: 99 }), 100, 100), 0.8, 'la marge la plus mince décide');
-  assert.equal(contentRatio(picture({ left: 30, right: 70, top: 30, bottom: 60 }), 100, 100), 1, 'couverture blanche, ou marges tout autour');
-  assert.equal(contentRatio(picture({ left: 0, right: 0, top: 0, bottom: 0 }), 100, 100), 1);
+const near = (box, expected) => {
+  for (const [side, value] of Object.entries(expected)) assert.ok(Math.abs(box[side] - value) <= 0.011, `${side} : ${box[side]} au lieu de ${value}`);
+};
+
+test('Couverture nette : le blanc est retiré des quatre côtés, même mince ou inégal', () => {
+  near(contentBox(picture({ left: 15, right: 85, top: 0, bottom: 100 }), 100, 100), { left: 0.17, right: 0.17, top: 0, bottom: 0 });
+  near(contentBox(picture({ left: 10, right: 80, top: 1, bottom: 98 }), 100, 100), { left: 0.12, right: 0.22, top: 0.03, bottom: 0.04 });
+  near(contentBox(picture({ left: 20, right: 80, top: 20, bottom: 80 }), 100, 100), { left: 0.22, right: 0.22, top: 0.22, bottom: 0.22 });
+  assert.equal(contentBox(picture({ left: 0, right: 100, top: 0, bottom: 100 }), 100, 100), null, 'rien à retirer');
+});
+
+test('Bord flou : un peu d\'air ; dessin trop petit ou image blanche : gardée entière', () => {
+  const pixels = picture({ left: 48, right: 52, top: 10, bottom: 90 }); // croix : ses bords sont presque vides
+  for (let y = 48; y < 52; y += 1) for (let x = 10; x < 90; x += 1) pixels.fill(40, (y * 100 + x) * 4, (y * 100 + x) * 4 + 3);
+  near(contentBox(pixels, 100, 100), { left: 0.08, right: 0.08, top: 0.08, bottom: 0.08 });
+  assert.equal(contentBox(picture({ left: 45, right: 55, top: 45, bottom: 55 }), 100, 100), null);
+  assert.equal(contentBox(picture({ left: 0, right: 0, top: 0, bottom: 0 }), 100, 100), null);
+});
+
+test('Proportions de ce qui reste', () => {
+  assert.equal(boxRatio(null, 100, 100), 1);
+  assert.ok(Math.abs(boxRatio({ left: 0.15, right: 0.15, top: 0, bottom: 0 }, 100, 100) - 0.7) < 1e-9);
 });

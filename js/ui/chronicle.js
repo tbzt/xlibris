@@ -74,6 +74,7 @@ export function renderChronicle(root) {
       const image = coverImage(volume, { loading: 'lazy', onload: ({ target }) => learnRatio(volume, target) })
         ?? plate('', toCloth(colorOf(volume)), spineTitle(volume), volume.meta.tome);
       image.style.setProperty('--ratio', trueRatio(volume));
+      image.addEventListener('measured', () => image.style.setProperty('--ratio', trueRatio(volume)));
       const review = withReviews ? avis : null;
       return el('li', { className: review?.texte ? 'told' : '' },
         el('div', { className: 'chronicle-cover' }, image),

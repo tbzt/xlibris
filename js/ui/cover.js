@@ -1,5 +1,6 @@
 // Image de couverture d'un item : photo personnelle (Firestore), sinon adresse d'image, sinon rien.
 
+import { cropPadding } from '../cover-ratio.js';
 import { getPhoto } from '../store.js';
 import { longestWord } from '../words.js';
 import { el } from './dom.js';
@@ -10,11 +11,18 @@ export function coverImage(item, props = {}) {
     const image = el('img', { alt: '', decoding: 'async', ...props });
     getPhoto(item.id).then((src) => {
       if (src) image.src = src;
-      else if (item.meta.couvertureUrl) image.src = item.meta.couvertureUrl;
+      else if (item.meta.couvertureUrl) {
+        cropPadding(image, item.meta.couvertureUrl);
+        image.src = item.meta.couvertureUrl;
+      }
     });
     return image;
   }
-  if (item.meta.couvertureUrl) return el('img', { src: item.meta.couvertureUrl, alt: '', decoding: 'async', ...props });
+  if (item.meta.couvertureUrl) {
+    const image = el('img', { src: item.meta.couvertureUrl, alt: '', decoding: 'async', ...props });
+    cropPadding(image, item.meta.couvertureUrl);
+    return image;
+  }
   return null;
 }
 
