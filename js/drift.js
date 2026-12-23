@@ -9,6 +9,7 @@ import { categoryOf, isMusicType } from './catalog.js';
 import { layoutGraph } from './culture.js';
 import { fieldState } from './evidence.js';
 import { isOnShelf } from './finds.js';
+import { nameKey } from './ranges.js';
 import { normalize } from './search.js';
 import { seriesId } from './series.js';
 import { compareItems } from './spine.js';
@@ -49,18 +50,48 @@ export function categoryIsland(item) {
 }
 
 /**
- * Îles : [{ id, nom, categorie, items }], un volume dans l'île de son premier nom (style ou genre), les autres noms faisant
- * pont ; sans nom, dans l'île de sa catégorie (categorie: true), sinon sur le rivage « Sans genre » (id '') ; la plus
+ * S102 : îles de gamme. Un volume sans genre ni style, dont la gamme (non déduite) est partagée par au moins deux volumes
+ * dans ce cas, va dans l'île de sa gamme plutôt que dans celle de sa catégorie : 122 jeux de rôle en un seul bloc ne disaient
+ * rien. Même clé que l'écran Gamme (« L'Appel de Cthulhu » = « Appel de Cthulhu ») ; nom : l'orthographe la plus fréquente.
+ * → Map id du volume → { id, nom }.
+ */
+function rangeIslands(items) {
+  const byKey = new Map(); // clé → { ids, spellings: Map orthographe → n }
+  for (const item of items) {
+    if (islandNames(item).length || !shown(item, 'gamme')) continue;
+    const name = String(item.meta.gamme).trim();
+    const key = nameKey(name);
+    if (!key) continue;
+    const entry = byKey.get(key) ?? { ids: [], spellings: new Map() };
+    entry.ids.push(item.id);
+    entry.spellings.set(name, (entry.spellings.get(name) ?? 0) + 1);
+    byKey.set(key, entry);
+  }
+  const found = new Map();
+  for (const [key, { ids, spellings }] of byKey) {
+    if (ids.length < 2) continue;
+    const [nom] = [...spellings].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr'))[0];
+    for (const id of ids) found.set(id, { id: `¤${key}`, nom });
+  }
+  return found;
+}
+
+/**
+ * Îles : [{ id, nom, categorie, gamme, items }], un volume dans l'île de son premier nom (style ou genre), les autres noms
+ * faisant pont ; sans nom, dans l'île de sa gamme (gamme: true, S102), sinon de sa catégorie (categorie: true), sinon sur le
+ * rivage « Sans genre » (id '') ; la plus
  * peuplée d'abord, le rivage à la fin. Liens : [{ a, b, poids }] — styles ou auteurs partagés.
  */
 export function islandsOf(items) {
   const islands = new Map();
   const home = new Map(); // id du volume → id de son île
+  const ranges = rangeIslands(items);
   for (const item of items) {
     const [first] = islandNames(item);
-    const fallback = first ? null : categoryIsland(item);
-    const id = first ? keyOf(first) : fallback?.id ?? '';
-    if (!islands.has(id)) islands.set(id, { id, nom: first || fallback?.nom || SHORE, categorie: Boolean(fallback), items: [] });
+    const range = first ? null : ranges.get(item.id);
+    const fallback = first || range ? null : categoryIsland(item);
+    const id = first ? keyOf(first) : range?.id ?? fallback?.id ?? '';
+    if (!islands.has(id)) islands.set(id, { id, nom: first || range?.nom || fallback?.nom || SHORE, categorie: Boolean(fallback), gamme: Boolean(range), items: [] });
     islands.get(id).items.push(item);
     home.set(item.id, id);
   }
@@ -201,7 +232,7 @@ function shoreline(cells, pad) {
 }
 
 /**
- * Carte : { width, height, cell, islands: [{ id, nom, categorie, x, y, width, height, contour, cells: [{ item, x, y }] }], links } en unités
+ * Carte : { width, height, cell, islands: [{ id, nom, categorie, gamme, x, y, width, height, contour, cells: [{ item, x, y }] }], links } en unités
  * de carte, origine en haut à gauche. La carte est plus grande que l'écran : on s'y promène (js/ui/archipelago-view.js).
  * minWidth : la largeur du cadre, en dessous de laquelle la carte ne descend pas.
  */
@@ -235,10 +266,10 @@ export function archipelago(items, { minWidth = 360 } = {}) {
     height: Math.max(0, ...[...corners.values()].map(({ y, height: tall }) => y + tall)) + MAP_MARGIN,
     cell: CELL,
     links,
-    islands: islands.map(({ id, nom, categorie, items: members }) => {
+    islands: islands.map(({ id, nom, categorie, gamme, items: members }) => {
       const { cells, width: wide, height: tall, contour } = shapes.get(id);
       const { x, y } = corners.get(id);
-      return { id, nom, categorie, x, y, width: wide, height: tall, contour, cells: members.map((item, rank) => ({ item, ...cells[rank] })) };
+      return { id, nom, categorie, gamme, x, y, width: wide, height: tall, contour, cells: members.map((item, rank) => ({ item, ...cells[rank] })) };
     }),
   };
 }

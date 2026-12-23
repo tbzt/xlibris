@@ -17,7 +17,7 @@ const items = [
 test('La carte et les marées, sur les seuls volumes de l\'étagère', () => {
   const { carte, marees } = surveyCollection(items);
   assert.deepEqual({ ...carte, plusGrandes: carte.plusGrandes.map(({ nom, volumes }) => `${nom} ${volumes}`) },
-    { volumes: 5, genres: 2, categories: 1, rivage: 1, plusGrandes: ['Policier 2', 'Bandes dessinées 1', 'Roman 1'], uneSeule: 1, liens: 0, dense: false });
+    { volumes: 5, genres: 2, categories: 1, gammes: 0, volumesEnGamme: 0, jdrSansGamme: 0, rivage: 1, plusGrandes: ['Policier 2', 'Bandes dessinées 1', 'Roman 1'], uneSeule: 1, liens: 0, dense: false });
   assert.deepEqual(marees.parutions, { premiere: 1990, derniere: 2001, annees: 2, sansDate: 2 });
   assert.equal(marees.arriveesParAchat, 1);
   assert.equal(marees.arriveesParSaisie, 2);

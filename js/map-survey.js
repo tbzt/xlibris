@@ -17,11 +17,14 @@ export function surveyMap(items) {
   const shore = islands.find(({ id }) => id === '');
   return {
     volumes: items.length,
-    genres: islands.filter(({ id, categorie }) => id && !categorie).length,
+    genres: islands.filter(({ id, categorie, gamme }) => id && !categorie && !gamme).length,
     categories: islands.filter(({ categorie }) => categorie).length,
+    gammes: islands.filter(({ gamme }) => gamme).length, // S102
+    volumesEnGamme: islands.filter(({ gamme }) => gamme).reduce((sum, { items: members }) => sum + members.length, 0),
+    jdrSansGamme: islands.find(({ id }) => id === '§jdr')?.items.length ?? 0,
     rivage: shore?.items.length ?? 0,
-    plusGrandes: islands.filter(({ id }) => id).slice(0, TOP).map(({ nom, categorie, items: members }) => ({ nom, categorie, volumes: members.length })),
-    uneSeule: islands.filter(({ id, categorie, items: members }) => id && !categorie && members.length === 1).length,
+    plusGrandes: islands.filter(({ id }) => id).slice(0, TOP).map(({ nom, categorie, gamme, items: members }) => ({ nom, categorie, gamme, volumes: members.length })),
+    uneSeule: islands.filter(({ id, categorie, gamme, items: members }) => id && !categorie && !gamme && members.length === 1).length,
     liens: links.length,
     dense: isDense({ links, islands }),
   };
@@ -75,8 +78,8 @@ export function surveyText({ carte, marees, deriver }, device = null, { withName
   const { raisons } = deriver;
   return [
     `Relevé de la carte${version ? `, version ${version}` : ''}`,
-    `Carte : ${carte.volumes} volumes ; ${carte.genres} îles de genre ou de style (${carte.uneSeule} d'un seul volume), ${carte.categories} de catégorie ; ${carte.rivage} livres sur le rivage ; ${carte.liens} liens${carte.dense ? ' (traits cachés hors de l\'île choisie)' : ''}.`,
-    `Plus grandes îles : ${carte.plusGrandes.map(({ nom, categorie, volumes }, index) => `${withNames ? `${nom}${categorie ? ' (catégorie)' : ''}` : `île ${index + 1}${categorie ? ' (catégorie)' : ''}`} ${volumes}`).join(', ') || 'aucune'}.`,
+    `Carte : ${carte.volumes} volumes ; ${carte.genres} îles de genre ou de style (${carte.uneSeule} d'un seul volume), ${carte.categories} de catégorie, ${carte.gammes} de gamme (${carte.volumesEnGamme} volumes) ; ${carte.jdrSansGamme} jeux de rôle dans l'île de catégorie ; ${carte.rivage} livres sur le rivage ; ${carte.liens} liens${carte.dense ? ' (traits cachés hors de l\'île choisie)' : ''}.`,
+    `Plus grandes îles : ${carte.plusGrandes.map(({ nom, categorie, gamme, volumes }, index) => `${withNames ? nom : `île ${index + 1}`}${gamme ? ' (gamme)' : categorie ? ' (catégorie)' : ''} ${volumes}`).join(', ') || 'aucune'}.`,
     device ? `Cet appareil (${device.largeur} px) : ouverture ${device.ouvertureMs} ms, un cran de zoom ${device.zoomMs} ms ; en plan général, ${device.nomsAffiches} noms affichés sur ${device.nomsTotal}.` : 'Cet appareil : non mesuré.',
     `Marée années d'édition : ${span(marees.parutions)}.`,
     `Marée arrivées : ${span(marees.arrivees)} ; ${marees.arriveesParAchat} par la date d'achat, ${marees.arriveesParSaisie} par l'entrée au catalogue${marees.grandeSaisie ? ` ; grande saisie : ${marees.grandeSaisie.count} volumes en ${monthText(marees.grandeSaisie.month)}` : ''}.`,
