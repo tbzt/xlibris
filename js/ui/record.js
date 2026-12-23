@@ -30,6 +30,7 @@ import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
 import { THOUGHT_MAX, canTrack, forgetPlace, inPercent, noteProgress, progressOf, removeThought, spotText, thoughtsOf } from '../progress.js';
 import { MEMORY_MAX, PLAY_LABELS, WITH_MAX, addPlay, knownCompany, playsOf, removePlay, tableSummary } from '../play.js';
 import { stampCard } from './stamp-card.js';
+import { handsCard } from './hands-card.js';
 import { friendVolume } from '../circle.js';
 import { WORD_MAX, canBeAsked, requestText } from '../requests.js';
 import { exlibris } from './plate.js';
@@ -1227,6 +1228,12 @@ function pdfLead(item, rerender, editable) {
   return lead;
 }
 
+/** S91 : « De main en main » et la fiche de dates, côte à côte sur grand écran ; rien s'il n'y a ni l'un ni l'autre. */
+function pagesOf(item, rerender) {
+  const pages = [handsCard(item, rerender), stampCard(item)].filter(Boolean);
+  return pages.length ? el('div', { className: 'record-pages' }, ...pages) : '';
+}
+
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
   const { meta } = item;
@@ -1269,7 +1276,7 @@ export function renderRecord(root, item, options) {
       orderBlock(item, rerender) ?? '',
       readingBlock(item, rerender) ?? '',
       listenBlock(item, rerender) ?? '',
-      stampCard(item) ?? '', // S90 : fiche de dates, tirée des lectures, parties et écoutes
+      pagesOf(item, rerender), // S91 : de main en main, en face de la fiche de dates (S90)
       reviewBlock(item, rerender, { justFinished }),
       el('div', { className: 'record-actions' },
         editable ? el('button', {

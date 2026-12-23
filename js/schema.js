@@ -5,6 +5,7 @@ import { CATEGORY_LABELS, SUPPORT_LABELS, migrateItem } from './catalog.js';
 import { wishErrors } from './wish.js';
 import { borrowErrors } from './borrow.js';
 import { orderErrors } from './orders.js';
+import { handsErrors } from './hands.js';
 
 // S27 : le type est la catégorie (catalog.js) ; rayons, supports et libellés y sont définis.
 export const TYPE_LABELS = CATEGORY_LABELS;
@@ -121,6 +122,7 @@ export function validateItem(raw) {
     && (item.avis.note == null || (Number.isInteger(item.avis.note) && item.avis.note >= 1 && item.avis.note <= 5))
     && (item.avis.texte == null || (typeof item.avis.texte === 'string' && item.avis.texte.length <= REVIEW_MAX)))) errors.push('avis invalide');
   errors.push(...progressErrors(item.suivi)); // S75
+  errors.push(...handsErrors(item)); // S91 : vignette apposée, mains, mots de retour
   if (item.coteHistorique != null && !(Array.isArray(item.coteHistorique) && item.coteHistorique.every((point) => (
     isObject(point) && isDay(point.date) && Number.isFinite(point.prix) && typeof point.devise === 'string')))) errors.push('historique des cotes invalide');
   if (item.manuel?.photoCouverture != null && typeof item.manuel.photoCouverture !== 'string') errors.push('photo de couverture invalide');

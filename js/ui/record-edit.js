@@ -9,7 +9,7 @@ import { genreSuggestions } from '../genre.js';
 import { knownPlaces, knownTags } from '../search.js';
 import { photoToDataUrl } from '../photo.js';
 import { ACTIVITY_LABELS, CATEGORIES, RAYON_LABELS, SUPPORTS_BY_RAYON, activityOfType, isMusicType, peopleLabel, publisherLabel, rayonOfType, resolveKind, statusChoicesFor, statusLabelsFor } from '../catalog.js';
-import { POSSESSION_LABELS, SUPPORT_LABELS } from '../schema.js';
+import { POSSESSION_LABELS, SUPPORT_LABELS, validateItem } from '../schema.js';
 import { deletePhoto, getItems, getLibrary, getPhoto, getUser, saveItem, savePhoto } from '../store.js';
 import { sharesLibrary } from '../family.js';
 import { BORROW_DAYS, DEFAULT_LENDER, addDays, knownLenders } from '../borrow.js';
@@ -20,6 +20,7 @@ import { canReadClipboard, clipFromClipboard, isClip, parseClip } from '../pagec
 import { capitalize, countOf } from '../words.js';
 import { el } from './dom.js';
 import { deleteWithUndo } from './undo.js';
+import { HANDS_MAX, HAND_LINKS, HAND_NAME_MAX, withHands } from '../hands.js';
 
 let formCount = 0; // identifiants uniques si plusieurs formulaires coexistent
 
@@ -33,6 +34,36 @@ function textField(prefix, name, label, value, props = {}) {
     el('label', { htmlFor: id }, label),
     el(tag, { id, name, value: value ?? '', autocomplete: 'off', ...rest }),
     hint && el('p', { className: 'note' }, hint));
+}
+
+/**
+ * De main en main (S91) : offert, acheté d'occasion, hérité — par qui, quand, tout facultatif. Nomme des tiers : jamais montré
+ * hors de la bibliothèque (vitrines, florilèges et cercle ne recopient que des champs nommés).
+ */
+function handsFields(prefix, item) {
+  let made = 0;
+  const list = el('div', { className: 'hand-rows' });
+  const add = el('button', { type: 'button', className: 'link' }, 'Ajouter une mention');
+  const sync = () => { add.hidden = list.children.length >= HANDS_MAX; };
+  const row = ({ lien = 'offert', nom = '', date = '' } = {}) => {
+    const n = (made += 1);
+    const id = (name) => `${prefix}-hand-${name}-${n}`;
+    const node = el('div', { className: 'hand-row' },
+      el('label', { htmlFor: id('lien'), className: 'visually-hidden' }, 'Comment'),
+      el('select', { id: id('lien'), name: 'mainLien' }, ...Object.entries(HAND_LINKS).map(([value, label]) => el('option', { value, selected: value === lien }, label))),
+      el('label', { htmlFor: id('nom'), className: 'visually-hidden' }, 'Par qui, ou où'),
+      el('input', { id: id('nom'), name: 'mainNom', value: nom, maxLength: HAND_NAME_MAX, autocomplete: 'off', placeholder: 'Par qui, ou où' }),
+      el('label', { htmlFor: id('date'), className: 'visually-hidden' }, 'Quand'),
+      el('input', { id: id('date'), name: 'mainDate', type: 'date', value: date, max: localDay() }),
+      el('button', { type: 'button', className: 'link', 'aria-label': 'Retirer cette mention', onclick: () => { node.remove(); sync(); add.focus(); } }, 'Retirer'));
+    return node;
+  };
+  for (const hand of item.mains ?? []) list.append(row(hand));
+  add.addEventListener('click', () => { list.append(row()); sync(); list.lastElementChild.querySelector('select').focus(); });
+  sync();
+  return el('fieldset', { className: 'hands-fields' }, el('legend', {}, 'De main en main'),
+    el('p', { className: 'note' }, 'Offert, acheté d\'occasion, hérité : seulement si vous voulez le garder. Jamais montré hors de la bibliothèque.'),
+    list, add);
 }
 
 /** Emprunt à une médiathèque (S29) : lieu et dates ; visible quand la possession est « Emprunté ». */
@@ -432,7 +463,8 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
           placeholder: 'à vendre, Noël…', hint: tagsHint,
         })),
       el('datalist', { id: `${prefix}-places` }, ...knownPlaces(getItems()).map((value) => el('option', { value }))),
-      textField(prefix, 'notes', 'Notes', manuel?.notes, { multiline: true, rows: 3 })),
+      textField(prefix, 'notes', 'Notes', manuel?.notes, { multiline: true, rows: 3 }),
+      handsFields(prefix, item)),
     el('div', { className: 'actions save-bar' },
       el('button', { className: 'primary' }, 'Enregistrer'),
       el('button', { type: 'button', className: 'edit-cancel', onclick: () => onDone(item) }, 'Annuler')),
@@ -510,7 +542,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(form);
-    const values = Object.fromEntries([...data.entries()].filter(([name]) => name !== 'supports' && name !== 'universSerie'));
+    const values = Object.fromEntries([...data.entries()].filter(([name]) => !['supports', 'universSerie', 'mainLien', 'mainNom', 'mainDate'].includes(name)));
     values.supports = data.getAll('supports');
     if (!values.supports.length) {
       status.textContent = 'Cochez au moins un support.';
@@ -519,6 +551,10 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     try {
       const date = today();
       let next = applyEdit(item, values, date);
+      const [liens, noms, dates] = ['mainLien', 'mainNom', 'mainDate'].map((name) => data.getAll(name));
+      next = withHands(next, liens.map((lien, rank) => ({ lien, nom: noms[rank], date: dates[rank] }))); // S91
+      const handErrors = validateItem(next);
+      if (handErrors.length) throw new Error(`Modification refusée : ${handErrors.join(', ')}.`);
       if (pageImport) next = withPageProvenance(next, pageImport, date);
       if (photoChange === 'remove') {
         next = { ...next, manuel: { ...next.manuel }, dos: { ...next.dos } };
