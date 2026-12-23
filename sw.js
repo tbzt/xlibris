@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.76.0';
+const VERSION = '1.77.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -143,6 +143,8 @@ const APP_FILES = [
   'js/ui/hands-card.js',
   'js/drift.js',
   'js/ui/archipelago-view.js',
+  'js/beyond.js',
+  'js/ui/beyond-card.js',
   'js/ui/inventory.js',
   'js/ui/invitations-banner.js',
   'js/ui/libraries-settings.js',

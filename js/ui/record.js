@@ -39,6 +39,7 @@ import { searchItems } from '../search.js';
 import { coverRatio, describeItem, spineTitle } from '../spine.js';
 import { coverImage, plate } from './cover.js';
 import { dailyPick, driftFrom } from '../drift.js';
+import { beyondCard } from './beyond-card.js';
 import { el, icon } from './dom.js';
 import { renderEditForm } from './record-edit.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
@@ -1309,6 +1310,7 @@ export function renderRecord(root, item, options) {
         lendingNow ? '' : loan)),
     companionsBlock(item, options) ?? '',
     driftBlock(item, options) ?? '',
+    item.possession === 'possede' || item.possession === 'emprunte' ? beyondCard(item) ?? '' : '', // S95
     editable && estimationBlock(item, rerender) || '',
     editable && manualEstimationBlock(item, rerender) || '',
     trustBlock(item, rerender, editable) ?? '',

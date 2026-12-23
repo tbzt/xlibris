@@ -1278,9 +1278,17 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 
 /* S93 : Dériver, sur la fiche. Trois voisins au plus avec leur raison, puis un « au hasard » annoncé. */
 .drift-list { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
-.drift-list button { display: grid; grid-template-columns: 2.5rem 1fr; gap: .625rem; align-items: center; width: 100%; min-height: 3.25rem; padding: .25rem; font: inherit; text-align: left; color: var(--ink); background: none; border: 0; border-radius: var(--r); cursor: pointer; }
-.drift-list button:hover { background: var(--card); }
+.drift-list > li > button { display: grid; grid-template-columns: 2.5rem 1fr; gap: .625rem; align-items: center; width: 100%; min-height: 3.25rem; padding: .25rem; font: inherit; text-align: left; color: var(--ink); background: none; border: 0; border-radius: var(--r); cursor: pointer; }
+.drift-list > li > button:hover { background: var(--card); }
 .drift-list .strip-cover { width: 2.5rem; height: 3.25rem; object-fit: cover; border-radius: 2px; }
 .drift-list .plate { font-size: 6px; overflow: hidden; }
 .drift-list .drift-title { display: block; font-weight: 600; }
 .drift-list .drift-reason { display: block; font-size: .875rem; color: var(--muted); }
+
+/* S95 : Hors de vos étagères. */
+.record-beyond > button { min-height: 2.75rem; }
+.beyond-list .beyond-row { display: grid; grid-template-columns: 2.5rem 1fr; gap: .625rem; align-items: start; padding: .25rem; }
+.beyond-blank { display: block; background: var(--card); border: 1px dashed var(--muted); }
+.beyond-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-top: .25rem; }
+.beyond-actions button { min-height: 2.5rem; }
+.beyond-actions a { color: var(--ink); }
