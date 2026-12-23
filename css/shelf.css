@@ -1307,3 +1307,23 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .isle.is-ebb { opacity: 0; visibility: hidden; transition: opacity var(--mid), visibility 0s var(--mid); }
 .isle-links line.is-ebb { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .archipelago .isle-cell, .isle, .isle-links line, .archipelago .isle-cell.is-ebb, .isle.is-ebb { transition: none; } }
+
+/* S97 : nos îles communes. Deux disques par île, à vous et à l'ami, dont l'aire suit le nombre de volumes ; ils se chevauchent
+   quand l'île est partagée. Teintes de thème : --accent pour vous, --stamp-ink pour l'ami. */
+.common-isles { display: grid; gap: .5rem; margin: 1rem 0 1.5rem; }
+.common-isles h2, .common-isles p { margin: 0; }
+.twin-isles { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.twin-isle { display: grid; justify-items: center; gap: .25rem; padding: .5rem .25rem; text-align: center; border-radius: var(--r); background: var(--card); }
+.twin-discs { display: flex; align-items: center; justify-content: center; min-height: 64px; }
+.twin-disc { width: var(--d); height: var(--d); border-radius: 50%; opacity: .85; }
+.twin-disc.is-moi { background: var(--accent); }
+.twin-disc.is-ami { background: var(--stamp-ink); }
+.twin-isle.is-shared .twin-disc.is-ami { margin-left: calc(var(--d) * -0.3); mix-blend-mode: multiply; }
+:root[data-theme="nuit"] .twin-isle.is-shared .twin-disc.is-ami, :root[data-theme="acajou"] .twin-isle.is-shared .twin-disc.is-ami,
+:root[data-theme$="-nuit"] .twin-isle.is-shared .twin-disc.is-ami { mix-blend-mode: screen; }
+.twin-name { font-weight: 600; font-size: .875rem; overflow-wrap: anywhere; }
+.twin-counts { font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.twin-key { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; }
+.twin-key.is-moi { background: var(--accent); }
+.twin-key.is-ami { background: var(--stamp-ink); margin-left: .5em; }
+[data-style="cabinet"] .twin-isle { background: none; border: 2px solid var(--ink); }

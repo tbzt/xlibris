@@ -2,6 +2,7 @@
 
 import { localDay } from '../day.js';
 import { asItem, friendVolume, searchVolumes, sharesNothing } from '../circle.js';
+import { commonIsles, commonSentence, fromTheirShelves } from '../common-isles.js';
 import { categoryOf } from '../catalog.js';
 import { requestText } from '../requests.js';
 import { createColorLookup, spineTitle } from '../spine.js';
@@ -182,7 +183,52 @@ function renderFriend(root, uid) {
     } }, word, el('button', { className: 'primary' }, 'Demander'), el('button', { type: 'button', className: 'link', onclick: () => { openId = null; renderVolumes(); } }, 'Annuler'));
   }
 
+  // S97 : nos îles communes — genre à genre, puis ce qu'il a et que l'on n'a pas, dans ses îles à soi.
+  const common = el('section', { className: 'common-isles', 'aria-labelledby': 'common-isles-title' });
+  const ISLES_SHOWN = 12;
+  const size = (count) => (count ? Math.min(64, Math.round(14 + 10 * Math.sqrt(count))) : 0);
+  function renderCommon() {
+    const who = friend();
+    const theirs = volumes().filter(({ voulu }) => !voulu);
+    if (!who || !theirs.length) {
+      common.replaceChildren();
+      common.hidden = true;
+      return;
+    }
+    common.hidden = false;
+    const name = who.profil.nom;
+    const mine = getItems().filter(({ possession }) => possession === 'possede');
+    const isles = commonIsles(mine, theirs);
+    const twin = ({ nom, moi, ami }) => {
+      const label = `${nom} : ${moi ? countOf(moi, 'volume') : 'rien'} chez vous, ${ami ? countOf(ami, 'volume') : 'rien'} chez ${name}`;
+      const disc = (side, count) => {
+        const node = el('span', { className: `twin-disc is-${side}` });
+        node.style.setProperty('--d', `${size(count)}px`);
+        return count ? node : '';
+      };
+      return el('li', { className: `twin-isle${moi && ami ? ' is-shared' : ''}`, role: 'img', 'aria-label': label, title: label },
+        el('span', { className: 'twin-discs', 'aria-hidden': 'true' }, disc('moi', moi), disc('ami', ami)),
+        el('span', { className: 'twin-name', 'aria-hidden': 'true' }, nom),
+        el('span', { className: 'twin-counts', 'aria-hidden': 'true' }, `${moi || '—'} · ${ami || '—'}`));
+    };
+    const suggestions = fromTheirShelves(mine, theirs);
+    const colorOf = createColorLookup(theirs.map(asItem));
+    common.replaceChildren(
+      el('h2', { id: 'common-isles-title' }, 'Nos îles communes'),
+      el('p', {}, commonSentence(isles, name)),
+      isles.length ? el('p', { className: 'note twin-legend', 'aria-hidden': 'true' }, el('span', { className: 'twin-key is-moi' }), ' vous ', el('span', { className: 'twin-key is-ami' }), ` ${name}`) : '',
+      isles.length ? el('ul', { className: 'twin-isles' }, ...isles.slice(0, ISLES_SHOWN).map(twin)) : '',
+      isles.length > ISLES_SHOWN ? el('p', { className: 'note' }, `Et ${countOf(isles.length - ISLES_SHOWN, 'autre île', 'autres îles')}, plus petites.`) : '',
+      suggestions.length ? el('h3', {}, `Chez ${name}, dans vos îles`) : '',
+      suggestions.length ? el('ul', { className: 'friend-volumes' }, ...suggestions.map(({ volume, raison }) => {
+        const item = asItem(volume);
+        return el('li', { 'data-salle': salleOf(item.type) }, coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), spineTitle(item), item.meta.tome),
+          el('div', {}, el('h3', {}, titleOf(volume)), el('p', { className: 'note' }, raison), requestTools(volume, item)));
+      })) : (isles.some(({ moi, ami }) => moi && ami) ? el('p', { className: 'note' }, `Dans vos îles, ${name} n'a rien que vous n'ayez déjà.`) : ''));
+  }
+
   function renderVolumes() {
+    renderCommon();
     const everything = volumes();
     search.hidden = everything.length < 8;
     const found = searchVolumes(everything, query);
@@ -202,10 +248,10 @@ function renderFriend(root, uid) {
     found.length > shown.length ? el('div', { className: 'actions' }, el('button', { type: 'button', onclick: () => { all = true; renderVolumes(); } }, `Montrer les ${countOf(found.length - shown.length, 'autre volume', 'autres volumes')}`)) : '');
   }
 
-  root.replaceChildren(el('div', { className: 'circle-page' }, el('p', { className: 'range-back' }, el('a', { href: '#/cercle' }, icon('previous'), 'Mon cercle')), head, search, status, list));
+  root.replaceChildren(el('div', { className: 'circle-page' }, el('p', { className: 'range-back' }, el('a', { href: '#/cercle' }, icon('previous'), 'Mon cercle')), head, common, search, status, list));
   let shownKey = '';
   const render = () => {
-    const key = JSON.stringify([friend()?.profil, volumes().map(({ id, bibliotheque }) => [getMyRequest(id, bibliotheque)?.etat, requestsOpen(bibliotheque)]), getFriendCatalogues().map(({ de, publie, volumes: list }) => [de, publie, list.length])]);
+    const key = JSON.stringify([getItems().length, friend()?.profil, volumes().map(({ id, bibliotheque }) => [getMyRequest(id, bibliotheque)?.etat, requestsOpen(bibliotheque)]), getFriendCatalogues().map(({ de, publie, volumes: list }) => [de, publie, list.length])]);
     if (key === shownKey) return;
     shownKey = key;
     renderHead();
