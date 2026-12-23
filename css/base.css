@@ -317,6 +317,11 @@ details.settings-group:first-of-type, section > details.settings-group { margin-
 .library-name { font-family: var(--serif); font-size: var(--t-name); }
 .library-row .field-row { margin-top: .5rem; }
 #allowed-emails { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); padding: .5rem; }
+.update-note { margin: .75rem 0 0; padding-left: .5rem; border-left: 3px solid var(--gild); font-size: var(--t-s); } /* S77 */
+.update-note[hidden] { display: none; }
+.update-note p { margin: 0; }
+.update-note button.link { position: relative; min-height: 0; padding: 0; vertical-align: baseline; }
+.update-note button.link::after { content: ""; position: absolute; inset: -.75rem -.25rem; } /* 44 px à toucher */
 .invitations { margin: 1rem 0 0; display: grid; gap: .5rem; }
 .invitations[hidden] { display: none; } /* sinon une marge vide en tête de chaque écran */
 .invitation { padding: .75rem 1rem; background: var(--card); border-left: .25rem solid var(--accent); }
@@ -365,7 +370,7 @@ details:has(> .family-table) { overflow-x: auto; } /* S44 : texte agrandi, le ta
 .print-only { display: none; }
 
 @media print {
-  .masthead, .invitations, .no-print, .sync { display: none !important; }
+  .masthead, .update-note, .invitations, .no-print, .sync { display: none !important; }
   .print-only { display: block; }
   .inventory { overflow: visible; }
   .inventory-table { font-size: 9pt; page-break-inside: auto; }

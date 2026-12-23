@@ -28,7 +28,7 @@
   & #view:not([data-screen="collection"]) > h1 { font-size: clamp(min(3.25rem, 15vw), 15vw, 6rem); text-wrap: balance; font-weight: 850; line-height: .84; letter-spacing: -.03em; word-spacing: .08em; margin: 1.75rem 0 1.5rem; }
   & #view[data-screen="collection"]:not(:has(> .search-line)) { max-width: 72rem; margin-inline: auto; padding: 0 1.25rem 3rem; } /* connexion, refus, ouverture */
   & #view[data-screen="florileges"] h1 { font-size: clamp(min(2.75rem, 12vw), 12vw, 5rem); font-weight: 850; line-height: .9; letter-spacing: -.03em; word-spacing: .08em; text-wrap: balance; overflow-wrap: anywhere; }
-  & .invitations { margin-inline: 1.25rem; }
+  & :is(.invitations, .update-note) { margin-inline: 1.25rem; }
   & nav a { color: var(--chrome-muted); font-weight: 550; }
   & nav a[aria-current="page"] { color: var(--chrome-ink); font-weight: 700; border: 0; box-shadow: inset 0 5px var(--chrome-ink); }
   & nav a[href="#/scanner"] { color: var(--signal-ink); background: var(--signal); font: 800 1.1875rem/1 var(--serif); }

@@ -36,10 +36,12 @@ import {
 import { ADMIN_UID, firebaseConfig } from './firebase-config.js';
 import {
   INVITE_ROLES, canEdit, cleanLibraryName, defaultLibraryName, invitationId, mainLibraryId, newLibrary, normalizeEmail,
-  overlayItem, pickActiveLibrary, readingKey, readingRecord, sortLibraries, splitItem,
+  overlayItem, pickActiveLibrary, readingKey, readingRecord, readingSnapshot, sortLibraries, splitItem,
 } from './libraries.js';
 import { newReservation, sharedReading, sharedReadingId } from './family.js';
 import { ME, cleanReaders, mergeReaders, readerKey, readerName, readerOf, renamedReader, withLibraryReader, withReader, withoutReader } from './readers.js';
+import { carryReading, compareVersions, unknownOf } from './keep.js';
+import { APP_VERSION } from './version.js';
 import { backupDates } from './backup.js';
 import { pinnedTags, savedSearches } from './search.js';
 import { foldedShelves } from './folding.js';
@@ -120,9 +122,9 @@ function readLocalSettings() {
   }
 }
 
-/** Ne garde que les réglages connus ; complète avec les valeurs par défaut. */
+/** Réglages connus, complétés par leurs valeurs par défaut ; ceux d'une version plus récente sont gardés tels quels (S77). */
 function cleanSettings(raw) {
-  return {
+  const known = {
     ...Object.fromEntries(
       Object.entries(SETTING_VALUES).map(([name, allowed]) => [
         name,
@@ -135,7 +137,9 @@ function cleanSettings(raw) {
     sauvegardes: backupDates(raw?.sauvegardes), // S74 : dernière sauvegarde, tous appareils, et rappel remis à plus tard
     recherches: savedSearches(raw?.recherches), // S72 : recherches gardées en raccourcis
     etageresRepliees: foldedShelves(raw?.etageresRepliees), // S37 : étagères repliées (clés de folding.js)
+    version: /^\d+\.\d+\.\d+$/.test(raw?.version ?? '') ? raw.version : '', // S77 : la plus récente ouverte avec ce compte
   };
+  return { ...unknownOf(raw, Object.keys(known)), ...known };
 }
 
 const describe = (error) => ERROR_MESSAGES[error.code] ?? `Erreur : ${error.message}`;
@@ -209,13 +213,20 @@ function overlaid(rawItems = state.rawItems, lectures = state.lectures, libraryI
   return rawItems.map((item) => overlayItem(item, lectures.get(readerKey(libraryId, item.id, reader))));
 }
 
+/** Lecture personnelle à écrire, avec ce qu'une version plus récente y a mis (S77) ; null s'il n'y a rien à garder. */
+const readingToWrite = (item, reader) => carryReading(
+  readingRecord(state.libraryId, item, now(), reader),
+  state.lectures.get(readerKey(state.libraryId, item.id, reader)),
+  () => ({ bibliotheque: state.libraryId, item: item.id, lecture: { statut: null, debut: null, fin: null }, etats: [], volume: readingSnapshot(item), maj: now(), ...(reader ? { lecteur: reader } : {}) }),
+);
+
 /**
  * Écriture (ou effacement) de la lecture personnelle d'un volume, à ajouter à un lot ; avec le partage des
  * lectures (Réglages), sa copie dans la bibliothèque, lisible par les membres (Bilan familial).
  */
 function readingOperations(item, reader = readerOf(state.readers, state.libraryId)) {
   const key = readerKey(state.libraryId, item.id, reader);
-  const record = readingRecord(state.libraryId, item, now(), reader);
+  const record = readingToWrite(item, reader);
   const operations = [];
   if (record) operations.push((batch) => batch.set(readingRef(key), record));
   else if (state.lectures.has(key)) operations.push((batch) => batch.delete(readingRef(key)));
@@ -370,6 +381,8 @@ function startSync(user) {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     update({ settings });
     applyActiveLibrary();
+    // S77 : les appareils en retard sauront qu'une version plus récente existe.
+    if (!snapshot.metadata.fromCache && compareVersions(settings.version, APP_VERSION) < 0) saveSettings({ ...settings, version: APP_VERSION });
   }, (error) => update({ error: describe(error) }));
 
   const stopBurst = onSnapshot(collection(db, 'users', uid, 'rafale'), (snapshot) => {
@@ -515,7 +528,7 @@ export function saveReadings(items) {
   for (const item of items) {
     const reader = readerOf(state.readers, state.libraryId);
     const key = readerKey(state.libraryId, item.id, reader);
-    const record = readingRecord(state.libraryId, item, now(), reader);
+    const record = readingToWrite(item, reader);
     if (record) lectures.set(key, record);
     else lectures.delete(key);
   }

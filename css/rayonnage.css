@@ -23,7 +23,7 @@
   & body { max-width: none; padding-inline: 0; }
   & #view:not([data-screen="collection"]) { max-width: 72rem; margin-inline: auto; padding: 0 1.25rem 3rem; }
   & .masthead { padding-inline: 1.25rem; }
-  & .invitations { margin-inline: 1.25rem; }
+  & :is(.invitations, .update-note) { margin-inline: 1.25rem; }
 
   /* ——— Le mur et la table ——— */
   & .search-line { margin: 0; padding: 0 1.25rem; }

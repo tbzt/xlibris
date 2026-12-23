@@ -6,6 +6,7 @@ import { renderInventory, renderMaintenance } from './ui/inventory.js';
 import { renderCollection } from './ui/collection.js';
 import { renderDenied } from './ui/denied.js';
 import { mountInvitationsBanner } from './ui/invitations-banner.js';
+import { mountUpdateNote } from './ui/update-note.js';
 import { mountLibraryPicker } from './ui/library-picker.js';
 import { renderSignIn } from './ui/sign-in.js';
 import { renderSourcesTest } from './ui/sources-test.js';
@@ -145,6 +146,6 @@ shown = `${getStatus()}::`;
 navigate({ moveFocus: false });
 
 // Application installable et démarrage hors ligne (sw.js). Échec sans conséquence : le site reste utilisable en ligne.
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch((error) => console.warn('Service worker non installé :', error));
-}
+const registering = 'serviceWorker' in navigator
+  ? navigator.serviceWorker.register('sw.js').catch((error) => { console.warn('Service worker non installé :', error); }) : null;
+mountUpdateNote(document.getElementById('update-note'), registering); // S77
