@@ -23,7 +23,8 @@ const TAG_CHAR = 9; // px : largeur moyenne d'un caractère d'étiquette, pour c
 const TAG_PADDING = 24;
 const BAY_MAX = 240; // px : une travée tient sur un téléphone
 
-function spine(item, ctx, { withArtist = true } = {}) {
+/** Un dos (S89 : exporté pour la scène « Ranger » du Scanner, dessiné à l'identique). */
+export function spine(item, ctx, { withArtist = true } = {}) {
   const isFace = Boolean(ctx.faces?.has(item.id)); // S68 : tourné de face, comme chez un libraire
   const { width: thickness, height } = spineSize(item);
   const width = isFace ? Math.round(height * trueRatio(item)) : thickness;

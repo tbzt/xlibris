@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Banc du ressenti</title>
+<meta name="claude:search" content="Banc d'essai jouable pour une application de bibliothèque personnelle : ranger un livre scanné sur l'étagère, tamponner une fiche de lecture, dorer un dos en complétant sa notice, coller son ex-libris dans un volume et suivre les mains par lesquelles il est passé, naviguer dans un archipel de disques. Compare huit formes de ludification et propose un ordre de développement. Look cabinet de bibliophile, acajou, vélin et nuit.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500&family=Piazzolla:wght@800&display=swap">
+<style>
+/* Palette reprise de css/themes.css : acajou (ranger), vélin (lire, remplir, choisir), nuit (musique) */
+:root{color-scheme:light dark;--bg:light-dark(#F3EDE2,#1D1713);--ink:light-dark(#2B241E,#EEE2CC);--muted:light-dark(#6E6256,#B5A58E);--rule:light-dark(#D9CFBF,#4A372D);--card:light-dark(#FBF8F1,#2A211B);--accent:light-dark(#7E5B1C,#D2AE66);--gild:#C9A45C;--ribbon:light-dark(#B3282D,#E0676B);--serif:'Cormorant Garamond',Georgia,serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,5vw,68px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,6vw,56px)}h2{font-size:clamp(32px,4.4vw,44px)}h3{font-size:25px}
+p{margin:.7em 0;max-width:66ch}.lead{font-size:17px}.note{font-size:14px;color:var(--muted)}a{color:var(--accent)}
+button{font:500 16px Inter,system-ui,sans-serif;min-height:44px;padding:8px 18px;border:1px solid currentColor;border-radius:3px;background:none;color:inherit;cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--bg)}button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--gild);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.acajou{--bg:#2A1D18;--ink:#EEE2CC;--muted:#B5A58E;--accent:#D2AE66;--rule:#4A372D;background:var(--bg);color:var(--ink);padding-bottom:0}
+.acajou .two{align-items:end}
+.hand{display:flex;gap:18px;align-items:flex-end}.hand .slot{flex:none;width:60px;height:190px;display:flex;align-items:flex-end;justify-content:center}
+.hand h3{margin-bottom:4px}
+.shelf{display:flex;align-items:flex-end;height:250px;overflow-x:auto;overflow-y:hidden;padding:0 max(5vw,16px);margin:26px 0 0;scrollbar-width:thin;scrollbar-color:#8C6A50 #2A1D18}
+.shelf::before,.shelf::after{content:"";margin:auto}
+.plank{height:18px;background:linear-gradient(#A98263,#8C6A50 35%,#5E4433)}
+.under{height:34px;background:linear-gradient(#150d0a,#2A1D18)}
+.sp{position:relative;flex:none;width:var(--w);height:var(--h);background:linear-gradient(90deg,#0004,#fff2 22%,#fff0 45%,#0003),var(--c);border-radius:2px 2px 0 0;color:#F3E9D2;font:600 14px/1 var(--serif);display:flex;align-items:center;justify-content:center;transform-origin:bottom}
+  .sp b{padding-top:2px}.sp::before{content:"";position:absolute;inset:7px 0 auto;height:4px;border-block:1px solid var(--gild)}
+.sp b{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:600;white-space:nowrap;overflow:hidden;max-height:calc(var(--h) - 34px)}
+.sp i{position:absolute;bottom:9px;font-style:normal;color:var(--gild)}
+.gap{flex:none;width:28px;height:176px;border:1px dashed #B5A58E88;border-bottom:0}
+.say{min-height:92px}.say p{margin:.2em 0}.say .big{font:500 italic 24px/1.2 var(--serif);max-width:44ch}
+</style>
+<section class="band acajou" id="ranger"><div class="in">
+<h1>La récompense, c’est de voir le livre trouver sa place</h1>
+<p class="lead">Thèse proposée : ne pas ajouter un jeu par-dessus la bibliothèque, mais rendre sensible ce que chaque geste accomplit déjà. Rien à gagner, rien à perdre, rien à compter.</p>
+<div class="two" style="margin-top:22px">
+<div class="hand"><div class="slot" id="slot"></div><div><p class="note" style="margin:0" id="left"></p><h3 id="ht"></h3><p class="note" id="hm" style="margin-top:0"></p><div class="row"><button class="main" id="put">Ranger</button><button id="undo" disabled>Annuler</button></div></div></div>
+<div><div class="row" role="group" aria-label="Version"><button id="now" aria-pressed="false">Aujourd’hui</button><button id="new" aria-pressed="true">Proposé</button><button id="snd" aria-pressed="false">Activer le son</button></div>
+<div class="say" role="status" id="say"><p class="note">Ranger le premier volume, puis comparer avec la version actuelle.</p></div></div>
+</div></div>
+<div class="shelf" id="shelf" tabindex="0" role="region" aria-label="Étagère"></div><div class="plank" style="margin:0 -5vw"></div><div class="under" style="margin:0 -5vw"></div></section>
+
+<section class="band"><div class="in"><h2>Ce que le geste raconte</h2>
+<div class="two" style="align-items:start"><div><p>Aujourd’hui, l’ajout se termine par une phrase : « Ajouté à la bibliothèque ». L’étagère, qui est la plus belle chose de l’application, n’est pas à l’écran à ce moment-là.</p><p>La version proposée montre les voisins qui s’écartent, le volume qui descend, le choc sourd du bois. Puis, seulement s’il existe, <strong>un fait vrai</strong> tiré des fiches : une série qui se rejoint, le plus ancien du rayon, un auteur retrouvé.</p></div>
+<div><p>Les cinq volumes d’essai suivent la vraie règle de tri (série, tome, année). L’un d’eux ne déclenche aucune trouvaille : <strong>le silence fait partie du dispositif</strong>. Une phrase à chaque scan deviendrait un compliment automatique, donc du bruit.</p><p>En rafale, une seule scène pour tout le lot : les volumes descendent ensemble, une trouvaille au plus.</p><p class="note">Titres, auteurs et disques de cette page sont inventés.</p></div></div></div></section>
+
+<style>
+.lire{background:light-dark(#E7DDCB,#261E18)}
+.slip{position:relative;background:#F8F3EA;color:#2B241E;max-width:390px;margin:auto;padding:22px 22px 26px;box-shadow:0 2px 0 #cdbfa6,0 18px 30px -18px #0009;transform:rotate(-1deg)}
+.slip h3{font-size:24px}.slip .note{color:#6E6256;margin:.2em 0 14px}
+.lines{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #9db0bd}
+.lines>div{height:58px;border-bottom:1px solid #9db0bd;position:relative}.lines>div:nth-child(odd){border-right:1px solid #d39a94}
+.st{position:absolute;inset:6px 8px;display:grid;place-items:center;border:2px solid;border-radius:3px;font:500 14px/1.15 Inter,sans-serif;text-align:center;color:#8c2430;mix-blend-mode:multiply;transform:rotate(var(--r)) translate(var(--x),var(--y));opacity:var(--o)}
+.st.joue{color:#2d5472}
+.st.in{animation:st .34s cubic-bezier(.3,0,.2,1)}@keyframes st{0%{transform:translateY(-70px) scale(1.7);opacity:0}55%{transform:rotate(var(--r)) scale(.96);opacity:1}100%{}}
+input{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border:1px solid var(--muted);border-radius:3px;background:var(--card);color:inherit;width:100%;max-width:420px}
+</style>
+<section class="band lire" id="lire"><div class="in two"><div><h2>Lire : une fiche de dates, pas un compteur</h2>
+<p>L’ancienne fiche collée en page de garde, que le bibliothécaire tamponnait. Finir un livre y laisse une marque légèrement de travers, chaque fois un peu différente. Une relecture ajoute un tampon à côté du premier.</p>
+<p>Aucun total, aucun classement : c’est la <strong>trace</strong> qui récompense, et elle gagne de la valeur en vieillissant. Les données existent déjà (dates de lecture, relectures, parties jouées, écoutes).</p>
+<label for="mot">Un mot à glisser dans le livre, facultatif</label><input id="mot" maxlength="70" placeholder="Lu d’une traite, dans le train">
+<div class="row" style="margin-top:14px"><button class="main" id="lu">Tamponner « Lu »</button><button id="joue">Tamponner « Joué »</button><button id="unst">Retirer le dernier</button></div>
+<p class="note">Une lecture sans date connue reçoit un tampon « Lu » sans jour : la règle posée en S56 et S86 est respectée.</p></div>
+<div><div class="slip"><h3>Lanternes</h3><p class="note" id="word">Fiche de dates</p><div class="lines" id="lines" role="status" aria-label="Dates tamponnées"></div></div></div></div></section>
+
+<style>
+.bind{display:flex;gap:clamp(18px,4vw,44px);align-items:center;justify-content:center}
+.dos{position:relative;flex:none;width:96px;height:330px;border-radius:3px;background:linear-gradient(90deg,#0005,#fff3 22%,#fff0 45%,#0004),var(--c,#6d5a48);transition:background-color .6s;box-shadow:0 20px 26px -16px #000a;color:var(--gild);font-family:var(--serif);text-align:center}
+.dos>*{position:absolute;left:0;right:0;opacity:0;transition:opacity .7s,clip-path .9s;clip-path:inset(0 100% 0 0)}.dos>.on{opacity:1;clip-path:inset(0)}
+.nerf{height:5px;border-block:1px solid var(--gild)}
+.fields{display:grid;gap:8px;flex:1;max-width:400px}.fields button{text-align:left;display:flex;justify-content:space-between;gap:12px;align-items:center;border-color:var(--rule);background:var(--card)}
+.fields button[aria-pressed=true]{color:var(--ink);background:var(--card);border-color:var(--gild)}
+.fields small{font:400 14px Inter;color:var(--muted)}
+</style>
+<section class="band" id="remplir"><div class="in two"><div class="bind"><div class="dos" id="dos" role="img" aria-label="Dos du livre"><span class="nerf" data-k="titre" style="top:26px"></span><span class="nerf" data-k="titre" style="bottom:30px"></span><b data-k="titre" style="top:92px;font-size:21px;line-height:1">Le<br>Passeur<br>d’encre</b><span data-k="auteur" style="top:174px;font-size:15px">O. Vauclair</span><span data-k="genre" style="top:52px;font-size:22px">❦</span><b data-k="serie" style="top:222px;font-size:32px;line-height:1">II</b><span data-k="editeur" style="bottom:44px;font-size:14px">Quai Nord</span></div>
+<div class="fields" id="fields"></div></div>
+<div><h2>Remplir : le dos se dore</h2><p>Compléter une notice est le geste le plus ingrat. Ici, chaque information confirmée ajoute un élément réel de reliure : le titre doré, le tome, la marque de l’éditeur, un cuir qui prend sa teinte.</p><p>Un dos nu reste un beau dos simple. <strong>Pas de pourcentage, pas de rouge</strong> : une fiche incomplète n’est pas une faute, elle a seulement moins de dorure.</p><p>Place naturelle : l’Entretien en cinq minutes (S76), qui ne montre déjà qu’une tâche à la fois.</p><div class="row"><button id="bare">Remettre à nu</button></div></div></div></section>
+
+<style>
+.exl{background:light-dark(#DCCDB4,#30231C)}
+.exlibris,.bookplate{--ex-ink:#F3E9D2;--ex-ground:var(--ex);display:block}.is-ivoire{--ex-ink:var(--ex);--ex-ground:#F8F3EA}
+.ex-ground{fill:var(--ex-ground)}.ex-line{fill:none;stroke:var(--ex-ink);stroke-linecap:round;stroke-linejoin:round}.ex-fill,.ex-word,.ex-head{fill:var(--ex-ink)}.ex-head{letter-spacing:.3em}
+.ex-elzevir,.ex-capitales{font-family:var(--serif);font-weight:600}.ex-word.ex-capitales{letter-spacing:.1em}.ex-grasse{font-family:Piazzolla,Georgia,serif;font-weight:800}.ex-cursive{font-family:var(--serif);font-style:italic;font-weight:500}
+.tome{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:26px 0 18px;border:10px solid #4a2a20;border-radius:6px;box-shadow:0 26px 34px -22px #000c}
+.pl{position:relative;min-height:470px;color:#2B241E}
+.pl.a{background:#7a3b34;display:grid;place-items:center;overflow:hidden}.pl.a>svg.mb{position:absolute;inset:0;width:100%;height:100%}
+.pl.b{background:linear-gradient(90deg,#cbbd9f,#F3EBDB 9%,#F8F3EA);padding:clamp(18px,3vw,36px)}
+.plq{position:relative;width:min(74%,250px);box-shadow:0 1px 3px #0009}.plq svg{width:100%;height:auto}
+.plq.in{animation:col .7s cubic-bezier(.3,0,.2,1)}@keyframes col{0%{transform:translateY(-46px) rotate(-5deg) scale(1.08);opacity:0;box-shadow:0 26px 30px #0008}60%{transform:rotate(.6deg)}100%{}}
+.plq.sec{box-shadow:none;opacity:.5;mix-blend-mode:soft-light;filter:drop-shadow(1px 1px 0 #0008) drop-shadow(-1px -1px 0 #fff8)}.plq.sec svg{--ex-ground:transparent;--ex-ink:#fff}
+.mark{display:flex;gap:14px;align-items:center;margin-bottom:20px}.mark svg{flex:none;width:58px;box-shadow:0 1px 2px #0007}.mark p{margin:0;font-size:15.5px}.mark b{display:block;font:500 italic 22px/1.15 var(--serif)}
+.mark.old b{font-size:27px;color:#5b4a78;transform:rotate(-3deg);transform-origin:left}
+.mark.new{animation:st2 .5s}@keyframes st2{from{opacity:0;transform:translateY(-12px)}}
+@media(max-width:640px){.tome{grid-template-columns:minmax(0,1fr);border-width:7px}.pl.a{min-height:380px}.pl.b{min-height:290px;background:#F8F3EA}}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px 18px}.set label{font-size:14px;color:var(--muted);display:block}
+select{font:16px Inter,sans-serif;min-height:44px;width:100%;padding:8px 10px;border:1px solid var(--muted);border-radius:3px;background:var(--card);color:inherit}
+.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:34px 48px;margin-top:44px}.trio h3{margin-bottom:4px}
+.fig{height:190px;display:flex;gap:14px;align-items:flex-end;margin-bottom:16px}
+.fig button{padding:0;border:0;border-radius:0;height:auto;flex:1;max-width:108px;background:none!important;color:var(--ink)!important;font-size:14px}.fig button svg{width:100%;height:auto;display:block;margin-bottom:6px;box-shadow:0 1px 4px #0007}.fig button[aria-pressed=true] svg{outline:3px solid var(--gild);outline-offset:3px}
+.bk{position:relative;width:46px;border-radius:2px 2px 0 0;background:linear-gradient(90deg,#0004,#fff2 22%,#fff0 45%,#0003),var(--c);color:#C9A45C}.bk svg{position:absolute;left:8px;bottom:14px;width:30px;height:30px;overflow:visible}.bk .ex-line{stroke:#D9B56C}.bk::before{content:"";position:absolute;inset:12px 0 auto;height:5px;border-block:1px solid #C9A45C}
+.bars{align-items:flex-end;gap:7px!important}.bars i{flex:1;max-width:30px;background:var(--exb);border-radius:2px 2px 0 0;transition:opacity .2s;opacity:.55}.bars i.now{opacity:1;outline:2px solid var(--gild)}
+</style>
+<section class="band exl" id="exlibris"><div class="in"><h2>L’ex-libris : du portrait au geste</h2>
+<p class="lead">Aujourd’hui, l’ex-libris représente la bibliothèque et signe ses pages : florilèges, récit, inventaire. L’étape suivante le fait entrer <strong>dans les livres</strong>. Il devient ce que l’on fait à un volume, puis ce que le volume garde des mains par lesquelles il est passé.</p>
+<div class="set"><div><label for="xn">Nom</label><input id="xn" maxlength="40" value="Cabinet des brumes"></div><div><label for="xm">Motif</label><select id="xm"></select></div><div><label for="xc">Cadre</label><select id="xc"></select></div><div><label for="xk">Couleur</label><select id="xk"></select></div></div>
+<div class="tome"><div class="pl a"><svg class="mb" aria-hidden="true"><filter id="mbf"><feTurbulence type="fractalNoise" baseFrequency=".012 .03" numOctaves="3" seed="8"/><feColorMatrix values="0 0 0 0 .92  0 0 0 0 .78  0 0 0 0 .6  5 0 0 0 -2.35"/></filter><rect width="100%" height="100%" filter="url(#mbf)" opacity=".55"/></svg><div id="plq"></div></div><div class="pl b"><div id="marks" role="status"></div></div></div>
+<div class="row" id="hist" role="group" aria-label="Histoire du volume"></div>
+<p class="note">Personnes et dates inventées. Le dessin vient du vrai module <code>js/exlibris.js</code>.</p>
+<div class="trio">
+<div><div class="fig" id="etats"></div><h3>Les états de la planche</h3><p>Un graveur reprend sa planche et en tire un nouvel « état », sans détruire les précédents. À la fin du récit de l’année, l’application propose de retoucher l’ex-libris <strong>si les goûts ont réellement changé</strong>, sinon elle se tait. Chaque volume garde l’état en vigueur à son arrivée : feuilleter ses livres, c’est revoir qui l’on était.</p></div>
+<div><div class="fig" id="supra" aria-hidden="true"></div><h3>Le fer doré</h3><p>Les bibliophiles frappaient aussi leur marque sur la reliure : le <a href="https://en.wikipedia.org/wiki/Supralibros">supralibros</a>. Le motif, doré au pied du dos, distinguerait les volumes que l’on choisit d’honorer. Un geste rare et volontaire, jamais proposé d’office, à la place d’une étoile de plus.</p></div>
+<div><div class="fig bars" id="bars" aria-hidden="true"></div><h3>La signature sonore</h3><p>Cinq notes tirées du dessin : le motif donne la mélodie, le cadre le rythme, la couleur la tonalité. La même planche sonne toujours pareil. Elle s’entendrait au collage et au premier disque posé, coupée par défaut comme tout le reste.</p><button id="jingle">Écouter la planche</button></div></div>
+<div class="pair"><div><h3>Ce qui serait une dérive</h3><p>Des motifs à débloquer, des cadres rares, un album d’ex-libris d’amis à compléter. Les vingt-huit motifs restent tous offerts dès le premier jour.</p></div><div><h3>Ce que cela coûte en données</h3><p>Presque tout se déduit : prêts, emprunts et dates d’ajout existent. Deux ajouts facultatifs : la liste des états dans les réglages du compte, et les mains précédentes d’un volume. Ce champ ne peut pas s’appeler « provenance », déjà pris pour les sources.</p></div><div><h3>Ce qu’il faut protéger</h3><p>« Offert par », « ayant appartenu à » nomment des tiers et parfois des morts. Ces mentions n’entreraient ni dans les vitrines ni dans la copie du cercle, et l’inventaire imprimé les omettrait sauf demande.</p></div></div>
+</div></section>
+
+<style>
+.nuit{--bg:#14161B;--ink:#DEDAD2;--muted:#A5A198;--rule:#2C2F36;--accent:#B9C7DE;--card:#1B1E24;background:var(--bg);color:var(--ink)}
+.sea{position:relative;height:clamp(470px,56vw,560px);background:radial-gradient(120% 90% at 50% 40%,#1f2b3d,#14161B 75%);margin-top:24px;overflow:hidden;border-radius:4px}
+.sea svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tile{position:absolute;width:30px;height:30px;min-height:0;padding:0;border:1px solid #14161B;border-radius:0;background:var(--c);filter:saturate(.35) brightness(.62);transition:filter .6s}
+.tile.lit{filter:none}.tile.on{outline:3px solid #fff;z-index:2;filter:none}
+.isle{position:absolute;z-index:1;background:#1b2432cc;padding:0 6px;border-radius:3px;transform:translate(-50%,0);font:500 italic 19px var(--serif);white-space:nowrap;color:#DEDAD2;pointer-events:none}
+.deck{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:center;background:var(--card);padding:20px;border-radius:4px;margin-top:14px}
+.deck svg{width:clamp(120px,22vw,190px)}#disc{transform-origin:70px 70px}.spin #disc{animation:sp 1.8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#arm{transform-origin:128px 22px;transform:rotate(-24deg);transition:transform .8s cubic-bezier(.4,0,.2,1)}.spin #arm{transform:rotate(4deg)}
+@media(max-width:480px){.deck{grid-template-columns:minmax(0,1fr)}.deck svg{margin:auto}}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px 44px;margin-top:34px}
+</style>
+<section class="band nuit" id="musique"><div class="in"><h2>Écouter : l’archipel de ses propres disques</h2>
+<p class="lead">zig-zag.fm fait naviguer dans des millions de disques inconnus. Une bibliothèque a l’avantage inverse : chaque case est un objet que l’on possède, et que l’on peut aller chercher dans la pièce d’à côté.</p>
+<div class="sea" id="sea" role="group" aria-label="Carte des disques"><svg id="trail" aria-hidden="true"></svg></div>
+<div class="deck" id="deck"><svg viewBox="0 0 150 140" aria-hidden="true"><g id="disc"><circle cx="70" cy="70" r="64" fill="#08090b"/><g fill="none" stroke="#2c2f36"><circle cx="70" cy="70" r="56"/><circle cx="70" cy="70" r="47"/><circle cx="70" cy="70" r="38"/></g><circle id="lab" cx="70" cy="70" r="24"/><path d="M70 50v9M70 81v9" stroke="#fff9" stroke-width="2"/><circle cx="70" cy="70" r="3" fill="#DEDAD2"/></g><g id="arm"><path d="M128 22L124 84L108 104" fill="none" stroke="#c9ccd3" stroke-width="4"/><path d="M112 98l-8 10" stroke="#fff" stroke-width="8"/><circle cx="128" cy="22" r="10" fill="#838A99"/></g></svg>
+<div><h3 id="mt"></h3><p class="note" id="mm" style="margin:.3em 0"></p><p id="why" role="status" style="margin:.3em 0 14px"></p>
+<div class="row"><button class="main" id="play">Poser le diamant</button><button id="near">Un voisin</button><button id="far">Au hasard</button></div></div></div>
+<p class="note">Le son est une boucle fabriquée par la page, à la place de l’extrait : une page publiée ici ne peut pas charger YouTube.</p>
+<div class="pair"><div><h3>À reprendre</h3><p>La dérive sans but, une case de même taille pour un disque célèbre ou oublié, le voisin proposé avec <strong>sa raison</strong> (même label, même année), le trajet qui reste dessiné.</p></div>
+<div><h3>À laisser</h3><p>Les « étoiles de mer » gagnées en participant, le nombre de jours en mer, le rendez-vous du lundi. Ce sont des points, un compteur et une habitude provoquée, sous un vocabulaire charmant.</p></div>
+<div><h3>À inventer</h3><p>Un disque écouté s’allume et <strong>ne s’éteint jamais</strong>. S’il pâlissait avec le temps, la carte deviendrait une dette. Poser le diamant note l’écoute du jour, d’un geste annulable.</p></div>
+<div><h3>D’où viendrait le son</h3><p>D’après les descriptions trouvées, une fiche de pressage Discogs porte la liste des titres et des vidéos YouTube. <strong>Non vérifié</strong> : le service exige un jeton. Première étape, donc : un échantillon réel dans <code>docs/samples/</code>. Le lecteur ne se charge qu’au clic, YouTube pouvant déposer des cookies.</p></div>
+<div><h3>D’où viendrait la carte</h3><p>De <code>meta.styles</code>, déjà enregistré avec un jeton Discogs. Pas d’apprentissage automatique : les styles partagés suffisent pour quelques centaines de disques. <code>js/culture.js</code> sait déjà placer des noms reliés sans hasard.</p></div>
+<div><h3>Point de droit à examiner</h3><p>Les <a href="https://support.discogs.com/hc/en-us/articles/360009334593">conditions de l’API Discogs</a> interdisent d’afficher un contenu plus vieux de six heures que celui du site, et rangent les prix parmi les données restreintes. L’historique des cotes (S19) garde jusqu’à 60 relevés : compatibilité à vérifier.</p></div></div></div></section>
+
+<style>
+.way{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr) minmax(0,1fr) 8.5rem;gap:6px 26px;padding:16px 0;border-top:1px solid var(--rule)}.way h3{font-size:23px}.way p{margin:0;font-size:15.5px}
+.way .v{font-weight:500}.keep{color:var(--accent)}.drop{color:var(--ribbon)}.head{font-weight:500;color:var(--muted);border:0;padding-bottom:6px;font-size:14px}
+@media(max-width:860px){.way{grid-template-columns:minmax(0,1fr)}.head{display:none}}
+.four{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:20px 36px;margin-top:24px}
+</style>
+<section class="band" id="manieres"><div class="in"><h2>Huit manières de récompenser, et ce qu’elles poussent à faire</h2>
+<p>La question décisive n’est pas « est-ce amusant ? » mais « quel comportement est renforcé ? ». Une méta-analyse de 128 expériences (<a href="https://pubmed.ncbi.nlm.nih.gov/10589297/">Deci, Koestner et Ryan, 1999</a>) trouve que les récompenses matérielles attendues affaiblissent l’envie propre, et que les retours positifs la renforcent. Ses conclusions ont été discutées, et ces expériences ne portaient pas sur une bibliothèque : un indice, pas une preuve.</p>
+<div style="margin-top:26px" id="ways"></div></div></section>
+
+<section class="band lire"><div class="in"><h2>Quatre épreuves avant d’adopter un effet</h2><div class="four">
+<div><h3>Le livre emprunté</h3><p>L’effet vaut-il autant pour un livre de médiathèque que pour un achat ? Sinon, il récompense la dépense.</p></div>
+<div><h3>Le mois d’absence</h3><p>Au retour, rien n’a-t-il été perdu, terni ou reproché ? Sinon, il fabrique une dette.</p></div>
+<div><h3>Le centième scan</h3><p>Reste-t-il supportable ? Moins d’une seconde, interruptible, jamais sur le chemin du geste suivant.</p></div>
+<div><h3>La phrase vraie</h3><p>Peut-on montrer le champ d’où elle vient ? Sinon, l’application flatte.</p></div></div></div></section>
+
+<style>.steps{display:grid;gap:0;margin-top:22px}.steps>div{display:grid;grid-template-columns:minmax(0,17em) minmax(0,1fr);gap:4px 32px;padding:18px 0;border-top:1px solid var(--rule)}.steps p{margin:0}@media(max-width:700px){.steps>div{grid-template-columns:minmax(0,1fr)}}</style>
+<section class="band" id="ordre"><div class="in"><h2>Ordre proposé : cinq sessions, chacune utile seule</h2><div class="steps">
+<div><h3>Ranger</h3><p>La scène d’étagère après un ajout, à l’unité ou par lot, et les trouvailles. Un module de sons et de vibrations (<code>js/feel.js</code>, sons synthétisés, coupés par défaut), un module pur de trouvailles testé phrase par phrase. Touche <code>js/ui/scan.js</code> et <code>js/ui/queue-panel.js</code> ; l’ordre vient de <code>compareItems</code>. Aucune donnée nouvelle.</p></div>
+<div><h3>Tamponner</h3><p>La fiche de dates sur la fiche du volume, reprise au bas du récit de l’année. L’inclinaison se calcule à partir du volume et de la date : même tampon sur tous les appareils, rien à enregistrer. Le mot glissé réutilise les passages de S75.</p></div>
+<div><h3>Apposer</h3><p>La page de garde de chaque volume : l’ex-libris de son arrivée, l’ex-dono, les prêts rendus, le timbre sec d’un emprunt. Se dessine avec <code>js/exlibris.js</code> et <code>js/ui/plate.js</code>, accueille la fiche de dates en face. Les états viennent ensuite, à la fin du récit de l’année ; fer doré et signature sonore restent des essais.</p></div>
+<div><h3>Écouter</h3><p>Échantillon Discogs réel, puis lecteur au clic dans la fiche d’un disque et écoute notée. Si les vidéos manquent souvent sur la vraie collection, s’arrêter là : le diamant sans son garde son sens, puisque le disque est dans la pièce.</p></div>
+<div><h3>Dériver</h3><p>L’archipel, avec voisin motivé et hasard. À n’ouvrir qu’avec assez de disques dotés de styles : en dessous d’une trentaine (seuil estimé), un bac à feuilleter serait plus juste qu’une carte.</p></div>
+<div><h3>À part : dorer</h3><p>L’idée la plus fragile. Les vraies couvertures dominent le mur, et l’effet ne se voit que sur l’étagère. À essayer sur la seule carte de l’Entretien avant d’y toucher ailleurs.</p></div></div>
+<p class="note" style="margin-top:22px">Lecture du dépôt à la version 1.70.0 (S87). Contraintes à tenir : aucune dépendance, aucune règle Firestore nouvelle, mouvement réduit respecté, un seul redessin par geste (S86). Non essayé : téléphone réel, vraie collection.</p></div></section>
+
+<script>{
+/* --- js/exlibris.js --- */
+// Dessin de l'ex-libris (S80) : motifs, cadres, ornements, lettrages, et leur composition. Fonctions pures : une liste de formes, que
+// js/ui/exlibris.js pose dans un SVG. Aucune image importée.
+
+/** Dessins au trait, sur une grille de 24, par familles : [nom, tracé]. */
+const MOTIF_FAMILIES = {
+  Livres: {
+    livre: ['Livre', 'M4 6.5c3-1.3 5.5-1 8 .8 2.500-1.800 5-2.100 8-.8V18c-3-1.200-5.500-1-8 .7-2.500-1.700-5-1.900-8-.7zM12 7.300v11.400'],
+    plume: ['Plume', 'M19.500 4.500C12 5 7 9.500 6.500 16.500l-2 3M6.500 16.500c6 .5 11-4 13-12M9 12.800l4-.5M8 15.500l6-.8'],
+    lanterne: ['Lanterne', 'M9 7h6l2 3v7l-2 3H9l-2-3v-7zM9.500 7c0-3.500 5-3.500 5 0M12 11c1.500 1.500 1.800 2.500 1.800 3.500a1.800 1.800 0 0 1-3.600 0c0-1 .3-2 1.800-3.500zM8 20.500h8M7 10h10'],
+    cle: ['Clé', 'M8.500 4.500a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11.300 11.300l8.200 8.200M15.500 15.500l2.200-2.200M18 18l2-2'],
+    sablier: ['Sablier', 'M6.500 3.500h11M6.500 20.500h11M7.500 3.500c0 5 3 6 4.500 8.500 1.500-2.500 4.500-3.500 4.500-8.500M7.500 20.500c0-5 3-6 4.500-8.500 1.500 2.500 4.500 3.500 4.500 8.500M9.500 18.500h5M12 12v3'],
+  },
+  Aventure: {
+    de: ['Dé', 'M12 3l7.800 4.500v9L12 21l-7.800-4.500v-9zM12 3L7.400 13.500h9.200zM7.400 13.500L12 21l4.600-7.500M4.200 7.500l3.200 6M19.800 7.500l-3.200 6M4.200 16.500l3.200-3M19.800 16.500l-3.200-3'],
+    epee: ['Épée', 'M12 2.500l1.800 2.500v9h-3.600V5zM7.500 14h9M12 14v5M10.500 20.500h3'],
+    couronne: ['Couronne', 'M4.500 17.500L3.500 8l5 4L12 5.500l3.500 6.500 5-4-1 9.500zM4.500 20.500h15'],
+    boussole: ['Boussole', 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM15.500 8.500l-2 5-5 2 2-5zM12 3.500V5M12 19v1.500M3.500 12H5M19 12h1.500'],
+    navire: ['Navire', 'M4 14.500h16L17.500 19h-11zM12 14.500v-12M12 3.500c3.500 1.500 5.500 4.500 6 8.500h-6M11 5.500C8.500 7 7 9 6.500 12H11M3 21.500c1.500-1 3-1 4.500 0s3 1 4.500 0 3-1 4.500 0 3 1 4.500 0'],
+    phare: ['Phare', 'M9.500 9h5L16 20H8zM9.800 9V6.500h4.400V9M9 6.500L12 4l3 2.500M4.500 5l2.500 1M4.500 9.500L7 9M19.500 5L17 6M19.500 9.500L17 9M8.900 13.500h6.200M6 20h12'],
+  },
+  Mystère: {
+    lune: ['Lune', 'M18.500 14.500A7.500 7.500 0 1 1 10 4.500a6 6 0 0 0 8.500 10zM17 4.500v3M15.500 6h3'],
+    oeil: ['Œil', 'M2.500 13C5.500 8.500 8.500 6.500 12 6.500s6.500 2 9.500 6.500c-3 4.500-6 6.500-9.500 6.500S5.500 17.500 2.500 13zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2.500V4M5.500 4.500l.8 1.200M18.500 4.500l-.8 1.200'],
+    crane: ['Crâne', 'M12 3.500c-4.700 0-7.500 3-7.500 7 0 2.700 1.300 4.200 3 5.200V20h9v-4.300c1.700-1 3-2.500 3-5.200 0-4-2.800-7-7.500-7zM9 9.300a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400zM15 9.300a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400zM12 13.300l-.8 1.700h1.600zM10.500 20v-2.500M13.500 20v-2.500'],
+    tentacule: ['Tentacule', 'M8 21.500c-1.500-6 .5-9 4-11.500 2.500-1.800 3.500-4 2-5.700-1.300-1.400-3.600-.4-3.200 1.300.2.900 1.300 1 1.700.3M15.500 21.500c-2-4.500-.5-7.500 2-9.500 3-2.500 3.300-6.500.5-9M12 17.500h.1M12.500 14.500h.1M14.300 12.300h.1'],
+    loupe: ['Loupe', 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.200 15.200l5.300 5.300M7 10.500A3.500 3.500 0 0 1 10.500 7'],
+    masque: ['Masque', 'M4 6c5-1.500 11-1.500 16 0 .5 8-2.500 13.500-8 14.500C6.500 19.500 3.500 14 4 6zM7.500 10c1-.8 2.500-.8 3.500 0M13 10c1-.8 2.500-.8 3.500 0M8.500 14c2 2.500 5 2.500 7 0'],
+  },
+  Bêtes: {
+    hibou: ['Hibou', 'M6 9c0-2-.6-3.600-.6-5 1.800 0 3 .7 3.800 1.500a8 8 0 0 1 5.600 0C15.600 4.700 16.800 4 18.600 4c0 1.400-.6 3-.6 5v5c0 4-2.700 6-6 6s-6-2-6-6zM9.300 8.200a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800zM14.700 8.200a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800zM11.200 13l.8 1.300.8-1.300M9.300 16.700c.9.700 1.800.7 2.700 0 .9.700 1.800.7 2.700 0'],
+    chat: ['Chat', 'M6 5l3 2.500a8 8 0 0 1 6 0L18 5v7c0 4-2.700 7-6 7s-6-3-6-7zM9.500 11.300v.8M14.500 11.300v.8M11.200 14.500h1.600l-.8 1zM3.500 13l3 .7M20.500 13l-3 .7'],
+    dragon: ['Dragon', 'M4 20.500c5.500 1.500 11.500 0 11-4-.4-3-6-1.700-6-5.500C9 7 12 4.800 15.500 5l4-1.700-.8 3 2 2.200-3.700.2c-2 .1-3.300.9-3 2.300.5 2.200 5.500 1.800 5.300 5.500M16.500 6.800h.1M9.300 9.500L6 7.500M9.100 12l-3.600.3M10.500 14.200l-2.700 2.300'],
+    corbeau: ['Corbeau', 'M3 9.500L7 8c1-2.500 3-3.700 5.200-3.300C15 5.200 16 7.300 16 9.800c0 2.200 2 4.200 5 6.700-4 .6-6.500-.3-8-1.500-2 1-4.500.6-6-1.500C6 12 6 10.200 6.500 8.500M10.500 7.500h.1M10 14.800L9 19.500M13 15.200l.5 4.300M7 19.500h8.500M11 10.500c1.500 2 3.500 2.800 6 3'],
+  },
+  Nature: {
+    arbre: ['Arbre', 'M12 21v-8M12 3.500a4.500 4.500 0 0 0-4.300 5.800A3.800 3.800 0 0 0 9 16.500h6a3.800 3.800 0 0 0 1.300-7.200A4.500 4.500 0 0 0 12 3.500zM12 15.500l2.500-2.500M8.500 21h7'],
+    fleur: ['Fleur', 'M12 20.500V9.500M12 20.500C6.500 19 4 14.500 4.500 9c5 .3 7.800 3.200 7.500 8.500M12 17.500c-.3-5.300 2.500-8.200 7.500-8.500.5 5.500-2 10-7.500 11.500M12 11c-2.200-2.500-2.200-5.200 0-7.800 2.200 2.600 2.200 5.300 0 7.800'],
+    champignon: ['Champignon', 'M4 12.500c0-4.500 3.500-8 8-8s8 3.500 8 8zM9.500 12.500c.3 3-.5 5-1 7.500h7c-.5-2.500-1.300-4.500-1-7.500M9 8.700h.1M13.500 7.500h.1M16 10.200h.1'],
+    montagne: ['Montagne', 'M2.500 19.500L9 7l4 7 2.500-4 6 9.500zM7 11l2 1.500L11 11M17.500 4.200a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z'],
+  },
+  Ailleurs: {
+    fusee: ['Fusée', 'M12 2.500c3 2.500 4.200 5.500 4.200 9V16H7.800v-4.500c0-3.500 1.200-6.500 4.200-9zM12 8a1.800 1.800 0 1 0 0 3.600A1.800 1.800 0 0 0 12 8zM7.800 12l-3 3.500V19l3-1.500M16.200 12l3 3.500V19l-3-1.500M10.500 16v2.500l1.500 3 1.500-3V16'],
+    planete: ['Planète', 'M12 6.500a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11zM6.900 14c-2.800 1.800-4.400 3.300-3.900 4.200.8 1.300 6.500-.7 11-3.300s8-5.700 7.200-7.100c-.5-.9-2.700-.5-5.700.7'],
+    vinyle: ['Vinyle', 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM12 6.200A5.800 5.800 0 0 0 6.200 12M12 17.800a5.800 5.800 0 0 0 5.800-5.800'],
+  },
+};
+const MOTIFS = Object.assign({}, ...Object.values(MOTIF_FAMILIES));
+
+const exLine = (d, width = 1.5) => ({ tag: 'path', attrs: { d, class: 'ex-line', 'stroke-width': width } });
+const box = (inset, width, extra = {}) => ({ tag: 'rect', attrs: { x: inset, y: inset, width: 240 - 2 * inset, height: 320 - 2 * inset, class: 'ex-line', 'stroke-width': width, ...extra } });
+const LEAF = 'M22 22c14 0 25 6 30 19M27 22.500c3-7 10-9.500 17-7-1.500 7-9 11-17 7M22.500 27c-7 3-9.500 10-7 17 7-1.500 11-9 7-17M38 27c5-4 11-3.500 15 .5-4 4.500-10 4.500-15-.5M27 38c-4 5-3.500 11 .5 15 4.500-4 4.500-10-.5-15';
+/** Cadres, dans une vignette de 240 sur 320 : [nom, formes, hauteur du premier texte]. */
+const FRAMES = {
+  double: ['Double filet', () => [box(10, 3), box(18, 1)], 56],
+  perles: ['Perlé', () => [box(9, 1.5), box(18, 5, { 'stroke-dasharray': '0 11.9', 'stroke-linecap': 'round' }), box(27, 1)], 60],
+  arche: ['Arche', () => [exLine('M12 308V124A108 108 0 0 1 228 124V308Z', 3), exLine('M21 299V124A99 99 0 0 1 219 124V299Z', 1)], 74],
+  cartouche: ['Cartouche', () => [exLine('M42 11H198L229 42V278L198 309H42L11 278V42Z', 3), exLine('M45 19H195L221 45V275L195 301H45L19 275V45Z', 1)], 56],
+  creuse: ['Angles creusés', () => [exLine('M38 11H202A27 27 0 0 0 229 38V282A27 27 0 0 0 202 309H38A27 27 0 0 0 11 282V38A27 27 0 0 0 38 11Z', 2.500),
+    exLine('M41 19H199A30 30 0 0 0 221 41V279A30 30 0 0 0 199 301H41A30 30 0 0 0 19 279V41A30 30 0 0 0 41 19Z', 1), ...[[18, 18], [222, 18], [18, 302], [222, 302]].map(([cx, cy]) => ({ tag: 'circle', attrs: { cx, cy, r: 5, class: 'ex-fill' } }))], 58],
+  feuilles: ['Feuillage', () => [box(12, 1.500), ...['', 'translate(240) scale(-1 1)', 'translate(0 320) scale(1 -1)', 'translate(240 320) scale(-1 -1)']
+    .map((transform) => ({ tag: 'path', attrs: { d: LEAF, class: 'ex-line', 'stroke-width': 1.600, ...(transform ? { transform } : {}) } }))], 62],
+};
+/** Ornements entre le motif et le nom, centrés sur 0 : [nom, tracé]. */
+const ORNAMENTS = {
+  aucun: ['Aucun', ''],
+  losange: ['Filet et losange', 'M-48 0h36M12 0h36M0-6l7 6-7 6-7-6z'],
+  etoiles: ['Trois étoiles', 'M0-8l2.200 5.300 5.800.4-4.400 3.700 1.400 5.600L0 4l-5 3 1.400-5.600L-8-2.300l5.800-.4zM-28-4l1.300 3 3.200.3-2.400 2.100.7 3.100-2.800-1.600-2.800 1.600.7-3.100-2.400-2.100 3.200-.3zM28-4l1.300 3 3.200.3-2.400 2.100.7 3.100L28 2.900l-2.800 1.600.7-3.100-2.400-2.100 3.200-.3z'],
+  vague: ['Vague', 'M-48 0q6-7 12 0t12 0 12 0 12 0 12 0 12 0 12 0 12 0'],
+  rameau: ['Rameau', 'M-46 0H46M-30 0c3-7 9-8 14-6-2 6-8 8-14 6M-30 0c3 7 9 8 14 6M30 0c-3-7-9-8-14-6 2 6 8 8 14 6M30 0c-3 7-9 8-14 6M0-4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],
+};
+/** Lettrages : [nom, largeur moyenne d'une lettre pour 1 de haut, capitales]. */
+const LETTERINGS = {
+  elzevir: ['Élzévir', 0.47, false], capitales: ['Capitales', 0.82, true], grasse: ['Égyptienne', 0.56, false], cursive: ['Italique', 0.4, false],
+};
+const PAPERS = { teinte: 'Teinté', ivoire: 'Ivoire' };
+const DEVICE_MAX = 44;
+
+/** Devise sur une ligne ou deux, coupée au plus près du milieu. */
+function deviceLines(text) {
+  if (text.length <= 24 || !text.includes(' ')) return text ? [text] : [];
+  const cuts = [...text.matchAll(/ /g)].map(({ index }) => index);
+  const cut = cuts.reduce((best, at) => (Math.abs(at - text.length / 2) < Math.abs(best - text.length / 2) ? at : best));
+  return [text.slice(0, cut), text.slice(cut + 1)];
+}
+
+const WIDTH = 172; // place d'une ligne de texte
+const words = (y, text, most, lettrage, className) => {
+  const [, wide, capitals] = LETTERINGS[lettrage];
+  const shown = capitals ? text.toLocaleUpperCase('fr') : text;
+  const size = Math.min(most, WIDTH / Math.max(1, shown.length * wide));
+  return { tag: 'text', attrs: { x: 120, y, 'text-anchor': 'middle', 'font-size': Math.round(size * 10) / 10, class: `${className} ex-${lettrage}` }, text: shown };
+};
+
+/** Vignette entière : formes d'un dessin de 240 sur 320. profile : js/profile.js, complet. */
+function plateShapes({ nom, motif, cadre, ornement, devise, lettrage }) {
+  const [, frame, top] = FRAMES[cadre];
+  const lines = deviceLines(devise);
+  const lift = lines.length ? 0 : 8; // sans devise, le reste descend un peu
+  const base = 250 + lift;
+  const middle = (top + base - (ornement === 'aucun' ? 24 : 38)) / 2;
+  const scale = 5;
+  const drawing = { tag: 'path', attrs: { d: MOTIFS[motif][1], class: 'ex-line', 'stroke-width': 1.05, transform: `translate(${120 - 12 * scale} ${middle - 12 * scale}) scale(${scale})` } };
+  const ornament = ORNAMENTS[ornement][1];
+  return [
+    { tag: 'rect', attrs: { width: 240, height: 320, class: 'ex-ground' } }, ...frame(),
+    { tag: 'text', attrs: { x: 121.500, y: top, 'text-anchor': 'middle', 'font-size': 15, class: `ex-head ex-${lettrage}` }, text: 'EX LIBRIS' },
+    drawing,
+    ...(ornament ? [{ tag: 'path', attrs: { d: ornament, class: 'ex-line', 'stroke-width': 1.300, transform: `translate(120 ${base - 36})` } }] : []),
+    words(base, nom || 'Sans nom', 27, lettrage, 'ex-word'),
+    ...lines.map((text, index) => words(base + 20 + index * 15, text, 14, 'cursive', 'ex-word')),
+  ];
+}
+
+/** Petite vignette (listes, bandeaux) : 40 sur 52, le motif et les initiales. */
+const stampShapes = ({ motif }, letters) => [
+  { tag: 'rect', attrs: { width: 40, height: 52, class: 'ex-ground' } }, { tag: 'rect', attrs: { x: 2.500, y: 2.500, width: 35, height: 47, class: 'ex-line', 'stroke-width': 0.750 } },
+  { tag: 'path', attrs: { d: MOTIFS[motif][1], class: 'ex-line', 'stroke-width': 1.400, transform: 'translate(6.5 6) scale(1.125)' } },
+  { tag: 'text', attrs: { x: 20, y: 45, 'text-anchor': 'middle', 'font-size': 9, class: 'ex-word ex-elzevir' }, text: letters },
+];
+
+/* --- fin --- */
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* Son : tout est synthétisé, rien avant un clic */
+let ac,sound=false;const ctx=()=>{ac??=new AudioContext();ac.resume();return ac};
+function hit(freq,len,vol,cut){if(!sound)return;const a=ctx(),t=a.currentTime,g=a.createGain(),o=a.createOscillator();o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(freq/2,t+len);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(a.destination);o.start(t);o.stop(t+len);noise(.05,vol*.6,cut)}
+function noise(len,vol,cut){const a=ctx(),b=a.createBuffer(1,a.sampleRate*len,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=cut;g.gain.value=vol;s.connect(f).connect(g).connect(a.destination);s.start()}
+$('snd').onclick=e=>{sound=!sound;e.target.textContent=sound?'Couper le son':'Activer le son';e.target.setAttribute('aria-pressed',sound);if(sound)hit(120,.12,.4,900)};
+
+/* Étagère */
+const B=(t,a,y,p,c,h,s,n)=>({t,a,y,p,c,h,s,n}),L=['#6B2737','#2F4A3A','#23344F','#7E5F27','#474C55','#7A4B2E','#4B2C45'];
+const base=[B('Atlas des brumes','I. Morvan',2008,300,L[2],170),B('Cartographe','É. Sanz',2019,60,L[1],188,'Cartographe',1),B('Cartographe','É. Sanz',2020,60,L[1],188,'Cartographe',2),B('Cartographe','É. Sanz',2023,64,L[1],188,'Cartographe',4),B('La nuit des câbles','P. Aubrac',2023,352,L[4],160),B('Lanternes','N. Ferrand',2021,288,L[0],182),B('Les rives d’ambre','I. Morvan',2018,410,L[3],160),B('Néon Fracture','T. Lasker',2024,320,L[6],182),B('Ombres sous verre','C. Hazan',1987,210,L[5],158),B('Le port de sel','J. Ravel',1994,260,L[2],162),B('Traité des cartes','A. Lenoir',2016,240,L[0],172)];
+const queue=[B('Cartographe','É. Sanz',2022,64,L[1],188,'Cartographe',3),B('Manuel des marées','G. Orsel',1961,330,L[5],168),B('Minuit, station Est','L. Bram',2005,280,L[4],160),B('Le dernier phare','I. Morvan',2012,380,L[6],164),B('Rouages','D. Quint',1994,230,L[3],158)];
+const key=b=>(b.s||b.t).replace(/^(les|le|la)\s+|^l’/i,''),cmp=(a,b)=>key(a).localeCompare(key(b),'fr',{sensitivity:'base'})||(a.n||0)-(b.n||0);
+const wide=b=>Math.max(28,Math.min(52,Math.round(b.p*.105)+6));
+const spine=b=>{const e=document.createElement('div');e.className='sp';e.title=b.t+(b.n?', tome '+b.n:'')+' · '+b.a+' · '+b.y;e.style.cssText=`--w:${wide(b)}px;--h:${b.h}px;--c:${b.c}`;const t=document.createElement('b');t.textContent=b.t;e.append(t);if(b.n){const i=document.createElement('i');i.textContent=b.n;e.append(i)}return e};
+let on=[...base].sort(cmp),at=0,mode='new';
+const name=b=>'« '+b.t+(b.n?', tome '+b.n:'')+' »';
+/* Trouvailles : chaque phrase sort des fiches ; null quand il n'y a rien de vrai à dire */
+function find(b,rest){
+ if(b.s){const n=[...rest.filter(x=>x.s===b.s).map(x=>x.n),b.n].sort((a,c)=>a-c);if(n.length>2&&n.every((v,i)=>!i||v===n[i-1]+1))return`${b.s} se lit désormais d’une traite, du tome ${n[0]} au tome ${n.at(-1)}.`}
+ const old=Math.min(...rest.map(x=>x.y));if(b.y<old)return`Le doyen de l’étagère : ${b.y}, soit ${old-b.y} ans de plus que le précédent.`;
+ const same=rest.filter(x=>x.a===b.a&&!x.s);if(same.length)return`${b.a} retrouve ${same.map(name).join(' et ')}.`;
+ const y=rest.find(x=>x.y===b.y);return y?`Paru en ${b.y}, la même année que ${name(y)}.`:null}
+function draw(){$('shelf').replaceChildren(...on.flatMap((b,i)=>{const p=on[i-1];return p&&p.s&&p.s===b.s&&b.n>p.n+1?[Object.assign(document.createElement('div'),{className:'gap'}),spine(b)]:[spine(b)]}));hand()}
+function hand(){const b=queue[at];$('undo').disabled=!at;$('slot').replaceChildren(...(b?[spine(b)]:[]));$('put').textContent=b?'Ranger':'Recommencer';$('left').textContent=b?`Scanné, volume ${at+1} sur ${queue.length}`:'';$('ht').textContent=b?b.t+(b.n?', tome '+b.n:''):'La file est vide';$('hm').textContent=b?`${b.a} · ${b.y}`:'Tout est à sa place.'}
+function say(...l){$('say').replaceChildren(...l.filter(Boolean).map(([t,c])=>Object.assign(document.createElement('p'),{textContent:t,className:c||''})))}
+$('put').onclick=()=>{const b=queue[at];if(!b){at=0;on=[...base].sort(cmp);draw();say(['Étagère remise dans son état de départ.','note']);return}
+ const fact=find(b,on);on=[...on,b].sort(cmp);at++;draw();const i=on.indexOf(b),els=[...$('shelf').querySelectorAll('.sp')],e=els[i],sh=$('shelf');
+ if(mode==='now'){say(['Ajouté à la bibliothèque.']);return}
+ sh.scrollTo({left:e.offsetLeft-sh.offsetLeft-sh.clientWidth/2+e.offsetWidth/2,behavior:calm?'auto':'smooth'});
+ const near=[on[i-1],on[i+1]].filter(Boolean).map(name);say([near.length>1?`Rangé entre ${near.join(' et ')}.`:`Rangé à côté de ${near[0]}.`],fact&&[fact,'big']);
+ if(!calm){const w=wide(b)+'px';e.animate([{width:0,transform:'translateY(-210px)',opacity:0},{width:w,transform:'translateY(-190px)',opacity:1,offset:.45},{width:w,transform:'translateY(0)',offset:.86,easing:'ease-out'},{width:w,transform:'translateY(-3px)',offset:.93},{width:w,transform:'none'}],{duration:760,easing:'cubic-bezier(.5,0,.6,1)'});
+ [[els[i-1],-2.4],[els[i+1],2.4]].forEach(([n,r])=>n?.animate([{transform:'none'},{transform:`rotate(${r}deg)`},{transform:'none'}],{delay:200,duration:620,easing:'ease-in-out'}))}
+ setTimeout(()=>{hit(95,.16,.7,500);navigator.vibrate?.(18)},calm?0:650)};
+$('undo').onclick=()=>{if(!at)return;at--;on=on.filter(b=>b!==queue[at]);draw();say(['Annulé.','note'])};
+for(const m of['now','new'])$(m).onclick=()=>{mode=m;$('now').setAttribute('aria-pressed',m==='now');$('new').setAttribute('aria-pressed',m==='new')};
+draw();requestAnimationFrame(()=>{const s=$('shelf');if(s.scrollWidth>s.clientWidth)s.scrollLeft=30});
+
+/* Tampons : inclinaison tirée du texte, donc identique partout */
+const seed=s=>{let v=7;for(const c of s)v=(v*31+c.codePointAt(0))>>>0;return v};
+const day=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
+const st=[['Lu','14 août 2021'],['Joué','6 nov. 2022'],['Lu','']];
+function stamps(fresh){$('lines').replaceChildren(...Array.from({length:Math.max(8,Math.ceil(st.length/2)*2)},(_,i)=>{const c=document.createElement('div');if(st[i]){const v=seed(st[i].join()+i),s=document.createElement('div');s.className='st'+(st[i][0]==='Joué'?' joue':'')+(fresh&&i===st.length-1?' in':'');s.style.cssText=`--r:${v%11-5}deg;--x:${v%7-3}px;--y:${v%5-2}px;--o:${.72+v%20/100}`;s.textContent=st[i].filter(Boolean).join(' · ');c.append(s)}return c}))}
+const stamp=k=>{st.push([k,day]);const w=$('mot').value.trim();if(w)$('word').textContent='« '+w+' »';stamps(true);setTimeout(()=>{hit(170,.09,.6,1600);navigator.vibrate?.(25)},calm?0:180)};
+$('lu').onclick=()=>stamp('Lu');$('joue').onclick=()=>stamp('Joué');$('unst').onclick=()=>{st.pop();stamps()};stamps();
+
+/* Dorure */
+const F=[['titre','Titre','Le Passeur d’encre'],['auteur','Auteur','O. Vauclair'],['serie','Tome','2'],['genre','Genre','Policier'],['editeur','Éditeur','Quai Nord']];const known=new Set(['titre']);
+function gild(){document.querySelectorAll('#dos [data-k]').forEach(e=>e.classList.toggle('on',known.has(e.dataset.k)));$('dos').style.setProperty('--c',known.has('genre')?'#23344F':'#6d5a48');$('dos').setAttribute('aria-label','Dos du livre, dorures : '+([...known].join(', ')||'aucune'));for(const b of $('fields').children){const k=known.has(b.dataset.f);b.setAttribute('aria-pressed',k);b.lastChild.textContent=k?'confirmé':'proposé'}}
+$('fields').innerHTML=F.map(([k,l,v])=>`<button data-f="${k}"><span>${l} : ${v}</span><small></small></button>`).join('');
+$('fields').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.f;known.has(k)?known.delete(k):(known.add(k),hit(880,.18,.12,5000));gild()};
+$('bare').onclick=()=>{known.clear();gild()};gild();
+
+/* Archipel */
+const I=[['Dub',24,20,'#3f9a6b',72],['Ambient',74,17,'#5d9fd0',60],['Synth-pop',26,50,'#c95f9c',112],['Techno',74,48,'#7d74dc',128],['Chanson',25,80,'#d08a45',84],['Jazz',74,79,'#cbb04a',96]];
+const R=`Basse fréquence|Osmo Kern|1979|Quai 9|0;Sillons|Lia Fontane|1998|Quai 9|0;Écho lent|Osmo Kern|1982|Vasque|0;Chambre sourde|Tarn|2004|Nord-Est|0;Marée basse|Tarn|2009|Vasque|0;Lichen|Halden|1996|Vasque|1;Neuf heures de pluie|Halden|2001|Nord-Est|1;Banquise|Ida Voss|2015|Vasque|1;Verre dépoli|Ida Voss|2018|Lucarne|1;Néons pâles|Les Vitrines|1983|Lucarne|2;Ligne 6|Les Vitrines|1985|Lucarne|2;Photomaton|Clara Zed|1984|Quai 9|2;Lundi magnétique|Clara Zed|1987|Lucarne|2;Plastique|Duo Morse|2011|Nord-Est|2;Télétexte|Duo Morse|2013|Nord-Est|2;Hangar 4|Kessel|1994|Nord-Est|3;Courroie|Kessel|1997|Nord-Est|3;Pression|Mira Volt|1996|Tôle|3;Rotor|Mira Volt|2003|Tôle|3;Sous-station|Anton Rey|2010|Tôle|3;Friche|Anton Rey|2016|Tôle|3;Vapeur|Kessel|2001|Tôle|3;Rue des Lilas|Jeanne Orsay|1964|Lucarne|4;Le dernier tram|Jeanne Orsay|1967|Lucarne|4;Papiers peints|Paul Meunier|1972|Quai 9|4;Valise|Paul Meunier|1979|Quai 9|4;Cinq à sept|Quintette Ravin|1961|Phare|5;Pont tournant|Quintette Ravin|1963|Phare|5;Bleu de travail|Solal Dray|1958|Phare|5;Minuit moins dix|Solal Dray|1964|Lucarne|5;Contre-jour|Nora Falk|1987|Vasque|5`.split(';').map((r,i)=>{const[t,a,y,l,g]=r.split('|');return{i,t,a,y:+y,l,g:+g}});
+const spots=[[0,0],[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[1,-1]];let cur=0,path=[0],lit=new Set([1,11,24]),playing=0;
+R.forEach(r=>{const n=R.filter(x=>x.g===r.g).indexOf(r),[dx,dy]=spots[n],g=I[r.g],b=document.createElement('button');b.className='tile';b.style.cssText=`--c:${g[3]};left:calc(${g[1]}% + ${dx*30-15}px);top:calc(${g[2]}% + ${dy*30-15}px)`;b.setAttribute('aria-label',`${r.t}, ${r.a}, ${g[0]}, ${r.y}`);b.title=r.t+' · '+r.a;b.onclick=()=>go(r.i,'Choisi sur la carte.');$('sea').append(b);r.e=b});
+I.forEach(g=>{const s=document.createElement('span');s.className='isle';s.textContent=g[0];s.style.cssText=`left:${g[1]}%;top:calc(${g[2]}% + 50px)`;$('sea').append(s)});
+function trail(){const s=$('sea'),pt=i=>{const e=R[i].e;return[e.offsetLeft+15,e.offsetTop+15]};$('trail').innerHTML=`<polyline points="${path.map(i=>pt(i).join()).join(' ')}" fill="none" stroke="#DEDAD2" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>`}
+function go(i,why){stop();cur=i;if(path.at(-1)!==i)path=[...path,i].slice(-7);const r=R[i];R.forEach(x=>{x.e.classList.toggle('on',x.i===i);x.e.classList.toggle('lit',lit.has(x.i))});$('mt').textContent=r.t;$('mm').textContent=`${r.a} · ${r.l}, ${r.y} · ${I[r.g][0]}`;$('why').textContent=why;$('lab').setAttribute('fill',I[r.g][3]);trail()}
+const T=[[r=>x=>x.a===r.a,r=>`Même artiste que « ${r.t} ».`],[r=>x=>x.l===r.l&&x.g!==r.g,r=>`Même label que « ${r.t} » : ${r.l}, sur une autre île.`],[r=>x=>x.y===r.y,r=>`Paru la même année que « ${r.t} » : ${r.y}.`],[r=>x=>x.g===r.g,r=>`Même style que « ${r.t} » : ${I[r.g][0]}.`]];
+$('near').onclick=()=>{const r=R[cur];for(const recent of[path,[cur]])for(const[f,w]of T){const c=R.filter(x=>!recent.includes(x.i)&&f(r)(x)).sort((a,b)=>Math.abs(a.y-r.y)-Math.abs(b.y-r.y))[0];if(c)return go(c.i,w(r))}};
+$('far').onclick=()=>{const c=R.filter(x=>!path.includes(x.i));go(c[Math.floor(Math.random()*c.length)].i,'Tiré au hasard parmi vos disques.')};
+function stop(){clearInterval(playing);playing=0;$('deck').classList.remove('spin');$('play').textContent='Poser le diamant'}
+$('play').onclick=()=>{if(playing)return stop();const r=R[cur],g=I[r.g];$('deck').classList.add('spin');$('play').textContent='Lever le diamant';lit.add(cur);r.e.classList.add('lit');$('why').textContent='Écoute du jour notée. La case reste allumée.';
+ const a=ctx(),scale=[0,3,5,7,10,12,15],root=110*2**((r.i%12)/12),beat=60/g[4]/2;let n=0,next=a.currentTime+.8;noise(.5,.12,2500);
+ const v=(f,t,len,vol,type)=>{const o=a.createOscillator(),e=a.createGain();o.type=type;o.frequency.value=f;e.gain.setValueAtTime(.0001,t);e.gain.linearRampToValueAtTime(vol,t+.02);e.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(e).connect(a.destination);o.start(t);o.stop(t+len)};
+ playing=setInterval(()=>{while(next<a.currentTime+.25){const s=seed(r.t+n%16);if(s%3)v(root*2*2**(scale[s%7]/12),next,beat*(r.g===1?7:2.4),.07,r.g===2||r.g===3?'sawtooth':'triangle');if(n%4===0)v(root/2*2**((n%16>7?-2:0)/12),next,beat*3,.16,'sine');if(r.g===3&&n%2===0)v(55,next,.12,.3,'sine');if(s%5===0)noise(.01,.05,6000);next+=beat;n++}},60)};
+document.addEventListener('visibilitychange',()=>document.hidden&&stop());
+const seaRO=new ResizeObserver(trail);seaRO.observe($('sea'));go(0,'Point de départ. « Un voisin » donne toujours sa raison.');
+
+/* Ex-libris : js/exlibris.js du dépôt, inséré tel quel plus haut */
+const CO=['Bordeaux','Sapin','Bleu nuit','Ocre','Prune','Ardoise','Terre','Pétrole'],HX=['#6B2737','#2F4A3A','#23344F','#76541D','#4B2C45','#474C55','#7A4B2E','#1D5357'];
+const svg=(vb,cls,shapes,col)=>{const N='http://www.w3.org/2000/svg',n=document.createElementNS(N,'svg');n.setAttribute('viewBox',vb);n.setAttribute('class',cls);n.setAttribute('aria-hidden','true');n.style.setProperty('--ex',HX[col]);for(const{tag,attrs,text}of shapes){const c=document.createElementNS(N,tag);for(const[k,v]of Object.entries(attrs))c.setAttribute(k,v);if(text)c.textContent=text;n.append(c)}return n};
+const plate=p=>svg('0 0 240 320','bookplate is-'+p.papier,plateShapes(p),p.couleur),mini=(p,i)=>svg('0 0 40 52','exlibris is-'+p.papier,stampShapes(p,i),p.couleur);
+const D=(motif,cadre,ornement,lettrage,papier,couleur)=>({nom:'Cabinet des brumes',devise:'Lire, prêter, relire',motif,cadre,ornement,lettrage,papier,couleur});
+const ET=[[2024,D('de','cartouche','losange','elzevir','teinte',0)],[2025,D('fusee','creuse','etoiles','grasse','ivoire',7)],[2026,D('phare','arche','vague','elzevir','teinte',2)]];
+const zoe={motif:'chat',papier:'ivoire',couleur:0},cam={motif:'fleur',papier:'teinte',couleur:1};
+const opt=(id,o)=>$(id).innerHTML=o.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+$('xm').innerHTML=Object.entries(MOTIF_FAMILIES).map(([f,m])=>`<optgroup label="${f}">${Object.entries(m).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</optgroup>`).join('');opt('xc',Object.entries(FRAMES).map(([k,v])=>[k,v[0]]));opt('xk',CO.map((c,i)=>[i,c]));
+let et=2,cas=0;
+const H=[['Acheté','own',y=>[[null,`Entré le 12 mars ${y}`,`sous l’état de ${y}`]]],
+['Offert','own',y=>[[mini(cam,'CR'),'Ex dono',`Camille, pour Noël ${y}`]]],
+['Trouvé d’occasion','own',y=>[['old','J. Aubin, 1974','signature relevée sur la page'],[null,`Entré le 3 mai ${y}`,'bouquiniste, quai Nord']]],
+['Prêté, puis rendu','own',y=>[[null,`Entré le 12 mars ${y}`,`sous l’état de ${y}`],[mini(zoe,'ZM'),'Zoé l’a lu',`du 2 juin au 14 juillet ${y}`],['mot','Rendu avec un mot','« La fin, page 212 ! »']]],
+['Emprunté','sec',y=>[[null,'De passage',`médiathèque, du 4 au 25 octobre ${y}`],['mot','Il n’est pas à vous','Pas de vignette collée : un timbre sec, presque invisible, garde mémoire de la lecture.']]]];
+$('hist').innerHTML=H.map(([t],i)=>`<button data-h="${i}">${t}</button>`).join('');
+function book(fresh){const p=ET[et][1],d=document.createElement('div');d.className='plq'+(H[cas][1]==='sec'?' sec':'')+(fresh?' in':'');d.setAttribute('role','img');d.setAttribute('aria-label',`Ex-libris de ${p.nom} : ${MOTIFS[p.motif][0]}, cadre ${FRAMES[p.cadre][0]}, ${CO[p.couleur]}`);d.append(plate(p));$('plq').replaceWith(Object.assign(d,{id:'plq'}));
+ $('marks').replaceChildren(...H[cas][2](ET[et][0]).map(([s,a,b],i)=>{const m=document.createElement('div');m.className='mark'+(s==='old'?' old':'')+(fresh&&i?' new':'');if(s?.nodeType)m.append(s);const t=document.createElement('p'),h=document.createElement('b');h.textContent=a;t.append(h,b);m.append(t);return m}));
+ for(const b of $('hist').children)b.setAttribute('aria-pressed',+b.dataset.h===cas);
+ $('etats').replaceChildren(...ET.map(([y,q],i)=>{const b=document.createElement('button');b.setAttribute('aria-pressed',i===et);b.append(plate(q),`État de ${y}`);b.onclick=()=>{et=i;sync();book(true);glue();$('etats').children[i].focus()};return b}));
+ $('supra').replaceChildren(...[[150,4,0],[172,6,0],[182,2,1],[160,0,0],[176,1,1],[148,5,0]].map(([h,c,on])=>{const e=document.createElement('div');e.className='bk';e.style.cssText=`height:${h}px;--c:${HX[c]}`;if(on)e.append(svg('0 0 24 24','',[{tag:'path',attrs:{d:MOTIFS[p.motif][1],class:'ex-line','stroke-width':1.5}}],0));return e}));
+ $('bars').style.setProperty('--exb',getComputedStyle($('exlibris')).getPropertyValue('--ink'));$('bars').replaceChildren(...tune(p).map(n=>{const e=document.createElement('i');e.style.height=50+n.s*8+'px';e.style.flexGrow=n.d;e.style.maxWidth=n.d*34+'px';return e}))}
+const RY={double:[1,1,1,1,2],perles:[.5,.5,.5,.5,2],arche:[1,.5,.5,1,2],cartouche:[1.5,.5,1.5,.5,2],creuse:[.5,1,.5,1,2],feuilles:[1,1,.5,.5,2]},PE=[0,2,4,7,9,12,14,16];
+const tune=p=>{let v=seed(p.motif+'x');return RY[p.cadre].map((d,i)=>{const s=i===4?[0,7,12][v%3]:PE[(v>>>(i*4))%8];return{s,d}})};
+const glue=()=>{setTimeout(()=>{hit(130,.1,.35,1200);navigator.vibrate?.(20)},calm?0:380)};
+$('jingle').onclick=()=>{const p=ET[et][1],a=ctx(),root=220*2**(p.couleur/12);let t=a.currentTime+.05;tune(p).forEach((n,i)=>{for(const[m,v]of[[1,.2],[2,.06],[3.01,.025]]){const o=a.createOscillator(),g=a.createGain();o.frequency.value=root*m*2**(n.s/12);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+n.d*.55+.5);o.connect(g).connect(a.destination);o.start(t);o.stop(t+n.d*.55+.55)}const b=$('bars').children[i],w=(t-a.currentTime)*1000;setTimeout(()=>b.classList.add('now'),w);setTimeout(()=>b.classList.remove('now'),w+n.d*280);t+=n.d*.28})};
+const sync=()=>{const p=ET[et][1];$('xn').value=p.nom;$('xm').value=p.motif;$('xc').value=p.cadre;$('xk').value=p.couleur};
+const edit=()=>{const p=ET[et][1];p.motif=$('xm').value;p.cadre=$('xc').value;p.couleur=+$('xk').value;for(const[,q]of ET)q.nom=$('xn').value.trim();book()};
+for(const i of['xn','xm','xc','xk'])$(i).addEventListener('input',edit);
+$('hist').onclick=e=>{const b=e.target.closest('button');if(b){cas=+b.dataset.h;book(true);glue()}};
+const start=d=>{if(d?.ET){d.ET.forEach(([y,q],i)=>{if(ET[i])ET[i][1]=q});et=d.et;cas=d.cas;$('mot').value=d.mot}sync();book()};
+cas=3;const hot=window.claude?.hot;hot?.snapshot?.(()=>({ET,et,cas,mot:$('mot').value}));hot?.ready?hot.ready(start):start(hot?.data);
+
+/* Comparaison */
+$('ways').innerHTML='<div class="way head"><span>Manière</span><span>Ce qui est ressenti</span><span>Ce qui est renforcé, malgré soi</span><span>Avis proposé</span></div>'+[
+['La matière du geste','Poids, choc, dorure : le geste a eu lieu.','Presque rien. Lassitude si l’effet dure trop.','Adopter','keep'],
+['La trouvaille','Surprise : la collection apprend quelque chose sur elle-même.','La curiosité. Flatterie si la phrase est obligatoire.','Adopter','keep'],
+['La trace','Attachement, nostalgie : ce livre a une histoire.','La mémoire. Discrétion à garder en bibliothèque partagée.','Adopter','keep'],
+['La dérive','Liberté, redécouverte de ce qui dort.','L’usage de ce que l’on possède. Hasard sans danger s’il n’y a rien à rater.','Adopter','keep'],
+['Le lien','Être attendu : un mot glissé dans un livre rendu.','Le prêt. Pression sociale si l’absence de réponse se voit.','Plus tard','' ],
+['La complétude','Soulagement d’une série refermée.','<strong>L’achat.</strong> Une jauge « 3 sur 5 » est une publicité. À saluer quand elle arrive, jamais à annoncer.','Avec retenue',''],
+['Points, niveaux, badges','Fierté brève, puis indifférence.','La quantité : scanner pour scanner, noter « lu » sans lire.','Écarter','drop'],
+['Séries de jours, objectifs','Élan, puis culpabilité.','La peur de perdre. Déjà refusé en S75.','Écarter','drop']
+].map(([a,b,c,d,k])=>`<div class="way"><h3>${a}</h3><p>${b}</p><p>${c}</p><p class="v ${k}">${d}</p></div>`).join('');
+}</script></body></html>

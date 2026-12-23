@@ -13,11 +13,13 @@ import {
 } from '../store.js';
 import { triage } from '../triage.js';
 import { inFamily } from '../deduce.js';
+import { placeText } from '../finds.js';
 import { disagreements } from '../evidence.js';
 import { el, icon } from './dom.js';
 import { disagreementText } from './trust-view.js';
 import { queueCollectionPick, queueRecordOpen } from './collection.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
+import { cutShelving, shelveAdded } from './shelve-scene.js';
 import { plural } from './view-helpers.js';
 
 const PAUSE_MS = 1100; // MusicBrainz : une requête par seconde au plus
@@ -190,9 +192,16 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
     deleteBurstEntries(entries.map(({ code }) => code));
     const done = `${plural(items.length, 'volume')} ajouté${items.length > 1 ? 's' : ''} ${possession === 'wishlist' ? 'à la wishlist' : 'à la bibliothèque'}.`;
     // Annuler : volumes retirés, objets remis dans la file (S20).
-    offerUndoAdd(done, ids, () => entries.forEach((entry) => putBurstEntry(entry)));
+    offerUndoAdd(done, ids, () => {
+      cutShelving();
+      entries.forEach((entry) => putBurstEntry(entry));
+    });
+    // S89 « Ranger » : une seule scène pour le lot (son premier volume posé), une trouvaille au plus ; la place n'est dite
+    // que pour un volume seul.
+    const shelved = shelveAdded(items.map((item, i) => ({ ...item, id: ids[i] })));
+    const told = shelved ? [ids.length === 1 ? placeText(shelved.place) : '', shelved.find?.texte].filter(Boolean).join(' ') : '';
     // S83 (F6) : de la file à la Collection ; plusieurs volumes s'y ouvrent sélectionnés, pour les ranger d'un coup.
-    progress.replaceChildren(done, ' ', ids.length > 1
+    progress.replaceChildren(done, ' ', ...(told ? [told, ' '] : []), ids.length > 1
       ? el('a', { href: '#/', onclick: () => queueCollectionPick(ids, possession) }, 'Les ranger')
       : el('a', { href: '#/', onclick: () => queueRecordOpen(ids[0]) }, 'Voir la fiche'));
   }

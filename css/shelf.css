@@ -1133,3 +1133,19 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .record-lead .pdf-form { display: grid; gap: .25rem; font-size: var(--t-s); }
 .record-lead .pdf-form .field-row { display: flex; flex-wrap: wrap; gap: .375rem; }
 .record-lead .pdf-form input { flex: 1 1 12rem; min-width: 0; }
+
+/* S89 « Ranger » : bande d'étagère après un ajout, au-dessus du bandeau « Annuler ». Ni pointeur ni lecteur d'écran (la
+   phrase du Scanner dit tout) ; couleurs des thèmes ; au Cabinet, --float vaut none (ni ombre ni dorure). */
+.shelve-scene {
+  position: fixed; z-index: 6; left: 50%; bottom: calc(4.25rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  max-width: calc(100vw - 2rem); overflow: hidden; pointer-events: none;
+  padding: .5rem .75rem 0; background: var(--card); border: 1px solid var(--rule); border-radius: var(--r-float); box-shadow: var(--float);
+}
+.shelve-row {
+  display: flex; align-items: flex-end; justify-content: center; gap: 3px; zoom: .6; /* dos dessinés à l'échelle de l'étagère, réduits ensemble */
+  border-top: 0; border-bottom: 10px solid var(--shelf); box-shadow: inset 0 -4px 0 var(--plank-top);
+}
+.shelve-row .spine { flex: none; transition: none; }
+.shelve-row .spine-volume:empty { display: none; }
+@media (max-width: 40rem) { .shelve-scene { bottom: calc(7.5rem + env(safe-area-inset-bottom)); } }
+@media print { .shelve-scene { display: none; } }

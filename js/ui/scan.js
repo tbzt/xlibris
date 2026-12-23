@@ -44,6 +44,8 @@ import {
   claimCode, dropEntry, enqueueCode, entryTitle, keepObject, mountQueuePanel, nextToConfirm, patchEntry, processQueue, queueEntries, queueEntry, settleEntry,
 } from './queue-panel.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
+import { cutShelving, shelveAdded } from './shelve-scene.js';
+import { placeText } from '../finds.js';
 import { capitalize } from '../words.js';
 import { formatDay, plural } from './view-helpers.js';
 
@@ -455,6 +457,7 @@ export function renderScan(root) {
     const queued = getBurst().filter(({ code }) => code === queuedCode || code === item.ids?.isbn || (code === item.ids?.ean && !extra));
     if (queued.length) deleteBurstEntries(queued.map(({ code }) => code));
     offerUndoAdd(`Ajouté : ${summaryOf(item)}.`, [id], () => {
+      cutShelving(); // S89 : annuler rend l'étagère d'avant, sans scène
       queued.forEach((entry) => putBurstEntry(entry));
       extra?.forEach((copy) => saveItem(copy));
       onUndo();
@@ -465,12 +468,15 @@ export function renderScan(root) {
       attendu: `Ajouté aux attendus${where}`,
       emprunte: item.emprunt?.rendu ? `Noté comme lu à « ${item.emprunt.lieu} »` : `Noté comme emprunté à « ${item.emprunt?.lieu} »`,
     }[possession] ?? `Ajouté à la bibliothèque${where}`;
-    closeCard([`${done} : `, recordLink(item, id), '. Scannez le suivant.']);
+    // S89 « Ranger » : le volume trouve sa place sur une bande d'étagère ; la phrase dit où, et un fait vrai s'il y en a un.
+    const shelved = shelveAdded([{ ...item, id }]);
+    const told = shelved ? [placeText(shelved.place), shelved.find?.texte].filter(Boolean).map((text) => ` ${text}`).join('') : '';
+    closeCard([`${done} : `, recordLink(item, id), `.${told} Scannez le suivant.`]);
     // S52 : en traitant la file, l'objet suivant à trancher s'ouvre de lui-même.
     const next = fromQueue ? nextToConfirm(ownedNote) : null;
     if (next) {
       openEntry(next);
-      status.replaceChildren(`${done} : `, recordLink(item, id), `. Suivant : ${entryTitle(next)}.`);
+      status.replaceChildren(`${done} : `, recordLink(item, id), `.${told} Suivant : ${entryTitle(next)}.`);
     }
   }
 
@@ -1259,6 +1265,7 @@ export function renderScan(root) {
   }
 
   function onCode(code) {
+    cutShelving(); // S89 : un nouveau scan coupe la scène
     query.value = code;
     if (mode() === 'verifier') return verify(code);
     const known = parseCode(code) && (findByCode(getItems(), code).length || queueEntry(lookupValue(parseCode(code))));
@@ -1313,6 +1320,7 @@ export function renderScan(root) {
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    cutShelving();
     const text = query.value.trim();
     if (!text) return;
     if (isClip(text)) return useClip(text);

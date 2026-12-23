@@ -150,7 +150,7 @@ async function computeMissingColors() {
 
 /** Couleur CSS → #rrggbb, en lisant les variables de cuir du thème. */
 const hexCache = new Map();
-function toHex(color) {
+export function toHex(color) { // S89 : exportée pour la scène « Ranger »
   const name = color.match(/^var\((--[\w-]+)\)$/)?.[1];
   if (!name) return color;
   const key = `${document.documentElement.dataset.style} ${name}`; // les toiles changent avec le style (S68)
