@@ -308,7 +308,7 @@ Chaque session garde les données et les règles Firestore telles qu'elles sont.
 
 ### Session C — « Savoir où en sont ses données »
 
-> **Faite le 2026-12-23 (S85, version 1.68.0)**, sauf F14 (en attente du relevé de la ludothèque) et le regroupement de `verifications.md` par écran. Nom : « Bibliothèque » gardé pour le moment (décision de l'utilisateur, 2026-12-23). Détail dans `ROADMAP.md`.
+> **Faite le 2026-12-23 (S85, version 1.68.0)**, sauf F14 (en attente du relevé de la ludothèque) ; `verifications.md` regroupé par écran le même jour. Nom : « Bibliothèque » gardé pour le moment (décision de l'utilisateur, 2026-12-23). Détail dans `ROADMAP.md`.
 
 **Objectif** : que l'utilisateur sache, sans aller dans les Réglages, si tout est envoyé, sauvegardé et rendu. Contenu : F9, F11, F12, F15, et F14 si le relevé de la vraie ludothèque le confirme.
 
