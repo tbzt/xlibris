@@ -1,6 +1,7 @@
 // Écran « Florilèges » (S66) : la liste, puis un florilège à lire, à composer et à mettre en ligne.
 // « #/florileges » : tous ceux de la bibliothèque ; « #/florileges?id=… » : l'un d'eux.
 
+import { localDay } from '../day.js';
 import { INTRO_MAX, NAME_MAX, WORD_MAX, anthologyCover, anthologyItems, editAnthology, moveInAnthology, newAnthology, removeFromAnthology } from '../anthology.js';
 import { buildAnthologyShowcase } from '../showcase.js';
 import { coverRatio, createColorLookup, spineTitle } from '../spine.js';
@@ -68,7 +69,7 @@ export function renderAnthologies(root) {
   const key = anthologyShowcaseKey(id);
   const panel = createShowcasePanel({
     key,
-    build: (signature) => buildAnthologyShowcase(getAnthology(id), getItems(), now().slice(0, 10), signature),
+    build: (signature) => buildAnthologyShowcase(getAnthology(id), getItems(), localDay(), signature),
     changed: 'Ce florilège a changé depuis : les visiteurs voient encore l\'ancienne version.',
   });
 

@@ -2,6 +2,7 @@
 // niveaux par volume (titre, puis « auteur · catégorie · année »), statut à droite, tri par une liste « Trier par » ;
 // l'en-tête du tableau n'est alors plus visible (css/shelf.css).
 
+import { localDay } from '../day.js';
 import { monthText } from '../orders.js';
 import { LIST_COLUMNS, listColumns, sortForList } from '../arrangement.js';
 import { wishSummary } from '../wish.js';
@@ -23,7 +24,7 @@ const cells = {
     item.possession === 'emprunte' && (item.emprunt?.rendu ? 'emprunté, rendu' : 'emprunté')] // S29
     .filter(Boolean).join(' · ')),
   envie: ({ souhait }) => wishSummary(souhait),
-  ajout: ({ dates }) => dates?.ajout?.slice(0, 10).split('-').reverse().join('/'), // S44
+  ajout: ({ dates }) => (dates?.ajout ? localDay(dates.ajout).split('-').reverse().join('/') : undefined), // S44
 };
 
 /** Second niveau d'une ligne sur téléphone : « auteur · catégorie · année » (masqué sur grand écran). */

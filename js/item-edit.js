@@ -100,7 +100,7 @@ export function applyEdit(item, values, date) {
   }
   // Commande (S57) : gardée par un volume attendu ou arrivé ; sans objet pour un souhait ou un emprunt.
   if (next.possession === 'attendu') {
-    const { recu, ...commande } = item.commande ?? { commandeLe: date };
+    const { recu, ...commande } = item.commande ?? {}; // S86 : pas de date de commande devinée
     next.commande = commande;
   } else if (['wishlist', 'emprunte'].includes(next.possession)) delete next.commande;
   else if (item.possession === 'attendu') next.commande = { ...item.commande, recu: date };

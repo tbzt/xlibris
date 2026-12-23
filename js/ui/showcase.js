@@ -1,5 +1,6 @@
 // Écran « Vitrine » (S64) : choisir ce qui est montré, voir la page telle qu'un visiteur la verra, publier, mettre à jour, fermer.
 
+import { localDay } from '../day.js';
 import { TITLE_MAX, buildShowcase, fingerprint, readShowcase, wishes } from '../showcase.js';
 import { getItems, getLibrary, getShowcase, getSignature, getUser, publishShowcase, revokeShowcase, subscribe } from '../store.js';
 import { countOf } from '../words.js';
@@ -7,7 +8,7 @@ import { el } from './dom.js';
 import { showcaseView } from './showcase-view.js';
 import { formatDay } from './view-helpers.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 const addressOf = (id) => new URL(`vitrine.html#${id}`, location.href.split('#')[0]).toString();
 
 /**

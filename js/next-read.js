@@ -4,6 +4,7 @@
 // et un volume au hasard. Seuls les volumes possédés, hors musique, au statut « À lire » sont proposés ;
 // un emprunt de médiathèque encore chez soi et pas encore lu passe en tête (S29).
 
+import { localDay } from './day.js';
 import { activityOfType } from './catalog.js';
 import { seriesKey } from './item-edit.js';
 import { tomeNumber } from './series.js';
@@ -52,7 +53,7 @@ export function seriesFollowUps(items) {
  * Trois propositions au plus, sans doublon : suite de série, plus ancien de la pile (date d'ajout), hasard.
  * random() → [0, 1[ : injecté pour les tests ; « Autre tirage » ne change que la part du hasard.
  */
-export function suggestNext(items, random = Math.random, today = new Date().toISOString().slice(0, 10)) {
+export function suggestNext(items, random = Math.random, today = localDay()) {
   const pile = pileOf(items);
   const picks = [];
   const taken = new Set();

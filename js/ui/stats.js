@@ -1,5 +1,6 @@
 // Bilan annuel : lectures, ajouts, achats ; état actuel de la pile et de la wishlist.
 
+import { localDay } from '../day.js';
 import { dateReading, doubtfulReadings, expandReadings, statYears, yearStats } from '../reading.js';
 import { readingsAsItems } from '../libraries.js';
 import { playsSentence, yearPlays } from '../play.js';
@@ -15,6 +16,7 @@ import { trueRatio } from '../cover-ratio.js';
 import { coverImage, plate } from './cover.js';
 import { agree, capitalize, countOf } from '../words.js';
 import { queueCollectionSearch, queueRecordOpen } from './collection.js';
+import { eventYears } from '../chronicle.js';
 import { chronicleHref } from './chronicle.js';
 import { cultureMap } from './culture-map.js';
 import { el } from './dom.js';
@@ -144,7 +146,7 @@ function familySection(family, year) {
   const { readings, borrowed } = family;
   const libraryNames = new Map(getLibraries().map(({ id, nom }) => [id, nom]));
   const members = familyYearStats(readings, year);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const sharing = getSettings().partageLectures;
   return el('section', { 'aria-labelledby': 'stats-family' },
     el('h2', { id: 'stats-family' }, `Famille ${year}`),
@@ -232,7 +234,7 @@ export function renderStats(root) {
     const items = getItemsReadBy(reader);
     const records = readingsOf(getReadings(), reader);
     const readings = expandReadings(readingsAsItems(records)); // une entrée par lecture terminée (S60) ; mes lectures, toutes bibliothèques
-    const years = [...new Set([...statYears(items, currentYear, readings), ...records.flatMap(({ parties = [] }) => parties.map(({ date }) => Number(date.slice(0, 4)))), ...(family ? familyYears(family.readings, currentYear) : [])])]
+    const years = [...new Set([...statYears(items, currentYear, readings), ...eventYears(records), ...(family ? familyYears(family.readings, currentYear) : [])])]
       .sort((a, b) => b - a);
     if (!years.includes(year)) year = currentYear;
     // Lectures de la bibliothèque affichée : complétées par le volume (éditeur, univers des lectures antérieures à S18).

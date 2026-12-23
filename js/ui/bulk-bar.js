@@ -2,6 +2,7 @@
 // de l'action ouverte, où un geste suffit : un statut, une catégorie, une étiquette se touchent et s'appliquent.
 // Chaque changement est annulable (bandeau « Annuler », Ctrl+Z).
 
+import { localDay } from '../day.js';
 import { createLayer } from './back-stack.js';
 import { BULK_ACTIONS, applyBulk, sharedValue, statusWordsFor, tagCoverage } from '../bulk.js';
 import { isAtHome } from '../borrow.js';
@@ -17,7 +18,7 @@ import { el, icon } from './dom.js';
 import { offerUndo } from './undo.js';
 import { plural } from './view-helpers.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 const now = () => new Date().toISOString();
 
 // Actions de la ligne, dans l'ordre d'usage ; seul le statut (personnel) reste en consultation.
@@ -139,8 +140,10 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
     const before = changed.map(({ before: item }) => item);
     const after = changed.map(({ after: item }) => item);
     const named = ['genre', 'place', 'tagAdd', 'tagRemove'].includes(action) && value.trim() ? ` « ${value.trim()} »` : '';
-    const undated = action === 'statut' ? after.filter(({ lecture }) => ['lu', 'abandonne'].includes(lecture.statut) && !lecture.fin).length : 0;
-    const text = `${BULK_ACTIONS[action]}${named} : ${plural(after.length, 'volume')}${unchanged ? ` (${unchanged} déjà à jour)` : ''}${undated ? `, ${undated === after.length ? '' : `${undated} `}sans date` : ''}.`;
+    const undated = action === 'statut' ? after.filter(({ lecture }) => ['lu', 'abandonne'].includes(lecture.statut) && !lecture.fin).length
+      : action === 'possession' && value === 'possede' ? after.filter(({ manuel }) => !manuel?.dateAchat).length
+        : action === 'possession' && value === 'attendu' ? after.filter(({ commande }) => !commande?.commandeLe).length : 0;
+    const text = `${BULK_ACTIONS[action]}${named} : ${plural(after.length, 'volume')}${unchanged ? ` (${unchanged} déjà à jour)` : ''}${undated ? `, ${undated === after.length ? '' : `${undated} `}sans date${action === 'possession' ? (value === 'attendu' ? ' de commande' : ' d\'achat') : ''}` : ''}.`;
     if (action === 'statut') {
       saveReadings(after); // lecture personnelle : possible aussi en consultation
       offerUndo(text, () => saveReadings(before));
@@ -244,7 +247,7 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
           el('div', { className: 'bulk-options' }, ...Object.entries(POSSESSION_LABELS)
             .map(([value, text]) => option(text, { pressed: shared === value, onclick: () => run('possession', value) })),
             atHome ? option(`Rendus aujourd'hui (${atHome})`, { className: 'quiet', onclick: () => run('giveBack', '') }) : ''),
-          el('p', { className: 'note' }, 'Passer en « Possédé » note l\'achat du jour ; « Emprunté » : à la médiathèque, à rendre dans trois semaines ; « Attendu » : commandé ce jour. Un volume attendu passé en « Possédé » est arrivé.'),
+          el('p', { className: 'note' }, `${selected.length > 1 ? '« Possédé » et « Attendu » : sans date d\'achat ni de commande, à saisir dans la fiche si vous la connaissez' : 'Passer en « Possédé » note l\'achat du jour ; « Attendu » : commandé ce jour'} ; « Emprunté » : à la médiathèque, à rendre dans trois semaines. Un volume attendu passé en « Possédé » est arrivé.`),
         ];
       }
       case 'florilege': {

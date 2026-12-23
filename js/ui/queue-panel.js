@@ -2,6 +2,7 @@
 // sort qu'ajouté ou retiré. Triée en clair : sûrs (ajout groupé), à confirmer, à identifier, en attente du réseau.
 // La file est dans le compte (users/{uid}/rafale) : retrouvée hors ligne et sur les autres appareils.
 
+import { localDay } from '../day.js';
 import { entryToItem, newEntry, newObject, resolveEntry, toResolve } from '../burst.js';
 import { ADD_CHOICES, CATEGORY_LABELS, kindLabel } from '../catalog.js';
 import { isPeriodical } from '../isbn.js';
@@ -22,7 +23,7 @@ import { plural } from './view-helpers.js';
 const PAUSE_MS = 1100; // MusicBrainz : une requête par seconde au plus
 
 const now = () => new Date().toISOString();
-const today = () => now().slice(0, 10);
+const today = () => localDay();
 
 const entryOf = (code) => getBurst().find((entry) => entry.code === code) ?? null;
 /** Entrées de la bibliothèque affichée, la plus récente d'abord. */

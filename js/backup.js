@@ -1,5 +1,6 @@
 // Format de sauvegarde JSON. Les clés API en sont volontairement absentes.
 
+import { localDay } from './day.js';
 import { isAnthology } from './anthology.js';
 import { migrateItem } from './catalog.js';
 import { overlayItem } from './libraries.js';
@@ -60,7 +61,7 @@ export function backupReminder(items, { faite = null, plusTard = null, today }) 
     const first = items.map(({ dates }) => dates?.ajout).filter(Boolean).sort()[0];
     return first && daysSince(first) >= FIRST_DAYS ? { depuis: null, changes: items.length } : null;
   }
-  const changes = items.filter(({ dates }) => (dates?.maj ?? dates?.ajout ?? '').slice(0, 10) > faite).length;
+  const changes = items.filter(({ dates }) => localDay(dates?.maj ?? dates?.ajout ?? '') > faite).length;
   return changes && daysSince(faite) >= REMIND_DAYS ? { depuis: faite, changes } : null;
 }
 

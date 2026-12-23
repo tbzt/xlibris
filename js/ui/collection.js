@@ -1,6 +1,7 @@
 // Collection : recherche, filtres, choix de la vue et du rangement, fiche.
 // Le rendu est confié à l'une des trois vues (étagère, mur, liste).
 
+import { localDay } from '../day.js';
 import { backupReminder, lastBackupDay } from '../backup.js';
 import { activeLoans, loanDuration } from '../family.js';
 import { addDays, dueBorrows, dueText } from '../borrow.js';
@@ -61,8 +62,12 @@ const FILTERS = [
 /** Champ d'un filtre, intitulé compris. */
 const filterBox = (form, name) => form.querySelector(`[data-filter="${name}"]`);
 
+const filtersOf = new WeakMap(); // formulaire → volumes dont ses choix sont tirés (S86)
+
 /** Remet les choix d'un filtre tiré des volumes, en gardant la valeur choisie si elle existe encore. */
 function refreshDynamicFilters(form, items) {
+  if (filtersOf.get(form) === items) return;
+  filtersOf.set(form, items);
   for (const { name, dynamic } of FILTERS) {
     if (!dynamic) continue;
     const select = form.elements[name];
@@ -76,6 +81,16 @@ function refreshDynamicFilters(form, items) {
   }
 }
 
+const chipCounts = new WeakMap(); // volumes → { 'filtre=valeur': nombre } (S86) : une lettre tapée ne recompte rien
+
+function chipCount(items, name, value) {
+  const counts = chipCounts.get(items) ?? new Map();
+  chipCounts.set(items, counts);
+  const key = `${localDay()} ${name}=${value}`; // « À rendre » et « Écoutés depuis 30 jours » changent avec le jour
+  if (!counts.has(key)) counts.set(key, searchItems(items, { [name]: value }).length);
+  return counts.get(key);
+}
+
 /**
  * S49 : une pastille sans aucun volume est cachée, et un filtre dont aucun choix ne départage la bibliothèque aussi (pas de
  * « Cassette » ni de « Prêt » inutiles) ; un choix posé reste visible. « Possession » reste toujours, elle dit ce qui est montré.
@@ -86,7 +101,7 @@ function refreshChips(form, items) {
     let useful = name === 'possession';
     for (const value of Object.keys(options)) {
       const input = form.querySelector(`input[name="${name}"][value="${value}"]`);
-      const count = searchItems(items, { [name]: value }).length;
+      const count = chipCount(items, name, value);
       input.closest('label').hidden = !count && !input.checked;
       useful ||= input.checked || (count > 0 && count < items.length);
     }
@@ -829,7 +844,7 @@ export function renderCollection(root) {
   /** Place réservée touchée (S48) : le tome entre en wishlist, à cette même place. */
   function addMissing(modele, number) {
     if (picking) return;
-    const ids = addItems([wishlistTome(modele, number, new Date().toISOString().slice(0, 10))]);
+    const ids = addItems([wishlistTome(modele, number, localDay())]);
     offerUndoAdd(`${modele.meta.serie.trim()} : tome ${number} ajouté en wishlist.`, ids);
     markerFor(ids[0])?.focus({ preventScroll: true });
   }
@@ -863,8 +878,9 @@ export function renderCollection(root) {
     const active = FILTERS.filter(({ name, initial }) => form.elements[name].value !== initial).length;
     filterCount.textContent = active || '';
     filtersToggle.setAttribute('aria-label', active ? `Filtres, ${countOf(active, 'posé')}` : 'Filtres');
-    const oldLoans = activeLoans(all, new Date().toISOString().slice(0, 10)).filter(({ ancien }) => ancien).length;
-    const lateOrders = all.filter((item) => isLate(item, new Date().toISOString().slice(0, 10))).length;
+    const day = localDay();
+    const oldLoans = activeLoans(all, day).filter(({ ancien }) => ancien).length;
+    const lateOrders = all.filter((item) => isLate(item, day)).length;
     // S84 (F1) : une vue vide est cachée (sauf choisie) ; celles qui signalent un retard passent en tête.
     const shortcutButtons = [...form.querySelectorAll('[data-shortcut]')];
     for (const button of shortcutButtons) {
@@ -1106,7 +1122,7 @@ export function renderCollection(root) {
    * porte l'alerte (point rouge) ; la phrase, avec dates et titres, vient quand « À rendre » ou « Prêtés » est choisi.
    */
   function showOldLoans(all) {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDay();
     const old = form.elements.pret.value === 'oui' ? activeLoans(all, today).filter(({ ancien }) => ancien) : [];
     const due = form.elements.emprunt.value === 'a_rendre' ? dueBorrows(all, today) : [];
     const friends = form.elements.emprunt.value === 'a_rendre' ? getBorrowedFromFriends() : []; // S85 (F12)
@@ -1131,7 +1147,7 @@ export function renderCollection(root) {
       // S85 (revue n° 3, F12) : prêtés par un ami ; « Je l'ai rendu » ici, sans retrouver sa bibliothèque.
       const lender = (request) => memberProfile(request.bibliotheque, ownerOf(request.bibliotheque), 'un ami').nom;
       sentences.push(el('span', {}, friends.length > 1 ? 'Prêtés par des amis : ' : 'Prêté par un ami : ',
-        ...friends.flatMap((request, index) => [index ? ' ; ' : '', el('strong', {}, request.titre), ` (${lender(request)}, depuis le ${formatDay(request.maj.slice(0, 10))}) `,
+        ...friends.flatMap((request, index) => [index ? ' ; ' : '', el('strong', {}, request.titre), ` (${lender(request)}, depuis le ${formatDay(localDay(request.maj))}) `,
           el('button', { type: 'button', className: 'link', onclick: ({ currentTarget: button }) => {
             button.disabled = true; // la ligne disparaît quand l'état change ; l'ami confirme ensuite le retour
             setRequestState(request, 'rend').catch(() => { button.disabled = false; });
@@ -1163,7 +1179,7 @@ export function renderCollection(root) {
 
   function showBackupReminder(all, searching) {
     const library = getLibrary();
-    const day = new Date().toISOString().slice(0, 10);
+    const day = localDay();
     const dates = getSettings().sauvegardes?.[library?.id] ?? {};
     const faite = lastBackupDay(dates, lastBackups()[library?.id]); // S85 : la même que dans les Réglages
     const due = !searching && library?.proprietaire === getUser()?.uid ? backupReminder(all, { ...dates, faite, today: day }) : null;

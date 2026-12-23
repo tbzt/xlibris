@@ -1,6 +1,7 @@
 // Sauvegarde et restauration (Réglages). S59 : l'export dit ce qu'il n'a pas pu garder ; l'import montre ce qu'il changera
 // avant de rien enregistrer, attend la confirmation du serveur, et s'annule.
 
+import { localDay } from '../day.js';
 import { backupProblems, createBackup, lastBackupDay, parseBackup, planRestore } from '../backup.js';
 import {
   canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getReadings, getSettings, getStatus, restoreBackup, saveSettings,
@@ -34,7 +35,7 @@ function download(text, filename) {
 async function exportLibrary(library, suffix = '') {
   const [items, photos] = await Promise.all([getLibraryItems(library.id), getAllPhotos(library.id)]);
   const personal = getPersonalData(library.id);
-  const day = new Date().toISOString().slice(0, 10);
+  const day = localDay();
   const slug = library.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   download(createBackup(items, getSettings(), photos, { id: library.id, nom: library.nom }, personal), `${slug || 'bibliotheque'}-sauvegarde-${day}${suffix}.json`);
   const problems = backupProblems(items, photos);
@@ -158,7 +159,7 @@ export function renderBackupPanel(root) {
       retires.length && `${volumes(retires.length)} ${agree(retires.length, 'retiré')}`,
     ].filter(Boolean).join(', ') || 'rien ne change';
     preview.replaceChildren(el('article', { className: 'proposal' },
-      el('h3', {}, `Sauvegarde${backup.bibliotheque ? ` de « ${backup.bibliotheque.nom} »` : ''}${backup.date ? `, ${formatDay(backup.date.slice(0, 10))}` : ''}`),
+      el('h3', {}, `Sauvegarde${backup.bibliotheque ? ` de « ${backup.bibliotheque.nom} »` : ''}${backup.date ? `, ${formatDay(localDay(backup.date))}` : ''}`),
       el('p', {}, `${contents({ ...backup, gammes: Object.keys(backup.gammes).length })}.`.replace(/^./, (letter) => letter.toUpperCase())),
       other ? el('p', { className: 'same-work' }, `Ce fichier vient d'une autre bibliothèque ; il irait dans « ${library.nom} ».`) : '',
       backup.refuses.length ? el('div', {}, el('p', {}, `${countOf(backup.refuses.length, 'volume illisible sera laissé', 'volumes illisibles seront laissés')} de côté (le fichier les garde) :`), refusedList(backup.refuses)) : '',

@@ -62,8 +62,8 @@ test('Statut en masse : sans date (S56), disques laissés', () => {
 
 test('Possession : wishlist → possédé note l\'achat et retire le souhait', () => {
   const wished = item('a', 'livre', { possession: 'wishlist', souhait: { envie: 1 } });
-  const result = applyBulk([wished, item('b')], 'possession', 'possede', DATE);
-  assert.equal(result.unchanged, 1);
+  assert.equal(applyBulk([wished, item('b')], 'possession', 'possede', DATE).unchanged, 1);
+  const result = applyBulk([wished], 'possession', 'possede', DATE); // plusieurs à la fois : sans date (S86)
   const [bought] = afters(result);
   assert.deepEqual([bought.possession, bought.manuel.dateAchat, 'souhait' in bought], ['possede', DATE, false]);
   const [back] = afters(applyBulk([bought], 'possession', 'wishlist', DATE));

@@ -93,7 +93,7 @@ test('Possession changée à la main ou en masse : la commande suit', () => {
   assert.equal(applyBulk([after], 'possession', 'possede', D).changed[0].after.commande.recu, D);
   assert.equal(applyBulk([after], 'possession', 'wishlist', D).changed[0].after.commande, undefined);
   assert.equal(applyBulk([after], 'possession', 'emprunte', D).changed[0].after.commande, undefined);
-  assert.deepEqual(applyEdit(book('a'), { possession: 'attendu' }, D).commande, { commandeLe: D });
+  assert.deepEqual(applyEdit(book('a'), { possession: 'attendu' }, D).commande, {}, 'S86 : pas de date de commande devinée');
   assert.equal(applyEdit(after, { possession: 'possede' }, D).commande.recu, D);
   assert.equal(applyEdit(ordered('a'), { titre: 'b' }, D).commande.montant, 90);
 });

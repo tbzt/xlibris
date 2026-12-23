@@ -1,5 +1,6 @@
 // Ligne de synchronisation (S85, revue d'expérience n° 3, F9) : ce qui reste à envoyer, hors ligne comme en ligne. Fonction pure.
 
+import { localDay } from './day.js';
 import { countOf } from './words.js';
 
 const time = (iso) => new Date(iso).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' });
@@ -8,7 +9,7 @@ const day = (iso) => new Date(iso).toLocaleDateString('fr', { day: 'numeric', mo
 /** « à jour à 14 h 05 » le jour même, sinon « à jour du 3 mars » ; sans date connue, rien. */
 function sinceText(syncedAt, today) {
   if (!syncedAt) return '';
-  return syncedAt.slice(0, 10) === today ? `à jour à ${time(syncedAt)}` : `à jour du ${day(syncedAt)}`;
+  return localDay(syncedAt) === today ? `à jour à ${time(syncedAt)}` : `à jour du ${day(syncedAt)}`;
 }
 
 /**
@@ -16,7 +17,7 @@ function sinceText(syncedAt, today) {
  * serveur ; pendingWrites : il reste au moins une écriture (une suppression n'a plus de volume à compter).
  * Vide quand tout est envoyé et reçu : le silence veut alors dire « à jour ».
  */
-export function syncText({ error = '', pendingWrites = false, pendingCount = 0, fromCache = false, syncedAt = null }, { online = true, ready = true, today = new Date().toISOString().slice(0, 10) } = {}) {
+export function syncText({ error = '', pendingWrites = false, pendingCount = 0, fromCache = false, syncedAt = null }, { online = true, ready = true, today = localDay() } = {}) {
   if (error) return error;
   if (!ready) return '';
   const waiting = pendingCount ? countOf(pendingCount, 'modification') : pendingWrites ? 'des modifications' : '';

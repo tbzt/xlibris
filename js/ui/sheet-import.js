@@ -1,5 +1,6 @@
 // Réglages → Importer un tableur (S16) : fichier CSV, association des colonnes, aperçu, ajout.
 
+import { localDay } from '../day.js';
 import { SHEET_FIELDS, guessMapping, parseCsv, rowsToItems } from '../spreadsheet.js';
 import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
 import { addItems, getItems, getLibrary } from '../store.js';
@@ -7,7 +8,7 @@ import { el } from './dom.js';
 import { plural } from './view-helpers.js';
 
 const PREVIEW_ROWS = 5;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 
 const select = (id, labels, value, label) => {
   const node = el('select', { id, 'aria-label': label },

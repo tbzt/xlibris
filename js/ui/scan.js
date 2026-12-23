@@ -1,6 +1,7 @@
 // Scanner : mode Ajouter (sources → fiche ; tout objet reste dans la file jusqu'à son ajout, S52, queue-panel.js),
 // mode Vérifier (anti-doublon, sans écriture).
 
+import { localDay } from '../day.js';
 import { friendsWith } from '../circle.js';
 import { circleNote } from './circle.js';
 import { createLayer } from './back-stack.js';
@@ -57,7 +58,7 @@ const loanText = (item) => {
   if (item.possession !== 'emprunte' || !emprunt) return '';
   return emprunt.rendu ? ` à « ${emprunt.lieu} », rendu le ${formatDay(emprunt.rendu)}` : ` à « ${emprunt.lieu} », à rendre le ${formatDay(emprunt.retour)}`;
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 const summaryOf = ({ meta }) => [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
 const factsOf = (meta) => [meta.auteurs?.join(', '), meta.editeur, meta.collection, meta.annee, meta.pages && `${meta.pages}\u00a0p.`,
   playersText(meta), durationText(meta), ageText(meta)] // S35 : jeux
@@ -122,7 +123,7 @@ function freshness() {
   if (!syncedAt) return 'Copie locale : date de mise à jour inconnue sur cet appareil.';
   const date = new Date(syncedAt);
   const hour = date.toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
-  return `${navigator.onLine ? 'Synchronisation en cours ; copie' : 'Hors ligne ; copie'} du ${formatDay(syncedAt.slice(0, 10))} à ${hour}.`;
+  return `${navigator.onLine ? 'Synchronisation en cours ; copie' : 'Hors ligne ; copie'} du ${formatDay(localDay(syncedAt))} à ${hour}.`;
 }
 
 const FOUND_SHOWN = 8;
@@ -150,7 +151,7 @@ function queuedList(queued) {
   const names = new Map(getLibraries().map(({ id, nom }) => [id, nom]));
   const several = getLibraries().length > 1;
   return el('ul', { className: 'verdict-found' }, ...queued.slice(0, FOUND_SHOWN).map((entry) => el('li', {},
-    `${entryTitle(entry)} — dans la file depuis le ${formatDay(entry.ajoute.slice(0, 10))}${several && names.has(entry.bibliotheque) ? ` (« ${names.get(entry.bibliotheque)} »)` : ''}`)));
+    `${entryTitle(entry)} — dans la file depuis le ${formatDay(localDay(entry.ajoute))}${several && names.has(entry.bibliotheque) ? ` (« ${names.get(entry.bibliotheque)} »)` : ''}`)));
 }
 
 function verdictCard({ kind, text, label, found, series = [], suggestion = null, queued = [] }, action = null, onSearch = null) {
@@ -574,7 +575,7 @@ export function renderScan(root) {
       },
     }, 'Emprunté…');
     // S57 : commandé, pas encore arrivé ; ou, à l'inverse, l'objet en main est l'un de ceux qu'on attendait.
-    const order = orderFields('scan-order', {}, { campaigns: knownCampaigns(getItems()), today: today() });
+    const order = orderFields('scan-order', null, { campaigns: knownCampaigns(getItems()), today: today() });
     const orderBox = el('div', { className: 'borrow-box', hidden: true }, order.node,
       el('div', { className: 'scan-actions' }, el('button', { type: 'button', className: 'primary', onclick: add('attendu', (item) => placeOrder(item, order.read(), today())) }, 'Ajouter aux attendus')));
     const orderToggle = el('button', {
@@ -664,7 +665,7 @@ export function renderScan(root) {
     const state = { kind: 'objet', noCode: true, code: null, objectType: type, objectChosen: Boolean(type) };
     const title = el('input', { id: 'order-title', autocomplete: 'off', value: seed.titre ?? '' });
     const publisher = el('input', { id: 'order-publisher', autocomplete: 'off', value: seed.editeur ?? '', placeholder: 'facultatif' });
-    const fields = orderFields('order', commande ?? { lien: seed.lien, campagne: seed.source || seed.lien ? seed.titre : '', livraison: seed.livraison }, { campaigns: knownCampaigns(getItems()), today: today() });
+    const fields = orderFields('order', commande ?? { commandeLe: today(), lien: seed.lien, campagne: seed.source || seed.lien ? seed.titre : '', livraison: seed.livraison }, { campaigns: knownCampaigns(getItems()), today: today() });
     const problem = el('p', { className: 'add-problem', role: 'alert', hidden: true });
     const add = (another) => () => {
       try {

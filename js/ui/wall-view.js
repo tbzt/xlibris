@@ -1,6 +1,7 @@
 // Vue mur (S48, « le meuble ») : les couvertures à leur format, à hauteur commune, posées sur une cimaise ; une pile par
 // série. La hauteur est choisie dans « Affichage » (petite, moyenne, grande : --tile-h, css/shelf.css).
 
+import { localDay } from '../day.js';
 import { isMusicType } from '../catalog.js';
 import { stackFamilies } from '../arrangement.js';
 import { dueText, daysBetween, isAtHome } from '../borrow.js';
@@ -43,8 +44,8 @@ function fit(li, item, ctx) {
  * titre), l'auteur ou l'artiste sous une plaque générée (S40, D8). Souvent rien.
  */
 function captionOf(item, hasImage) {
-  if (isAtHome(item) && item.emprunt.retour) return capitalize(dueText(daysBetween(new Date().toISOString().slice(0, 10), item.emprunt.retour))).replace('aujourd\'hui', 'ce jour'); // plus court : la légende a la largeur de la couverture
-  if (isAwaited(item) && item.commande?.livraison) return isLate(item, new Date().toISOString().slice(0, 10)) ? 'En retard' : capitalize(monthText(item.commande.livraison)); // S57
+  if (isAtHome(item) && item.emprunt.retour) return capitalize(dueText(daysBetween(localDay(), item.emprunt.retour))).replace('aujourd\'hui', 'ce jour'); // plus court : la légende a la largeur de la couverture
+  if (isAwaited(item) && item.commande?.livraison) return isLate(item, localDay()) ? 'En retard' : capitalize(monthText(item.commande.livraison)); // S57
   if (hasImage) return item.meta.tome ? `t.\u00a0${item.meta.tome}` : '';
   return item.meta.auteurs?.filter(Boolean).slice(0, 2).join(', ') ?? '';
 }

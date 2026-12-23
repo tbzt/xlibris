@@ -1,6 +1,7 @@
 // Écran d'une gamme de jeu de rôle (S55) : ce que l'on a, ce qui manque d'après les listes lues, d'où viennent ces listes.
 // « #/gamme » : toutes les gammes ; « #/gamme?nom=… » : l'une d'elles. Une page ou une requête par geste.
 
+import { localDay } from '../day.js';
 import { getRelay } from '../keys.js';
 import {
   RANGE_TYPES, addVolume, compareRange, correctVolume, markComplete, mergeReading, rangeExtent, rangeId, rangeTimeline, rangesOf, removeVolume, stillListed, wishlistVolume,
@@ -20,7 +21,7 @@ import { createSheet } from './sheet.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { formatDay } from './view-helpers.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 const LANGUAGES = { fr: 'Français', en: 'Anglais', de: 'Allemand', es: 'Espagnol', it: 'Italien' };
 const SOURCE_NAMES = { philibert: 'Philibert', bnf: 'BnF' };
 const euros = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });

@@ -15,6 +15,7 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 
 ## Collection : vues, recherche, raccourcis, sélection
 
+- [ ] **Des dates justes, un geste rapide** (S86, 1.69.0), sur le téléphone : toucher « Lu » sur une fiche → la réponse est-elle plus vive ? Sélectionner deux souhaits → Possession → « Possédé » → « sans date d'achat » ; puis « Annuler ». Une lecture ou une partie notée après minuit porte la date du jour.
 - [ ] **Une porte par usage** (S84, 1.67.0), sur le téléphone : la ligne des raccourcis commence par ce qui est en retard ; toucher la vignette d'ex-libris → les six lignes du sommaire sans défiler ; taper « en cours » puis « Voir » ; le nom d'un emprunteur ; ouvrir la bibliothèque d'un membre en lecteur → bandeau « en consultation ».
 - [ ] **Ex-libris** (S80) : toucher la vignette en tête de la Collection → « Composer » : les propositions ressemblent-elles à votre bibliothèque ? Enregistrer, retrouver sur l'autre appareil ; imprimer une feuille d'étiquettes et mesurer (45 × 60 mm) ; composer celui d'une seconde bibliothèque.
 - [ ] **Retrouver** (S72) : chercher « jdr », « scénario » et le nom d'une gamme, un mot d'une de vos notes ; toucher l'auteur d'une fiche, puis geste Retour → la même fiche ; « Garder cette recherche », la retrouver sur l'autre appareil.

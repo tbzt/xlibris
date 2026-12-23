@@ -32,6 +32,11 @@ function seriesCaughtUp(items, year) {
   return months;
 }
 
+/** Années où il s'est passé quelque chose en dehors des lectures et des achats (S86) : parties, passages notés, écoutes. */
+export const eventYears = (records) => [...new Set(records.flatMap(({ parties = [], suivi, ecoute }) => [
+  ...parties.map(({ date }) => date), ...(suivi?.notes ?? []).map(({ date }) => date), ...listeningDays({ ecoute }),
+]).filter((day) => /^\d{4}-/.test(day ?? '')).map((day) => Number(day.slice(0, 4))))];
+
 /**
  * L'année, mois par mois, du premier au dernier : [{ mois, salle, finis, parties, passages, ecoutes, achats, series }], sans les mois où rien n'est daté.
  * records : lectures personnelles d'une personne (getReadings), toutes bibliothèques ; items : volumes de la bibliothèque affichée ;

@@ -112,6 +112,35 @@ export function overlayItem(item, personal) {
   return result;
 }
 
+const isObject = (value) => value !== null && typeof value === 'object';
+
+/** Même contenu, quel que soit l'ordre des champs (Firestore rend le sien) ; un champ absent vaut undefined. */
+function sameContent(a, b) {
+  if (a === b) return true;
+  if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return false;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((key) => sameContent(a[key], b[key]));
+}
+
+/** Deux lectures qui s'affichent pareil : seule leur date d'écriture (maj) peut différer. */
+export const sameReading = (a, b) => a === b || (Boolean(a && b) && sameContent({ ...a, maj: null }, { ...b, maj: null }));
+
+/**
+ * Volumes affichés (S86) : seuls ceux dont le volume ou la lecture a changé sont recréés, et current est rendu tel quel si rien
+ * n'a changé. L'écho d'une lecture écrite ici ne redessine donc plus la Collection. personalOf(item) : sa lecture ;
+ * cache : WeakMap gardée d'un appel à l'autre.
+ */
+export function overlayItems(rawItems, personalOf, current, cache) {
+  const next = rawItems.map((item) => {
+    const personal = personalOf(item);
+    const known = cache.get(item);
+    const result = known && sameReading(known.personal, personal) ? known.result : overlayItem(item, personal);
+    cache.set(item, { personal, result });
+    return result;
+  });
+  // Une bibliothèque vide rend un nouveau tableau : « rien encore lu » et « rien dedans » ne s'affichent pas pareil.
+  return next.length && next.length === current.length && next.every((item, index) => item === current[index]) ? current : next;
+}
+
 /** Résumé du volume gardé avec la lecture : le Bilan compte les lectures de toutes les bibliothèques. */
 export function readingSnapshot(item) {
   const { titre, tome, auteurs, pages, editeur } = item.meta ?? {};

@@ -2,6 +2,7 @@
 // Firestore garde une copie locale : lecture et écriture fonctionnent hors ligne,
 // l'envoi se fait au retour du réseau.
 
+import { localDay } from './day.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {
   GoogleAuthProvider,
@@ -36,7 +37,7 @@ import {
 import { ADMIN_UID, firebaseConfig } from './firebase-config.js';
 import {
   INVITE_ROLES, canEdit, cleanLibraryName, defaultLibraryName, invitationId, mainLibraryId, newLibrary, normalizeEmail,
-  overlayItem, pickActiveLibrary, readingKey, readingRecord, readingSnapshot, sortLibraries, splitItem,
+  overlayItems, pickActiveLibrary, readingKey, readingRecord, readingSnapshot, sortLibraries, splitItem,
 } from './libraries.js';
 import { newReservation, sharedReading, sharedReadingId } from './family.js';
 import { ME, cleanReaders, mergeReaders, readerKey, readerName, readerOf, renamedReader, withLibraryReader, withReader, withoutReader } from './readers.js';
@@ -221,8 +222,10 @@ function commitInBatches(operations) {
 const toRecord = ({ id, ...record }) => record;
 const now = () => new Date().toISOString();
 
+const overlays = new WeakMap(); // volume stocké → volume affiché (overlayItems)
+
 function overlaid(rawItems = state.rawItems, lectures = state.lectures, libraryId = state.libraryId, reader = readerOf(state.readers, libraryId)) {
-  return rawItems.map((item) => overlayItem(item, lectures.get(readerKey(libraryId, item.id, reader))));
+  return overlayItems(rawItems, (item) => lectures.get(readerKey(libraryId, item.id, reader)), state.items, overlays);
 }
 
 /** Lecture personnelle à écrire, avec ce qu'une version plus récente y a mis (S77) ; null s'il n'y a rien à garder. */
@@ -389,7 +392,7 @@ function syncCatalogues() {
     return;
   }
   try {
-    const copy = JSON.parse(JSON.stringify(buildCatalogue({ uid, ...getProfile() }, library, state.items, sharing, friends, now().slice(0, 10))));
+    const copy = JSON.parse(JSON.stringify(buildCatalogue({ uid, ...getProfile() }, library, state.items, sharing, friends, localDay())));
     if (!known || catalogueKey(known) !== catalogueKey(copy)) track(setDoc(ref, copy));
     if (state.cercleErreur) update({ cercleErreur: '' });
   } catch (error) {
@@ -1127,10 +1130,10 @@ async function answerWith(request, change, etat) {
 /** « Prêter » : le prêt relié au compte est créé, et la demande dit oui. */
 export const grantRequest = (request) => answerWith(request, (item) => {
   assertFree(item);
-  return lend(item, memberProfile(request.bibliotheque, request.de, request.nom).nom || request.nom, now().slice(0, 10), { uid: request.de });
+  return lend(item, memberProfile(request.bibliotheque, request.de, request.nom).nom || request.nom, localDay(), { uid: request.de });
 }, 'prete');
 /** « C'est bien rendu » : le prêt est clos, la demande effacée. */
-export const confirmReturn = (request) => answerWith(request, (item) => giveBack(item, now().slice(0, 10)), null);
+export const confirmReturn = (request) => answerWith(request, (item) => giveBack(item, localDay()), null);
 /** Retour noté depuis la fiche : les demandes accordées pour ce volume n'ont plus d'objet. */
 export function clearGranted(itemId) {
   for (const request of state.demandes) {
@@ -1221,7 +1224,7 @@ export async function getAllLibrariesItems() {
 
 /** Réserve un volume de la wishlist d'un autre membre ; le propriétaire de la bibliothèque n'en saura rien. */
 export function reserveGift(itemId) {
-  const reservation = newReservation(state.user.uid, getProfile().nom, now().slice(0, 10));
+  const reservation = newReservation(state.user.uid, getProfile().nom, localDay());
   const reservations = new Map(state.reservations).set(itemId, reservation);
   update({ reservations }); // affichage immédiat, même hors ligne
   return track(setDoc(reservationRef(itemId), reservation));

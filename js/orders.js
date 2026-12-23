@@ -69,10 +69,13 @@ export function readOrder({ lien, campagne, montant, commandeLe, livraison }) {
   return commande;
 }
 
-/** Volume commandé, pas encore arrivé. Le souhait et l'emprunt n'ont plus d'objet. Lève une erreur lisible. */
+/**
+ * Volume commandé, pas encore arrivé. Le souhait et l'emprunt n'ont plus d'objet. commandeLe : aujourd'hui s'il n'est pas
+ * précisé ; donné vide, la commande reste sans date (S86). Lève une erreur lisible.
+ */
 export function placeOrder(item, details, today) {
   const { souhait, emprunt, commande, ...rest } = item;
-  return { ...rest, ...closeBorrow(item, today), possession: 'attendu', commande: { ...readOrder(details), commandeLe: details.commandeLe || today } };
+  return { ...rest, ...closeBorrow(item, today), possession: 'attendu', commande: readOrder({ ...details, commandeLe: details.commandeLe ?? today }) };
 }
 
 const campaignKey = ({ id, commande }) => (commande?.campagne ? normalize(commande.campagne) : `#${id}`);
@@ -94,15 +97,17 @@ export function knownCampaigns(items) {
 }
 
 /**
- * C'est arrivé : possédé, acheté le jour de la commande (la dépense reste dans son année). alone : seul objet de la commande,
+ * C'est arrivé : possédé, acheté le jour de la commande (la dépense reste dans son année) ; sans jour de commande connu, seul
+ * celui de l'arrivée (recu) est noté, l'achat reste sans date (S86). alone : seul objet de la commande,
  * le montant devient alors son prix payé. Un prix déjà saisi n'est pas remplacé.
  */
 export function receiveOrder(item, today, { alone = false } = {}) {
   if (!isAwaited(item)) throw new Error('Ce volume n\'est pas attendu.');
   const { commande = {}, ...rest } = item;
-  const manuel = { ...item.manuel, dateAchat: item.manuel?.dateAchat ?? commande.commandeLe ?? today };
+  const manuel = { ...item.manuel };
+  if (!manuel.dateAchat && commande.commandeLe) manuel.dateAchat = commande.commandeLe;
   if (alone && commande.montant != null && manuel.prixPaye == null) manuel.prixPaye = commande.montant;
-  return { ...rest, possession: 'possede', manuel, commande: { ...commande, recu: today } };
+  return { ...rest, possession: 'possede', ...(Object.keys(manuel).length || item.manuel ? { manuel } : {}), commande: { ...commande, recu: today } };
 }
 
 /** Sources dont l'image est la bannière de la campagne, pas la couverture de l'objet. */

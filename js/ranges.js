@@ -10,6 +10,7 @@
 // corrections: { cle: { champ: valeur, ou null pour l'effacer } } ; ouvrage ajouté à la main : vus.vous ; etendue: { date } si
 // l'utilisateur juge la liste complète.
 
+import { localDay } from './day.js';
 import { normalize } from './search.js';
 import { parseCode } from './isbn.js';
 import { splitEdition } from './words.js';
@@ -291,7 +292,7 @@ export function rangesOf(items) {
 }
 
 /** Volume de wishlist d'après une entrée de liste (sans id : addItem le donne) ; la provenance nomme les sources lues. */
-export function wishlistVolume(volume, name, modele, date = new Date().toISOString().slice(0, 10)) {
+export function wishlistVolume(volume, name, modele, date = localDay()) {
   const { titre, sousTitre, editeur, annee, langue, isbn, ean, prix, edition = splitEdition(volume.ligne ?? '').edition, corriges = [], vus = {} } = volume;
   const typeOuvrage = volume.typeSaisi ? RANGE_TYPES[volume.type] : null; // S62 : un type seulement deviné n'entre pas dans la fiche
   const meta = { titre, sousTitre, gamme: name, editeur, annee, langue, edition, typeOuvrage, prixInitial: prix ? { montant: prix, devise: 'EUR', source: 'philibert' } : null };

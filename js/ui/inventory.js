@@ -1,6 +1,7 @@
 // Écrans Inventaire (S16) et Entretien (S25). Inventaire : liste imprimable des volumes possédés (assurance).
 // Entretien : tomes manquants, doublons, fiches à compléter, genres à trouver, cotes des disques.
 
+import { localDay } from '../day.js';
 import { FIELD_LABELS, GENRE_SEARCH, SERIES_SEARCH, applyCompletion, codeOf, completionFor, describeFields, markSearched, toComplete } from '../completion.js';
 import { deduceGenre, genreIndex, withDeducedGenre } from '../deduce.js';
 import { findDuplicates, markWanted } from '../duplicates.js';
@@ -28,7 +29,7 @@ import { deleteWithUndo, offerUndo, offerUndoAdd } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
 import { agree, capitalize, countOf } from '../words.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 const money = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });
 const titleOf = ({ meta }) => `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}`;
 
@@ -454,7 +455,7 @@ function duplicateEntry({ raison, items: members }, editable, rerender) {
           POSSESSION_LABELS[item.possession].toLowerCase(),
           item.meta.editeur, item.meta.annee, item.ids?.isbn ?? item.ids?.ean,
           item.manuel?.emplacement && `rangé : ${item.manuel.emplacement}`,
-          item.dates?.ajout && `ajouté le ${formatDay(item.dates.ajout.slice(0, 10))}`,
+          item.dates?.ajout && `ajouté le ${formatDay(localDay(item.dates.ajout))}`,
         ].filter(Boolean).join(' · '),
         editable ? ' ' : '', editable ? deleteButton(item) : ''))),
       editable ? el('div', { className: 'actions' }, el('button', {

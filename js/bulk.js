@@ -107,8 +107,9 @@ function applyOne(item, action, value, date, several) {
     }
     case 'possession': {
       if (item.possession === value) return item;
-      if (value === 'possede') return isAwaited(item) ? receiveOrder(item, date) : markBought(item, date);
-      if (value === 'attendu') return placeOrder(item, {}, date);
+      // S86 : comme pour « Lu », plusieurs volumes d'un coup n'ont pas été achetés ni commandés ce jour-là.
+      if (value === 'possede') return isAwaited(item) ? receiveOrder(item, date) : markBought(item, date, null, { dated: !several });
+      if (value === 'attendu') return placeOrder(item, several ? { commandeLe: '' } : {}, date);
       if (value === 'wishlist') {
         const { emprunt, commande, ...rest } = item;
         return { ...rest, ...closeBorrow(item, date), possession: 'wishlist' };

@@ -1,6 +1,7 @@
 // Fiche d'un item, en notice (S47) : cartouche ; mon exemplaire (statut, note, actions) ; la série ou la gamme ;
 // l'estimation ; les sources ; la notice complète, repliée.
 
+import { localDay } from '../day.js';
 import { ageText, durationText, playersText } from '../games.js';
 import { learnRatio, trueRatio } from '../cover-ratio.js';
 import { salleOf } from '../style.js';
@@ -49,7 +50,7 @@ import { formatDay } from './view-helpers.js';
 
 const wideScreen = window.matchMedia('(min-width: 64rem)');
 const joinLabels = (values, labels) => (values ?? []).map((value) => labels[value]).join(', ');
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 /**
  * Repères (S24, revue UX U5), seulement dans une bibliothèque partagée : « personnel » (statut, note, avis : à vous)
  * ou « commun » (la fiche elle-même, visible et modifiable par les membres).
@@ -376,7 +377,7 @@ function requestBlock(item, loan) {
       return;
     }
     const { etat } = request;
-    block.replaceChildren(el('p', { className: 'request-state' }, exlibris(owner, 'is-small'), el('span', {}, requestText(request, owner.nom, formatDay(request.cree.slice(0, 10))))),
+    block.replaceChildren(el('p', { className: 'request-state' }, exlibris(owner, 'is-small'), el('span', {}, requestText(request, owner.nom, formatDay(localDay(request.cree))))),
       el('div', { className: 'actions' }, ...{
         demande: [tell(), el('button', { type: 'button', onclick: attempt(() => cancelRequest(request)) }, 'Retirer la demande')],
         plus_tard: [el('button', { type: 'button', onclick: attempt(() => cancelRequest(request)) }, 'Retirer la demande')],
@@ -878,7 +879,7 @@ function orderBlock(item, rerender) {
       return el('div', { className: 'check' }, box, el('label', { htmlFor: box.id }, [other.meta.titre, other.meta.tome && `tome ${other.meta.tome}`, other.meta.sousTitre].filter(Boolean).join(', ')));
     })) : '';
 
-  const fields = orderFields(`order-${item.id}`, item.commande, { campaigns: knownCampaigns(getItems()), today: today() });
+  const fields = orderFields(`order-${item.id}`, item.commande ?? {}, { campaigns: knownCampaigns(getItems()), today: today() });
   const error = el('p', { className: 'note', role: 'status' });
   const form = el('form', {}, fields.node,
     waiting.length ? el('p', { className: 'note' }, 'Lien, montant et dates valent pour tous les objets de la campagne.') : '',

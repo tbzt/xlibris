@@ -4,17 +4,19 @@ import { monthText, readOrder } from '../orders.js';
 import { el } from './dom.js';
 
 /**
- * prefix : identifiants des champs ; commande : valeurs de départ ; campaigns : commandes en cours, dont le nom choisi reprend
+ * prefix : identifiants des champs ; commande : valeurs de départ (sans jour connu, le champ reste vide), absente pour une
+ * nouvelle commande, alors proposée à aujourd'hui (S86) ; campaigns : commandes en cours, dont le nom choisi reprend
  * les informations. Retourne { node, read() } ; read() rend les valeurs saisies et lève une erreur lisible.
  */
-export function orderFields(prefix, commande = {}, { campaigns = [], today }) {
+export function orderFields(prefix, known, { campaigns = [], today }) {
+  const commande = known ?? { commandeLe: today };
   const input = (name, props) => el('input', { id: `${prefix}-${name}`, autocomplete: 'off', ...props });
   const inputs = {
     campagne: input('campagne', { value: commande.campagne ?? '', placeholder: 'facultatif', list: `${prefix}-campagnes` }),
     // Firefox n'a pas de calendrier des mois : le champ y est un texte, « 03/2027 » ou « mars 2027 » (parseMonth).
     livraison: input('livraison', { type: 'month', value: commande.livraison ?? '', placeholder: 'mars 2027' }),
     montant: input('montant', { inputMode: 'decimal', value: commande.montant?.toLocaleString('fr', { useGrouping: false }) ?? '', placeholder: 'facultatif' }),
-    commandeLe: input('commande-le', { type: 'date', value: commande.commandeLe ?? today, max: today }),
+    commandeLe: input('commande-le', { type: 'date', value: commande.commandeLe ?? '', max: today }),
     lien: input('lien', { type: 'url', inputMode: 'url', value: commande.lien ?? '', placeholder: 'https://…' }),
   };
   // Une campagne déjà connue : ses informations sont les mêmes pour tous ses objets.

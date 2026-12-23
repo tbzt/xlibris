@@ -1,5 +1,6 @@
 // Écran « Cercle » (S82) : « #/cercle », mes amis, les invitations et ce que je montre ; « #/cercle?ami=… », les rayons d'un ami.
 
+import { localDay } from '../day.js';
 import { asItem, friendVolume, searchVolumes, sharesNothing } from '../circle.js';
 import { categoryOf } from '../catalog.js';
 import { requestText } from '../requests.js';
@@ -165,7 +166,7 @@ function renderFriend(root, uid) {
     const request = getMyRequest(volume.id, volume.bibliotheque);
     if (request) {
       const next = { demande: ['Retirer', () => cancelRequest(request)], plus_tard: ['Retirer', () => cancelRequest(request)], prete: ['Je l\'ai rendu', () => setRequestState(request, 'rend')], rend: ['Je l\'ai encore', () => setRequestState(request, 'prete')] }[request.etat];
-      return el('div', {}, el('p', { className: 'note' }, requestText(request, friend()?.profil.nom ?? '', formatDay(request.cree.slice(0, 10)))),
+      return el('div', {}, el('p', { className: 'note' }, requestText(request, friend()?.profil.nom ?? '', formatDay(localDay(request.cree)))),
         next ? el('button', { type: 'button', className: 'link', onclick: () => act(next[1]) }, next[0]) : '');
     }
     if (!requestsOpen(volume.bibliotheque)) return volume.prete ? el('span', { className: 'note' }, 'Prêté en ce moment') : '';

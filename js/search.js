@@ -1,5 +1,6 @@
 // Recherche plein texte et filtres de la collection.
 
+import { localDay } from './day.js';
 import { cleanCode, parseCode } from './isbn.js';
 import { SUPPORT_LABELS, categoryOf, rayonOf } from './catalog.js';
 import { dueBorrows } from './borrow.js';
@@ -15,7 +16,18 @@ export const normalize = (text) => text
   .replace(/œ/g, 'oe')
   .replace(/æ/g, 'ae');
 
+const texts = new WeakMap(); // volume → texte cherché (S86) : un volume n'est jamais modifié, il est remplacé
+
 function searchableText(item) {
+  let text = texts.get(item);
+  if (text === undefined) {
+    text = buildText(item);
+    texts.set(item, text);
+  }
+  return text;
+}
+
+function buildText(item) {
   const { meta, univers, etiquettes, manuel, supports } = item;
   return normalize([
     meta.titre, meta.sousTitre, meta.titreOriginal, meta.serie, meta.gamme, meta.edition, meta.collection, meta.editeur, meta.genre, ...(meta.styles ?? []),
@@ -37,7 +49,7 @@ const matchers = {
   jdr: (item, value) => (value === 'jamais' ? item.type === 'jdr' && !item.jdr?.etats?.some((etat) => ['mene', 'joue'].includes(etat))
     : item.jdr?.etats?.includes(value) ?? false),
   // Emprunts à la médiathèque (S29) : chez moi (pas encore rendus), rendus, ou à rendre bientôt et en retard (S49).
-  emprunt: (item, value) => (value === 'a_rendre' ? dueBorrows([item], new Date().toISOString().slice(0, 10)).length > 0 : item.possession === 'emprunte' && Boolean(item.emprunt) && (value === 'rendu') === Boolean(item.emprunt.rendu)),
+  emprunt: (item, value) => (value === 'a_rendre' ? dueBorrows([item], localDay()).length > 0 : item.possession === 'emprunte' && Boolean(item.emprunt) && (value === 'rendu') === Boolean(item.emprunt.rendu)),
   pret: (item, value) => (item.prets?.some(({ rendu }) => !rendu) ?? false) === (value === 'oui'),
   // Étiquette et emplacement comparés sans casse ni accents ; « (aucun) » : volumes sans emplacement.
   etiquette: (item, value) => (item.etiquettes ?? []).some((tag) => normalize(tag) === normalize(value)),
@@ -49,7 +61,7 @@ const matchers = {
   // Édition (2026-12-21) : « 6e édition », « Anarchy »… ; comparée sans casse ni accents.
   edition: (item, value) => normalize(item.meta.edition ?? '').trim() === normalize(value).trim(),
   // Écoute d'un disque (S26) : préférés, ou écoutés depuis 30 jours.
-  ecoute: (item, value) => (value === 'prefere' ? item.ecoute?.prefere === true : listenedRecently(item, new Date().toISOString().slice(0, 10))),
+  ecoute: (item, value) => (value === 'prefere' ? item.ecoute?.prefere === true : listenedRecently(item, localDay())),
   // Note : « au moins n étoiles », ou « sans » note.
   note: (item, value) => (value === 'sans' ? !item.avis?.note : (item.avis?.note ?? 0) >= Number(value)),
 };

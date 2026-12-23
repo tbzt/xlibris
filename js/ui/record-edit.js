@@ -1,5 +1,6 @@
 // Formulaire de modification d'une fiche : champs, couverture (photo ou adresse), suppression.
 
+import { localDay } from '../day.js';
 import { leatherFromCover } from '../cover-color.js';
 import { rangeText } from '../games.js';
 import { PAGE_FIELDS, applyEdit, knownUniverses, pageFormPlan, seriesKey, seriesSiblings, withPageProvenance, withUniverse } from '../item-edit.js';
@@ -21,7 +22,7 @@ import { deleteWithUndo } from './undo.js';
 
 let formCount = 0; // identifiants uniques si plusieurs formulaires coexistent
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 
 function textField(prefix, name, label, value, props = {}) {
   const id = `${prefix}-${name}`;
@@ -36,7 +37,7 @@ function textField(prefix, name, label, value, props = {}) {
 /** Emprunt à une médiathèque (S29) : lieu et dates ; visible quand la possession est « Emprunté ». */
 function borrowFields(prefix, item) {
   const borrowed = item.emprunt ?? {};
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const start = borrowed.depuis ?? today;
   return el('fieldset', { className: 'borrow', hidden: item.possession !== 'emprunte' }, el('legend', {}, 'Emprunt'),
     el('div', { className: 'edit-grid' },

@@ -3,6 +3,7 @@
 // sur ce volume, toucher d'autres volumes les ajoute à la sélection.
 // Statut de lecture (annulable), PDF, fiche. Flèches pour se déplacer, Échap pour fermer.
 
+import { localDay } from '../day.js';
 import { statusLabelsFor } from '../catalog.js';
 import { setReadingStatus } from '../reading.js';
 import { canEditLibrary, getItems, getLibraryReader, saveItem, saveReading } from '../store.js';
@@ -12,7 +13,7 @@ import { createLayer } from './back-stack.js';
 import { el } from './dom.js';
 import { offerUndo } from './undo.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 const MARGIN = 8; // px, écart minimal au bord de l'écran
 
 let open = null; // { menu, anchor, cleanup }

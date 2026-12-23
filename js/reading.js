@@ -1,5 +1,6 @@
 // Lecture, états JdR, wishlist et bilan annuel. Fonctions pures.
 
+import { localDay } from './day.js';
 import { activityOfType, isMusicType } from './catalog.js';
 import { closeBorrow } from './borrow.js';
 import { forgetPlace } from './progress.js';
@@ -116,7 +117,7 @@ export function doubtfulReadings(items, year) {
     && FINISHED.includes(lecture?.statut) && lecture.fin?.startsWith(`${year}-`) && (!lecture.debut || lecture.debut === lecture.fin));
   const perDay = countBy(candidates, ({ lecture }) => lecture.fin);
   return candidates.filter(({ lecture, dates }) => {
-    const days = dates?.ajout ? (Date.parse(lecture.fin) - Date.parse(dates.ajout.slice(0, 10))) / 86400000 : NaN;
+    const days = dates?.ajout ? (Date.parse(lecture.fin) - Date.parse(localDay(dates.ajout))) / 86400000 : NaN;
     return perDay[lecture.fin] >= 3 || days === 0 || days === 1;
   }).sort((a, b) => b.lecture.fin.localeCompare(a.lecture.fin));
 }
@@ -158,13 +159,17 @@ export function toggleRpgState(item, state) {
   return { ...item, jdr: { ...item.jdr, etats: ordered } };
 }
 
-/** Wishlist → bibliothèque : date d'achat, prix payé facultatif (nombre ou null). */
-export function markBought(item, date, prixPaye = null) {
+/**
+ * Wishlist → bibliothèque : date d'achat, prix payé facultatif (nombre ou null). Une date d'achat déjà saisie n'est jamais
+ * remplacée ; dated: false (plusieurs volumes d'un coup, S86) : l'achat reste sans date, il n'a pas forcément lieu ce jour.
+ */
+export function markBought(item, date, prixPaye = null, { dated = true } = {}) {
   if (prixPaye != null && !(Number.isFinite(prixPaye) && prixPaye >= 0)) throw new Error('Prix payé illisible.');
-  const manuel = { ...item.manuel, dateAchat: date };
+  const manuel = { ...item.manuel };
+  if (dated && !manuel.dateAchat) manuel.dateAchat = date;
   if (prixPaye != null) manuel.prixPaye = prixPaye;
   const { souhait, emprunt, commande, ...rest } = item; // envie, prix visé (S25) et emprunt (S29) n'ont plus d'objet une fois le volume acheté
-  return { ...rest, ...closeBorrow(item, date), possession: 'possede', manuel };
+  return { ...rest, ...closeBorrow(item, date), possession: 'possede', ...(Object.keys(manuel).length || item.manuel ? { manuel } : {}) };
 }
 
 const yearOf = (day) => (typeof day === 'string' && /^\d{4}/.test(day) ? Number(day.slice(0, 4)) : null);
