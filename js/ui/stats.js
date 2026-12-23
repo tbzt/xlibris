@@ -14,6 +14,7 @@ import { trueRatio } from '../cover-ratio.js';
 import { coverImage, plate } from './cover.js';
 import { agree, capitalize, countOf } from '../words.js';
 import { queueCollectionSearch, queueRecordOpen } from './collection.js';
+import { chronicleHref } from './chronicle.js';
 import { cultureMap } from './culture-map.js';
 import { el } from './dom.js';
 import { periodShelf } from './shelf-view.js';
@@ -206,8 +207,9 @@ export function renderStats(root) {
   const doubt = { open: false, kept: new Set() };
   const map = { mode: 'annee', choisi: null, enListe: false }; // carte culturelle (S67)
   const currentYear = new Date().getFullYear();
-  let year = currentYear;
-  let reader = getLibraryReader().id; // S61 : le Bilan de la personne dont la bibliothèque affichée porte les lectures
+  const asked = new URLSearchParams(location.hash.split('?')[1] ?? ''); // S71 : retour du récit d'une année
+  let year = Number(asked.get('annee')) || currentYear;
+  let reader = asked.has('annee') ? asked.get('qui') ?? ME : getLibraryReader().id; // S61 : le Bilan de la personne dont la bibliothèque affichée porte les lectures
   // Bilan familial : seulement si une bibliothèque compte d'autres membres ; lu une fois à l'ouverture.
   const shared = getLibraries().some(({ membresIds }) => (membresIds?.length ?? 0) > 1);
   let family = null;
@@ -269,6 +271,7 @@ export function renderStats(root) {
         el('h2', { id: 'stats-reading', className: 'visually-hidden' }, `Lectures ${year}`),
         hall ? yearHall(stats, story, name, byKey, items) : el('p', { className: 'story' }, headline),
         !hall && story.length ? el('p', { className: 'story-more' }, story.join(' ')) : '',
+        stats.lus || (stats.achats && reader === getLibraryReader().id) ? el('p', {}, el('a', { className: 'button', href: chronicleHref(year, reader) }, `Lire ${year}, mois par mois`)) : '',
         reader === getLibraryReader().id ? doubtfulBlock(items, year, doubt) : '',
         hall ? '' : yearShelf(stats.titresLus, byKey, items),
         topsBlock(tops),

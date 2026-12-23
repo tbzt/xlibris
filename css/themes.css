@@ -156,5 +156,5 @@
 
 /* Impression (inventaire, S16) : encre noire sur papier blanc, quel que soit le thème. */
 @media print {
-  :root[data-theme] { --bg: #FFFFFF; --card: #FFFFFF; --ink: #000000; --muted: #333333; --rule: #999999; --accent: #000000; }
+  :root[data-theme] { color-scheme: light; --bg: #FFFFFF; --card: #FFFFFF; --ink: #000000; --muted: #333333; --rule: #999999; --accent: #000000; }
 }

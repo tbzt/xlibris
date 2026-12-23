@@ -192,7 +192,7 @@
 
   /* ——— Autres écrans, dans la même langue ——— */
   /* Écrans d'un bord à l'autre : --gut centre le texte, les bandes l'annulent. */
-  & #view:is([data-screen="bilan"], [data-screen="gamme"], [data-screen="scanner"]) { --gut: max(1.25rem, calc(50vw - 36rem)); display: flow-root; max-width: none; padding-inline: var(--gut); }
+  & #view:is([data-screen="bilan"], [data-screen="gamme"], [data-screen="scanner"], [data-screen="recit"]) { --gut: max(1.25rem, calc(50vw - 36rem)); display: flow-root; max-width: none; padding-inline: var(--gut); }
 
   /* Scanner : le seul écran de la couleur du signal ; le viseur d'abord (S69) */
   & #view[data-screen="scanner"] {
@@ -242,6 +242,16 @@
   & .year-band :is(img, .plate) { height: 5.25rem; aspect-ratio: var(--ratio); object-fit: cover; }
   & .year-band .plate { font-size: .75rem; padding: .25rem; }
   & .year-band li > small { display: block; min-height: 1.125rem; font-size: .8125rem; line-height: 1.125rem; color: var(--muted); }
+
+  /* Récit : chaque mois dans la couleur de sa salle la plus présente (S71) */
+  & .chronicle { max-width: none; }
+  & .chronicle-year { display: block; margin: .5rem 0 .75rem -.04em; font: 850 min(34vw, 15rem)/.76 var(--serif); letter-spacing: -.05em; }
+  & .chronicle-whose { font: 850 min(9vw, 3rem)/.95 var(--serif); letter-spacing: -.025em; word-spacing: .1em; }
+  & .chronicle > section[data-salle] { margin: 0 calc(-1 * var(--gut)); padding: 1.25rem var(--gut) 1.75rem; border: 0; color: var(--room-ink); background: var(--room); --bg: var(--room); --ink: var(--room-ink); --muted: var(--room-soft); --accent: var(--room-ink); }
+  & .chronicle section > header { margin-top: 0; }
+  & .chronicle section > header h2 { margin: 0; font: 850 min(13vw, 5rem)/.9 var(--serif); letter-spacing: -.035em; }
+  & .chronicle h3 { font: 700 1.1875rem/1.15 var(--serif); }
+  & .chronicle > :is(footer, .chronicle-now) { margin-top: 1.75rem; border: 0; }
 
   /* Gamme : la chronologie accrochée ; un cadre vide au nom de ce qui manque (S69) */
   & #view[data-screen="gamme"] { --bg: var(--jdr); --ink: var(--jdr-ink); --muted: var(--jdr-soft); --card: var(--jdr); --rule: var(--jdr-soft); --accent: var(--jdr-ink); --gild: var(--jdr-ink); min-height: calc(100dvh - 3rem); background: var(--bg); color: var(--ink); }
@@ -322,6 +332,11 @@
 @media (min-width: 64rem) {
   [data-style="cabinet"] {
     & .year-hall { display: grid; grid-template-columns: 5fr 7fr; margin-top: 1rem; }
+    & .chronicle > section[data-salle] { display: grid; grid-template-columns: 22rem minmax(0, 1fr); gap: 0 2.5rem; padding-block: 2.25rem 2.5rem; }
+    & .chronicle section[data-salle] > header { display: block; margin: 0; }
+    & .chronicle section > header h2 { margin-bottom: .75rem; font-size: 4rem; }
+    & .chronicle-cover { flex-basis: 6.5rem; }
+    & .told > .chronicle-cover { flex-basis: 9.5rem; }
     & .year-count { position: sticky; top: calc(var(--head) + 1rem); align-self: start; padding-right: 2.5rem; }
     & .year-number { font-size: min(22vw, 19rem); }
     & .year-bands { display: flex; flex-direction: column; }
@@ -373,4 +388,7 @@
     & .hero .status-word { justify-self: start; margin-top: -.5rem; }
   }
 }
-@media print { [data-style="cabinet"] nav { display: none; } }
+@media print {
+  [data-style="cabinet"] nav { display: none; }
+  [data-style="cabinet"] .chronicle > section[data-salle] { display: block; padding-block: 1rem; --ink: var(--page-ink); --muted: var(--page-muted); --accent: var(--page-ink); color: var(--page-ink); background: none; }
+}

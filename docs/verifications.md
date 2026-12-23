@@ -11,6 +11,8 @@ Préalable : règles **v5** (S64 ; v4 suffit pour tout sauf la vitrine) (`firest
 - [ ] **Inventaire** : totaux, tableau par type, impression (aperçu noir sur blanc, en-têtes répétés).
 - [ ] **Entretien → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
 - [ ] **Entretien → Tomes manquants** : ajout en wishlist d'un tome manquant.
+- [ ] **Récit de l'année** (S71) : Bilan → « Lire 2026, mois par mois » : les mois disent-ils vrai ? Toucher un titre ; décocher les avis ; « Imprimer ou enregistrer en PDF » depuis le téléphone (couvertures présentes ?).
+- [x] (2026-12-23, confirmé par l'utilisateur sur son téléphone) **Revue des pages** (S70) : version 1.54.1, noms de genre longs, gammes sans liste.
 - [ ] **Cabinet : Bilan, gammes, Scanner** (S69) : activer la caméra et scanner un livre (image nette et entière dans le viseur ?), ajouter le volume trouvé ; ouvrir une gamme fournie ; regarder le Bilan de l'année.
 - [ ] **Mode avion avec les styles** (S68) : ouvrir l'application hors ligne en Bibliothèque puis en Cabinet, les polices doivent rester.
 - [x] (2026-12-23, confirmé par l'utilisateur sur son téléphone, sauf le mode avion) **Styles** (S68) : Réglages → Apparence → Bibliothèque, puis Cabinet, puis retour au Classique (identique à avant ?) ; sur téléphone, le même choix dans « Affichage ». Regarder les volumes sans couverture, un rayon de plusieurs centaines de volumes, une couverture proche de la couleur de sa salle ; ouvrir en mode avion dans chaque style.

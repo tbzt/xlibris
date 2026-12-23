@@ -520,3 +520,35 @@ a.bookmarklet {
 .table-scroll { position: relative; overflow-x: auto; }
 @media (forced-colors: active) { .map-mark { forced-color-adjust: none; } }
 @media print { .culture { display: none; } }
+
+/* Récit de l'année (S71) : une page à lire, à imprimer. */
+.chronicle { max-width: 44rem; }
+.chronicle-year { display: block; font-size: clamp(3rem, 16vw, 5rem); line-height: 1; }
+.chronicle-whose { display: block; }
+.chronicle section > header h2 { font-size: var(--t-xl); }
+.chronicle > section { margin: var(--s-6) 0; border-top: 1px solid var(--rule); }
+.chronicle section > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin: var(--s-4) 0 var(--s-3); }
+.chronicle section > header > * { margin: 0; }
+.chronicle-finished { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 1.25rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+.chronicle-finished > li { display: flex; align-items: flex-start; gap: .875rem; min-width: 0; }
+.chronicle-finished > .told { grid-column: 1 / -1; }
+.chronicle-cover { flex: 0 0 min(4.5rem, 25%); }
+.told > .chronicle-cover { flex-basis: min(7rem, 30%); }
+.chronicle-cover > :is(img, .plate) { display: block; box-sizing: border-box; width: 100%; height: auto; aspect-ratio: var(--ratio); object-fit: cover; }
+.chronicle-cover > .plate { display: flex; padding: .25rem; font-size: .75rem; overflow: hidden; }
+.chronicle-text { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.chronicle-text > * { margin: 0 0 .25rem; }
+.chronicle h3 { font: 500 var(--t-name)/1.3 var(--serif); font-variant-numeric: lining-nums; }
+.chronicle-stars { letter-spacing: .1em; }
+.chronicle blockquote { margin: .5rem 0 0; max-width: 60ch; white-space: pre-line; font: 400 var(--t-name)/1.45 var(--serif); }
+.chronicle-series { margin: 1rem 0 0; }
+.chronicle-line { margin: 1rem 0 0; }
+.chronicle-line h3 { margin: 0; }
+.chronicle-line ul { margin: .125rem 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+@media print {
+  .chronicle { max-width: none; }
+  .chronicle a { color: inherit; text-decoration: none; }
+  .chronicle :is(section > header, h2, .chronicle-line h3) { break-after: avoid; }
+  .chronicle :is(.chronicle-finished > li, .chronicle-line) { break-inside: avoid; }
+  .chronicle .plate { print-color-adjust: exact; }
+}
