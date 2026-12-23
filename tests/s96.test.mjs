@@ -39,7 +39,7 @@ test('Parutions et arrivées s\'accumulent ; les lectures ne montrent que leur a
 });
 
 test('La phrase de l\'année', () => {
-  assert.equal(tideSentence('parutions', 1999, 2, 2), '1999 : 2 volumes parus jusque-là, sur 2 îles.');
+  assert.equal(tideSentence('parutions', 1999, 2, 2), '1999 : 2 volumes dans une édition parue jusque-là, sur 2 îles.');
   assert.equal(tideSentence('lectures', 2021, 1, 1), '2021 : un volume lu, vu, joué ou écouté cette année-là, sur une île.');
   assert.equal(tideSentence('lectures', 2022, 0, 0), '2022 : aucune lecture datée.');
 });

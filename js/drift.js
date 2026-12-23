@@ -21,7 +21,7 @@ const ISLAND_HEAD = 30; // le nom de l'île, au-dessus du rivage
 const MIN_ISLAND = 140;
 const MAP_MARGIN = 48;
 const NEIGHBOURS = 3;
-const BROAD = 30; // un genre partagé par plus de volumes ne dit rien de deux d'entre eux
+const BROAD = 30; // un genre, un éditeur ou une année partagés par plus de volumes ne disent rien de deux d'entre eux (S99 : éditeur et année aussi)
 
 const keyOf = (text) => normalize(String(text ?? '')).replace(/\s+/g, ' ').trim();
 const shown = (item, field) => {
@@ -232,29 +232,31 @@ export function archipelago(items, { minWidth = 360 } = {}) {
 
 const people = (item) => (shown(item, 'auteurs') ? item.meta.auteurs.map((name) => [keyOf(name), name.trim()]).filter(([key]) => key) : []);
 
-/** Raisons de passer de item à other, la plus forte d'abord : [{ kind, texte }]. counts : volumes par nom d'île. */
+/** Raisons de passer de item à other, la plus forte d'abord : [{ kind, texte }]. counts : volumes par nom d'île, par éditeur, par année. */
 function reasons(item, other, counts) {
   const found = [];
   const music = isMusicType(item.type);
   const theirs = new Map(people(other));
   const shared = people(item).find(([key]) => theirs.has(key));
   if (shared) found.push({ kind: 'auteur', texte: `Même ${music ? 'artiste' : 'auteur'} : ${shared[1]}` });
-  if (shown(item, 'editeur') && shown(other, 'editeur') && keyOf(item.meta.editeur) === keyOf(other.meta.editeur)) {
+  if (shown(item, 'editeur') && shown(other, 'editeur') && keyOf(item.meta.editeur) === keyOf(other.meta.editeur) && (counts.editeurs.get(keyOf(item.meta.editeur)) ?? 0) <= BROAD) {
     found.push({ kind: 'editeur', texte: `Même ${music ? 'label' : 'éditeur'} : ${item.meta.editeur.trim()}` });
   }
   const styles = music && shown(item, 'styles') && shown(other, 'styles') ? item.meta.styles.filter((style) => other.meta.styles.some((theirsStyle) => keyOf(theirsStyle) === keyOf(style))) : [];
-  const style = styles.find((name) => (counts.get(keyOf(name)) ?? 0) <= BROAD);
+  const style = styles.find((name) => (counts.names.get(keyOf(name)) ?? 0) <= BROAD);
   if (style) found.push({ kind: 'style', texte: `Même style : ${style.trim()}` });
-  else if (shown(item, 'genre') && shown(other, 'genre') && keyOf(item.meta.genre) === keyOf(other.meta.genre) && (counts.get(keyOf(item.meta.genre)) ?? 0) <= BROAD) {
+  else if (shown(item, 'genre') && shown(other, 'genre') && keyOf(item.meta.genre) === keyOf(other.meta.genre) && (counts.names.get(keyOf(item.meta.genre)) ?? 0) <= BROAD) {
     found.push({ kind: 'genre', texte: `Même genre : ${item.meta.genre.trim()}` });
   }
-  if (shown(item, 'annee') && shown(other, 'annee') && Number(item.meta.annee) === Number(other.meta.annee) && isMusicType(other.type) === music) {
-    found.push({ kind: 'annee', texte: `Même année : ${item.meta.annee}` });
+  if (shown(item, 'annee') && shown(other, 'annee') && Number(item.meta.annee) === Number(other.meta.annee) && isMusicType(other.type) === music
+    && (counts.annees.get(yearKey(item)) ?? 0) <= BROAD) {
+    found.push({ kind: 'annee', texte: `Même année d'édition : ${item.meta.annee}` }); // S99 : celle de la fiche, pas de l'œuvre
   }
   return found;
 }
 
 const KIND_ORDER = ['auteur', 'editeur', 'style', 'genre', 'annee'];
+const yearKey = (item) => `${isMusicType(item.type) ? 'm' : 'l'}${Number(item.meta.annee)}`;
 
 /**
  * Voisins de item parmi les volumes sur l'étagère, hors de sa propre série (elle a déjà sa bande) : trois au plus, un par
@@ -264,20 +266,25 @@ const KIND_ORDER = ['auteur', 'editeur', 'style', 'genre', 'annee'];
 export function driftFrom(item, items, pick = () => 0) {
   const series = seriesId(item);
   const shelf = items.filter((other) => other.id !== item.id && isOnShelf(other) && (!series || seriesId(other) !== series));
-  const counts = new Map();
+  const counts = { names: new Map(), editeurs: new Map(), annees: new Map() };
+  const add = (map, key) => key && map.set(key, (map.get(key) ?? 0) + 1);
   for (const other of items.filter(isOnShelf)) {
-    for (const name of new Set([...islandNames(other), other.meta?.genre].filter(Boolean).map(keyOf))) counts.set(name, (counts.get(name) ?? 0) + 1);
+    for (const name of new Set([...islandNames(other), other.meta?.genre].filter(Boolean).map(keyOf))) add(counts.names, name);
+    if (shown(other, 'editeur')) add(counts.editeurs, keyOf(other.meta.editeur));
+    if (shown(other, 'annee')) add(counts.annees, yearKey(other));
   }
   const candidates = shelf.map((other) => ({ item: other, found: reasons(item, other, counts) }))
     .filter(({ found }) => found.length)
     .sort((a, b) => KIND_ORDER.indexOf(a.found[0].kind) - KIND_ORDER.indexOf(b.found[0].kind) || b.found.length - a.found.length || compareItems(a.item, b.item));
   const voisins = [];
   const usedKinds = new Set();
-  for (const pass of [true, false]) { // d'abord une raison différente chacun, puis ce qui reste
+  // D'abord une raison différente chacun, puis ce qui reste ; S99 (revue n° 5, P6) : l'année seulement en dernier recours.
+  for (const pass of ['distinct', 'any', 'year']) {
     for (const { item: other, found } of candidates) {
       if (voisins.length >= NEIGHBOURS) break;
       if (voisins.some((voisin) => voisin.item.id === other.id)) continue;
-      const reason = pass ? found.find(({ kind }) => !usedKinds.has(kind)) : found[0];
+      const allowed = found.filter(({ kind }) => pass === 'year' || kind !== 'annee');
+      const reason = pass === 'distinct' ? allowed.find(({ kind }) => !usedKinds.has(kind)) : allowed[0];
       if (!reason) continue;
       usedKinds.add(reason.kind);
       voisins.push({ item: other, raison: reason.texte });

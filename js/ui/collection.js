@@ -36,7 +36,7 @@ import { renderShelves } from './shelf-view.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { canTransition, formatDay, plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
-import { followArchipelago, leaveArchipelago, renderArchipelago } from './archipelago-view.js';
+import { followArchipelago, leaveArchipelago, renderArchipelago, revealOnMap } from './archipelago-view.js';
 import { showcaseLink } from './showcase.js';
 
 // S49 : peu de choix fixes → pastilles (boutons radio) ; choix tirés des volumes (dynamic) → liste.
@@ -564,7 +564,7 @@ export function renderCollection(root) {
     if (recordItem?.id !== id) delete record.dataset.sheet; // autre volume : mi-hauteur
     recordItem = item;
     renderRecord(record, item, {
-      color: colorOf(item), colorOf: (other) => colorOf(other), onClose: close, steps: () => neighbours(id), onOpen: openCompanion, onBrowse: browse,
+      color: colorOf(item), colorOf: (other) => colorOf(other), onClose: close, steps: () => neighbours(id), onOpen: openCompanion, onBrowse: browse, onMap: showOnMap,
     });
   }
 
@@ -585,6 +585,15 @@ export function renderCollection(root) {
     return { previous: shortTitle(ids[index - 1]), next: shortTitle(ids[index + 1]), go: stepRecord };
   }
   /** Volume de la même série ou gamme, touché dans la fiche (S47) : la feuille garde sa hauteur, comme d'un voisin à l'autre. */
+  /** S99 : « Voir dans l'archipel » ; la fiche reste ouverte, la vue passe à l'archipel s'il le faut. */
+  function showOnMap(id) {
+    if (getSettings().vue === 'archipel' && content.querySelector('.archipelago')) {
+      revealOnMap(content, id);
+      return;
+    }
+    isles.reveal = id;
+    saveSettings({ ...getSettings(), vue: 'archipel' });
+  }
   function openCompanion(id) {
     const { sheet } = record.dataset;
     select(id);

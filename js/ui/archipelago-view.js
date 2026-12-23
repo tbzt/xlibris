@@ -9,7 +9,7 @@
 
 import { SHORE, archipelago, driftFrom, linkReason } from '../drift.js';
 import { stampsOf } from '../stamps.js';
-import { TIDES, shownAt, tideSentence, tideYears } from '../tide.js';
+import { TIDES, shownAt, tideNotes, tideSentence, tideYears } from '../tide.js';
 import { describeItem } from '../spine.js';
 import { countOf } from '../words.js';
 import { coverImage, plate } from './cover.js';
@@ -206,6 +206,27 @@ function paintWalk(view, { glide = false } = {}) {
 }
 
 /** Le volume ouvert a changé (fiche, « Dériver », Échap) : voisins éclairés, un pas de plus sur le chemin. */
+/**
+ * S99 (revue n° 5, P12) : « Voir dans l'archipel » depuis la fiche. La carte se rapproche jusqu'à lire les cases et se
+ * centre sur le volume ; s'il n'est pas sur la carte (recherche en cours, wishlist), la carte le dit. → true s'il y est.
+ */
+export function revealOnMap(container, id) {
+  const view = views.get(container);
+  if (!view) return false;
+  delete view.ctx.isles.reveal;
+  if (!view.centers.has(id)) {
+    if (view.ctx.isles.focus != null) focusIsland(view, null);
+    view.says.textContent = 'Ce volume n\'est pas sur la carte : il est hors de la recherche ou des filtres en cours.';
+    view.frame.scrollIntoView({ block: 'nearest' });
+    return false;
+  }
+  const [x, y] = view.centers.get(id);
+  setZoom(view, Math.max(view.zoom, 1));
+  glideTo(view, x, y, false);
+  view.frame.scrollIntoView({ block: 'nearest' });
+  return true;
+}
+
 export function followArchipelago(container, id) {
   const view = views.get(container);
   if (!view) return;
@@ -262,7 +283,7 @@ function applyTide(view) {
   for (const node of sea.querySelectorAll('.isle')) node.classList.toggle('is-ebb', !awake.has(node.dataset.island));
   for (const line of sea.querySelectorAll('.isle-links line')) line.classList.toggle('is-ebb', !awake.has(line.dataset.a) || !awake.has(line.dataset.b));
   const notes = [tideSentence(mode, year, shown.size, awake.size)];
-  if (mode === 'arrivees') notes.push('D\'après l\'achat saisi, sinon l\'entrée au catalogue.');
+  notes.push(...tideNotes(items, mode, year)); // S99 : ce que la marée montre vraiment
   if (undated) notes.push(`${countOf(undated, 'volume')} sans date ${undated > 1 ? 'restent' : 'reste'} hors de la marée.`);
   tide.says.textContent = notes.join(' ');
 }
@@ -442,6 +463,7 @@ export function renderArchipelago(container, items, ctx) {
   if (ctx.selectedId && view.centers.has(ctx.selectedId) && ctx.isles.trail[ctx.isles.trail.length - 1] !== ctx.selectedId) ctx.isles.trail.push(ctx.selectedId);
   paintWalk(view);
   applyTide(view);
+  if (ctx.isles.reveal != null) revealOnMap(container, ctx.isles.reveal); // S99 : venu de « Voir dans l'archipel »
 
   if (typeof ResizeObserver === 'function') {
     view.watcher = new ResizeObserver(([entry]) => {

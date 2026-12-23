@@ -656,7 +656,7 @@ function folding(key, summary, ...content) {
  * Dériver (S93) : trois voisins au plus parmi ce que l'on a, chacun avec sa raison vraie, puis un volume « au hasard », dit tel
  * (le même toute la journée). Toucher un voisin ouvre sa fiche : on passe de proche en proche. Sans voisin vrai, rien.
  */
-function driftBlock(item, { colorOf, onOpen }) {
+function driftBlock(item, { colorOf, onOpen, onMap }) {
   if (!onOpen) return null;
   const { voisins, hasard } = driftFrom(item, getItems(), dailyPick(item.id, localDay()));
   if (!voisins.length) return null;
@@ -668,7 +668,9 @@ function driftBlock(item, { colorOf, onOpen }) {
   return strate('record-drift', 'Dériver', 'parmi vos volumes',
     el('ul', { className: 'drift-list' },
       ...voisins.map(({ item: other, raison }) => entry(other, raison)),
-      hasard ? entry(hasard, 'Au hasard, sans autre raison') : ''));
+      hasard ? entry(hasard, 'Au hasard, sans autre raison') : ''),
+    // S99 (revue n° 5, P12) : de la fiche à la carte, où les mêmes voisins s'éclairent.
+    onMap && ['possede', 'emprunte'].includes(item.possession) ? el('p', { className: 'strip-note' }, el('button', { type: 'button', className: 'link', onclick: () => onMap(item.id) }, 'Voir dans l\'archipel')) : '');
 }
 
 function companionsBlock(item, { colorOf, onOpen }) {
