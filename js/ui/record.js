@@ -25,6 +25,7 @@ import {
 } from '../store.js';
 import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
 import { companions, headingOf, sameName } from '../companions.js';
+import { searchItems } from '../search.js';
 import { coverRatio, describeItem, spineTitle } from '../spine.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
@@ -95,22 +96,39 @@ function longText(text) {
     el('details', { className: 'long-rest' }, el('summary', {}, 'Lire la suite'), el('p', {}, rest)));
 }
 
+/**
+ * Nom qui mène aux volumes qui le partagent (S72). values : un nom ou plusieurs ; criteriaOf(nom) : { query } ou un filtre de la
+ * Collection. Rien n'est cliquable si le volume est le seul à le porter : le geste ne mènerait qu'à lui.
+ */
+function names(values, criteriaOf, onBrowse) {
+  const list = [values].flat().filter(Boolean);
+  if (!list.length) return null;
+  return el('span', {}, ...list.flatMap((nom, index) => {
+    const criteria = criteriaOf(nom);
+    const shared = onBrowse && searchItems(getItems(), criteria).length > 1;
+    return [index ? ', ' : '', shared
+      ? el('button', { type: 'button', className: 'link name-link', title: `Voir les volumes : ${nom}`, onclick: () => onBrowse(criteria) }, nom) : nom];
+  }));
+}
+const byText = (nom) => ({ query: nom.replace(/(^|\s)-+/g, '$1') }); // un tiret en tête exclurait le mot
+const byFilter = (name) => (nom) => ({ [name]: nom });
+
 /** Notice complète : l'œuvre, cette édition, mon exemplaire (S47). Une rubrique vide n'est pas montrée. */
-function notice(item) {
+function notice(item, onBrowse) {
   const { meta, univers, possession, lecture, jdr, ids, manuel, etiquettes, souhait, supports, commande } = item;
   const music = isMusic(item);
   const statuses = statusLabelsFor(item);
   const parts = {
     'L\'œuvre': {
       Catégorie: categoryPath(item), // S27 : rayon et catégorie (« Livres › Roman »)
-      [peopleLabel(item)]: meta.auteurs?.join(', '),
-      Série: meta.serie,
+      [peopleLabel(item)]: names(meta.auteurs, byText, onBrowse),
+      Série: names(meta.serie, byText, onBrowse),
       Tome: meta.tome,
-      Gamme: meta.gamme,
+      Gamme: names(meta.gamme, byText, onBrowse),
       'Titre original': meta.titreOriginal, // S50
-      Univers: univers?.valeur && `${univers.valeur}${univers.deduit ? ' (déduit)' : ''}`,
-      Genre: meta.genre,
-      Styles: meta.styles?.join(', '),
+      Univers: univers?.valeur && el('span', {}, names(univers.valeur, byText, onBrowse), univers.deduit ? ' (déduit)' : ''),
+      Genre: names(meta.genre, byFilter('genre'), onBrowse),
+      Styles: names(meta.styles, byText, onBrowse),
       'Système de jeu': meta.systeme, // S34
       Joueurs: playersText(meta), // S35 : jeux
       Durée: durationText(meta),
@@ -118,7 +136,7 @@ function notice(item) {
       Mécanismes: meta.mecanismes?.join(', '),
     },
     'Cette édition': {
-      [music ? 'Label' : 'Éditeur']: meta.editeur,
+      [music ? 'Label' : 'Éditeur']: names(meta.editeur, byFilter('editeur'), onBrowse),
       Collection: meta.collection,
       Édition: meta.edition,
       'Type d\'ouvrage': meta.typeOuvrage,
@@ -147,10 +165,10 @@ function notice(item) {
       'Terminé le': !statuses && lecture?.fin && formatDay(lecture.fin),
       'États JdR': item.type !== 'jdr' && joinLabels(jdr?.etats, RPG_STATE_LABELS),
       État: manuel?.etat,
-      Emplacement: manuel?.emplacement,
+      Emplacement: names(manuel?.emplacement, byFilter('emplacement'), onBrowse),
       'Prix payé': manuel?.prixPaye != null && `${manuel.prixPaye.toLocaleString('fr')} €`,
       'Acheté le': manuel?.dateAchat && formatDay(manuel.dateAchat),
-      Étiquettes: etiquettes?.join(', '),
+      Étiquettes: names(etiquettes, byFilter('etiquette'), onBrowse),
       Notes: longText(manuel?.notes), // S34 : une description de page peut être longue
     },
   };
@@ -982,7 +1000,7 @@ export function renderRecord(root, item, options) {
   root.dataset.finished = justFinished ? item.id : '';
   const rerender = (next, extra = {}) => renderRecord(root, next, { ...options, justFinished: false, ...extra });
   const { surtitre, titre, sousTitre } = headingOf(item, categoryOf(item).label);
-  const edition = [meta.editeur, meta.annee].filter(Boolean).join(', ');
+  const edition = meta.editeur ? el('span', {}, names(meta.editeur, byFilter('editeur'), options.onBrowse), meta.annee ? `, ${meta.annee}` : '') : meta.annee && String(meta.annee);
   const object = [meta.pages && `${meta.pages}\u00a0pages`, supports.map((support) => supportWord(SUPPORT_LABELS[support])).join(' et ')].filter(Boolean).join(', ');
   const works = worksBlocks(item, rerender);
 
@@ -999,7 +1017,7 @@ export function renderRecord(root, item, options) {
         el('p', { className: 'record-label', id: 'record-place' }, capitalize(surtitre)),
         el('h2', { tabIndex: -1, 'aria-describedby': 'record-place' }, titre),
         sousTitre && el('p', { className: 'record-subtitle' }, sousTitre),
-        ...[meta.auteurs?.join(', '), edition, capitalize(object)].filter(Boolean).map((line) => el('p', {}, line)),
+        ...[names(meta.auteurs, byText, options.onBrowse), edition, capitalize(object)].filter(Boolean).map((line) => el('p', {}, line)),
         editable ? trustLink(item, root) : ''),
       el('div', { className: 'record-tools' },
         stepButtons(options.steps?.()),
@@ -1035,7 +1053,7 @@ export function renderRecord(root, item, options) {
       works.proposal,
       // Grand écran : la fiche a la place de montrer la notice d'emblée.
       el('details', { open: wideScreen.matches },
-        el('summary', {}, el('span', {}, el('span', { className: 'record-label' }, 'Notice complète'), scopeTag('commun'))), notice(item)),
+        el('summary', {}, el('span', {}, el('span', { className: 'record-label' }, 'Notice complète'), scopeTag('commun'))), notice(item, options.onBrowse)),
       loanHistory(item) ?? '',
       works.links),
   );

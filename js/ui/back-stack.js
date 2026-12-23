@@ -24,9 +24,9 @@ function flush() {
   for (const run of queued) run();
 }
 
-/** Ajoute une étape à l'historique (après un retour en cours, s'il y en a un). */
+/** Ajoute une étape à l'historique (après un retour en cours, s'il y en a un). state : objet, ou fonction lue au moment de l'ajout. */
 export function pushStep(state) {
-  const run = () => history.pushState({ couche: stack.length, ...state }, '');
+  const run = () => history.pushState({ couche: stack.length, ...(typeof state === 'function' ? state() : state) }, '');
   if (ownBack || backs) waiting.push(run);
   else run();
 }
@@ -71,7 +71,8 @@ export function createLayer(close) {
       layer.open = open;
       if (open) {
         stack.push(layer);
-        pushStep({ ...history.state, couche: stack.length });
+        const couche = stack.length;
+        pushStep(() => ({ ...history.state, couche })); // S72 : l'étape d'une fiche qu'on vient de fermer n'est pas recopiée
         return;
       }
       const index = stack.indexOf(layer);

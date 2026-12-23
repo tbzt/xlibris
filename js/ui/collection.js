@@ -10,8 +10,9 @@ import { foldAll, rayonKey, shelfKey, toggleFold } from '../folding.js';
 import { syncFolds } from './fold-view.js';
 import { RAYON_LABELS, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { NO_GENRE, NO_PLACE, filterItems, knownEditions, knownGenres, knownPlaces, knownPublishers, knownTags, suggestQuery } from '../search.js';
+import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownTags, searchItems, suggestQuery } from '../search.js';
 import { suggestNext, suggestible } from '../next-read.js';
+import { rangesOf } from '../ranges.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, themeOf } from '../style.js';
@@ -28,7 +29,7 @@ import { countOf } from '../words.js';
 import { mountLibraryPicker } from './library-picker.js';
 import { createSheet } from './sheet.js';
 import { renderShelves } from './shelf-view.js';
-import { offerUndoAdd } from './undo.js';
+import { offerUndo, offerUndoAdd } from './undo.js';
 import { canTransition, plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
 import { showcaseLink } from './showcase.js';
@@ -41,7 +42,7 @@ const FILTERS = [
   { name: 'possession', label: 'Possession', options: { chez_moi: 'Chez moi', ...POSSESSION_LABELS }, initial: 'chez_moi' },
   { name: 'support', label: 'Support', options: SUPPORT_LABELS, initial: '' },
   { name: 'statut', label: 'Statut', options: READING_LABELS, initial: '' }, // à lire, en cours, lu (vu, joué : S27)
-  { name: 'jdr', label: 'États JdR', options: RPG_STATE_LABELS, initial: '' },
+  { name: 'jdr', label: 'États JdR', options: { ...RPG_STATE_LABELS, jamais: 'Ni mené ni joué' }, initial: '' },
   { name: 'pret', label: 'Prêt', options: { oui: 'Prêtés', non: 'Non prêtés' }, initial: '' },
   { name: 'emprunt', label: 'Emprunts', options: { chez_moi: 'Chez moi', a_rendre: 'À rendre', rendu: 'Rendus' }, initial: '' }, // S29, médiathèque
   { name: 'ecoute', label: 'Écoute', options: { prefere: 'Préférés', recent: 'Écoutés depuis 30 jours' }, initial: '' }, // S26, disques
@@ -82,7 +83,7 @@ function refreshChips(form, items) {
     let useful = name === 'possession';
     for (const value of Object.keys(options)) {
       const input = form.querySelector(`input[name="${name}"][value="${value}"]`);
-      const count = filterItems(items, { [name]: value }).length;
+      const count = searchItems(items, { [name]: value }).length;
       input.closest('label').hidden = !count && !input.checked;
       useful ||= input.checked || (count > 0 && count < items.length);
     }
@@ -235,6 +236,8 @@ export function renderCollection(root) {
   const libraryPicker = el('div', { className: 'library-picker' });
   const stopLibraryPicker = mountLibraryPicker(libraryPicker, 'library-select-collection');
   const anthologiesLink = el('a', { className: 'shortcut-link', href: '#/florileges' }); // S66
+  const rangesLink = el('a', { className: 'shortcut-link', href: '#/gamme' }); // S72
+  const keepSearch = el('button', { type: 'button', className: 'keep-search', hidden: true, 'aria-controls': 'save-search' }); // S72
   const form = el('form', { id: 'collection-search', className: 'search', 'aria-label': 'Affichage et filtres' },
     el('div', { className: 'view-bar' },
       choiceField('Ranger par', 'rangement', ARRANGEMENT_LABELS),
@@ -244,10 +247,12 @@ export function renderCollection(root) {
       choiceField('Style', 'style', STYLE_LABELS)), // S68 : téléphone ; sur grand écran, dans les Réglages
     el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
       libraryPicker,
+      keepSearch,
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
+      el('span', { className: 'saved-searches', style: 'display: contents' }), // recherches gardées (S72)
       el('span', { className: 'pinned-tags', style: 'display: contents' }), // étiquettes épinglées (S26)
       el('button', { type: 'button', 'data-next': '', 'aria-expanded': 'false', 'aria-controls': 'next-read' }, 'Que lire ensuite ?'),
-      anthologiesLink),
+      anthologiesLink, rangesLink),
     // S39 (revue design n° 3, D1) : « Tout replier / déplier » sur la ligne des filtres, plus sur une ligne à eux.
     el('div', { className: 'filters-line' },
       filtersToggle, filtersPanel, el('div', { className: 'fold-slot' })),
@@ -284,6 +289,7 @@ export function renderCollection(root) {
   phoneQuery.addEventListener('change', onScreenChange);
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
+  const saveForm = el('form', { id: 'save-search', className: 'save-search', hidden: true });
   const elsewhere = el('p', { className: 'search-elsewhere', hidden: true }); // S44 : résultats hors de « Chez moi »
   const content = el('div', { tabIndex: -1, 'data-skip-target': '' }); // cible de « Aller au contenu »
   const record = el('section', { id: 'record', className: 'record', hidden: true, 'aria-label': 'Fiche', 'aria-live': 'polite' });
@@ -299,7 +305,7 @@ export function renderCollection(root) {
     },
     onDone: () => setPicking(false),
   });
-  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, reminder, nextRead, elsewhere, content, record, bulk.node);
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, reminder, nextRead, elsewhere, content, record, bulk.node);
 
   /** En mode sélection, chaque dos, couverture ou titre devient une case à cocher. */
   function markPicked() {
@@ -467,6 +473,7 @@ export function renderCollection(root) {
   const expanded = new Set(); // piles du mur dépliées
   const sort = { column: 'titre', descending: false };
 
+  let notesFor = null; // S72 : texte cherché aussi dans les notes et les avis, à la demande
   let viaHero = null; // S68 : volume ouvert depuis sa grande couverture ou la table, et non depuis sa place
   const markerFor = (id) => (viaHero === id && content.querySelector(`[data-hero="${CSS.escape(id)}"]`)) || content.querySelector(`[data-id="${CSS.escape(id)}"]`);
 
@@ -492,7 +499,7 @@ export function renderCollection(root) {
     if (recordItem?.id !== id) delete record.dataset.sheet; // autre volume : mi-hauteur
     recordItem = item;
     renderRecord(record, item, {
-      color: colorOf(item), colorOf: (other) => colorOf(other), onClose: close, steps: () => neighbours(id), onOpen: openCompanion,
+      color: colorOf(item), colorOf: (other) => colorOf(other), onClose: close, steps: () => neighbours(id), onOpen: openCompanion, onBrowse: browse,
     });
   }
 
@@ -815,7 +822,7 @@ export function renderCollection(root) {
     for (const button of form.querySelectorAll('[data-shortcut]')) {
       const { label, values, alert } = SHORTCUTS[Number(button.dataset.shortcut)];
       button.setAttribute('aria-pressed', String(shortcutActive(values)));
-      const total = filterItems(all, values).length;
+      const total = searchItems(all, values).length;
       const old = values.pret === 'oui' && oldLoans ? `dont ${oldLoans.toLocaleString('fr')} depuis plus de trois mois`
         : values.possession === 'attendu' && lateOrders ? `dont ${lateOrders.toLocaleString('fr')} en retard` : '';
       button.title = old;
@@ -826,10 +833,18 @@ export function renderCollection(root) {
     const anthologies = getAnthologies().length;
     anthologiesLink.hidden = !anthologies;
     anthologiesLink.replaceChildren('Florilèges ', el('span', { className: 'shortcut-count' }, anthologies.toLocaleString('fr')));
+    const ranges = rangesOf(all).length;
+    rangesLink.hidden = !ranges;
+    rangesLink.replaceChildren('Gammes ', el('span', { className: 'shortcut-count' }, ranges.toLocaleString('fr')));
     showPinnedTags(all);
+    showSavedSearches(all);
     showOldLoans(all);
     showNextRead(all);
-    found = filterItems(all, criteria);
+    // S72 : rien dans les fiches, nulle part ? Vos notes et vos avis, alors ; sinon ils ne sont montrés que si on le demande.
+    const asked = criteria.query.trim();
+    if (asked !== notesFor) notesFor = null;
+    const inNotes = Boolean(asked) && (notesFor === asked || !searchItems(all, { query: asked }).length);
+    found = searchItems(all, criteria, { notes: inNotes });
     colorOf = createColorLookup(all);
     // S43 (revue design n° 5, D32) : le compte dit ce qu'il compte. Par défaut, « 15 chez moi » (possédés et emprunts
     // en cours ; wishlist et emprunts rendus à part) ; avec une recherche ou un filtre, « 4 sur 18 ».
@@ -898,7 +913,7 @@ export function renderCollection(root) {
       },
     };
 
-    showElsewhere(all, criteria);
+    showElsewhere(all, criteria, inNotes);
     if (!found.length) {
       if (picking) bulk.refresh();
       content.replaceChildren(noResult(all, criteria, active));
@@ -928,6 +943,7 @@ export function renderCollection(root) {
 
   /** Pose les filtres (les autres reviennent à leur valeur de départ) et redessine. */
   function setFilters(values, { focus = true } = {}) {
+    if (values.query != null) queryInput.value = values.query; // S72 : recherche gardée ou nom touché
     for (const { name, initial } of FILTERS) form.elements[name].value = values[name] ?? initial;
     update();
     closeIfHidden();
@@ -938,17 +954,27 @@ export function renderCollection(root) {
    * S44 (C2) : par défaut, la Collection montre « Chez moi ». Un titre en wishlist ou un emprunt rendu ne s'y trouvait
    * pas, sans un mot : la recherche dit maintenant combien de volumes sont ailleurs, et les montre d'un geste.
    */
-  function showElsewhere(all, criteria) {
-    const hidden = criteria.query.trim() && criteria.possession === 'chez_moi'
-      ? filterItems(all, { ...criteria, possession: '' }).length - found.length : 0;
-    elsewhere.hidden = !hidden;
-    if (!hidden) return;
-    const wished = filterItems(all, { ...criteria, possession: 'wishlist' }).length;
-    const awaited = filterItems(all, { ...criteria, possession: 'attendu' }).length;
+  function showElsewhere(all, criteria, inNotes) {
+    const asked = criteria.query.trim();
+    const hidden = asked && criteria.possession === 'chez_moi'
+      ? searchItems(all, { ...criteria, possession: '' }, { notes: inNotes }).length - found.length : 0;
+    // S72 : le mot est aussi dans des notes ou des avis, ou n'est que là.
+    const noted = asked && !inNotes ? searchItems(all, criteria, { notes: true }).length - found.length : 0;
+    const notes = noted ? [`${countOf(noted, 'autre volume', 'autres volumes')} dans vos notes et avis. `,
+      el('button', { type: 'button', className: 'link', onclick: () => { notesFor = asked; update(); content.focus({ preventScroll: true }); } }, 'Les montrer')]
+      : inNotes && found.length ? ['Trouvé dans vos notes et avis.'] : [];
+    elsewhere.hidden = !hidden && !notes.length;
+    if (elsewhere.hidden) return;
+    if (!hidden) {
+      elsewhere.replaceChildren(...notes);
+      return;
+    }
+    const wished = searchItems(all, { ...criteria, possession: 'wishlist' }, { notes: inNotes }).length;
+    const awaited = searchItems(all, { ...criteria, possession: 'attendu' }, { notes: inNotes }).length;
     const returned = hidden - wished - awaited;
     const parts = [wished && `${wished.toLocaleString('fr')} en wishlist`, awaited && countOf(awaited, 'attendu'), returned && plural(returned, 'emprunt') + (returned > 1 ? ' rendus' : ' rendu')];
     elsewhere.replaceChildren(`${found.length ? 'Aussi' : 'Pas chez vous'} : ${parts.filter(Boolean).join(', ')}. `,
-      el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...criteria, possession: '' }) }, 'Tout montrer'));
+      el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...criteria, possession: '' }) }, 'Tout montrer'), ...(notes.length ? [' ', ...notes] : []));
   }
 
   /** S44 (C2) : une recherche sans résultat propose des suites, de la plus probable à la plus large. */
@@ -960,7 +986,7 @@ export function renderCollection(root) {
       content.focus({ preventScroll: true });
     };
     const suggestion = text ? suggestQuery(all, text) : null;
-    const everywhere = text && active ? filterItems(all, { query: text }).length : 0;
+    const everywhere = text && active ? searchItems(all, { query: text }).length : 0;
     return el('div', { className: 'no-result' },
       elsewhere.hidden ? el('p', {}, text ? `Aucun volume pour « ${text} »${active ? ' avec ces filtres' : ''}.` : 'Aucun volume ne correspond à ces filtres.') : '',
       suggestion && el('p', {}, 'Vouliez-vous dire ', el('button', { type: 'button', className: 'link', onclick: () => search(suggestion) }, suggestion), '\u00a0?'),
@@ -1046,13 +1072,97 @@ export function renderCollection(root) {
       className: 'pinned',
       'data-tag': tag,
       'aria-pressed': String(shortcutActive(tagValues(tag))),
-    }, `${tag} `, el('span', { className: 'shortcut-count' }, filterItems(all, tagValues(tag)).length.toLocaleString('fr')))));
+    }, `${tag} `, el('span', { className: 'shortcut-count' }, searchItems(all, tagValues(tag)).length.toLocaleString('fr')))));
     const current = form.elements.etiquette.value;
     const pin = form.querySelector('.pin-tag');
     const isPinned = pinnedList.includes(current);
     pin.hidden = !current || (!isPinned && pinnedList.length >= 6); // six raccourcis épinglés au plus
     pin.textContent = isPinned ? `Retirer « ${current} » des raccourcis` : `Épingler « ${current} » en raccourci`;
     pin.dataset.pinned = String(isPinned);
+  }
+
+  // ——— S72 : d'un nom de la fiche aux volumes qui le partagent ; Retour ramène à la fiche, là où l'on était ———
+  let origin = null; // { fields, id, scrollY }
+  const browseLayer = createLayer(() => {
+    if (!origin) return;
+    const { fields, id, scrollY } = origin;
+    origin = null;
+    setFilters(fields, { focus: false });
+    window.scrollTo(0, scrollY);
+    if (id && getItems().some((item) => item.id === id)) select(id);
+  });
+  function browse(criteria) {
+    const before = origin ?? { fields: Object.fromEntries(new FormData(form)), id: selectedId, scrollY: window.scrollY };
+    select(null);
+    setFilters({ query: '', possession: '', ...criteria });
+    window.scrollTo(0, 0);
+    origin = before;
+    browseLayer.sync(true);
+  }
+
+  // ——— S72 : recherches gardées, en raccourcis ———
+  const currentCriteria = () => Object.fromEntries([['query', queryInput.value.trim()], ...FILTERS.map(({ name }) => [name, form.elements[name].value])]
+    .filter(([name, value]) => value !== (FILTERS.find((filter) => filter.name === name)?.initial ?? '')));
+  const sameCriteria = (a, b) => Object.keys({ ...a, ...b }).every((name) => (a[name] ?? null) === (b[name] ?? null));
+  /** Le choix d'une liste peut manquer dans une autre bibliothèque (étiquette, éditeur…) : la recherche n'y est pas montrée. */
+  const available = (criteres) => FILTERS.every(({ name, dynamic }) => !dynamic || !criteres[name] || [...form.elements[name].options].some(({ value }) => value === criteres[name]));
+
+  /** Nom proposé : le texte cherché, puis les choix posés, tels qu'ils s'affichent. */
+  function suggestedName(criteres) {
+    const words = FILTERS.filter(({ name }) => criteres[name]).map(({ name, options }) => options[criteres[name]] ?? criteres[name]);
+    return [criteres.query, ...words].filter(Boolean).join(', ').slice(0, SEARCH_NAME_MAX);
+  }
+
+  function showSavedSearches(all) {
+    const saved = getSettings().recherches ?? [];
+    const now = currentCriteria();
+    const current = saved.find(({ criteres }) => sameCriteria(criteres, now));
+    form.querySelector('.saved-searches').replaceChildren(...saved.filter(({ criteres }) => available(criteres)).map((search) => el('button', {
+      type: 'button', className: 'saved', 'data-saved': search.nom, 'aria-pressed': String(search === current),
+    }, `${search.nom} `, el('span', { className: 'shortcut-count' }, searchItems(all, { possession: 'chez_moi', ...search.criteres }).length.toLocaleString('fr')))));
+    const known = !current && !queryInput.value.trim() && (SHORTCUTS.some(({ values }) => shortcutActive(values))
+      || (getSettings().raccourcis ?? []).some((tag) => shortcutActive(tagValues(tag))));
+    keepSearch.hidden = !current && (!Object.keys(now).length || known || saved.length >= MAX_SAVED_SEARCHES);
+    keepSearch.textContent = current ? `Oublier « ${current.nom} »` : 'Garder cette recherche';
+    keepSearch.dataset.current = current?.nom ?? '';
+    keepSearch.setAttribute('aria-expanded', String(!saveForm.hidden));
+    if (keepSearch.hidden || current) saveForm.hidden = true;
+  }
+
+  function askSearchName() {
+    const criteres = currentCriteria();
+    const input = el('input', { type: 'text', id: 'save-search-name', maxLength: SEARCH_NAME_MAX, value: suggestedName(criteres), required: true, autocomplete: 'off' });
+    const error = el('p', { className: 'note', role: 'alert' });
+    saveForm.replaceChildren(
+      el('label', { htmlFor: input.id }, 'Nom du raccourci'),
+      el('div', { className: 'save-search-row' }, input, el('button', { className: 'primary' }, 'Garder'),
+        el('button', { type: 'button', className: 'link', onclick: () => { saveForm.hidden = true; update(); keepSearch.focus(); } }, 'Annuler')), error);
+    saveForm.onsubmit = (event) => {
+      event.preventDefault();
+      const nom = input.value.replace(/\s+/g, ' ').trim();
+      const saved = getSettings().recherches ?? [];
+      if (!nom || saved.some((search) => search.nom.toLocaleLowerCase('fr') === nom.toLocaleLowerCase('fr'))) {
+        error.textContent = nom ? 'Un raccourci porte déjà ce nom.' : 'Donnez un nom.';
+        input.focus();
+        return;
+      }
+      saveForm.hidden = true;
+      saveSettings({ ...getSettings(), recherches: [...saved, { nom, criteres: currentCriteria() }] });
+      update();
+      form.querySelector(`[data-saved="${CSS.escape(nom)}"]`)?.focus();
+    };
+    saveForm.hidden = false;
+    keepSearch.setAttribute('aria-expanded', 'true');
+    input.focus();
+    input.select();
+  }
+
+  function forgetSearch(nom) {
+    const before = getSettings().recherches ?? [];
+    saveSettings({ ...getSettings(), recherches: before.filter((search) => search.nom !== nom) });
+    update();
+    keepSearch.focus();
+    offerUndo(`« ${nom} » retiré des raccourcis.`, () => { saveSettings({ ...getSettings(), recherches: before }); if (root.contains(form)) update(); });
   }
 
   /** Raccourci actif : ses valeurs sont posées et les autres filtres sont à leur valeur par défaut. */
@@ -1064,6 +1174,19 @@ export function renderCollection(root) {
       picks = picks ? null : suggestNext(getItems());
       update();
       if (picks) nextRead.querySelector('h2')?.focus();
+      return;
+    }
+    if (event.target.closest('.keep-search')) {
+      if (keepSearch.dataset.current) forgetSearch(keepSearch.dataset.current);
+      else askSearchName();
+      return;
+    }
+    const savedButton = event.target.closest('[data-saved]');
+    if (savedButton) {
+      const { criteres } = getSettings().recherches.find(({ nom }) => nom === savedButton.dataset.saved);
+      const active = sameCriteria(criteres, currentCriteria());
+      setFilters(active ? { query: '' } : { query: '', ...criteres }, { focus: false });
+      form.querySelector(`[data-saved="${CSS.escape(savedButton.dataset.saved)}"]`)?.focus(); // redessiné
       return;
     }
     const pin = event.target.closest('.pin-tag');

@@ -33,7 +33,9 @@ const matchers = {
   possession: (item, value) => (value === 'chez_moi' ? item.possession === 'possede' || (item.possession === 'emprunte' && Boolean(item.emprunt) && !item.emprunt.rendu) : item.possession === value),
   support: (item, value) => item.supports.includes(value),
   statut: (item, value) => item.lecture?.statut === value,
-  jdr: (item, value) => item.jdr?.etats?.includes(value) ?? false,
+  // S72 : « jamais » — un jeu de rôle ni mené ni joué.
+  jdr: (item, value) => (value === 'jamais' ? item.type === 'jdr' && !item.jdr?.etats?.some((etat) => ['mene', 'joue'].includes(etat))
+    : item.jdr?.etats?.includes(value) ?? false),
   // Emprunts à la médiathèque (S29) : chez moi (pas encore rendus), rendus, ou à rendre bientôt et en retard (S49).
   emprunt: (item, value) => (value === 'a_rendre' ? dueBorrows([item], new Date().toISOString().slice(0, 10)).length > 0 : item.possession === 'emprunte' && Boolean(item.emprunt) && (value === 'rendu') === Boolean(item.emprunt.rendu)),
   pret: (item, value) => (item.prets?.some(({ rendu }) => !rendu) ?? false) === (value === 'oui'),
@@ -154,6 +156,62 @@ export function suggestQuery(items, query) {
   return filterItems(items, { query: textOnly }).length ? corrected.join(' ') : null;
 }
 
+// --- Recherche de la Collection (S72) : les mots de l'utilisateur plutôt que ceux des fiches ---
+
+/** Abréviations écrites partout, jamais dans une fiche : cherchées comme catégorie ou genre, ou telles quelles en mot entier. */
+const ALIASES = {
+  jdr: ({ type }) => type === 'jdr',
+  bd: ({ type }) => type === 'bd',
+  sf: ({ meta }) => /science fiction/.test(plainWords(meta.genre)),
+  polar: ({ meta }) => /policier|thriller/.test(plainWords(meta.genre)),
+};
+const LANGUAGE_WORDS = {
+  francais: 'fr', anglais: 'en', allemand: 'de', espagnol: 'es', italien: 'it', japonais: 'ja', neerlandais: 'nl', portugais: 'pt',
+};
+const plainWords = (text) => normalize(String(text ?? '')).replace(/-/g, ' ');
+const hasWord = (text, word) => text.split(/[^\p{L}\p{N}]+/u).includes(word);
+
+/** Comme wordMatcher, en plus large : abréviation, pluriel, langue, année, type d'ouvrage, système de jeu. */
+function wideMatcher(word) {
+  const same = wordMatcher(word);
+  if (Object.hasOwn(ALIASES, word)) return (item, text) => ALIASES[word](item) || hasWord(text, word);
+  if (/^\d{4}$/.test(word)) return (item, text) => text.includes(word) || String(item.meta.annee ?? '') === word;
+  if (!/^\p{L}+$/u.test(word)) return same;
+  const singular = word.length >= 4 && /[sx]$/.test(word) ? word.slice(0, -1) : word;
+  const language = LANGUAGE_WORDS[word];
+  return ({ meta }, text) => text.includes(singular) || normalize(`${meta.typeOuvrage ?? ''} ${meta.systeme ?? ''}`).includes(singular)
+    || Boolean(language && normalize(meta.langue ?? '').startsWith(language));
+}
+
+/** « shadowrun -scénario » → { kept: 'shadowrun', excluded: ['scenario'] } ; un trait d'union dans un mot n'exclut rien. */
+function splitExclusions(query) {
+  const words = query.split(/\s+/).filter((word) => word && word !== '-');
+  return {
+    kept: words.filter((word) => !/^-\p{L}/u.test(word)).join(' '),
+    excluded: words.filter((word) => /^-\p{L}/u.test(word)).flatMap((word) => queryWords(word.slice(1))),
+  };
+}
+
+const ownWords = ({ manuel, avis }) => normalize([manuel?.notes, avis?.texte].filter(Boolean).join(' '));
+
+/**
+ * filterItems pour la Collection (S72). notes : cherche aussi dans les notes et les avis ; à part, car une note peut être la
+ * longue description d'un jeu, où l'on trouve presque tout. Vérifier garde la recherche stricte : trouver trop y ferait croire
+ * qu'un volume est possédé.
+ */
+export function searchItems(items, { query = '', ...filters }, { notes = false } = {}) {
+  const { kept, excluded } = splitExclusions(query);
+  const wanted = queryWords(kept).map(wideMatcher);
+  const refused = excluded.map(wideMatcher);
+  return filterItems(items, filters).filter((item) => {
+    if (!wanted.length && !refused.length) return true;
+    const text = searchableText(item);
+    if (refused.some((matches) => matches(item, text))) return false;
+    const wider = notes ? `${text} ${ownWords(item)}` : text;
+    return wanted.every((matches) => matches(item, wider));
+  });
+}
+
 /** criteria : { query, type, possession, support, statut, jdr, pret ('oui' | 'non') } ; une valeur vide n'a pas d'effet. */
 export function filterItems(items, { query = '', ...filters }) {
   const words = queryWords(query).map(wordMatcher);
@@ -192,4 +250,23 @@ export function pinnedTags(raw) {
     .map((tag) => tag.trim())
     .filter((tag) => !seen.has(tag.toLowerCase()) && seen.add(tag.toLowerCase()))
     .slice(0, MAX_PINNED);
+}
+
+// --- Recherches gardées en raccourcis (S72) ---
+
+export const MAX_SAVED_SEARCHES = 8;
+export const SEARCH_NAME_MAX = 40;
+
+/** [{ nom, criteres: { query, rayon, statut… } }] : noms et valeurs en texte, sans doublon de nom, huit au plus. */
+export function savedSearches(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  return raw.flatMap((search) => {
+    const nom = typeof search?.nom === 'string' ? search.nom.replace(/\s+/g, ' ').trim().slice(0, SEARCH_NAME_MAX) : '';
+    const criteres = Object.fromEntries(Object.entries(search?.criteres ?? {})
+      .filter(([name, value]) => (name === 'query' || Object.hasOwn(matchers, name)) && typeof value === 'string'));
+    if (!nom || !Object.keys(criteres).length || seen.has(normalize(nom))) return [];
+    seen.add(normalize(nom));
+    return [{ nom, criteres }];
+  }).slice(0, MAX_SAVED_SEARCHES);
 }

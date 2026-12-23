@@ -1068,3 +1068,15 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .shortcut-link { display: inline-flex; align-items: center; gap: .25rem; flex: none; min-height: 2.75rem; color: var(--muted); text-decoration: none; font-size: var(--t-s); white-space: nowrap; }
 .shortcut-link[hidden] { display: none; }
 @media (hover: hover) { .shortcut-link:hover { color: var(--ink); } }
+
+/* Retrouver (S72) : noms cliquables de la fiche, recherches gardées. */
+.record .name-link { position: relative; display: inline; min-height: 0; padding: 0; font: inherit; color: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: .2em; overflow-wrap: anywhere; }
+.record .name-link::after { content: ""; position: absolute; inset: -.2rem -.25rem; }
+.save-search { margin: 0 0 1rem; }
+.save-search label { display: block; font-size: var(--t-s); }
+.save-search-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.save-search-row input { flex: 1 1 14rem; box-sizing: border-box; min-width: 0; max-width: 24rem; min-height: 2.75rem; padding: 0 .75rem; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: var(--r); }
+.save-search .note { margin: .25rem 0 0; }
+.save-search .note:empty { display: none; }
+.search .shortcuts .keep-search { color: var(--accent); }
+.keep-search[hidden] { display: none; }
