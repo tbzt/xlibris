@@ -20,21 +20,21 @@ const ids = (list) => list.map(({ id }) => id);
 test('Îles : une par genre ou style, la plus peuplée d\'abord, le rivage à la fin ; pont par style partagé', () => {
   const { islands, links } = islandsOf(shelf());
   assert.deepEqual(islands.map(({ nom, items }) => `${nom}:${ids(items).join('')}`), ['Shoegaze:caf', 'Dream Pop:b', 'Policier:d', `${SHORE}:e`]);
-  assert.deepEqual(links, [{ a: 'dream pop', b: 'shoegaze', poids: 1 }]);
+  assert.deepEqual(links.map(({ a, b, styles }) => [a, b, styles]), [['dream pop', 'shoegaze', 1]]);
 });
 
 test('Même carte quel que soit l\'ordre d\'arrivée des volumes', () => {
-  const one = archipelago(shelf(), { width: 390 });
-  const two = archipelago(shelf().reverse(), { width: 390 });
+  const one = archipelago(shelf(), { minWidth: 390 });
+  const two = archipelago(shelf().reverse(), { minWidth: 390 });
   const shape = (map) => map.islands.map(({ id, x, y, width, height, cells }) => [id, x, y, width, height, cells.map(({ item, x: cx, y: cy }) => [item.id, cx, cy])]);
   assert.deepEqual(shape(one), shape(two));
 });
 
-test('Aucune île n\'en recouvre une autre ; toutes tiennent dans la largeur ; toutes les cases ont la même taille', () => {
+test('Aucune île n\'en recouvre une autre ; toutes tiennent dans la carte ; toutes les cases ont la même taille', () => {
   const many = Array.from({ length: 300 }, (_, i) => vol(`v${i}`, i % 2 ? 'album' : 'livre', { styles: i % 2 ? [`S${i % 9}`] : [], genre: `G${i % 7}`, auteurs: [`A${i % 40}`] }));
-  const map = archipelago(many, { width: 390, size: 'petite' });
+  const map = archipelago(many, { minWidth: 390 });
   for (const island of map.islands) {
-    assert.ok(island.x >= 0 && island.x + island.width <= 390 + 0.5, `${island.nom} dans la largeur`);
+    assert.ok(island.x >= 0 && island.x + island.width <= map.width + 0.5, `${island.nom} dans la largeur`);
     for (const other of map.islands) {
       if (other === island) continue;
       const apart = island.x + island.width <= other.x + 0.5 || other.x + other.width <= island.x + 0.5
@@ -42,7 +42,7 @@ test('Aucune île n\'en recouvre une autre ; toutes tiennent dans la largeur ; t
       assert.ok(apart, `${island.nom} / ${other.nom}`);
     }
   }
-  assert.equal(map.cell, 36);
+  assert.equal(map.cell, 52);
   assert.equal(map.islands.reduce((sum, { cells }) => sum + cells.length, 0), 300, 'chaque volume a sa case, une seule');
 });
 
@@ -81,7 +81,7 @@ test('Le hasard du jour : le même toute la journée, annoncé par la fiche', ()
 test('Rien n\'est enregistré : les volumes ressortent intacts', () => {
   const items = shelf();
   const before = JSON.stringify(items);
-  archipelago(items, { width: 800 });
+  archipelago(items, { minWidth: 800 });
   driftFrom(items[0], items, () => 2);
   assert.equal(JSON.stringify(items), before);
 });
@@ -89,7 +89,7 @@ test('Rien n\'est enregistré : les volumes ressortent intacts', () => {
 test('5 000 volumes : carte et dérive en un temps raisonnable', () => {
   const many = Array.from({ length: 5000 }, (_, i) => vol(`v${i}`, i % 2 ? 'album' : 'livre', { styles: i % 2 ? [`S${i % 40}`] : [], genre: `G${i % 30}`, auteurs: [`A${i % 500}`], annee: 1950 + (i % 60) }));
   const start = performance.now();
-  archipelago(many, { width: 1200 });
+  archipelago(many, { minWidth: 1200 });
   driftFrom(many[3], many);
   assert.ok(performance.now() - start < 1000, `${Math.round(performance.now() - start)} ms`);
 });

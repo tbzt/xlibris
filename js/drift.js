@@ -14,10 +14,12 @@ import { seriesId } from './series.js';
 import { compareItems } from './spine.js';
 
 export const SHORE = 'Sans genre';
-export const CELL_SIZES = { petite: 36, moyenne: 52, grande: 76 }; // px : une case, couverture comprise
-const CELL_GAP = 4;
-const ISLAND_PADDING = 10;
-const ISLAND_HEAD = 26; // px : le nom de l'île
+export const CELL = 52; // unités de carte : une case, couverture comprise (le zoom de la vue l'agrandit ou la réduit)
+const CELL_GAP = 6;
+const ISLAND_PADDING = 16;
+const ISLAND_HEAD = 30; // le nom de l'île, au-dessus du rivage
+const MIN_ISLAND = 140;
+const MAP_MARGIN = 48;
 const NEIGHBOURS = 3;
 const BROAD = 30; // un genre partagé par plus de volumes ne dit rien de deux d'entre eux
 
@@ -50,34 +52,55 @@ export function islandsOf(items) {
     islands.get(id).items.push(item);
     home.set(item.id, id);
   }
-  const weights = new Map();
-  const bond = (a, b) => {
-    if (!a || !b || a === b || !islands.has(a) || !islands.has(b)) return;
+  const bonds = new Map(); // « a\0b » → { styles: n, auteurs: Map clé → { nom, volumes } }
+  const bondOf = (a, b) => {
+    if (!a || !b || a === b || !islands.has(a) || !islands.has(b)) return null;
     const key = a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
-    weights.set(key, (weights.get(key) ?? 0) + 1);
+    if (!bonds.has(key)) bonds.set(key, { styles: 0, auteurs: new Map() });
+    return bonds.get(key);
   };
-  for (const item of items) for (const other of islandNames(item).slice(1)) bond(home.get(item.id), keyOf(other));
-  const byAuthor = new Map();
   for (const item of items) {
-    for (const author of item.meta?.auteurs ?? []) {
-      const key = keyOf(author);
-      if (!key) continue;
-      if (!byAuthor.has(key)) byAuthor.set(key, new Set());
-      byAuthor.get(key).add(home.get(item.id));
+    for (const other of new Set(islandNames(item).slice(1).map(keyOf))) {
+      const bond = bondOf(home.get(item.id), other);
+      if (bond) bond.styles += 1;
     }
   }
-  for (const homes of byAuthor.values()) {
-    const list = [...homes].sort();
-    for (let i = 0; i < list.length; i += 1) for (let j = i + 1; j < list.length; j += 1) bond(list[i], list[j]);
+  const byAuthor = new Map(); // clé → { nom, homes: Map île → volumes }
+  for (const item of items) {
+    for (const author of new Set(item.meta?.auteurs ?? [])) {
+      const key = keyOf(author);
+      if (!key) continue;
+      if (!byAuthor.has(key)) byAuthor.set(key, { nom: String(author).trim(), homes: new Map() });
+      const { homes } = byAuthor.get(key);
+      homes.set(home.get(item.id), (homes.get(home.get(item.id)) ?? 0) + 1);
+    }
+  }
+  for (const [key, { nom, homes }] of byAuthor) {
+    const list = [...homes.keys()].sort();
+    for (let i = 0; i < list.length; i += 1) {
+      for (let j = i + 1; j < list.length; j += 1) bondOf(list[i], list[j])?.auteurs.set(key, { nom, volumes: homes.get(list[i]) + homes.get(list[j]) });
+    }
   }
   const ordered = [...islands.values()]
     .map((island) => ({ ...island, items: island.items.sort(compareItems) }))
     .sort((a, b) => (a.id === '') - (b.id === '') || b.items.length - a.items.length || a.nom.localeCompare(b.nom, 'fr'));
-  const links = [...weights].map(([key, poids]) => {
+  const links = [...bonds].map(([key, { styles, auteurs }]) => {
     const [a, b] = key.split('\u0000');
-    return { a, b, poids };
+    const authors = [...auteurs.values()].sort((x, y) => y.volumes - x.volumes || x.nom.localeCompare(y.nom, 'fr'));
+    return { a, b, poids: styles + authors.length, styles, auteurs: authors };
   }).sort((x, y) => y.poids - x.poids || x.a.localeCompare(y.a) || x.b.localeCompare(y.b));
   return { islands: ordered, links };
+}
+
+/** Pourquoi deux îles sont reliées, en une phrase courte : « Jean Ray (4 volumes), Thomas Owen (2 volumes) » ou « 3 disques portent les deux styles ». */
+export function linkReason({ styles, auteurs }) {
+  const parts = [];
+  if (auteurs.length) {
+    const named = auteurs.slice(0, 2).map(({ nom, volumes }) => `${nom} (${volumes} volumes)`);
+    parts.push(named.join(', ') + (auteurs.length > 2 ? ` et ${auteurs.length - 2} autre${auteurs.length > 3 ? 's' : ''}` : ''));
+  }
+  if (styles) parts.push(`${styles} ${styles > 1 ? 'disques portent' : 'disque porte'} les deux styles`);
+  return parts.join(' ; ');
 }
 
 const ISLAND_GAP = 24;
@@ -108,52 +131,99 @@ function settle(boxes) {
   return new Map(placed.map((box) => [box.id, { ...box, y: box.y - top }]));
 }
 
-/** Colonnes d'une île : un carré autant que possible, jamais plus large que le cadre. */
-function columnsFor(count, cell, width) {
-  const most = Math.max(1, Math.floor((width - 2 * ISLAND_PADDING + CELL_GAP) / (cell + CELL_GAP)));
-  return Math.max(1, Math.min(most, Math.ceil(Math.sqrt(count))));
+/**
+ * Cases d'une île, en rond : un quadrillage décalé d'une demi-case une ligne sur deux (comme des alvéoles), dont on garde
+ * les n points les plus proches du centre ; puis l'ordre suit le tour de l'île, depuis le haut, dans le sens des aiguilles
+ * d'une montre. Les volumes, déjà triés (auteur, série), y forment des quartiers : chaque auteur ou série a sa part.
+ */
+export function discCells(count) {
+  const step = CELL + CELL_GAP;
+  const reach = Math.ceil(Math.sqrt(count)) + 2;
+  const points = [];
+  for (let row = -reach; row <= reach; row += 1) {
+    for (let column = -reach; column <= reach; column += 1) {
+      const x = (column + (Math.abs(row) % 2) / 2) * step;
+      const y = row * step * 0.92;
+      points.push({ x, y, distance: Math.hypot(x, y) });
+    }
+  }
+  const angle = ({ x, y }) => ((Math.atan2(x, -y) + 2 * Math.PI) % (2 * Math.PI));
+  return points.sort((a, b) => a.distance - b.distance || angle(a) - angle(b)).slice(0, count)
+    .sort((a, b) => (b.distance < step * 0.5) - (a.distance < step * 0.5) || angle(a) - angle(b) || a.distance - b.distance)
+    .map(({ x, y }) => ({ x, y }));
+}
+
+/** Contour souple autour des cases : enveloppe convexe, élargie, aux coins arrondis (chemin SVG, repère de l'île). */
+function shoreline(cells, pad) {
+  const corners = cells.flatMap(({ x, y }) => [[x - pad, y - pad], [x + CELL + pad, y - pad], [x + CELL + pad, y + CELL + pad], [x - pad, y + CELL + pad]]);
+  corners.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => {
+    const hull = [];
+    for (const point of list) {
+      while (hull.length >= 2 && cross(hull[hull.length - 2], hull[hull.length - 1], point) <= 0) hull.pop();
+      hull.push(point);
+    }
+    hull.pop();
+    return hull;
+  };
+  const corners2 = [...half(corners), ...half([...corners].reverse())];
+  // Les longs côtés sont recoupés : l'arrondi ne mord alors que sur les angles, jamais sur une case.
+  const hull = corners2.flatMap((point, index) => {
+    const next = corners2[(index + 1) % corners2.length];
+    const pieces = Math.max(1, Math.ceil(Math.hypot(next[0] - point[0], next[1] - point[1]) / 24));
+    return Array.from({ length: pieces }, (_, k) => [point[0] + ((next[0] - point[0]) * k) / pieces, point[1] + ((next[1] - point[1]) * k) / pieces]);
+  });
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const round = (value) => Math.round(value * 10) / 10;
+  const start = mid(hull[hull.length - 1], hull[0]);
+  let path = `M${round(start[0])} ${round(start[1])}`;
+  hull.forEach((point, index) => {
+    const end = mid(point, hull[(index + 1) % hull.length]);
+    path += ` Q${round(point[0])} ${round(point[1])} ${round(end[0])} ${round(end[1])}`;
+  });
+  return `${path} Z`;
 }
 
 /**
- * Carte : { width, height, islands: [{ id, nom, x, y, width, height, cells: [{ item, x, y }] }], links } en px, origine en haut à
- * gauche. Le placement des îles vient de layoutGraph (js/culture.js) : aucune n'en recouvre une autre.
+ * Carte : { width, height, cell, islands: [{ id, nom, x, y, width, height, contour, cells: [{ item, x, y }] }], links } en unités
+ * de carte, origine en haut à gauche. La carte est plus grande que l'écran : on s'y promène (js/ui/archipelago-view.js).
+ * minWidth : la largeur du cadre, en dessous de laquelle la carte ne descend pas.
  */
-export function archipelago(items, { width, size = 'moyenne' }) {
-  const cell = CELL_SIZES[size] ?? CELL_SIZES.moyenne;
+export function archipelago(items, { minWidth = 360 } = {}) {
   const { islands, links } = islandsOf(items);
-  if (!islands.length) return { width, height: 0, islands: [], links: [], cell };
-  const boxes = new Map(islands.map(({ id, items: members }) => {
-    const columns = columnsFor(members.length, cell, width);
-    const rows = Math.ceil(members.length / columns);
-    return [id, {
-      width: Math.min(width, columns * (cell + CELL_GAP) - CELL_GAP + 2 * ISLAND_PADDING),
-      height: rows * (cell + CELL_GAP) - CELL_GAP + 2 * ISLAND_PADDING + ISLAND_HEAD,
-      columns,
-    }];
+  if (!islands.length) return { width: minWidth, height: 0, islands: [], links: [], cell: CELL };
+  const shapes = new Map(islands.map(({ id, items: members }) => {
+    const raw = discCells(members.length);
+    const [left, top] = [Math.min(...raw.map(({ x }) => x)), Math.min(...raw.map(({ y }) => y))];
+    const natural = Math.max(...raw.map(({ x }) => x)) - left + CELL + 2 * ISLAND_PADDING;
+    const width = Math.max(natural, MIN_ISLAND); // le nom a sa place, même au-dessus d'un seul volume
+    const shift = (width - natural) / 2;
+    const cells = raw.map(({ x, y }) => ({ x: Math.round(x - left + ISLAND_PADDING + shift), y: Math.round(y - top + ISLAND_PADDING + ISLAND_HEAD) }));
+    const height = Math.max(...cells.map(({ y }) => y)) + CELL + ISLAND_PADDING;
+    return [id, { cells, width, height, contour: shoreline(cells, ISLAND_PADDING * 0.75) }];
   }));
-  const area = [...boxes.values()].reduce((sum, box) => sum + (box.width + 24) * (box.height + 24), 0);
-  const { places } = layoutGraph({ nodes: islands.map(({ id }) => ({ id })), links }, boxes, { width, height: Math.max(cell * 3, area / width), gap: ISLAND_GAP });
+  const area = [...shapes.values()].reduce((sum, { width, height }) => sum + (width + ISLAND_GAP) * (height + ISLAND_GAP), 0);
+  const width = Math.max(minWidth, Math.round(Math.sqrt(area * 1.6)), Math.max(...[...shapes.values()].map((shape) => shape.width)));
+  const { places } = layoutGraph({ nodes: islands.map(({ id }) => ({ id })), links }, shapes, { width, height: Math.max(CELL * 3, area / width), gap: ISLAND_GAP });
   const corners = settle(islands.map(({ id }) => {
-    const box = boxes.get(id);
+    const shape = shapes.get(id);
     const { x, y } = places.get(id);
-    return { id, width: box.width, height: box.height, x: Math.round(Math.min(width - box.width, Math.max(0, x - box.width / 2))), y: Math.round(y - box.height / 2) };
+    return { id, width: shape.width, height: shape.height, x: Math.round(Math.min(width - shape.width, Math.max(0, x - shape.width / 2))), y: Math.round(y - shape.height / 2) };
   }));
+  for (const box of corners.values()) { // une marge autour : en plan général, les noms débordent de leur île
+    box.x += MAP_MARGIN;
+    box.y += MAP_MARGIN;
+  }
   return {
-    width,
-    height: Math.max(0, ...[...corners.values()].map(({ y, height: tall }) => y + tall)),
-    cell,
+    width: width + 2 * MAP_MARGIN,
+    height: Math.max(0, ...[...corners.values()].map(({ y, height: tall }) => y + tall)) + MAP_MARGIN,
+    cell: CELL,
     links,
     islands: islands.map(({ id, nom, items: members }) => {
-      const box = boxes.get(id);
+      const { cells, width: wide, height: tall, contour } = shapes.get(id);
       const { x, y } = corners.get(id);
-      return {
-        id, nom, width: box.width, height: box.height, x, y,
-        cells: members.map((item, rank) => ({
-          item,
-          x: ISLAND_PADDING + (rank % box.columns) * (cell + CELL_GAP),
-          y: ISLAND_HEAD + ISLAND_PADDING + Math.floor(rank / box.columns) * (cell + CELL_GAP),
-        })),
-      };
+      return { id, nom, x, y, width: wide, height: tall, contour, cells: members.map((item, rank) => ({ item, ...cells[rank] })) };
     }),
   };
 }

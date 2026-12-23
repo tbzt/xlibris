@@ -36,7 +36,7 @@ import { renderShelves } from './shelf-view.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { canTransition, formatDay, plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
-import { leaveArchipelago, renderArchipelago } from './archipelago-view.js';
+import { followArchipelago, leaveArchipelago, renderArchipelago } from './archipelago-view.js';
 import { showcaseLink } from './showcase.js';
 
 // S49 : peu de choix fixes → pastilles (boutons radio) ; choix tirés des volumes (dynamic) → liste.
@@ -534,6 +534,7 @@ export function renderCollection(root) {
   const foldSignature = (keys) => keys.join('\n');
   const expanded = new Set(); // piles du mur dépliées
   const sort = { column: 'titre', descending: false };
+  const isles = { zoom: null, left: 0, top: 0, trail: [], focus: null }; // S94 : l'archipel pendant la visite (rien n'est enregistré)
 
   let notesFor = null; // S72 : texte cherché aussi dans les notes et les avis, à la demande
   let viaHero = null; // S68 : volume ouvert depuis sa grande couverture ou la table, et non depuis sa place
@@ -546,6 +547,7 @@ export function renderCollection(root) {
     selectedId = item ? id : null;
     if (selectedId !== before) noteRecord(selectedId);
     if (!item) {
+      if (before) followArchipelago(content, null);
       recordItem = null;
       delete record.dataset.mode;
       delete record.dataset.sheet; // S42 : la fiche suivante s'ouvre à mi-hauteur
@@ -554,6 +556,7 @@ export function renderCollection(root) {
       return;
     }
     markerFor(id)?.setAttribute('aria-expanded', 'true');
+    if (selectedId !== before) followArchipelago(content, selectedId); // S94 : voisins éclairés, un pas sur le chemin
     if (record.dataset.mode === 'edit') return; // pas de redessin pendant une saisie
     const companionsNow = companionsKey(getItems(), item) + requestKey(item.id); // S78 : ou sa demande d'emprunt
     if (item === recordItem && companionsNow === recordCompanions) return;
@@ -860,7 +863,7 @@ export function renderCollection(root) {
     }
     form.querySelector('[data-choice="rangement"]').hidden = vue === 'liste' || vue === 'archipel'; // la liste se trie par colonne, l'archipel par genre
     form.querySelector('[data-choice="meuble"]').hidden = vue !== 'etagere';
-    form.querySelector('[data-choice="murTaille"]').hidden = vue !== 'mur' && vue !== 'archipel'; // S93 : taille des cases
+    form.querySelector('[data-choice="murTaille"]').hidden = vue !== 'mur';
     content.dataset.size = murTaille; // hauteur des couvertures du mur (css/shelf.css)
     displayToggle.replaceChildren(icon({ etagere: 'shelf', mur: 'wall', liste: 'list', archipel: 'isles' }[vue]), el('span', { className: 'filters-word' }, 'Affichage'));
     displayToggle.setAttribute('aria-label', `Affichage : ${VIEW_LABELS[vue]}${vue === 'liste' || vue === 'archipel' ? '' : `, ${ARRANGEMENT_LABELS[rangement].toLowerCase()}`}`);
@@ -1000,15 +1003,7 @@ export function renderCollection(root) {
     } else if (vue === 'liste') {
       renderList(content, found, ctx);
     } else if (vue === 'archipel') {
-      renderArchipelago(content, found, {
-        ...ctx,
-        size: getSettings().murTaille,
-        onZoom: (step) => {
-          const sizes = ['petite', 'moyenne', 'grande'];
-          const next = sizes[sizes.indexOf(getSettings().murTaille) + step];
-          if (next) saveSettings({ ...getSettings(), murTaille: next });
-        },
-      });
+      renderArchipelago(content, found, { ...ctx, isles }); // S94 : zoom, position et chemin gardés d'un dessin à l'autre
     } else {
       const arranged = arrangeItems(found, rangement, (item) => toHex(colorOf(item)));
       const groups = getSettings().style !== 'classique' && rangement === 'type' ? intoSalles(arranged) : arranged;
