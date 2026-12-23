@@ -534,7 +534,7 @@ export function renderCollection(root) {
   const foldSignature = (keys) => keys.join('\n');
   const expanded = new Set(); // piles du mur dépliées
   const sort = { column: 'titre', descending: false };
-  const isles = { zoom: null, left: 0, top: 0, trail: [], focus: null }; // S94 : l'archipel pendant la visite (rien n'est enregistré)
+  const isles = { zoom: null, left: 0, top: 0, trail: [], focus: null, tide: { mode: null, year: null } }; // S94 : l'archipel pendant la visite (rien n'est enregistré)
 
   let notesFor = null; // S72 : texte cherché aussi dans les notes et les avis, à la demande
   let viaHero = null; // S68 : volume ouvert depuis sa grande couverture ou la table, et non depuis sa place

@@ -9,6 +9,7 @@
 
 import { SHORE, archipelago, driftFrom, linkReason } from '../drift.js';
 import { stampsOf } from '../stamps.js';
+import { TIDES, shownAt, tideSentence, tideYears } from '../tide.js';
 import { describeItem } from '../spine.js';
 import { countOf } from '../words.js';
 import { coverImage, plate } from './cover.js';
@@ -218,6 +219,104 @@ export function followArchipelago(container, id) {
   paintWalk(view, { glide: true });
 }
 
+// ——— Les marées (S96) ———
+
+const TIDE_STEP_MS = 900;
+
+function stopTide(view) {
+  clearInterval(view.playing);
+  view.playing = null;
+  if (view.tide) {
+    view.tide.play.textContent = 'Faire défiler';
+    view.tide.play.setAttribute('aria-pressed', 'false');
+  }
+}
+
+/** Montre ce que la marée découvre à l'année choisie ; sans marée, tout. */
+function applyTide(view) {
+  const { ctx, sea, tide } = view;
+  const { mode } = ctx.isles.tide;
+  const items = [...view.itemOf.values()];
+  const { years, undated } = mode ? tideYears(items, mode) : { years: [], undated: 0 };
+  tide.slider.hidden = !mode || !years.length;
+  tide.play.hidden = !mode || years.length < 2;
+  tide.year.hidden = !mode || !years.length;
+  if (!mode || !years.length) {
+    for (const node of sea.querySelectorAll('.is-ebb')) node.classList.remove('is-ebb');
+    tide.says.textContent = mode ? 'Aucun volume daté pour cette marée.' : '';
+    return;
+  }
+  if (!years.includes(ctx.isles.tide.year)) ctx.isles.tide.year = years.at(-1);
+  const { year } = ctx.isles.tide;
+  tide.slider.max = String(years.length - 1);
+  tide.slider.value = String(years.indexOf(year));
+  tide.slider.setAttribute('aria-valuetext', String(year));
+  tide.year.textContent = String(year);
+  const shown = shownAt(items, mode, year);
+  const awake = new Set();
+  for (const node of sea.querySelectorAll('.isle-cell')) {
+    const visible = shown.has(node.dataset.id);
+    node.classList.toggle('is-ebb', !visible);
+    if (visible) awake.add(node.closest('.isle').dataset.island);
+  }
+  for (const node of sea.querySelectorAll('.isle')) node.classList.toggle('is-ebb', !awake.has(node.dataset.island));
+  for (const line of sea.querySelectorAll('.isle-links line')) line.classList.toggle('is-ebb', !awake.has(line.dataset.a) || !awake.has(line.dataset.b));
+  const notes = [tideSentence(mode, year, shown.size, awake.size)];
+  if (mode === 'arrivees') notes.push('D\'après l\'achat saisi, sinon l\'entrée au catalogue.');
+  if (undated) notes.push(`${countOf(undated, 'volume')} sans date ${undated > 1 ? 'restent' : 'reste'} hors de la marée.`);
+  tide.says.textContent = notes.join(' ');
+}
+
+function tideControls(view) {
+  const { ctx } = view;
+  const mode = el('select', {
+    'aria-label': 'Marée',
+    onchange: ({ target }) => {
+      stopTide(view);
+      ctx.isles.tide = { mode: target.value || null, year: null };
+      applyTide(view);
+    },
+  }, el('option', { value: '' }, 'Sans marée'), ...Object.entries(TIDES).map(([value, label]) => el('option', { value }, `Marée : ${label.toLowerCase()}`)));
+  mode.value = ctx.isles.tide.mode ?? '';
+  const yearsNow = () => tideYears([...view.itemOf.values()], ctx.isles.tide.mode).years;
+  const slider = el('input', {
+    type: 'range', min: '0', max: '0', step: '1', 'aria-label': 'Année',
+    oninput: ({ target }) => {
+      stopTide(view);
+      ctx.isles.tide.year = yearsNow()[Number(target.value)];
+      applyTide(view);
+    },
+  });
+  const play = el('button', {
+    type: 'button', className: 'link', 'aria-pressed': 'false',
+    onclick: () => {
+      if (view.playing) {
+        stopTide(view);
+        return;
+      }
+      const years = yearsNow();
+      if (ctx.isles.tide.year === years.at(-1)) ctx.isles.tide.year = years[0]; // au bout : on repart du début
+      applyTide(view);
+      play.textContent = 'Arrêter';
+      play.setAttribute('aria-pressed', 'true');
+      view.playing = setInterval(() => {
+        const list = yearsNow();
+        const next = list[list.indexOf(ctx.isles.tide.year) + 1];
+        if (next == null || !view.frame.isConnected) { // au bout, ou la Collection a été quittée
+          stopTide(view);
+          return;
+        }
+        ctx.isles.tide.year = next;
+        applyTide(view);
+      }, TIDE_STEP_MS);
+    },
+  }, 'Faire défiler');
+  const year = el('output', { className: 'isle-tide-year' });
+  const says = el('p', { className: 'note isle-tide-says' });
+  view.tide = { mode, slider, play, year, says };
+  return el('div', { className: 'isle-tide' }, el('div', { className: 'isle-tide-row' }, mode, year, slider, play), says);
+}
+
 // ——— Dessin ———
 
 function listing(map, ctx) {
@@ -236,6 +335,8 @@ function listing(map, ctx) {
  */
 export function renderArchipelago(container, items, ctx) {
   views.get(container)?.watcher?.disconnect();
+  if (views.get(container)) stopTide(views.get(container));
+  ctx.isles.tide ??= { mode: null, year: null };
   const width = Math.max(280, Math.floor(container.clientWidth || container.parentElement?.clientWidth || 360));
   const map = archipelago(items, { minWidth: width });
   const view = { map, ctx, centers: new Map(), itemOf: new Map(items.map((item) => [item.id, item])), zoom: null };
@@ -295,7 +396,8 @@ export function renderArchipelago(container, items, ctx) {
       ? `${countOf(named, 'île')}${shore ? `, et ${countOf(shore.cells.length, 'volume')} sans genre sur le rivage` : ''}. Les îles proches partagent un style ou un auteur ; touchez un nom pour savoir lequel.`
       : 'Aucun genre renseigné : tout est sur le rivage.',
     ...(shore ? [' ', el('a', { href: '#/inventaire' }, 'Compléter les genres')] : [])),
-    el('div', { className: 'isle-tools' }, compass, el('span', { className: 'isle-zooms', role: 'group', 'aria-label': 'Zoom' }, ...view.zoomButtons), view.trailTools));
+    el('div', { className: 'isle-tools' }, compass, el('span', { className: 'isle-zooms', role: 'group', 'aria-label': 'Zoom' }, ...view.zoomButtons), view.trailTools),
+    tideControls(view));
 
   const links = svg('svg', { class: 'isle-links', 'aria-hidden': 'true', width: map.width, height: map.height });
   const byId = new Map(map.islands.map((island) => [island.id, island]));
@@ -339,6 +441,7 @@ export function renderArchipelago(container, items, ctx) {
   if (ctx.isles.focus != null && byId.has(ctx.isles.focus)) focusIsland(view, ctx.isles.focus);
   if (ctx.selectedId && view.centers.has(ctx.selectedId) && ctx.isles.trail[ctx.isles.trail.length - 1] !== ctx.selectedId) ctx.isles.trail.push(ctx.selectedId);
   paintWalk(view);
+  applyTide(view);
 
   if (typeof ResizeObserver === 'function') {
     view.watcher = new ResizeObserver(([entry]) => {
@@ -354,5 +457,6 @@ export function renderArchipelago(container, items, ctx) {
 /** La vue a changé : plus d'observation de largeur. */
 export function leaveArchipelago(container) {
   views.get(container)?.watcher?.disconnect();
+  if (views.get(container)) stopTide(views.get(container));
   views.delete(container);
 }

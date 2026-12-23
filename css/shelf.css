@@ -1265,7 +1265,7 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .isle-sea.is-overview .isle-cell.is-lit { background: var(--accent); outline: 0; }
 .isle-sea.is-overview .isle-name {
   top: 50%; transform: translate(-50%, -50%); max-width: none; overflow: visible; font-size: calc(15px / var(--z)); line-height: 1.2;
-  padding: calc(3px / var(--z)) calc(8px / var(--z)); border-radius: calc(8px / var(--z)); background: var(--bg); z-index: 1;
+  padding: calc(3px / var(--z)) calc(8px / var(--z)); border-radius: calc(8px / var(--z)); background: color-mix(in srgb, var(--bg) 72%, transparent); z-index: 1; /* S96 : on devine les cases sous le nom */
 }
 .isle-sea.is-overview .isle-name[aria-pressed="true"] { background: var(--ink); }
 [data-style="cabinet"] .archipelago .isle-cell { box-shadow: none; }
@@ -1292,3 +1292,18 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .beyond-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-top: .25rem; }
 .beyond-actions button { min-height: 2.5rem; }
 .beyond-actions a { color: var(--ink); }
+
+/* S96 : les marées. Ce que la marée n'a pas encore découvert disparaît (sans pâlir) ; un volume caché n'est plus atteignable. */
+.isle-tide { display: grid; gap: .25rem; }
+.isle-tide-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.isle-tide select { min-height: 2.75rem; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: var(--r); }
+.isle-tide input[type="range"] { flex: 1 1 10rem; min-height: 2.75rem; accent-color: var(--accent); }
+.isle-tide input[hidden], .isle-tide output[hidden], .isle-tide button[hidden] { display: none; }
+.isle-tide-year { min-width: 3.5ch; font-weight: 600; font-variant-numeric: tabular-nums; }
+.isle-tide-says { margin: 0; }
+.isle-tide-says:empty { display: none; }
+.archipelago .isle-cell, .isle, .isle-links line { transition: opacity var(--mid); }
+.archipelago .isle-cell.is-ebb { opacity: 0; visibility: hidden; transition: opacity var(--mid), visibility 0s var(--mid); }
+.isle.is-ebb { opacity: 0; visibility: hidden; transition: opacity var(--mid), visibility 0s var(--mid); }
+.isle-links line.is-ebb { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .archipelago .isle-cell, .isle, .isle-links line, .archipelago .isle-cell.is-ebb, .isle.is-ebb { transition: none; } }
