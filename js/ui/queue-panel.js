@@ -15,6 +15,7 @@ import { inFamily } from '../deduce.js';
 import { disagreements } from '../evidence.js';
 import { el, icon } from './dom.js';
 import { disagreementText } from './trust-view.js';
+import { queueCollectionPick, queueRecordOpen } from './collection.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { plural } from './view-helpers.js';
 
@@ -127,6 +128,22 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
     return select;
   }
 
+  /** S83 (F8) : une seule catégorie pour tous les livres supposés de la file (« Livre ? » répété sur quinze lignes). */
+  function allTypesField(entries) {
+    const values = new Set(entries.map((entry) => entry.defaut ?? getSettings().ajoutType));
+    const current = values.size === 1 ? [...values][0] : '';
+    const select = el('select', { id: 'queue-type-all' },
+      current ? '' : el('option', { value: '', selected: true }, 'Plusieurs'),
+      ...ADD_CHOICES.livre.map(([key, text]) => el('option', { value: key, selected: key === current }, key === current ? `${text} ?` : text)));
+    select.addEventListener('change', () => {
+      if (!select.value) return;
+      for (const entry of entries) patchEntry(entry.code, { choix: select.value });
+      progress.textContent = `${CATEGORY_LABELS[select.value]} pour ${plural(entries.length, 'volume')} de la file ; chacun se change encore sur sa ligne.`;
+    });
+    return el('p', { className: 'queue-all-types' },
+      el('label', { htmlFor: select.id }, `Catégorie supposée de ${entries.length} livres, à changer pour tous :`), ' ', select);
+  }
+
   function row(entry, { etat, raisons, confirme }) {
     const title = entryTitle(entry);
     const meta = entry.fiche?.meta;
@@ -173,7 +190,10 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
     const done = `${plural(items.length, 'volume')} ajouté${items.length > 1 ? 's' : ''} ${possession === 'wishlist' ? 'à la wishlist' : 'à la bibliothèque'}.`;
     // Annuler : volumes retirés, objets remis dans la file (S20).
     offerUndoAdd(done, ids, () => entries.forEach((entry) => putBurstEntry(entry)));
-    progress.textContent = done;
+    // S83 (F6) : de la file à la Collection ; plusieurs volumes s'y ouvrent sélectionnés, pour les ranger d'un coup.
+    progress.replaceChildren(done, ' ', ids.length > 1
+      ? el('a', { href: '#/', onclick: () => queueCollectionPick(ids, possession) }, 'Les ranger')
+      : el('a', { href: '#/', onclick: () => queueRecordOpen(ids[0]) }, 'Voir la fiche'));
   }
 
   function render() {
@@ -193,10 +213,13 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
       hint && el('p', { className: 'note' }, hint),
       el('ul', { className: 'queue-list' }, ...groups[etat].map(({ entry, verdict }) => row(entry, verdict)))) : '');
     const chosen = groups.sur.map(({ entry }) => entry).filter(({ code }) => !unchecked.has(code));
+    // S83 (F8) : livres dont aucune source ne dit la catégorie ; un choix ici vaut pour tous, sauf ceux déjà choisis un à un.
+    const supposed = [...groups.sur, ...groups.confirmer].map(({ entry }) => entry).filter((entry) => entry.kind === 'isbn' && !entry.type && !entry.choix);
 
     root.replaceChildren(
       shown.length ? el('h2', {}, `À ajouter (${shown.length})`) : '',
       progress,
+      editable && supposed.length > 1 ? allTypesField(supposed) : '',
       section('sur', 'Prêts à ranger', null, editable ? el('div', { className: 'scan-actions' },
         el('button', { type: 'button', className: 'primary', id: 'queue-add', disabled: !chosen.length, onclick: () => addSure(chosen, 'possede') },
           chosen.length > 1 ? `Ajouter les ${chosen.length} à la bibliothèque` : 'Ajouter à la bibliothèque'),

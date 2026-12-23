@@ -4,7 +4,7 @@
 // (users/{uid}/lectures), jamais dans la bibliothèque commune ni dans les lectures partagées en famille : on y nomme des gens.
 
 import { toggleRpgState } from './reading.js';
-import { isDay } from './schema.js';
+import { RPG_STATE_LABELS, isDay } from './schema.js';
 import { agree, countOf } from './words.js';
 
 export const WITH_MAX = 200;
@@ -48,3 +48,17 @@ export function playsSentence(plays) {
 /** Compagnons déjà nommés, les plus récents d'abord : proposés à la saisie. */
 export const knownCompany = (records) => [...new Set(records.flatMap(({ parties = [] }) => parties).filter(({ avec }) => avec)
   .sort((a, b) => b.date.localeCompare(a.date)).map(({ avec }) => avec))];
+
+/**
+ * S83 (revue d'expérience n° 3, F5) : « À la table » replié en une ligne. formatDay : jour lisible.
+ * « Mené, parcouru · 3 parties, la dernière le 12 mars 2026 » ; « Ni mené ni joué » si rien n'est coché ni noté.
+ */
+export function tableSummary(item, formatDay = (day) => day) {
+  const etats = Object.keys(RPG_STATE_LABELS).filter((state) => item.jdr?.etats?.includes(state));
+  const states = etats.map((state, rank) => (rank ? RPG_STATE_LABELS[state].toLowerCase() : RPG_STATE_LABELS[state])).join(', ');
+  const plays = playsOf(item);
+  const last = plays.at(-1);
+  const played = plays.length ? `${countOf(plays.length, 'partie', 'parties')}${last ? `, la dernière le ${formatDay(last.date)}` : ''}` : '';
+  const text = [states, played].filter(Boolean).join(' · ');
+  return text || 'Ni mené ni joué';
+}

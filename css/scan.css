@@ -130,6 +130,7 @@ span.search-cover { border: 1px dashed var(--rule); border-radius: var(--r); }
 .queue-section { margin: 1rem 0 1.5rem; }
 .queue-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-3); padding-bottom: var(--s-2); }
 .queue-head .scan-actions { margin: 0; }
+.queue-all-types { margin: 0 0 var(--s-2); font-size: var(--t-s); } /* S83 : une catégorie pour toute la file */
 .queue-head .fold-count { font: 400 var(--t-s)/1 var(--sans); letter-spacing: 0; }
 .queue-section h3 { margin: 0; font: var(--label); font-variant: var(--caps); letter-spacing: var(--caps-space); color: var(--muted); }
 .queue-section > .note { margin: 0 0 .25rem; }
@@ -162,6 +163,7 @@ button.queue-title { min-height: 1.75rem; padding: .125rem 0; font: 500 var(--t-
 /* Commandes (S57) : champs communs au Scanner et à la fiche, objet attendu qui arrive. */
 .verdict .actions button { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .verdict-attendu { border-left-color: var(--wrap); }
+.verdict-file { border-left-color: var(--wrap); } /* S83 : scanné, pas encore ajouté */
 .order-entry { margin: .25rem 0; }
 main:has(.scan-result > .proposal) .order-entry { display: none; }
 .order-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .75rem 1rem; margin: .75rem 0; }

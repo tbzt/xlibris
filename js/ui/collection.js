@@ -188,6 +188,15 @@ export function queueRecordOpen(id) {
   recordToOpen = id;
 }
 
+/**
+ * S83 (revue d'expérience n° 3, F6) : volumes tout juste ajoutés par le Scanner, ouverts en sélection pour les ranger
+ * d'un coup (emplacement, étiquette, statut…) par la barre des actions groupées. possession : celle de l'ajout.
+ */
+let pickToStart = null;
+export function queueCollectionPick(ids, possession = 'possede') {
+  pickToStart = { ids, possession };
+}
+
 /** Nom cherché depuis un autre écran (S67, carte culturelle) : posé seul, sans les filtres laissés la dernière fois. */
 let searchToRun = null;
 export function queueCollectionSearch(text) {
@@ -1321,8 +1330,18 @@ export function renderCollection(root) {
   }
   update();
   computeMissingColors();
+  // S83 : volumes ajoutés au Scanner, sélectionnés ; les filtres reviennent à ceux qui les montrent.
+  const toPick = pickToStart && pickToStart.ids.filter((id) => getItems().some((item) => item.id === id));
+  const pickRequest = pickToStart;
+  pickToStart = null;
+  if (toPick?.length) {
+    recordToOpen = null;
+    setFilters(pickRequest.possession === 'wishlist' ? { possession: 'wishlist' } : {}, { focus: false });
+    setPicking(true, toPick);
+    requestAnimationFrame(() => markerFor(toPick[0])?.scrollIntoView({ block: 'center' })); // après le retour en haut d'app.js
+  }
   // Fiche demandée par le Scanner, ou laissée ouverte (Retour depuis un autre écran, rechargement).
-  const wanted = recordToOpen ?? recordInHistory();
+  const wanted = toPick?.length ? null : recordToOpen ?? recordInHistory();
   recordToOpen = null;
   if (wanted && getItems().some((item) => item.id === wanted)) {
     select(wanted);

@@ -31,6 +31,7 @@ import { formatNumbers } from '../series.js';
 import { inFamily } from '../deduce.js';
 import { settleField } from '../evidence.js';
 import { distinctions, triage } from '../triage.js';
+import { queuedMatches } from '../burst.js';
 import { parseTitleQuery, sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
 import {
   addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getFriendCatalogues, getItems, getItem, getLibraries, getLibrary, getSettings, getSync, putBurstEntry, putItems, saveItem, savePhoto, saveSettings, subscribe,
@@ -144,7 +145,15 @@ const euros = (amount) => (Number.isInteger(amount) ? String(amount) : amount.to
 const suggestionBox = (suggestion, onSearch) => el('div', { className: 'same-work' },
   el('p', {}, 'Vouliez-vous dire ', el('button', { type: 'button', className: 'link', onclick: () => onSearch(suggestion) }, suggestion), '\u00a0?'));
 
-function verdictCard({ kind, text, label, found, series = [], suggestion = null }, action = null, onSearch = null) {
+/** S83 (F7) : objets de la file qui répondent, avec la date du scan et, s'il y en a plusieurs, leur bibliothèque. */
+function queuedList(queued) {
+  const names = new Map(getLibraries().map(({ id, nom }) => [id, nom]));
+  const several = getLibraries().length > 1;
+  return el('ul', { className: 'verdict-found' }, ...queued.slice(0, FOUND_SHOWN).map((entry) => el('li', {},
+    `${entryTitle(entry)} — dans la file depuis le ${formatDay(entry.ajoute.slice(0, 10))}${several && names.has(entry.bibliotheque) ? ` (« ${names.get(entry.bibliotheque)} »)` : ''}`)));
+}
+
+function verdictCard({ kind, text, label, found, series = [], suggestion = null, queued = [] }, action = null, onSearch = null) {
   const several = getLibraries().length > 1;
   const shown = found.slice(0, FOUND_SHOWN);
   return el('div', { className: `verdict verdict-${suggestion ? 'emprunte' : kind}` },
@@ -158,6 +167,8 @@ function verdictCard({ kind, text, label, found, series = [], suggestion = null 
       return el('li', {}, el('a', { href: '#/', onclick: () => queueRecordOpen(item.id) }, text));
     })) : null,
     found.length > shown.length ? el('p', { className: 'note' }, `… et ${plural(found.length - shown.length, 'autre volume')} : précisez le titre.`) : null,
+    queued.length ? queuedList(queued) : null,
+    queued.length ? el('p', { className: 'note' }, 'Gardé au Scanner, mais pas encore dans la bibliothèque : vous l\'avez peut-être déjà.') : null,
     series.length ? el('ul', { className: 'verdict-series' }, ...series.map((entry) => el('li', {}, seriesLine(entry)))) : null,
     kind === 'invalide' ? null : el('p', { className: 'note' }, freshness()),
     action);
@@ -271,9 +282,11 @@ export function renderScan(root) {
     lookupToken += 1;
     result.replaceChildren();
     query.value = '';
-    status.textContent = text;
+    status.replaceChildren(...[text].flat()); // S83 : texte, ou texte et lien vers la fiche
     setContext();
   };
+  /** S83 (F6) : le titre d'un volume ajouté mène à sa fiche, dans la Collection. */
+  const recordLink = (item, id = item.id) => el('a', { href: '#/', onclick: () => queueRecordOpen(id) }, summaryOf(item));
 
   function showMode() {
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.value === mode()));
@@ -324,16 +337,41 @@ export function renderScan(root) {
       el('button', { type: 'button', onclick: prepare(true) }, 'Je l\'emprunte…'));
   }
 
+  /**
+   * S83 (F7) : rien d'enregistré, mais l'objet attend dans la file (de ce compte, toutes bibliothèques) : on l'a scanné
+   * sans l'ajouter, donc peut-être déjà acheté. Rien n'est écrit.
+   */
+  function withQueue(verdict, code, byTitle) {
+    if (verdict.kind !== 'absent') return verdict;
+    const queued = queuedMatches(getBurst(), byTitle ? { title: code } : { code });
+    if (!queued.length) return verdict;
+    return { ...verdict, kind: 'file', text: 'Scanné, pas encore ajouté', queued };
+  }
+
+  /** Verdict « dans la file » : ouvrir l'objet pour l'ajouter, s'il attend dans la bibliothèque affichée. */
+  function queuedAction(verdict) {
+    const here = verdict.queued.find(({ bibliotheque }) => bibliotheque === (getLibrary()?.id ?? ''));
+    if (!here || !canEditLibrary()) return null;
+    return el('div', { className: 'actions' }, el('button', {
+      type: 'button',
+      onclick: () => {
+        saveSettings({ ...getSettings(), scan: 'ajouter' });
+        showMode();
+        openEntry(queueEntry(here.code) ?? here);
+      },
+    }, 'L\'ouvrir dans la file'));
+  }
+
   function verify(code, { byTitle = false } = {}) {
     borrowNext = false;
-    const verdict = byTitle ? verdictForTitle(code) : verdictFor(code);
+    const verdict = withQueue(byTitle ? verdictForTitle(code) : verdictFor(code), code, byTitle);
     history.unshift(verdict);
     history.length = Math.min(history.length, HISTORY_SIZE);
     navigator.vibrate?.(verdict.kind === 'absent' ? 40 : [40, 60, 40]);
     status.textContent = `${verdict.text}${verdict.label ? ` — ${verdict.label}` : ''}${verdict.suggestion ? `. Vouliez-vous dire « ${verdict.suggestion} » ?` : ''}`;
     const previous = history.length > 1 && el('details', { className: 'scan-history' }, el('summary', {}, 'Vérifications précédentes'),
       el('ul', {}, ...history.slice(1).map((entry) => el('li', {}, `${entry.label ?? entry.text} : ${entry.text}`))));
-    const card = verdictCard(verdict, addAction(verdict), (text) => {
+    const card = verdictCard(verdict, verdict.kind === 'file' ? queuedAction(verdict) : addAction(verdict), (text) => {
       query.value = text;
       verify(text, { byTitle: true });
     });
@@ -426,12 +464,12 @@ export function renderScan(root) {
       attendu: `Ajouté aux attendus${where}`,
       emprunte: item.emprunt?.rendu ? `Noté comme lu à « ${item.emprunt.lieu} »` : `Noté comme emprunté à « ${item.emprunt?.lieu} »`,
     }[possession] ?? `Ajouté à la bibliothèque${where}`;
-    closeCard(`${done} : ${summaryOf(item)}. Scannez le suivant.`);
+    closeCard([`${done} : `, recordLink(item, id), '. Scannez le suivant.']);
     // S52 : en traitant la file, l'objet suivant à trancher s'ouvre de lui-même.
     const next = fromQueue ? nextToConfirm(ownedNote) : null;
     if (next) {
       openEntry(next);
-      status.textContent = `${done} : ${summaryOf(item)}. Suivant : ${entryTitle(next)}.`;
+      status.replaceChildren(`${done} : `, recordLink(item, id), `. Suivant : ${entryTitle(next)}.`);
     }
   }
 
@@ -599,7 +637,7 @@ export function renderScan(root) {
       saveItem(item);
       queued.forEach((entry) => putBurstEntry(entry));
     });
-    closeCard(`Arrivé : ${summaryOf(next)}, dans la bibliothèque. Scannez le suivant.`);
+    closeCard(['Arrivé : ', recordLink(next), ', dans la bibliothèque. Scannez le suivant.']);
   }
 
   /** « C'est arrivé » sous un verdict « Déjà commandé » : volumes attendus de la bibliothèque affichée. */
@@ -612,7 +650,7 @@ export function renderScan(root) {
       onclick: () => {
         saveItem(receiveOrder(item, today(), { alone: isAlone(item) }));
         offerUndo(`Arrivé : ${summaryOf(item)}.`, () => saveItem(item));
-        closeCard(`Arrivé : ${summaryOf(item)}, dans la bibliothèque.`);
+        closeCard(['Arrivé : ', recordLink(item), ', dans la bibliothèque.']);
       },
     }, awaited.length > 1 ? `C'est arrivé : ${summaryOf(item)}` : 'C\'est arrivé')));
   }

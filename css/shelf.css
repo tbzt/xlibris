@@ -567,6 +567,13 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .record-history > summary { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; font-size: var(--t-s); color: var(--muted); }
 .record-history ul { margin: 0; padding: 0; list-style: none; }
 .record-history li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--rule); font-size: var(--t-s); }
+/* S83 (F5) : « À la table » et la lecture d'un souhait, repliés derrière une ligne de résumé. */
+.record-fold { min-width: 0; } /* élément de grille : sans cela, son résumé élargit toute la fiche */
+.record-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem; min-height: 2.75rem; cursor: pointer; }
+.record-fold > summary .record-label { margin: 0; }
+.record-fold .fold-summary { font-size: var(--t-s); color: var(--muted); }
+.record-fold[open] > summary .fold-summary { display: none; }
+.record-fold > :not(summary) { margin-top: .375rem; }
 .record-history li button { flex: none; }
 .reading-dates button.link { position: relative; min-height: 0; padding: 0; vertical-align: baseline; }
 .reading-dates button.link::after { content: ""; position: absolute; inset: -.75rem -.25rem; } /* 44 px à toucher */
@@ -1110,3 +1117,9 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .upkeep-volume > div { min-width: 0; overflow-wrap: anywhere; }
 .upkeep-volume p { margin: 0 0 .25rem; }
 .upkeep-all > summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font: 500 var(--t-name)/1.3 var(--serif); }
+
+/* S83 (F4) : le PDF sous le titre de la fiche — ouvrir, ou relier par son seul champ. */
+.record-lead { margin: .5rem 0 0; }
+.record-lead .pdf-form { display: grid; gap: .25rem; font-size: var(--t-s); }
+.record-lead .pdf-form .field-row { display: flex; flex-wrap: wrap; gap: .375rem; }
+.record-lead .pdf-form input { flex: 1 1 12rem; min-width: 0; }

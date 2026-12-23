@@ -26,7 +26,7 @@ import {
 } from '../store.js';
 import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
 import { THOUGHT_MAX, canTrack, forgetPlace, inPercent, noteProgress, progressOf, removeThought, spotText, thoughtsOf } from '../progress.js';
-import { MEMORY_MAX, PLAY_LABELS, WITH_MAX, addPlay, knownCompany, playsOf, removePlay } from '../play.js';
+import { MEMORY_MAX, PLAY_LABELS, WITH_MAX, addPlay, knownCompany, playsOf, removePlay, tableSummary } from '../play.js';
 import { friendVolume } from '../circle.js';
 import { WORD_MAX, canBeAsked, requestText } from '../requests.js';
 import { exlibris } from './plate.js';
@@ -41,6 +41,8 @@ import { WISH_LABELS, siteOf, withWish } from '../wish.js';
 import { DUE_SOON_DAYS, borrow, daysBetween, dueText, extendBorrow, giveBackBorrowed, isAtHome } from '../borrow.js';
 import { alignCampaign, campaignMembers, deliveryText, isAwaited, isLate, knownCampaigns, placeOrder, receiveOrder } from '../orders.js';
 import { orderFields } from './order-form.js';
+import { attachPdf } from '../merge.js';
+import { cloudService } from '../pdf.js';
 import { capitalize, countOf, ofName } from '../words.js';
 import { rangeHref, rangeSentence } from './range.js';
 import { formatDay } from './view-helpers.js';
@@ -601,7 +603,7 @@ function readingBlock(item, rerender) {
   const reader = getLibraryReader();
   const block = el('div', { className: 'record-reading' },
     // « Lu », « En cours » se comprennent seuls ; nommé quand d'autres choix les entourent.
-    el('p', { className: item.type === 'jdr' || item.possession === 'wishlist' || sharedLibrary() || reader.id ? 'record-label' : 'visually-hidden', id: labelId('reading') }, activity, reader.id ? ` ${ofName(reader.nom)}` : scopeTag('personnel')),
+    el('p', { className: item.type === 'jdr' || sharedLibrary() || reader.id ? 'record-label' : 'visually-hidden', id: labelId('reading') }, activity, reader.id ? ` ${ofName(reader.nom)}` : scopeTag('personnel')),
     el('div', { className: 'choices segmented', role: 'group', 'aria-labelledby': labelId('reading') },
       ...Object.entries(statuses).map(([value, label]) => el('button', {
         type: 'button',
@@ -615,17 +617,33 @@ function readingBlock(item, rerender) {
   if (item.type === 'jdr') {
     const etats = item.jdr?.etats ?? [];
     // États cumulables : présentés en cases à cocher, pour ne pas les confondre avec le statut (S20).
-    block.append(
-      el('p', { className: 'record-label', id: labelId('table') }, 'À la table'),
+    // S83 (F5) : repliés en une ligne de résumé ; ouverts, ils le restent d'un redessin à l'autre.
+    block.append(folding(`table-${item.id}`, [el('span', { className: 'record-label', id: labelId('table') }, 'À la table'), ' ', el('span', { className: 'fold-summary' }, tableSummary(item, formatDay))],
       el('div', { className: 'choices chips states', role: 'group', 'aria-labelledby': labelId('table') },
         ...Object.entries(RPG_STATE_LABELS).map(([value, label]) => el('button', {
           type: 'button',
           'aria-pressed': String(etats.includes(value)),
           onclick: () => save(toggleRpgState(item, value), `${label} : ${etats.includes(value) ? 'retiré' : 'coché'}.`),
         }, label))),
-      playsBlock(item, save));
+      playsBlock(item, save)));
+  }
+  // S83 (F5) : en wishlist, lire ou jouer reste possible (lu à la médiathèque, joué chez un ami), mais replié.
+  if (item.possession === 'wishlist') {
+    const known = current ? `${activity} : ${statuses[current].toLowerCase()}` : `${activity}, déjà ?`;
+    return folding(`wish-reading-${item.id}`, [el('span', { className: 'fold-summary' }, known)], block);
   }
   return block;
+}
+
+/**
+ * S83 : bloc replié par un résumé (« À la table », lecture d'un souhait). Son état ouvert est gardé pour la visite,
+ * car chaque geste redessine la fiche.
+ */
+const unfolded = new Set();
+function folding(key, summary, ...content) {
+  const details = el('details', { className: 'record-fold', open: unfolded.has(key) }, el('summary', {}, ...summary), ...content);
+  details.addEventListener('toggle', () => (details.open ? unfolded.add(key) : unfolded.delete(key)));
+  return details;
 }
 
 /**
@@ -879,7 +897,8 @@ function orderBlock(item, rerender) {
       error.textContent = problem.message;
     }
   });
-  return el('div', { className: 'record-order' }, ...lines, checklist, el('div', { className: 'actions' }, button),
+  // S83 (F4) : le bouton avant la liste des autres objets de la campagne, qui peut être longue.
+  return el('div', { className: 'record-order' }, ...lines, el('div', { className: 'actions' }, button), checklist,
     el('details', {}, el('summary', {}, 'Modifier la commande'), form));
 }
 
@@ -1170,9 +1189,46 @@ function stepButtons(steps) {
 }
 
 /** Remplit le panneau root avec la fiche de l'item. */
+/**
+ * S83 (F4) : le PDF sous le titre, toujours visible. Avec un lien : « Ouvrir le PDF ». Support PDF sans lien : « Relier le
+ * PDF » ouvre le seul champ du lien (avant : Modifier, puis chercher le champ dans le formulaire).
+ */
+function pdfLead(item, rerender, editable) {
+  const { pdf, supports } = item;
+  if (pdf?.lien) {
+    return el('p', { className: 'record-lead' }, el('a', {
+      className: item.possession === 'possede' ? 'button primary' : 'button',
+      href: pdf.lien, target: '_blank', rel: 'noopener noreferrer', title: pdf.service ?? '',
+    }, 'Ouvrir le PDF'));
+  }
+  if (!editable || !supports?.includes('pdf')) return '';
+  const lead = el('div', { className: 'record-lead' });
+  const show = () => lead.replaceChildren(el('button', { type: 'button', className: 'link', onclick: openForm }, 'Relier le PDF'));
+  function openForm() {
+    const id = `pdf-link-${item.id}`;
+    const input = el('input', { id, type: 'url', inputMode: 'url', autocomplete: 'off', required: true, placeholder: 'https://…' });
+    const form = el('form', { className: 'pdf-form' },
+      el('label', { htmlFor: id }, 'Lien de partage du PDF (Drive, Nextcloud, Dropbox…)'),
+      el('div', { className: 'field-row' }, input, el('button', { className: 'primary' }, 'Relier'),
+        el('button', { type: 'button', onclick: () => { show(); lead.querySelector('button').focus(); } }, 'Annuler')));
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const link = input.value.trim();
+      const next = attachPdf(item, { link, service: cloudService(link) });
+      saveItem(next);
+      rerender(next);
+      offerUndo('PDF relié.', () => saveItem(item));
+    });
+    lead.replaceChildren(form);
+    input.focus();
+  }
+  show();
+  return lead;
+}
+
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
-  const { meta, supports, pdf } = item;
+  const { meta, supports } = item;
   // Invitation à noter gardée quand la collection redessine la fiche (synchronisation), effacée au geste suivant.
   const justFinished = options.justFinished ?? (root.dataset.finished === item.id && FINISHED.includes(item.lecture?.statut));
   root.dataset.finished = justFinished ? item.id : '';
@@ -1183,6 +1239,8 @@ export function renderRecord(root, item, options) {
   const works = worksBlocks(item, rerender);
 
   const editable = canEditLibrary();
+  const loan = loanBlock(item, rerender) ?? '';
+  const lendingNow = Boolean(currentLoan(item)) || ['prete', 'rend'].includes(getMyRequest(item.id)?.etat);
   root.dataset.salle = salleOf(item.type); // S68 : couleur de la fiche au style Cabinet
   const restoreFocus = keepFocus(root);
   delete root.dataset.mode;
@@ -1196,12 +1254,15 @@ export function renderRecord(root, item, options) {
         el('h2', { tabIndex: -1, 'aria-describedby': 'record-place' }, titre),
         sousTitre && el('p', { className: 'record-subtitle' }, sousTitre),
         ...[names(meta.auteurs, byText, options.onBrowse), edition, capitalize(object)].filter(Boolean).map((line) => el('p', {}, line)),
+        pdfLead(item, rerender, editable),
         editable ? trustLink(item, root) : ''),
       el('div', { className: 'record-tools' },
         stepButtons(options.steps?.()),
         el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, icon('close')))),
     editable ? '' : el('p', { className: 'note' }, `En consultation (« ${getLibrary()?.nom ?? ''} ») : seuls vos statuts de lecture sont modifiables.`),
     strate('record-own', [ownTitle(item), item.possession === 'wishlist' ? scopeTag('commun') : ''].filter(Boolean), '',
+      // S83 (F4) : un prêt en cours (ou un livre qu'un ami vous prête) passe avant la lecture ; sa fin est l'action attendue.
+      lendingNow ? loan : '',
       editable && wishlistBlock(item, rerender) || '',
       giftBlock(item, rerender) ?? '',
       borrowBlock(item, rerender) ?? '',
@@ -1210,11 +1271,6 @@ export function renderRecord(root, item, options) {
       listenBlock(item, rerender) ?? '',
       reviewBlock(item, rerender, { justFinished }),
       el('div', { className: 'record-actions' },
-        // Une seule action principale : en wishlist et pour un emprunt, c'est « Je l'ai acheté » ou « Rendu ».
-        pdf?.lien && el('a', {
-          className: item.possession === 'possede' ? 'button primary' : 'button',
-          href: pdf.lien, target: '_blank', rel: 'noopener noreferrer', title: pdf.service ?? '',
-        }, 'Ouvrir le PDF'),
         editable ? el('button', {
           type: 'button',
           onclick: () => {
@@ -1222,7 +1278,7 @@ export function renderRecord(root, item, options) {
             renderEditForm(root, item, { onDone: rerender, onDeleted: onClose });
           },
         }, 'Modifier') : '',
-        loanBlock(item, rerender) ?? '')),
+        lendingNow ? '' : loan)),
     companionsBlock(item, options) ?? '',
     editable && estimationBlock(item, rerender) || '',
     editable && manualEstimationBlock(item, rerender) || '',

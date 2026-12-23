@@ -99,6 +99,7 @@
   /* ——— Fiche : le livre sorti du meuble, puis sa notice sur le mur ——— */
   & .record { margin: 0; padding: 0 1.25rem 1rem; background: var(--card); border: 0; }
   & .record .record-summary { margin: 0 -1.25rem .75rem; padding: 2.75rem 1.25rem 0; align-items: flex-end; background: var(--niche); border-bottom: 10px solid var(--plank-top); --ink: var(--case-ink); --muted: var(--case-soft); --accent: var(--case-ink); color: var(--case-ink); }
+  & .record .record-summary a.button.primary { color: var(--niche); } /* S83 : « Ouvrir le PDF » sous le titre, sur le fond sombre */
   & .record .record-summary .record-cover { width: 8.5rem; border-radius: 0; align-self: flex-end; }
   & .record .record-text { flex: 1 1 8rem; padding: 0 0 1rem; }
   & .record .record-text h2 { font: 600 clamp(1.5rem, 7cqi, 2.375rem)/1.08 var(--serif); }

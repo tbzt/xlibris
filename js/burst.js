@@ -6,6 +6,9 @@
 
 import { parseCode } from './isbn.js';
 import { buildItem, consistentPicks, defaultPicks, detectedKind, mergeCandidates } from './merge.js';
+import { normalize } from './search.js';
+import { tomeNumber } from './series.js';
+import { parseTitleQuery } from './verify.js';
 
 export const BURST_STATES = { attente: 'en attente', trouve: 'trouvé', inconnu: 'inconnu des sources', erreur: 'erreur' };
 
@@ -83,3 +86,22 @@ export function entryToItem(entry, { bookType, possession }) {
 export const toResolve = (entries) => entries
   .filter(({ statut }) => statut === 'attente' || statut === 'erreur')
   .sort((a, b) => a.ajoute.localeCompare(b.ajoute));
+
+/**
+ * S83 (revue d'expérience n° 3, F7) : entrées de la file qui répondent à une vérification, par code ou par titre
+ * (« cartographe 3 »). Un objet scanné mais pas encore ajouté n'est pas « absent » : on l'a peut-être déjà acheté.
+ */
+export function queuedMatches(entries, { code = null, title = null }) {
+  if (code) {
+    const wanted = canonical(code)?.code;
+    return wanted ? entries.filter((entry) => entry.code === wanted) : [];
+  }
+  const { words, tome } = parseTitleQuery(title ?? '');
+  if (!words.length) return [];
+  return entries.filter((entry) => {
+    const meta = entry.fiche?.meta ?? {};
+    const text = normalize([meta.titre, meta.sousTitre, meta.serie, meta.gamme, entry.titre].filter(Boolean).join(' '));
+    if (!words.every((word) => text.includes(word))) return false;
+    return tome == null || tomeNumber(meta.tome) === tome;
+  });
+}
