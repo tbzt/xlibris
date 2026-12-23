@@ -1,43 +1,11 @@
-// Ex-libris dessiné (S78, S80) et son atelier.
+// Atelier de l'ex-libris (S80) ; le dessin est dans plate.js.
 
-import { FRAMES, LETTERINGS, MOTIF_FAMILIES, MOTIFS, ORNAMENTS, PAPERS, DEVICE_MAX, plateShapes, stampShapes } from '../exlibris.js';
+import { FRAMES, LETTERINGS, MOTIF_FAMILIES, MOTIFS, ORNAMENTS, PAPERS, DEVICE_MAX } from '../exlibris.js';
 import { suggestExlibris } from '../exlibris-ideas.js';
-import { COLORS, PROFILE_NAME_MAX, cleanProfile, initials } from '../profile.js';
+import { COLORS, PROFILE_NAME_MAX, cleanProfile } from '../profile.js';
 import { getExlibris, getItems, getProfile, saveExlibris, subscribe } from '../store.js';
 import { el } from './dom.js';
-
-const SVG = 'http://www.w3.org/2000/svg';
-function draw(viewBox, className, shapes, color = null) {
-  const node = document.createElementNS(SVG, 'svg');
-  node.setAttribute('viewBox', viewBox);
-  node.setAttribute('class', className);
-  node.setAttribute('aria-hidden', 'true');
-  node.setAttribute('focusable', 'false');
-  if (color != null) node.style.setProperty('--ex', `var(--ex-${color})`);
-  for (const { tag, attrs, text } of shapes) {
-    const child = document.createElementNS(SVG, tag);
-    for (const [name, value] of Object.entries(attrs)) child.setAttribute(name, value);
-    if (text) child.textContent = text;
-    node.append(child);
-  }
-  return node;
-}
-
-/** Petite vignette : motif et initiales. Décorative : le nom est toujours écrit à côté. */
-export function exlibris(profile, className = '') {
-  const design = cleanProfile(profile);
-  return draw('0 0 40 52', `exlibris is-${design.papier} ${className}`.trim(), stampShapes(design, initials(design.nom)), design.couleur);
-}
-/** Vignette entière, telle qu'on la collerait dans un livre. */
-export function bookplate(profile, className = '') {
-  const design = cleanProfile(profile);
-  return draw('0 0 240 320', `bookplate is-${design.papier} ${className}`.trim(), plateShapes(design), design.couleur);
-}
-/** La vignette dite en mots, pour qui ne la voit pas. */
-export function bookplateText(profile) {
-  const { nom, motif, couleur, cadre, devise } = cleanProfile(profile);
-  return `Ex-libris de ${nom || 'la bibliothèque'} : ${MOTIFS[motif][0].toLowerCase()}, cadre ${FRAMES[cadre][0].toLowerCase()}, ${COLORS[couleur].toLowerCase()}${devise ? `, « ${devise} »` : ''}`;
-}
+import { bookplate, draw, exlibris } from './plate.js';
 
 /** Réglages : la vignette et le chemin de l'atelier. */
 export function renderExlibrisEntry(root) {

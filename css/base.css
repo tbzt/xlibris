@@ -384,9 +384,15 @@ details.settings-group:first-of-type, section > details.settings-group { margin-
   .plate-figure, .is-editing .plate-figure { width: 100%; padding: 0; position: sticky; top: 5.5rem; background: none; }
   .is-editing .plate-figure .bookplate { width: 100%; }
 }
+/* Signature (S81) */
+.signature { width: 7rem; margin: 2.5rem auto 1rem; }
 .labels-sheet { display: none; }
 @page etiquettes { size: A4; margin: 10mm; }
 @media print {
+  .signature { break-inside: avoid; }
+  .signature .bookplate { print-color-adjust: exact; }
+  .inventory-head.print-only { display: flex; align-items: center; gap: 6mm; margin-bottom: 5mm; }
+  .inventory-head .signature { flex: none; width: 24mm; margin: 0; }
   .labels-sheet { page: etiquettes; display: grid; grid-template-columns: repeat(var(--columns), max-content); justify-content: center; }
   .labels-sheet > div { box-sizing: border-box; width: 45mm; height: 60mm; outline: .2mm dashed var(--rule); break-inside: avoid; }
   .labels-sheet.is-grande > div { width: 60mm; height: 80mm; }

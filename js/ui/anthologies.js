@@ -5,12 +5,13 @@ import { INTRO_MAX, NAME_MAX, WORD_MAX, anthologyCover, anthologyItems, editAnth
 import { buildAnthologyShowcase } from '../showcase.js';
 import { coverRatio, createColorLookup, spineTitle } from '../spine.js';
 import {
-  anthologyShowcaseKey, deleteAnthology, getAnthologies, getAnthology, getItems, getLibrary, getShowcase, getUser, newAnthologyId, revokeShowcase, saveAnthology, subscribe,
+  anthologyShowcaseKey, deleteAnthology, getAnthologies, getAnthology, getItems, getLibrary, getShowcase, getSignature, getUser, newAnthologyId, revokeShowcase, saveAnthology, subscribe,
 } from '../store.js';
 import { countOf } from '../words.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
+import { signature } from './plate.js';
 import { periodShelf } from './shelf-view.js';
 import { createShowcasePanel } from './showcase.js';
 import { offerUndo } from './undo.js';
@@ -67,7 +68,7 @@ export function renderAnthologies(root) {
   const key = anthologyShowcaseKey(id);
   const panel = createShowcasePanel({
     key,
-    build: () => buildAnthologyShowcase(getAnthology(id), getItems(), now().slice(0, 10)),
+    build: (signature) => buildAnthologyShowcase(getAnthology(id), getItems(), now().slice(0, 10), signature),
     changed: 'Ce florilège a changé depuis : les visiteurs voient encore l\'ancienne version.',
   });
 
@@ -145,7 +146,7 @@ export function renderAnthologies(root) {
     }
     const items = getItems();
     const shown = anthologyItems(anthology, items);
-    const next = JSON.stringify([editing, sharing, getShowcase(key)?.id, anthology, shown.map((item) => [item.meta, item.manuel?.photoCouverture])]);
+    const next = JSON.stringify([editing, sharing, getSignature(), getShowcase(key)?.id, anthology, shown.map((item) => [item.meta, item.manuel?.photoCouverture])]);
     if (next !== shownKey || force) {
       shownKey = next;
       const focused = root.contains(document.activeElement) ? document.activeElement : null;
@@ -162,6 +163,7 @@ export function renderAnthologies(root) {
         el('p', { className: 'anthology-status', role: 'status' }),
         shown.length ? el('ol', { className: 'anthology-list' }, ...shown.map((item, index) => row(item, index, shown, anthology, colorOf)))
           : el('p', {}, 'Il est vide. Dans la ', el('a', { href: '#/' }, 'Collection'), ', maintenez l\'appui sur un volume (ou « Sélectionner »), cochez-en d\'autres, puis « Florilège ».'),
+        shown.length && !editing ? signature(getSignature()) : '',
         sharing && owner ? el('section', { 'aria-labelledby': 'anthology-online' }, el('h2', { id: 'anthology-online' }, 'Vitrine'),
           el('p', {}, 'Une page lisible sans compte par toute personne qui en a l\'adresse : titre, présentation, et pour chaque volume son titre, ses auteurs, son éditeur, son année et votre mot. Elle ne dit pas ce que vous possédez.'),
           panel.live, panel.actions, el('h3', {}, 'Ce que verra un visiteur'), panel.preview) : ''));

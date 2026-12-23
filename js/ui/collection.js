@@ -20,7 +20,7 @@ import { STYLE_LABELS, intoSalles, themeOf } from '../style.js';
 import { addItems, canEditLibrary, getAnthologies, getExlibris, getItems, getLibrary, getRequests, getSettings, getUser, putItems, requestKey, saveSettings, subscribe } from '../store.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
-import { exlibris } from './exlibris.js';
+import { exlibris } from './plate.js';
 import { createBulkBar } from './bulk-bar.js';
 import { el, icon } from './dom.js';
 import { renderList } from './list-view.js';

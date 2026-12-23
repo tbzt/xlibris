@@ -13,10 +13,11 @@ import { rangesOf } from '../ranges.js';
 import { formatNumbers, missingTomes, wishlistTome } from '../series.js';
 import { CATEGORY_LABELS, RAYON_LABELS, categoryOf, isMusicType, rayonOf } from '../catalog.js';
 import { POSSESSION_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { addItems, canEditLibrary, getItems, getLibrary, putItems, saveItem, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getItems, getLibrary, getSignature, putItems, saveItem, subscribe } from '../store.js';
 import { coverImage } from './cover.js';
 import { IN_A_ROW, pickTask } from '../upkeep.js';
 import { el } from './dom.js';
+import { signature } from './plate.js';
 import { disagreements, settleField } from '../evidence.js';
 import { ANOMALIES, diagnose, harmonize, markNormal, withSuspicion } from '../diagnosis.js';
 import { applyBulk } from '../bulk.js';
@@ -78,7 +79,7 @@ function inventoryTable(items) {
   const none = { none: 'aucun volume' };
 
   return el('div', { className: 'inventory' },
-    el('p', { className: 'print-only' }, `${getLibrary()?.nom ?? 'Bibliothèque'} — inventaire au ${formatDay(today())}`),
+    el('div', { className: 'print-only inventory-head' }, signature(getSignature()), el('p', {}, `${getLibrary()?.nom ?? 'Bibliothèque'} — inventaire au ${formatDay(today())}`)),
     el('div', { className: 'stats-grid' },
       figure(owned.length.toLocaleString('fr'), agree(owned.length, 'volume possédé', 'volumes possédés')),
       figure(money(totalPaid), 'prix payés', `${countOf(paid.length, 'volume', 'volumes', none)} sur ${owned.length.toLocaleString('fr')} avec un prix saisi`),

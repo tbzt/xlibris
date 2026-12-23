@@ -6,6 +6,7 @@
 
 import { categoryOf } from './catalog.js';
 import { anthologyItems } from './anthology.js';
+import { cleanProfile } from './profile.js';
 import { WISH_LABELS, compareWish } from './wish.js';
 
 export const SHOWCASE_FORMAT = 1;
@@ -85,26 +86,27 @@ export const wishes = (items) => items.filter(({ possession }) => possession ===
  * Document public. options : { titre, prix, liens, exclus: [id] }. Lève une erreur lisible si rien n'est à montrer ou si la
  * copie est trop lourde.
  */
-export function buildShowcase(items, { titre, prix = false, liens = false, exclus = [] }, date) {
+export function buildShowcase(items, { titre, prix = false, liens = false, exclus = [], signature = null }, date) {
   const name = String(titre ?? '').replace(/\s+/g, ' ').trim();
   if (!name) throw new Error('Donnez un titre à la vitrine.');
   if (name.length > TITLE_MAX) throw new Error(`Titre trop long (${TITLE_MAX} caractères au plus).`);
-  return finish(name, wishes(items).filter(({ id }) => !exclus.includes(id)).map((item) => publicVolume(item, { prix, liens })), date);
+  return finish(name, wishes(items).filter(({ id }) => !exclus.includes(id)).map((item) => publicVolume(item, { prix, liens })), date, { signature });
 }
 
 /**
  * Document public d'un florilège : son ordre, ses mots, sa présentation. La présentation est la première entrée de volumes,
  * seule sans titre : la forme du document admise par les règles Firestore (version 5) ne change pas.
  */
-export function buildAnthologyShowcase(anthology, items, date) {
+export function buildAnthologyShowcase(anthology, items, date, signature = null) {
   const volumes = anthologyItems(anthology, items).map((item) => anthologyVolume(item, anthology.mots?.[item.id]));
-  return finish(anthology.titre, volumes, date, anthology.presentation);
+  return finish(anthology.titre, volumes, date, { presentation: anthology.presentation, signature });
 }
 
-function finish(name, volumes, date, presentation = '') {
+/** L'ex-libris (S81), sur accord : ses choix, le nom et la devise ; rien d'autre du profil. */
+function finish(name, volumes, date, { presentation = '', signature = null }) {
   if (!volumes.length) throw new Error('Aucun volume à montrer.');
   if (volumes.length > VOLUMES_MAX) throw new Error(`Une vitrine montre ${VOLUMES_MAX} volumes au plus.`);
-  const showcase = { format: SHOWCASE_FORMAT, titre: name, publieLe: date, volumes: presentation ? [{ presentation }, ...volumes] : volumes };
+  const showcase = { format: SHOWCASE_FORMAT, titre: name, publieLe: date, volumes: presentation || signature ? [{ ...(presentation ? { presentation } : {}), ...(signature ? { signature: cleanProfile(signature) } : {}) }, ...volumes] : volumes };
   if (new TextEncoder().encode(JSON.stringify(showcase)).length > BYTES_MAX) throw new Error('Vitrine trop lourde : retirez quelques volumes.');
   return showcase;
 }
@@ -131,6 +133,8 @@ export function readShowcase(data) {
     envie: Object.hasOwn(WISH_LABELS, volume.envie) ? volume.envie : null, couverture: publicCover(volume.couverture),
     prixVise: Number.isFinite(volume.prixVise) ? volume.prixVise : null, lien: volume.lien ? publicLink(volume.lien) : null,
   }));
-  const presentation = text(data.volumes.find((entry) => entry && !text(entry.titre))?.presentation);
-  return { titre: data.titre, presentation, publieLe: /^\d{4}-\d{2}-\d{2}$/.test(data.publieLe) ? data.publieLe : null, volumes };
+  const head = data.volumes.find((entry) => entry && !text(entry.titre));
+  const presentation = text(head?.presentation);
+  const signature = head?.signature && typeof head.signature === 'object' ? cleanProfile(head.signature) : null;
+  return { titre: data.titre, presentation, signature, publieLe: /^\d{4}-\d{2}-\d{2}$/.test(data.publieLe) ? data.publieLe : null, volumes };
 }

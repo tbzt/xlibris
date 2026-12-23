@@ -9,12 +9,13 @@ import { progressOf, spotText } from '../progress.js';
 import { ME, readerKey, readerName, readingsOf } from '../readers.js';
 import { doubtfulReadings, expandReadings, yearStats } from '../reading.js';
 import { createColorLookup, spineTitle } from '../spine.js';
-import { getItemsReadBy, getLibraries, getLibrary, getLibraryReader, getReaders, getReadings, subscribe } from '../store.js';
+import { getItemsReadBy, getLibraries, getLibrary, getLibraryReader, getReaders, getSignature, getReadings, subscribe } from '../store.js';
 import { toCloth } from '../style.js';
 import { capitalize, countOf, ofName } from '../words.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
+import { signature } from './plate.js';
 
 const MAX_NAMED = 12; // achats et disques nommés par mois ; au-delà, le nombre
 const IMAGE_WAIT_MS = 6000;
@@ -138,6 +139,7 @@ export function renderChronicle(root) {
           const at = progressOf({ ...(full ?? simple), lecture: record.lecture, suivi: record.suivi });
           return el('li', {}, titleOf(full ?? simple, Boolean(full)), at ? `, ${at.texte}` : '');
         }))) : '',
+      months.length ? signature(own ? getSignature() : null) : '', // S81
       all.length ? el('footer', { className: 'no-print' },
         hasReviews ? el('p', { className: 'check' }, reviewBox, el('label', { htmlFor: reviewBox.id }, `Avec ${name ? 'ses' : 'mes'} avis et ${name ? 'ses' : 'mes'} notes${told ? ', et le détail des parties' : ''}`)) : '',
         el('div', { className: 'actions' }, printButton),

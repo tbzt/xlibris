@@ -33,6 +33,15 @@
 .show-wish { font-size: var(--t-s); color: var(--muted); }
 .show-wish.wish-1 { color: var(--accent); font-weight: 500; }
 .show-credit { margin-top: var(--s-7); }
+/* Signée (S81) : l'ex-libris à côté du titre, au-dessus sur un téléphone. */
+.showcase header.is-signed { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0 var(--s-5); align-content: center; }
+.showcase header.is-signed > * { grid-column: 2; }
+.showcase header.is-signed > .signature { grid-column: 1; grid-row: 1 / span 4; width: 100%; margin: 0; }
+@media (max-width: 30rem) {
+  .showcase header.is-signed { grid-template-columns: minmax(0, 1fr); }
+  .showcase header.is-signed > :is(*, .signature) { grid-column: 1; grid-row: auto; }
+  .showcase header.is-signed > .signature { width: 7.5rem; margin: 0 0 var(--s-4); }
+}
 .showcase-foot { margin: var(--s-6) 0 0; padding-top: var(--s-3); border-top: 1px solid var(--rule); }
 
 /* Réglage de la vitrine, dans l'application */

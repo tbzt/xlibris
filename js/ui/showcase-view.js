@@ -3,6 +3,7 @@
 import { WISH_LABELS, siteOf } from '../wish.js';
 import { countOf } from '../words.js';
 import { el } from './dom.js';
+import { signature as signed } from './plate.js';
 
 const day = (date) => new Date(`${date}T12:00:00`).toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -36,12 +37,12 @@ function entry(volume) {
 export const isWishlist = ({ volumes }) => volumes.some(({ envie, categorie }) => envie || categorie !== 'Volumes');
 
 /** Vitrine (readShowcase) → élément ; level : niveau du titre, selon la page qui l'accueille. */
-export function showcaseView({ titre, publieLe, presentation, volumes }, { heading = 'h1' } = {}) {
+export function showcaseView({ titre, publieLe, presentation, signature, volumes }, { heading = 'h1' } = {}) {
   const groups = [...new Set(volumes.map(({ categorie }) => categorie))].map((name) => [name, volumes.filter(({ categorie }) => categorie === name)]);
   const wishlist = isWishlist({ volumes });
   const free = volumes.some(({ couverture }) => couverture);
   return el('article', { className: 'showcase' },
-    el('header', {}, el(heading, {}, titre),
+    el('header', { className: signature ? 'is-signed' : '' }, signed(signature), el(heading, {}, titre),
       presentation ? el('p', { className: 'show-intro' }, presentation) : '',
       el('p', { className: 'note' }, `${countOf(volumes.length, wishlist ? 'envie' : 'titre')}${publieLe ? `, au ${day(publieLe)}` : ''}.`)),
     el('div', { className: 'show-groups' }, ...groups.map(([name, members]) => el('section', { className: members.length > 2 || groups.length === 1 ? 'is-wide' : '' },

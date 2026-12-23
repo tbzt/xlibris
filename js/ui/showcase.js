@@ -1,7 +1,7 @@
 // Écran « Vitrine » (S64) : choisir ce qui est montré, voir la page telle qu'un visiteur la verra, publier, mettre à jour, fermer.
 
 import { TITLE_MAX, buildShowcase, fingerprint, readShowcase, wishes } from '../showcase.js';
-import { getItems, getLibrary, getShowcase, getUser, publishShowcase, revokeShowcase, subscribe } from '../store.js';
+import { getItems, getLibrary, getShowcase, getSignature, getUser, publishShowcase, revokeShowcase, subscribe } from '../store.js';
 import { countOf } from '../words.js';
 import { el } from './dom.js';
 import { showcaseView } from './showcase-view.js';
@@ -12,11 +12,14 @@ const addressOf = (id) => new URL(`vitrine.html#${id}`, location.href.split('#')
 
 /**
  * Mise en ligne d'une vitrine, commune à la wishlist (S64) et aux florilèges (S66). key : sa clé dans l'espace personnel ;
- * build() : document public, ou une erreur lisible ; choices() : choix à garder ; changed : phrase quand le contenu a changé.
+ * build(signature) : document public, ou une erreur lisible, avec l'ex-libris si l'on signe (S81) ; choices() : choix à garder ; changed : phrase quand le contenu a changé.
  */
 export function createShowcasePanel({ key, build, choices = () => ({}), changed }) {
   let message = '';
   let busy = false;
+  let signs = getShowcase(key)?.signature === true; // jamais sans accord : l'ex-libris porte un nom
+  const signing = el('div');
+  const make = () => build(signs ? getSignature() : null);
   const live = el('div');
   const status = el('p', { role: 'status' });
   const preview = el('div', { className: 'showcase-preview' });
@@ -37,9 +40,9 @@ export function createShowcasePanel({ key, build, choices = () => ({}), changed 
   }
 
   main.addEventListener('click', () => run('Envoi…', async () => {
-    const showcase = build();
+    const showcase = make();
     const already = Boolean(getShowcase(key));
-    await publishShowcase(key, showcase, { ...choices(), titre: showcase.titre, publieLe: showcase.publieLe, empreinte: fingerprint(showcase) });
+    await publishShowcase(key, showcase, { ...choices(), signature: signs && Boolean(getSignature()), titre: showcase.titre, publieLe: showcase.publieLe, empreinte: fingerprint(showcase) });
     return already ? 'Vitrine mise à jour.' : 'Vitrine publiée : son adresse est ci-dessus.';
   }));
 
@@ -70,13 +73,25 @@ export function createShowcasePanel({ key, build, choices = () => ({}), changed 
       el('div', { className: 'actions' }, copy, share, el('a', { className: 'button', href: address, target: '_blank', rel: 'noopener' }, 'Ouvrir'), close));
   }
 
+  /** Signer ou non ; le nom qui sera public est écrit en toutes lettres. */
+  function showSigning() {
+    const mark = getSignature();
+    if (!mark) {
+      signing.replaceChildren(el('p', { className: 'note' }, 'Pour signer cette page, ', el('a', { href: '#/ex-libris' }, 'composez d\'abord votre ex-libris'), '.'));
+      return;
+    }
+    const box = el('input', { type: 'checkbox', id: 'show-sign', checked: signs, onchange: () => { signs = box.checked; message = ''; refresh(); document.getElementById('show-sign')?.focus(); } });
+    signing.replaceChildren(el('div', { className: 'check' }, box, el('label', { htmlFor: box.id }, `Signer de mon ex-libris : ${[`« ${mark.nom} »`, mark.devise && 'la devise'].filter(Boolean).join(' et ')} ${mark.devise ? 'seront publics' : 'sera public'}`)));
+  }
+
   function refresh() {
     const record = getShowcase(key);
+    showSigning();
     live.replaceChildren(published(record));
     let current = null;
     let problem = '';
     try {
-      current = build();
+      current = make();
     } catch (error) {
       problem = error.message;
     }
@@ -87,7 +102,7 @@ export function createShowcasePanel({ key, build, choices = () => ({}), changed 
     preview.replaceChildren(current ? showcaseView(readShowcase(current), { heading: 'h2' }) : el('p', { className: 'note' }, problem));
   }
 
-  return { live, actions: el('div', {}, el('div', { className: 'actions' }, main), status), preview, refresh, busy: () => busy, forget: () => { message = ''; } };
+  return { live, actions: el('div', {}, signing, el('div', { className: 'actions' }, main), status), preview, refresh, busy: () => busy, forget: () => { message = ''; } };
 }
 
 export function renderShowcase(root) {
@@ -111,7 +126,7 @@ export function renderShowcase(root) {
   const chooser = el('details', { ontoggle: () => { unfolded = chooser.open; } }, el('summary', {}), list);
   const panel = createShowcasePanel({
     key: library.id,
-    build: () => buildShowcase(getItems(), { ...options, exclus: [...options.exclus] }, today()),
+    build: (signature) => buildShowcase(getItems(), { ...options, exclus: [...options.exclus], signature }, today()),
     choices: () => ({ prix: options.prix, liens: options.liens, exclus: [...options.exclus] }),
     changed: 'Votre wishlist ou vos choix ont changé depuis : les visiteurs voient encore l\'ancienne version.',
   });

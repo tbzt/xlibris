@@ -28,7 +28,7 @@ import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
 import { THOUGHT_MAX, canTrack, forgetPlace, inPercent, noteProgress, progressOf, removeThought, spotText, thoughtsOf } from '../progress.js';
 import { MEMORY_MAX, PLAY_LABELS, WITH_MAX, addPlay, knownCompany, playsOf, removePlay } from '../play.js';
 import { WORD_MAX, canBeAsked, requestText } from '../requests.js';
-import { exlibris } from './exlibris.js';
+import { exlibris } from './plate.js';
 import { companions, headingOf, sameName } from '../companions.js';
 import { searchItems } from '../search.js';
 import { coverRatio, describeItem, spineTitle } from '../spine.js';

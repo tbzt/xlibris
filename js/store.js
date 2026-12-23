@@ -929,6 +929,12 @@ export function getExlibris(library = getLibrary()) {
   if (own) return cleanProfile(own, library.nom);
   return library.proprietaire === uid ? cleanProfile(null, library.nom) : cleanProfile(library.profils?.[library.proprietaire], library.nom);
 }
+/** Ex-libris qui signe une page (S81), ou null tant que personne n'en a composé un : une vignette par défaut ne dirait rien. */
+export function getSignature(library = getLibrary()) {
+  const composed = library?.id === mainLibraryId(state.user?.uid) ? state.profil
+    : library?.profils?.bibliotheque ?? (library?.proprietaire !== state.user?.uid ? library?.profils?.[library.proprietaire]?.exlibris : null);
+  return composed ? getExlibris(library) : null;
+}
 export const ownsLibrary = (library = getLibrary()) => Boolean(library) && library.proprietaire === state.user?.uid;
 /** Enregistre l'ex-libris de la bibliothèque affichée. Retourne false si les autres membres ne le voient pas encore. */
 export async function saveExlibris(design) {

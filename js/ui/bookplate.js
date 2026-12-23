@@ -6,7 +6,8 @@ import { mainLibraryId } from '../libraries.js';
 import { getExlibris, getItems, getLibraries, getLibrary, getUser, ownsLibrary, selectLibrary, subscribe } from '../store.js';
 import { countOf } from '../words.js';
 import { el } from './dom.js';
-import { bookplate, bookplateText, exlibrisWorkshop } from './exlibris.js';
+import { exlibrisWorkshop } from './exlibris.js';
+import { bookplate, bookplateText } from './plate.js';
 
 /** Étiquettes sur une feuille A4, marges de 10 mm : [libellé, colonnes, rangées]. */
 const SHEETS = { petite: ['45 × 60 mm, 16 par feuille', 4, 4], grande: ['60 × 80 mm, 9 par feuille', 3, 3] };

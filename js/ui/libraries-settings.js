@@ -8,7 +8,7 @@ import {
   saveAllowedEmails, selectLibrary, setMemberRole, subscribe,
 } from '../store.js';
 import { el } from './dom.js';
-import { exlibris } from './exlibris.js';
+import { exlibris } from './plate.js';
 import { peopleList, readerPanel, readersKey } from './readers-settings.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

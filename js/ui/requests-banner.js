@@ -6,7 +6,7 @@ import {
 } from '../store.js';
 import { countOf } from '../words.js';
 import { el } from './dom.js';
-import { exlibris } from './exlibris.js';
+import { exlibris } from './plate.js';
 import { offerUndo } from './undo.js';
 import { formatDay } from './view-helpers.js';
 
