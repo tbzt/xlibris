@@ -2,11 +2,12 @@
 // l'estimation ; les sources ; la notice complète, repliée.
 
 import { localDay } from '../day.js';
+import { editionLabel, endWord, factsText } from '../media.js';
 import { ageText, durationText, playersText } from '../games.js';
 import { learnRatio, trueRatio } from '../cover-ratio.js';
 import { salleOf } from '../style.js';
 import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
-import { ACTIVITY_LABELS, activityOfType, categoryOf, categoryPath, peopleLabel, statusLabelsFor } from '../catalog.js';
+import { ACTIVITY_LABELS, activityOfType, categoryOf, categoryPath, peopleLabel, publisherLabel, statusChoicesFor, statusLabelsFor } from '../catalog.js';
 import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
 import { disagreements, otherCovers, settleField, trustSummary } from '../evidence.js';
@@ -82,9 +83,6 @@ function cover(item, color) {
   return node;
 }
 
-/** « papier », mais « PDF », « CD ». */
-const supportWord = (label) => (label === label.toLocaleUpperCase('fr') ? label : label.toLocaleLowerCase('fr'));
-
 /** Strate de la fiche : intitulé à gauche, précision à droite, contenu dessous. */
 const strate = (className, title, side, ...children) => el('section', { className: `record-part ${className}` },
   el('div', { className: 'record-head' }, el('h3', { className: 'record-label' }, ...[title].flat()), side ? el('span', { className: 'note' }, ...[side].flat()) : ''),
@@ -126,7 +124,6 @@ const byFilter = (name) => (nom) => ({ [name]: nom });
 /** Notice complète : l'œuvre, cette édition, mon exemplaire (S47). Une rubrique vide n'est pas montrée. */
 function notice(item, onBrowse) {
   const { meta, univers, possession, lecture, jdr, ids, manuel, etiquettes, souhait, supports, commande } = item;
-  const music = isMusic(item);
   const statuses = statusLabelsFor(item);
   const parts = {
     'L\'œuvre': {
@@ -146,9 +143,9 @@ function notice(item, onBrowse) {
       Mécanismes: meta.mecanismes?.join(', '),
     },
     'Cette édition': {
-      [music ? 'Label' : 'Éditeur']: names(meta.editeur, byFilter('editeur'), onBrowse),
+      [publisherLabel(item)]: names(meta.editeur, byFilter('editeur'), onBrowse),
       Collection: meta.collection,
-      Édition: meta.edition,
+      [editionLabel(item.type)]: meta.edition,
       'Type d\'ouvrage': meta.typeOuvrage,
       Année: meta.annee,
       Pages: meta.pages,
@@ -577,7 +574,7 @@ function playsBlock(item, save) {
 }
 
 function readingBlock(item, rerender) {
-  const statuses = statusLabelsFor(item); // S27 : à lire, à voir, à jouer ; rien pour la musique
+  const statuses = statusChoicesFor(item); // S27 : à lire, à voir, à jouer ; rien pour la musique
   if (!statuses) return null;
   const activity = ACTIVITY_LABELS[activityOfType(item.type)];
   // Statut et états JdR sont personnels : modifiables même dans une bibliothèque en consultation.
@@ -590,13 +587,13 @@ function readingBlock(item, rerender) {
   const labelId = (name) => `${name}-${item.id}`;
   const current = item.lecture?.statut ?? null;
   const { debut, fin } = item.lecture ?? {};
-  const dates = [debut && `commencé le ${formatDay(debut)}`, fin && `${current === 'abandonne' ? 'abandonné' : 'terminé'} le ${formatDay(fin)}`]
+  const dates = [debut && `commencé le ${formatDay(debut)}`, fin && `${endWord(item.type, current)} le ${formatDay(fin)}`]
     .filter(Boolean).join(', ');
   // S56 : une lecture terminée avant d'être cataloguée n'a pas de date ; elle ne compte dans le Bilan d'aucune année.
   const done = FINISHED.includes(current);
   const dated = !done ? '' : fin
-    ? el('button', { type: 'button', className: 'link', onclick: () => save(dateReading(item, null), 'Date de lecture retirée.') }, 'Retirer la date')
-    : el('button', { type: 'button', className: 'link', onclick: () => save(dateReading(item, today()), 'Lecture datée d\'aujourd\'hui.') }, 'Dater d\'aujourd\'hui');
+    ? el('button', { type: 'button', className: 'link', onclick: () => save(dateReading(item, null), 'Date retirée.') }, 'Retirer la date')
+    : el('button', { type: 'button', className: 'link', onclick: () => save(dateReading(item, today()), `${activity} : daté${activity === 'Visionnage' ? '' : 'e'} d'aujourd'hui.`) }, 'Dater d\'aujourd\'hui');
   // S60 : relire (revoir, rejouer) sans passer par « En cours » ; la date d'avant est gardée.
   const again = done && fin !== today()
     ? [' · ', el('button', { type: 'button', className: 'link', onclick: () => save(repeatReading(item, today()), `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui.`) }, `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui`)] : [];
@@ -699,7 +696,9 @@ function companionsBlock(item, { colorOf, onOpen }) {
  * « Préféré » se coche ou se décoche ; « Écouté aujourd'hui » date la dernière écoute.
  */
 function listenBlock(item, rerender) {
-  if (!isMusic(item) || item.possession !== 'possede') return null;
+  // S87 : un disque emprunté s'écoute aussi ; rendu, son histoire reste, sans le geste du jour.
+  if (!isMusic(item) || !['possede', 'emprunte'].includes(item.possession)) return null;
+  const here = item.possession === 'possede' || isAtHome(item);
   const save = (next, text) => {
     saveReading(next);
     rerender(next);
@@ -718,14 +717,14 @@ function listenBlock(item, rerender) {
         'aria-pressed': String(favorite),
         onclick: () => save(toggleFavorite(item), favorite ? 'Retiré des préférés.' : 'Ajouté aux préférés.'),
       }, icon(favorite ? 'hearted' : 'heart'), ' Préféré'),
-      el('button', {
+      !here ? '' : el('button', {
         type: 'button',
         'aria-pressed': String(last === day),
         disabled: last === day,
         onclick: () => save(markListened(item, day), 'Écoute du jour notée.'),
       }, last === day ? 'Écouté aujourd\'hui' : 'Je l\'écoute aujourd\'hui')),
     last && last !== day ? el('p', { className: 'note' },
-      `Dernière écoute le ${formatDay(last)}${listenedRecently(item, day) ? '' : ' : à ressortir ?'}`) : '',
+      `Dernière écoute le ${formatDay(last)}${listenedRecently(item, day) || item.possession !== 'possede' ? '' : ' : à ressortir ?'}`) : '',
     days.length > 1 ? historyList(`${countOf(days.length, 'jour')} d'écoute`, days.map((listened) => ({ // S60
       text: formatDay(listened), label: `écoute du ${formatDay(listened)}`, remove: () => save(removeListening(item, listened), 'Écoute retirée.'),
     }))) : '');
@@ -1229,14 +1228,13 @@ function pdfLead(item, rerender, editable) {
 
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
-  const { meta, supports } = item;
+  const { meta } = item;
   // Invitation à noter gardée quand la collection redessine la fiche (synchronisation), effacée au geste suivant.
   const justFinished = options.justFinished ?? (root.dataset.finished === item.id && FINISHED.includes(item.lecture?.statut));
   root.dataset.finished = justFinished ? item.id : '';
   const rerender = (next, extra = {}) => renderRecord(root, next, { ...options, justFinished: false, ...extra });
   const { surtitre, titre, sousTitre } = headingOf(item, categoryOf(item).label);
   const edition = meta.editeur ? el('span', {}, names(meta.editeur, byFilter('editeur'), options.onBrowse), meta.annee ? `, ${meta.annee}` : '') : meta.annee && String(meta.annee);
-  const object = [meta.pages && `${meta.pages}\u00a0pages`, supports.map((support) => supportWord(SUPPORT_LABELS[support])).join(' et ')].filter(Boolean).join(', ');
   const works = worksBlocks(item, rerender);
 
   const editable = canEditLibrary();
@@ -1254,7 +1252,7 @@ export function renderRecord(root, item, options) {
         el('p', { className: 'record-label', id: 'record-place' }, capitalize(surtitre)),
         el('h2', { tabIndex: -1, 'aria-describedby': 'record-place' }, titre),
         sousTitre && el('p', { className: 'record-subtitle' }, sousTitre),
-        ...[names(meta.auteurs, byText, options.onBrowse), edition, capitalize(object)].filter(Boolean).map((line) => el('p', {}, line)),
+        ...[names(meta.auteurs, byText, options.onBrowse), edition, factsText(item)].filter(Boolean).map((line) => el('p', {}, line)),
         pdfLead(item, rerender, editable),
         editable ? trustLink(item, root) : ''),
       el('div', { className: 'record-tools' },

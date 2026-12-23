@@ -1,7 +1,7 @@
 // Actions groupées (S28) : un même changement appliqué à plusieurs volumes sélectionnés. Fonctions pures.
 // Chaque action rend les volumes réellement changés ; un volume déjà dans l'état voulu est laissé tel quel.
 
-import { CATEGORIES, SUPPORTS_BY_RAYON, isMusicType, resolveKind, statusLabelsFor } from './catalog.js';
+import { CATEGORIES, SUPPORTS_BY_RAYON, isMusicType, resolveKind, statusChoicesFor, statusLabelsFor } from './catalog.js';
 import { applyEdit, parseTags } from './item-edit.js';
 import { markBought, setReadingStatus } from './reading.js';
 import { borrow, closeBorrow, giveBackBorrowed, isAtHome } from './borrow.js';
@@ -33,6 +33,11 @@ export const BULK_STATUS_LABELS = {
 export function statusWordsFor(items) {
   const words = items.filter((item) => !isMusicType(item.type)).map(statusLabelsFor);
   if (!words.length) return null; // que des disques : pas de statut
+  // Que des jeux de société (S87) : À jouer, Joué, et les autres statuts que l'un d'eux porte déjà.
+  if (items.every(({ type }) => type === 'jeu' || isMusicType(type))) {
+    const offered = new Set(items.flatMap((item) => Object.keys(statusChoicesFor(item) ?? {})));
+    return Object.fromEntries(Object.entries(words[0]).filter(([value]) => offered.has(value)));
+  }
   return words.every((labels) => labels === words[0]) ? words[0] : BULK_STATUS_LABELS;
 }
 

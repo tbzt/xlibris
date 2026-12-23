@@ -2,7 +2,7 @@
 
 Fait suite à `docs/revue-experience-3.md`, dont les sessions sont livrées (S83 à S85). Elle porte sur la cohérence entre les médias, l'historique, la découverte et les grandes collections. **Aucun fichier de l'application n'a été modifié pour l'écrire.**
 
-**Suite donnée** : la session 1 (G1, G2, G3, G10) est faite, S86, version 1.69.0 ; mesures d'après dans `ROADMAP.md`. Le texte ci-dessous décrit l'état d'avant.
+**Suite donnée** : la session 1 (G1, G2, G3, G10) est faite, S86, version 1.69.0 ; mesures d'après dans `ROADMAP.md`. La session 2 (G4 à G7, F14) aussi : S87, version 1.70.0. Le texte ci-dessous décrit l'état d'avant.
 
 ## Méthode
 

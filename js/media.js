@@ -1,0 +1,69 @@
+// Ce qui change d'un média à l'autre dans une même fiche (S87, revue d'expérience n° 4, G4, G5) : la ligne de faits sous le
+// titre, les champs de « Modifier » et les mots des dates. Fonctions pures ; aucun champ nouveau.
+
+import { SUPPORT_LABELS, activityOfType, rayonOfType } from './catalog.js';
+import { ageText, durationText, playersText } from './games.js';
+import { capitalize } from './words.js';
+
+const supportWord = (label) => (label === label.toLocaleUpperCase('fr') ? label : label.toLocaleLowerCase('fr'));
+
+/** Ce qui décide, d'un coup d'œil : type et système d'un JdR, joueurs et durée d'un jeu, genre d'un disque ou d'un film. '' si rien n'est connu. */
+export function factsText({ type, meta, supports = [] }) {
+  const rayon = rayonOfType(type);
+  const game = ['jeu', 'jeuvideo'].includes(type);
+  const facts = type === 'jdr' ? [meta.typeOuvrage, meta.systeme] : game ? [playersText(meta), durationText(meta), ageText(meta)].map((fact) => fact?.replaceAll(' ', '\u00a0')) : []; // « dès 10 ans » ne se coupe pas
+  const known = facts.some(Boolean);
+  // La boîte d'un jeu de société va de soi dès qu'il y a mieux à dire.
+  const worn = supports.filter((support) => !(type === 'jeu' && known && support === 'boite')).map((support) => SUPPORT_LABELS[support]).filter(Boolean);
+  const object = [meta.pages && `${meta.pages} pages`, worn.map(supportWord).join(' et ')].filter(Boolean).join(', ');
+  const genre = ['musique', 'films'].includes(rayon) && meta.genre;
+  return capitalize([...facts, object, genre].filter(Boolean).join(' · '));
+}
+
+const isBook = (type) => rayonOfType(type) === 'livres' || type === 'livrejeu';
+const isMusic = (type) => rayonOfType(type) === 'musique';
+const isScreen = (type) => rayonOfType(type) === 'films';
+const isGame = (type) => ['jeu', 'jeuvideo'].includes(type);
+const printed = (type) => isBook(type) || type === 'jdr';
+
+// Champ du formulaire → médias où il a un sens ; un champ absent d'ici vaut pour tous.
+const FIELD_MEDIA = {
+  titreOriginal: (type) => printed(type) || isScreen(type),
+  serie: (type) => printed(type) || type === 'serie',
+  tome: (type) => printed(type) || type === 'serie',
+  gamme: (type) => ['jdr', 'livrejeu', 'jeu'].includes(type),
+  systeme: (type) => type === 'jdr',
+  typeOuvrage: (type) => type === 'jdr',
+  joueurs: isGame,
+  duree: isGame,
+  ageMin: isGame,
+  mecanismes: isGame,
+  collection: printed,
+  pages: printed,
+  isbn: printed,
+  pdf: printed,
+  // Un film ou une partie tient dans la journée : la date de début n'y dit rien.
+  debut: (type) => !['film', 'docu', 'spectacle', 'jeu'].includes(type),
+};
+
+/** Champs de « Modifier » qui ne valent pas pour tous les médias. */
+export const MEDIA_FIELDS = Object.keys(FIELD_MEDIA);
+
+/** Ce champ a-t-il un sens pour cette catégorie ? L'interface montre quand même un champ rempli. */
+export const fieldFits = (name, type) => FIELD_MEDIA[name]?.(type) ?? true;
+
+/** Aide du champ Genre. */
+export function genreHint(type) {
+  const examples = isMusic(type) ? 'Genre Discogs (Rock, Electronic…)' : isScreen(type) ? 'Comédie, policier, animation…'
+    : isGame(type) ? 'Stratégie, ambiance, coopératif…' : type === 'jdr' ? 'Fantastique, science-fiction, enquête…' : 'Roman, essai, poésie…';
+  return `${examples} ; sert au filtre et au rangement.`;
+}
+
+export const editionLabel = (type) => (isMusic(type) ? 'Pressage' : 'Édition');
+export const printedPriceHint = (type) => `Prix ${printed(type) ? 'imprimé sur le livre' : 'du neuf à sa sortie'} ; un nouveau montant est noté en euros.`;
+
+/** Mot de la date de fin : « terminé » un livre, « vu » un film, « joué » à un jeu de société ; « abandonné » partout. */
+export function endWord(type, statut) {
+  if (statut === 'abandonne') return 'abandonné';
+  return type === 'jeu' ? 'joué' : activityOfType(type) === 'film' ? 'vu' : 'terminé';
+}

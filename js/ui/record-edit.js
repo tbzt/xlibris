@@ -1,13 +1,14 @@
 // Formulaire de modification d'une fiche : champs, couverture (photo ou adresse), suppression.
 
 import { localDay } from '../day.js';
+import { MEDIA_FIELDS, editionLabel, endWord, fieldFits, genreHint, printedPriceHint } from '../media.js';
 import { leatherFromCover } from '../cover-color.js';
 import { rangeText } from '../games.js';
 import { PAGE_FIELDS, applyEdit, knownUniverses, pageFormPlan, seriesKey, seriesSiblings, withPageProvenance, withUniverse } from '../item-edit.js';
 import { genreSuggestions } from '../genre.js';
 import { knownPlaces, knownTags } from '../search.js';
 import { photoToDataUrl } from '../photo.js';
-import { ACTIVITY_LABELS, CATEGORIES, RAYON_LABELS, SUPPORTS_BY_RAYON, activityOfType, isMusicType, peopleLabel, rayonOfType, resolveKind, statusLabelsFor } from '../catalog.js';
+import { ACTIVITY_LABELS, CATEGORIES, RAYON_LABELS, SUPPORTS_BY_RAYON, activityOfType, isMusicType, peopleLabel, publisherLabel, rayonOfType, resolveKind, statusChoicesFor, statusLabelsFor } from '../catalog.js';
 import { POSSESSION_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { deletePhoto, getItems, getLibrary, getPhoto, getUser, saveItem, savePhoto } from '../store.js';
 import { sharesLibrary } from '../family.js';
@@ -16,7 +17,7 @@ import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { getRelay } from '../keys.js';
 import { SITE_LABELS, fromClip, fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
 import { canReadClipboard, clipFromClipboard, isClip, parseClip } from '../pageclip.js';
-import { countOf } from '../words.js';
+import { capitalize, countOf } from '../words.js';
 import { el } from './dom.js';
 import { deleteWithUndo } from './undo.js';
 
@@ -54,7 +55,7 @@ function genreField(prefix, item) {
   const listId = `${prefix}-genres`;
   return el('div', { className: 'edit-grid' },
     textField(prefix, 'genre', 'Genre', item.meta.genre, {
-      list: listId, hint: music ? 'Genre Discogs (Rock, Electronic…) ; sert au filtre et au rangement.' : 'Roman, essai, poésie… ; sert au filtre et au rangement.',
+      list: listId, hint: genreHint(item.type),
     }),
     el('datalist', { id: listId }, ...genreSuggestions(getItems(), item.type).map((value) => el('option', { value }))),
     music ? textField(prefix, 'styles', 'Styles', item.meta.styles?.join(', '), { hint: 'Séparés par des virgules (Disco, Synth-pop…).' }) : '');
@@ -253,6 +254,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       const site = SITE_LABELS[page.source] ?? 'la page';
       const { fill, differ } = pageFormPlan(page.fields, (name) => form.elements[name]?.value);
       for (const [name, value] of fill) form.elements[name].value = value;
+      fitFields(); // un champ que la page vient de remplir se voit
       // Catégorie (Philibert : rubrique « Jeux de rôle ») : proposée, jamais changée d'office.
       const type = page.fields.type && page.fields.type !== form.elements.type.value ? page.fields.type : null;
       const typeLabel = type ? CATEGORIES[resolveKind(type).type]?.label : null;
@@ -267,6 +269,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
           form.elements.type.value = resolveKind(type).type;
           form.elements.type.dispatchEvent(new Event('change'));
         }
+        fitFields();
         takeAll.disabled = true;
         takeAll.textContent = 'Valeurs de la page reprises : enregistrez pour les garder.';
       } }, 'Reprendre les valeurs de la page') : null;
@@ -343,6 +346,14 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       el('fieldset', {}, el('legend', { className: 'visually-hidden' }, title), ...children));
   };
 
+  // S87 : une saga de films ou un disque de jeu vidéo peut avoir besoin d'un champ d'un autre média.
+  let showAll = false;
+  const moreFields = el('button', { type: 'button', className: 'link more-fields', onclick: () => {
+    showAll = true;
+    fitFields();
+    form.elements.titreOriginal.focus();
+  } }, 'Montrer tous les champs');
+
   const form = el('form', { className: 'edit-form', 'aria-label': `Modifier ${meta.titre}` },
     el('h2', {}, 'Modifier la fiche'),
     // S24 (U5) : dans une bibliothèque partagée, la fiche est commune ; statut, note et avis restent à part.
@@ -358,25 +369,25 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         textField(prefix, 'serie', 'Série', meta.serie),
         textField(prefix, 'tome', 'Tome', meta.tome),
         textField(prefix, 'gamme', 'Gamme', meta.gamme),
-        // S34 : jeux de rôle ; champs présents (pour une page lue), montrés pour un JdR ou s'ils sont remplis.
+        // S34, S35, S87 : tous les champs sont présents (pour une page lue) ; fitFields montre ceux du média, et ceux déjà remplis.
         textField(prefix, 'systeme', 'Système de jeu', meta.systeme, { placeholder: 'd20, Basic Role Playing, PbtA…' }),
         textField(prefix, 'typeOuvrage', 'Type d\'ouvrage', meta.typeOuvrage, { placeholder: 'Livre de base, supplément, scénario…' }),
-        // S35 : jeux (de société, vidéo) ; montrés pour un jeu ou s'ils sont remplis.
-        textField(prefix, 'joueurs', 'Joueurs', rangeText(meta.joueursMin, meta.joueursMax), { placeholder: '2 à 4', 'data-game': '' }),
-        textField(prefix, 'duree', 'Durée (min)', rangeText(meta.dureeMin, meta.dureeMax), { placeholder: '30 à 60, ou 1h', 'data-game': '' }),
-        textField(prefix, 'ageMin', 'Âge minimum', meta.ageMin, { inputMode: 'numeric', placeholder: '10', 'data-game': '' }),
-        textField(prefix, 'mecanismes', 'Mécanismes', meta.mecanismes?.join(', '), { placeholder: 'Cartes, placement…', 'data-game': '' }),
+        textField(prefix, 'joueurs', 'Joueurs', rangeText(meta.joueursMin, meta.joueursMax), { placeholder: '2 à 4' }),
+        textField(prefix, 'duree', 'Durée (min)', rangeText(meta.dureeMin, meta.dureeMax), { placeholder: '30 à 60, ou 1h' }),
+        textField(prefix, 'ageMin', 'Âge minimum', meta.ageMin, { inputMode: 'numeric', placeholder: '10' }),
+        textField(prefix, 'mecanismes', 'Mécanismes', meta.mecanismes?.join(', '), { placeholder: 'Cartes, placement…' }),
         textField(prefix, 'collection', 'Collection', meta.collection),
-        textField(prefix, 'edition', 'Édition, pressage', meta.edition),
-        textField(prefix, 'editeur', 'Éditeur', meta.editeur),
+        textField(prefix, 'edition', editionLabel(item.type), meta.edition),
+        textField(prefix, 'editeur', publisherLabel(item), meta.editeur),
         textField(prefix, 'annee', 'Année', meta.annee, { inputMode: 'numeric' }),
         textField(prefix, 'pages', 'Pages', meta.pages, { inputMode: 'numeric' }),
         textField(prefix, 'prixInitial', `Prix d'origine (${meta.prixInitial?.devise ?? 'EUR'})`, meta.prixInitial?.montant, {
-          inputMode: 'decimal', hint: 'Prix imprimé sur le livre ; un nouveau montant est noté en euros.',
+          inputMode: 'decimal', hint: printedPriceHint(item.type),
         }),
         textField(prefix, 'langue', 'Langue', meta.langue, { hint: 'Code à deux lettres : fr, en…' }),
         textField(prefix, 'isbn', 'ISBN', ids?.isbn, { inputMode: 'numeric' }),
         textField(prefix, 'ean', 'EAN', ids?.ean, { inputMode: 'numeric' })),
+      moreFields,
       pageField),
     group('classement', 'Classement',
       el('div', { className: 'edit-grid' },
@@ -385,7 +396,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         ...(!statuses ? [] : [
           selectField(prefix, 'statut', ACTIVITY_LABELS[activityOfType(item.type)], statuses, item.lecture?.statut, { empty: 'Non renseigné' }),
           textField(prefix, 'debut', 'Commencé le', item.lecture?.debut, { type: 'date', max: today() }),
-          textField(prefix, 'fin', 'Terminé le', item.lecture?.fin, { type: 'date', max: today() }),
+          textField(prefix, 'fin', `${capitalize(endWord(item.type, item.lecture?.statut))} le`, item.lecture?.fin, { type: 'date', max: today() }),
         ])),
       universeField,
       genreField(prefix, item),
@@ -434,25 +445,43 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   });
 
   // S27 : changer de catégorie propose les supports du nouveau rayon et les mots de son activité (vu, joué…).
-  const showRpgFields = () => {
+  const labelField = (name, text) => { form.elements[name].closest('.field').querySelector('label').textContent = text; };
+  const hintField = (name, text) => { form.elements[name].closest('.field').querySelector('.note').textContent = text; };
+  /** S87 : les champs et les mots du média ; un champ étranger est caché, sauf s'il est rempli ou si tout est demandé. */
+  function fitFields() {
     const type = form.elements.type.value;
-    for (const name of ['systeme', 'typeOuvrage']) form.elements[name].closest('.field').hidden = type !== 'jdr' && !form.elements[name].value;
-    for (const name of ['joueurs', 'duree', 'ageMin', 'mecanismes']) {
-      form.elements[name].closest('.field').hidden = !['jeu', 'jeuvideo'].includes(type) && !form.elements[name].value;
+    let hidden = 0;
+    for (const name of MEDIA_FIELDS) {
+      const control = form.elements[name];
+      if (!control || (name === 'debut' && !statusLabelsFor({ type }))) continue;
+      const fits = fieldFits(name, type) || Boolean(control.value) || showAll;
+      control.closest('.field').hidden = !fits;
+      if (!fits) hidden += 1;
     }
-  };
-  showRpgFields();
+    moreFields.hidden = !hidden;
+    labelField('auteurs', peopleLabel({ type }));
+    labelField('editeur', publisherLabel({ type }));
+    labelField('edition', editionLabel(type));
+    hintField('prixInitial', printedPriceHint(type));
+    hintField('genre', genreHint(type));
+    if (!form.elements.statut) return;
+    labelField('fin', `${capitalize(endWord(type, form.elements.statut.value))} le`);
+    const choices = statusChoicesFor({ type, lecture: { statut: form.elements.statut.value } });
+    for (const option of form.elements.statut.options) option.hidden = option.disabled = Boolean(option.value && choices && !Object.hasOwn(choices, option.value));
+  }
+  fitFields();
+  form.elements.statut?.addEventListener('change', fitFields);
   form.elements.type.addEventListener('change', () => {
-    showRpgFields();
     const type = form.elements.type.value;
     const fieldset = form.querySelector('fieldset.supports');
     const offered = SUPPORTS_BY_RAYON[rayonOfType(type)];
     const checked = [...form.querySelectorAll('input[name=supports]:checked')].map(({ value }) => value).filter((value) => offered.includes(value));
     fieldset.replaceChildren(fieldset.querySelector('legend'), ...supportChecks(prefix, type, checked));
     const select = form.elements.statut;
-    if (!select) return;
+    if (!select) { fitFields(); return; }
     const labels = statusLabelsFor({ type });
     for (const name of ['statut', 'debut', 'fin']) form.elements[name].closest('.field').hidden = !labels;
+    fitFields();
     if (!labels) return;
     select.closest('.field').querySelector('label').textContent = ACTIVITY_LABELS[activityOfType(type)];
     for (const option of select.options) if (option.value) option.textContent = labels[option.value];

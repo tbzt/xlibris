@@ -195,6 +195,10 @@ function wideMatcher(word) {
     || Boolean(language && normalize(meta.langue ?? '').startsWith(language));
 }
 
+/** Jeu jouable à ce nombre ; une borne inconnue n'exclut pas, aucune borne ne répond pas. */
+export const playableBy = ({ meta }, count) => (meta.joueursMin != null || meta.joueursMax != null)
+  && count >= (meta.joueursMin ?? 1) && count <= (meta.joueursMax ?? Infinity);
+
 /** « shadowrun -scénario » → { kept: 'shadowrun', excluded: ['scenario'] } ; un trait d'union dans un mot n'exclut rien. */
 function splitExclusions(query) {
   const words = query.split(/\s+/).filter((word) => word && word !== '-');
@@ -219,11 +223,14 @@ const ownWords = ({ manuel, avis, jdr, suivi }) => normalize([manuel?.notes, avi
  */
 export function searchItems(items, { query = '', ...filters }, { notes = false } = {}) {
   const { kept, excluded } = splitExclusions(query);
-  const wanted = queryWords(kept).map(wideMatcher);
+  // S87 : « 4 joueurs » trouve les jeux qui s'y jouent à quatre, ou un titre qui le dit.
+  const players = [];
+  const words = normalize(kept).replace(/(?<![\p{L}\p{N}])(\d{1,2})\s+joueurs?(?![\p{L}\p{N}])/gu, (found, count) => { players.push(Number(count)); return ' '; });
+  const wanted = [...queryWords(words).map(wideMatcher), ...players.map((count) => (item, text) => playableBy(item, count) || new RegExp(`(?<!\\d)${count} joueur`).test(text))];
   const refused = excluded.map(wideMatcher);
   return filterItems(items, filters).filter((item) => {
     if (!wanted.length && !refused.length) return true;
-    const text = `${searchableText(item)} ${dealWords(item)}`;
+    const text = `${searchableText(item)} ${dealWords(item)} ${item.meta.mecanismes?.length ? normalize(item.meta.mecanismes.join(' ')) : ''}`;
     if (refused.some((matches) => matches(item, text))) return false;
     const wider = notes ? `${text} ${ownWords(item)}` : text;
     return wanted.every((matches) => matches(item, wider));
@@ -327,6 +334,7 @@ export function searchExamples(items, max = 4) {
   const author = mostFrequent(owned.flatMap(({ meta }) => meta.auteurs ?? []).filter((name) => !/fictif|collectif|anonyme/i.test(name)));
   const year = mostFrequent(owned.map(({ meta }) => meta.annee).filter((annee) => Number.isInteger(annee)));
   const tag = mostFrequent(owned.flatMap(({ etiquettes }) => etiquettes ?? []));
+  const players = mostFrequent(owned.map(({ meta }) => meta.joueursMax).filter((count) => count > 1)); // S87
   const languages = Object.entries(LANGUAGE_WORDS).filter(([, code]) => code !== 'fr');
   const language = languages.find(([, code]) => owned.some(({ meta }) => normalize(meta.langue ?? '').startsWith(code)))?.[0];
   const lastName = author?.split(/\s+/).at(-1);
@@ -334,7 +342,7 @@ export function searchExamples(items, max = 4) {
   const inRange = range ? owned.filter(({ meta }) => (meta.gamme || meta.serie) === range) : [];
   const kind = mostFrequent(inRange.map(({ meta }) => meta.typeOuvrage).filter(Boolean));
   const exclusion = range && kind && inRange.some(({ meta }) => meta.typeOuvrage !== kind) ? `${range} -${kind}` : null;
-  const candidates = [range, lastName, year && String(year), tag, language, exclusion].filter(Boolean);
+  const candidates = [range, lastName, players && `${players} joueurs`, year && String(year), tag, language, exclusion].filter(Boolean);
   const seen = new Set();
   return candidates.filter((query) => {
     const key = normalize(query);

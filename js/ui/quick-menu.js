@@ -4,7 +4,7 @@
 // Statut de lecture (annulable), PDF, fiche. Flèches pour se déplacer, Échap pour fermer.
 
 import { localDay } from '../day.js';
-import { statusLabelsFor } from '../catalog.js';
+import { statusChoicesFor } from '../catalog.js';
 import { setReadingStatus } from '../reading.js';
 import { canEditLibrary, getItems, getLibraryReader, saveItem, saveReading } from '../store.js';
 import { giveBackBorrowed, isAtHome } from '../borrow.js';
@@ -63,7 +63,7 @@ export function openQuickMenu(anchor, item, { onOpenRecord, onChoose = () => {},
       }),
     }, 'C\'est arrivé'));
   }
-  const statuses = statusLabelsFor(item); // S27 : à lire, à voir, à jouer ; rien pour la musique
+  const statuses = statusChoicesFor(item); // S27 : à lire, à voir, à jouer ; rien pour la musique
   if (statuses) {
     for (const [value, label] of Object.entries(statuses)) {
       entries.push(el('button', {

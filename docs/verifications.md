@@ -40,6 +40,7 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 
 ## Fiche et « Modifier »
 
+- [ ] **La fiche parle de l'objet** (S87, 1.70.0), sur le téléphone : un jeu de société → joueurs, durée et âge sous le titre, « À jouer » et « Joué » seulement ; un jeu de rôle → son type et son système ; « Modifier » un film → pas de Pages ni d'ISBN, « Montrer tous les champs » les rend ; dans la Collection, chercher « 4 joueurs ». Un disque de la médiathèque → « Je l'écoute aujourd'hui ».
 - [ ] **Fiche** : étoiles (S20 : l'étoile active ne fait plus rien, « Retirer la note » efface), avis enregistré, rechargé après actualisation.
 - [ ] **Modifier** : emplacement (valeurs proposées), étiquettes ; filtres Étiquette, Emplacement, Ma note.
 - [ ] **Fiche d'un JdR** : univers proposé par Wikidata, accepté d'un geste (S17).

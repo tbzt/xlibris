@@ -148,6 +148,16 @@ const STATUS_WORDS = {
 /** Libellés des statuts pour un volume ; null pour la musique (pas de statut, bloc Écoute). */
 export const statusLabelsFor = (item) => STATUS_WORDS[activityOfType(item.type)] ?? null;
 
+/**
+ * Statuts proposés pour un volume (S87, décision de l'utilisateur) : « À jouer » et « Joué » seulement pour un jeu de société,
+ * qu'on ressort sans le « finir ». Un autre statut déjà enregistré reste visible sur le volume qui le porte.
+ */
+export function statusChoicesFor(item) {
+  const labels = statusLabelsFor(item);
+  if (!labels || item.type !== 'jeu') return labels;
+  return Object.fromEntries(Object.entries(labels).filter(([value]) => ['pile', 'lu'].includes(value) || value === item.lecture?.statut));
+}
+
 /** Intitulé du bloc de statut (« Lecture », « Visionnage », « Partie »). */
 export const ACTIVITY_LABELS = { lecture: 'Lecture', film: 'Visionnage', jeu: 'Partie', ecoute: 'Écoute' };
 
