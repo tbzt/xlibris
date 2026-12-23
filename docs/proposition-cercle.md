@@ -85,7 +85,7 @@ invitations/…                     existe ; un type « ami » s'y ajoute
 
 Le Worker Cloudflare du relais pourrait techniquement envoyer des notifications. Il est aujourd'hui limité à la lecture, sans clé ni donnée personnelle : ce serait une vraie extension à décider, pas un détail. À n'envisager que si les demandes restent sans réponse.
 
-**Règles à publier par l'utilisateur** à chaque palier. Elles ne peuvent pas être essayées ici, faute d'émulateur (Java absent) : c'est le principal risque technique. À lever avant le palier 2, qui ouvre des données à des personnes extérieures.
+**Règles à publier par l'utilisateur** à chaque palier. Elles s'essaient désormais avant publication (S79, `tests/regles.test.mjs`), sans l'émulateur de Google : la logique est vérifiée, pas l'acceptation par la console.
 
 ## 5. À corriger de toute façon [code]
 
