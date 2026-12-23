@@ -7,7 +7,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 - **Dernière session : S85** (version 1.68.0). Les sessions S56 et suivantes sont en tête du bloc « Version 2 », **la plus récente d'abord** ; S0 à S54 suivent l'ordre de leur bloc, sauf S35 à S49 et S55, plus bas.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
-- **Nom** : l'interface et le manifeste disent « Bibliothèque », le dépôt et l'adresse `xlibris` ; décision de l'utilisateur à consigner ici.
+- **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
 
 ## Préalables (hors Claude Code)
 
