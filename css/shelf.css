@@ -1327,3 +1327,10 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .twin-key.is-moi { background: var(--accent); }
 .twin-key.is-ami { background: var(--stamp-ink); margin-left: .5em; }
 [data-style="cabinet"] .twin-isle { background: none; border: 2px solid var(--ink); }
+.twin-isles > li { display: grid; }
+button.twin-isle { width: 100%; border: 2px solid transparent; font: inherit; color: inherit; cursor: pointer; }
+button.twin-isle:hover { border-color: var(--rule); }
+button.twin-isle[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+[data-style="cabinet"] button.twin-isle[aria-pressed="true"] { border-color: var(--accent); }
+.friend-genre { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; margin: 1rem 0 .5rem; }
+.friend-genre h2 { margin: 0; }

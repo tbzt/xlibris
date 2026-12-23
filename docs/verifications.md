@@ -128,6 +128,7 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 
 ## Partage : membres d'une bibliothèque et cercle (second compte)
 
+- [ ] **Le cercle et vos envies** (S98, 1.80.0), avec un ami qui a un volume de votre wishlist ou un tome qui manque à une de vos séries : son écran → « Ce que vous cherchez, chez … » le montre-t-il ? Le tome manquant a-t-il la bonne raison ? Toucher une île → ses rayons réduits à ce genre, puis « Montrer tous ses volumes ».
 - [ ] **Nos îles communes** (S97, 1.79.0), avec un ami du cercle qui montre des rayons : son écran → « Nos îles communes » : les îles et les deux disques ont-ils un sens ? « Chez …, dans vos îles » : aucun volume que vous avez déjà, des raisons justes ? « Demander à l'emprunter » depuis cette section → la demande arrive chez l'ami.
 - [ ] **Cercle** (S82), avec un second compte **non membre** de votre bibliothèque : inviter, accepter ; il ne voit rien ; cocher un rayon → il le voit ; il demande un volume ; décocher → il ne le voit plus ; le retirer du cercle.
 - [ ] **Règles version 5, second compte** (S64) : la wishlist partagée et les cadeaux réservés marchent toujours ; « Fermer la vitrine » → l'adresse ne s'ouvre plus.

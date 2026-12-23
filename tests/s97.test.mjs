@@ -42,7 +42,7 @@ test('Hors de ses îles, rien n\'est proposé', () => {
 
 test('La phrase de tête', () => {
   const isles = commonIsles(shelf, friend);
-  assert.equal(commonSentence(isles, 'Camille'), '2 îles en commun avec Camille, 1 à vous seul, 1 à Camille seulement.');
+  assert.equal(commonSentence(isles, 'Camille'), '2 îles en commun avec Camille, 1 à vous seulement, 1 à Camille seulement.');
   assert.equal(commonSentence([], 'Camille'), 'Aucun genre renseigné, ni chez vous ni chez Camille : pas d\'île à comparer.');
 });
 

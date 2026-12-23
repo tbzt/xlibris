@@ -2,7 +2,7 @@
 
 import { localDay } from '../day.js';
 import { asItem, friendVolume, searchVolumes, sharesNothing } from '../circle.js';
-import { commonIsles, commonSentence, fromTheirShelves } from '../common-isles.js';
+import { commonIsles, commonSentence, fromTheirShelves, genreKey } from '../common-isles.js';
 import { categoryOf } from '../catalog.js';
 import { requestText } from '../requests.js';
 import { createColorLookup, spineTitle } from '../spine.js';
@@ -124,6 +124,7 @@ function renderIndex(root) {
 /** Les rayons d'un ami : recherche, volumes par catégorie, demande d'emprunt sur place. */
 function renderFriend(root, uid) {
   let query = '';
+  let genre = null; // S98 : île jumelle choisie, { id, nom } : ses rayons réduits à ce genre
   let openId = null; // demande en cours de rédaction
   let all = false;
   const search = el('input', { type: 'search', id: 'friend-search', placeholder: 'Titre, auteur, gamme', 'aria-label': 'Chercher dans ses rayons', oninput: () => { query = search.value; all = false; renderVolumes(); } });
@@ -198,40 +199,67 @@ function renderFriend(root, uid) {
     common.hidden = false;
     const name = who.profil.nom;
     const mine = getItems().filter(({ possession }) => possession === 'possede');
+    const wished = getItems().filter(({ possession }) => possession === 'wishlist');
     const isles = commonIsles(mine, theirs);
-    const twin = ({ nom, moi, ami }) => {
+    const twin = ({ id, nom, moi, ami }) => {
       const label = `${nom} : ${moi ? countOf(moi, 'volume') : 'rien'} chez vous, ${ami ? countOf(ami, 'volume') : 'rien'} chez ${name}`;
       const disc = (side, count) => {
         const node = el('span', { className: `twin-disc is-${side}` });
         node.style.setProperty('--d', `${size(count)}px`);
         return count ? node : '';
       };
-      return el('li', { className: `twin-isle${moi && ami ? ' is-shared' : ''}`, role: 'img', 'aria-label': label, title: label },
-        el('span', { className: 'twin-discs', 'aria-hidden': 'true' }, disc('moi', moi), disc('ami', ami)),
+      const face = [el('span', { className: 'twin-discs', 'aria-hidden': 'true' }, disc('moi', moi), disc('ami', ami)),
         el('span', { className: 'twin-name', 'aria-hidden': 'true' }, nom),
-        el('span', { className: 'twin-counts', 'aria-hidden': 'true' }, `${moi || '—'} · ${ami || '—'}`));
+        el('span', { className: 'twin-counts', 'aria-hidden': 'true' }, `${moi || '—'} · ${ami || '—'}`)];
+      const className = `twin-isle${moi && ami ? ' is-shared' : ''}`;
+      // S98 : une île où l'ami a quelque chose se touche : ses rayons, plus bas, ne montrent plus que ce genre.
+      if (!ami) return el('li', {}, el('span', { className, role: 'img', 'aria-label': label, title: label }, ...face));
+      const pressed = genre?.id === id;
+      return el('li', {}, el('button', {
+        type: 'button', className, 'data-genre': id, 'aria-pressed': String(pressed), 'aria-label': label,
+        title: pressed ? 'Montrer tous ses volumes' : `Montrer ses volumes : ${nom}`,
+        onclick: () => chooseGenre(pressed ? null : { id, nom }),
+      }, ...face));
     };
-    const suggestions = fromTheirShelves(mine, theirs);
+    const found = fromTheirShelves(mine, theirs, { wished });
+    const envies = found.filter(({ sorte }) => sorte === 'envie');
+    const suggestions = found.filter(({ sorte }) => sorte !== 'envie');
     const colorOf = createColorLookup(theirs.map(asItem));
+    const entry = ({ volume, raison }) => {
+      const item = asItem(volume);
+      return el('li', { 'data-salle': salleOf(item.type) }, coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), spineTitle(item), item.meta.tome),
+        el('div', {}, el('h3', {}, titleOf(volume)), el('p', { className: 'note' }, raison), requestTools(volume, item)));
+    };
     common.replaceChildren(
       el('h2', { id: 'common-isles-title' }, 'Nos îles communes'),
+      envies.length ? el('h3', {}, `Ce que vous cherchez, chez ${name}`) : '',
+      envies.length ? el('ul', { className: 'friend-volumes' }, ...envies.map(entry)) : '',
       el('p', {}, commonSentence(isles, name)),
       isles.length ? el('p', { className: 'note twin-legend', 'aria-hidden': 'true' }, el('span', { className: 'twin-key is-moi' }), ' vous ', el('span', { className: 'twin-key is-ami' }), ` ${name}`) : '',
+      isles.some(({ ami }) => ami) ? el('p', { className: 'note' }, `Touchez une île pour ne voir que ses volumes de ce genre.`) : '',
       isles.length ? el('ul', { className: 'twin-isles' }, ...isles.slice(0, ISLES_SHOWN).map(twin)) : '',
       isles.length > ISLES_SHOWN ? el('p', { className: 'note' }, `Et ${countOf(isles.length - ISLES_SHOWN, 'autre île', 'autres îles')}, plus petites.`) : '',
       suggestions.length ? el('h3', {}, `Chez ${name}, dans vos îles`) : '',
-      suggestions.length ? el('ul', { className: 'friend-volumes' }, ...suggestions.map(({ volume, raison }) => {
-        const item = asItem(volume);
-        return el('li', { 'data-salle': salleOf(item.type) }, coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), spineTitle(item), item.meta.tome),
-          el('div', {}, el('h3', {}, titleOf(volume)), el('p', { className: 'note' }, raison), requestTools(volume, item)));
-      })) : (isles.some(({ moi, ami }) => moi && ami) ? el('p', { className: 'note' }, `Dans vos îles, ${name} n'a rien que vous n'ayez déjà.`) : ''));
+      suggestions.length ? el('ul', { className: 'friend-volumes' }, ...suggestions.map(entry))
+        : (isles.some(({ moi, ami }) => moi && ami) ? el('p', { className: 'note' }, `Dans vos îles, ${name} n'a rien que vous n'ayez déjà.`) : ''));
+  }
+
+  /** S98 : choisir une île jumelle (ou null) ; le choix reste pressé, le titre du filtre reçoit le focus. */
+  function chooseGenre(next) {
+    const before = genre?.id;
+    genre = next;
+    all = false;
+    renderVolumes();
+    if (genre) document.getElementById('friend-genre')?.focus();
+    else if (before != null) common.querySelector(`.twin-isle[data-genre="${CSS.escape(before)}"]`)?.focus();
   }
 
   function renderVolumes() {
     renderCommon();
     const everything = volumes();
     search.hidden = everything.length < 8;
-    const found = searchVolumes(everything, query);
+    const inGenre = genre ? everything.filter((volume) => genreKey(volume.genre) === genre.id) : everything;
+    const found = searchVolumes(inGenre, query);
     const shown = all ? found : found.slice(0, SHOWN);
     const colorOf = createColorLookup(everything.map(asItem));
     const groups = new Map();
@@ -241,17 +269,20 @@ function renderFriend(root, uid) {
       const name = volume.voulu ? 'Sa wishlist' : plural;
       groups.set(name, { rank: volume.voulu ? 1e6 : rank, entries: [...(groups.get(name)?.entries ?? []), { volume, item }] });
     }
-    list.replaceChildren(...[...groups].sort((a, b) => a[1].rank - b[1].rank).map(([name, { entries }]) => el('section', {}, el('h2', {}, name),
+    const filter = genre ? el('div', { className: 'friend-genre' },
+      el('h2', { id: 'friend-genre', tabIndex: -1 }, `${genre.nom} chez ${friend()?.profil.nom ?? ''} (${inGenre.length})`),
+      el('button', { type: 'button', className: 'link', onclick: () => chooseGenre(null) }, 'Montrer tous ses volumes')) : '';
+    list.replaceChildren(filter, ...[...groups].sort((a, b) => a[1].rank - b[1].rank).map(([name, { entries }]) => el('section', {}, el('h2', {}, name),
       el('ul', { className: 'friend-volumes' }, ...entries.map(({ volume, item }) => el('li', { 'data-salle': salleOf(item.type) }, coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), spineTitle(item), item.meta.tome),
         el('div', {}, el('h3', {}, titleOf(volume)), el('p', { className: 'note' }, [volume.auteurs?.join(', '), volume.gamme, [volume.editeur, volume.annee].filter(Boolean).join(', ')].filter(Boolean).join(' · ')), requestTools(volume, item))))))),
-    everything.length && !found.length ? el('p', {}, `Rien pour « ${query} » dans ses rayons.`) : '',
+    inGenre.length && !found.length ? el('p', {}, `Rien pour « ${query} » dans ses rayons${genre ? ` (${genre.nom})` : ''}.`) : '',
     found.length > shown.length ? el('div', { className: 'actions' }, el('button', { type: 'button', onclick: () => { all = true; renderVolumes(); } }, `Montrer les ${countOf(found.length - shown.length, 'autre volume', 'autres volumes')}`)) : '');
   }
 
   root.replaceChildren(el('div', { className: 'circle-page' }, el('p', { className: 'range-back' }, el('a', { href: '#/cercle' }, icon('previous'), 'Mon cercle')), head, common, search, status, list));
   let shownKey = '';
   const render = () => {
-    const key = JSON.stringify([getItems().length, friend()?.profil, volumes().map(({ id, bibliotheque }) => [getMyRequest(id, bibliotheque)?.etat, requestsOpen(bibliotheque)]), getFriendCatalogues().map(({ de, publie, volumes: list }) => [de, publie, list.length])]);
+    const key = JSON.stringify([getItems().length, getItems().filter(({ possession }) => possession === 'wishlist').length, friend()?.profil, volumes().map(({ id, bibliotheque }) => [getMyRequest(id, bibliotheque)?.etat, requestsOpen(bibliotheque)]), getFriendCatalogues().map(({ de, publie, volumes: list }) => [de, publie, list.length])]);
     if (key === shownKey) return;
     shownKey = key;
     renderHead();
