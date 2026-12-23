@@ -4,10 +4,11 @@ import { INVITE_ROLES, ROLE_LABELS, cleanLibraryName, mainLibraryId, membersOf }
 import { agree, countOf } from '../words.js';
 import {
   cancelInvitation, countLibraryItems, createLibrary, deleteLegacyCopy, deleteLibrary, getAllowedEmails, getLegacyCopy,
-  getLibraries, getLibrary, getSentInvitations, getUser, hasLegacyCopy, inviteMember, isAdmin, leaveLibrary, removeMember, renameLibrary,
+  getLibraries, getLibrary, getSentInvitations, getUser, hasLegacyCopy, inviteMember, memberProfile, isAdmin, leaveLibrary, removeMember, renameLibrary,
   saveAllowedEmails, selectLibrary, setMemberRole, subscribe,
 } from '../store.js';
 import { el } from './dom.js';
+import { exlibris } from './exlibris.js';
 import { peopleList, readerPanel, readersKey } from './readers-settings.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -92,7 +93,7 @@ function sharePanel(library, uid, status) {
       await setMemberRole(library.id, member.uid, select.value);
       return `${who(member)} : ${ROLE_LABELS[select.value].toLowerCase()}.`;
     }));
-    return el('li', {}, who(member), ' ', select, ' ', el('button', {
+    return el('li', {}, exlibris(memberProfile(library.id, member.uid, who(member)), 'is-small'), ' ', who(member), ' ', select, ' ', el('button', {
       type: 'button',
       onclick: () => run(status, async () => {
         if (!confirm(`Retirer ${who(member)} de « ${library.nom} » ?`)) return 'Annulé.';

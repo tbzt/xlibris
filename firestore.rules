@@ -3,6 +3,8 @@ rules_version = '2';
 // Version 3 (S14, 2026-12-20) : bibliothèques, lectures personnelles, comptes autorisés, invitations et rôles.
 // Version 4 (S15, 2026-12-20) : réservations de cadeaux (cachées au propriétaire), lectures partagées (Bilan familial).
 // Version 5 (S64, 2026-12-22) : vitrines publiques de wishlist, lisibles sans compte par leur seule adresse.
+// Version 6 (S78, 2026-12-23) : demandes d'emprunt entre membres ; chacun change son propre profil (ex-libris) ; la liste des
+// courriels autorisés n'est plus lisible que par l'administrateur.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -21,7 +23,7 @@ service cloud.firestore {
     }
 
     match /config/acces {
-      allow read: if allowed();
+      allow read: if isAdmin(); // les règles la consultent sans ce droit ; aucun membre n'a à voir les courriels des autres
       allow write: if isAdmin()
         && request.resource.data.keys().hasOnly(['emails', 'maj'])
         && request.resource.data.emails is list;
@@ -109,7 +111,7 @@ service cloud.firestore {
         && request.resource.data.membresIds.toSet() == request.resource.data.membres.keys().toSet()
         && request.resource.data.membres.values().toSet().hasOnly(['proprietaire', 'editeur', 'lecteur'])
         && validName(request.resource.data)
-        && (ownerUpdate() || acceptInvitation(lib) || leaveLibrary());
+        && (ownerUpdate() || acceptInvitation(lib) || leaveLibrary() || ownProfile());
       allow delete: if allowed() && resource.data.proprietaire == request.auth.uid;
 
       function changedKeys() {
@@ -134,6 +136,16 @@ service cloud.firestore {
           && changedProfiles().hasOnly([request.auth.uid])
           && request.resource.data.membres[request.auth.uid]
             == get(/databases/$(database)/documents/invitations/$(lib + '__' + myEmail())).data.role;
+      }
+      // Membre : change son propre profil (nom choisi, ex-libris), et rien d'autre.
+      function ownProfile() {
+        return request.auth.uid in resource.data.membresIds
+          && changedKeys().hasOnly(['profils'])
+          && changedProfiles().hasOnly([request.auth.uid])
+          && request.resource.data.profils[request.auth.uid].keys().hasOnly(['nom', 'email', 'exlibris'])
+          && request.resource.data.profils[request.auth.uid].email == myEmail()
+          && request.resource.data.profils[request.auth.uid].nom is string
+          && request.resource.data.profils[request.auth.uid].nom.size() <= 100;
       }
       // Membre (non propriétaire) : se retire.
       function leaveLibrary() {
@@ -161,6 +173,35 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['par', 'nom', 'date'])
           && request.resource.data.nom is string && request.resource.data.nom.size() <= 100;
         allow delete: if isMember(lib) && resource.data.par == request.auth.uid;
+      }
+      // Demande d'emprunt (S78) : document {volume}__{uid}, posé par un membre en son nom, lu par lui et par ceux qui gèrent la
+      // bibliothèque. Eux y répondent ; lui peut la reformuler, dire qu'il a rendu le volume, ou la retirer.
+      match /demandes/{id} {
+        function asked() {
+          return request.resource.data;
+        }
+        function mine() {
+          return resource.data.de == request.auth.uid;
+        }
+        function validRequest() {
+          return asked().keys().hasOnly(['de', 'nom', 'item', 'titre', 'mot', 'pour', 'etat', 'cree', 'maj', 'vu'])
+            && asked().de == request.auth.uid
+            && asked().item is string && id == asked().item + '__' + request.auth.uid
+            && asked().nom is string && asked().nom.size() <= 60
+            && asked().titre is string && asked().titre.size() <= 200
+            && asked().get('mot', '') is string && asked().get('mot', '').size() <= 300;
+        }
+        allow read: if canWrite(lib) || (isMember(lib) && mine());
+        allow create: if isMember(lib) && !isOwner(lib) && validRequest() && asked().etat == 'demande';
+        allow update: if (canWrite(lib)
+            && asked().diff(resource.data).affectedKeys().hasOnly(['etat', 'maj', 'vu'])
+            && asked().etat in ['demande', 'plus_tard', 'non', 'prete', 'rend'])
+          || (isMember(lib) && mine() && validRequest() && asked().item == resource.data.item
+            && (asked().etat == resource.data.etat
+              || (asked().etat == 'demande' && resource.data.etat in ['plus_tard', 'non'])
+              || (asked().etat == 'rend' && resource.data.etat == 'prete')
+              || (asked().etat == 'prete' && resource.data.etat == 'rend')));
+        allow delete: if canWrite(lib) || (isMember(lib) && mine());
       }
       // Lecture partagée par un membre (sur accord, Réglages → Famille) : document {uid}__{volume}, lu par les membres,
       // écrit et effacé par ce membre seul.

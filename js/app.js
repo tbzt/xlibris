@@ -5,6 +5,7 @@ import { renderSettings } from './ui/settings.js';
 import { renderInventory, renderMaintenance } from './ui/inventory.js';
 import { renderCollection } from './ui/collection.js';
 import { renderDenied } from './ui/denied.js';
+import { mountRequestsBanner } from './ui/requests-banner.js';
 import { mountInvitationsBanner } from './ui/invitations-banner.js';
 import { mountUpdateNote } from './ui/update-note.js';
 import { mountLibraryPicker } from './ui/library-picker.js';
@@ -141,6 +142,7 @@ window.addEventListener('online', showSync);
 window.addEventListener('offline', showSync);
 mountLibraryPicker(document.getElementById('library'));
 mountInvitationsBanner(document.getElementById('invitations'));
+mountRequestsBanner(document.getElementById('requests')); // S78
 applyTheme();
 shown = `${getStatus()}::`;
 navigate({ moveFocus: false });

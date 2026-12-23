@@ -22,11 +22,13 @@ import {
 import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
   getReadings,
-  addItems, cancelGift, canEditLibrary, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
+  addItems, askToBorrow, cancelGift, cancelRequest, canEditLibrary, clearGranted, getMyRequest, memberProfile, requestsOpen, setRequestState, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
 } from '../store.js';
 import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
 import { THOUGHT_MAX, canTrack, forgetPlace, inPercent, noteProgress, progressOf, removeThought, spotText, thoughtsOf } from '../progress.js';
 import { MEMORY_MAX, PLAY_LABELS, WITH_MAX, addPlay, knownCompany, playsOf, removePlay } from '../play.js';
+import { WORD_MAX, canBeAsked, requestText } from '../requests.js';
+import { exlibris } from './exlibris.js';
 import { companions, headingOf, sameName } from '../companions.js';
 import { searchItems } from '../search.js';
 import { coverRatio, describeItem, spineTitle } from '../spine.js';
@@ -325,6 +327,65 @@ function loanText(loan) {
   return `Prêté à ${who} depuis le ${formatDay(loan.depuis)} (${loanDuration(loan.depuis, today())})`;
 }
 
+/**
+ * Demander un emprunt (S78), dans la bibliothèque d'un autre membre : la demande, puis où elle en est. null si rien ne s'y demande
+ * (volume non possédé, fichier seul, règles Firebase pas encore publiées).
+ */
+function requestBlock(item, loan) {
+  const request = getMyRequest(item.id);
+  if (!requestsOpen() || (!request && !canBeAsked(item))) return null;
+  const library = getLibrary();
+  const owner = memberProfile(library.id, library.proprietaire, 'Le propriétaire');
+  const lent = loan ? el('p', { className: 'loan-current' }, loanText(loan)) : '';
+  if (loan?.uid === getUser()?.uid && !request) return lent; // prêté sans être passé par une demande
+  const block = el('div', { className: 'record-loan record-request' });
+  const status = el('p', { className: 'note', role: 'status' });
+  const attempt = (action) => async () => {
+    status.textContent = '';
+    try {
+      await action();
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  };
+  const ask = () => {
+    const word = el('input', { id: 'request-word', autocomplete: 'off', maxLength: WORD_MAX, value: request?.mot ?? '' });
+    const day = el('input', { id: 'request-day', type: 'date', min: today(), value: request?.pour ?? '' });
+    const form = el('form', { className: 'loan-form' },
+      el('div', { className: 'field' }, el('label', { htmlFor: word.id }, 'Un mot (facultatif)'), word),
+      el('div', { className: 'field' }, el('label', { htmlFor: day.id }, 'Pour le (facultatif)'), day),
+      el('div', { className: 'actions' }, el('button', { className: 'primary' }, 'Demander'), el('button', { type: 'button', onclick: show }, 'Annuler')), status);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      attempt(() => askToBorrow(item, { mot: word.value, pour: day.value }))();
+    });
+    block.replaceChildren(form);
+    word.focus();
+  };
+  // Sans serveur, rien ne prévient l'autre : son téléphone ne le saura qu'en ouvrant l'application.
+  const tell = () => (navigator.share ? el('button', { type: 'button', onclick: () => navigator.share({
+    text: `J'aimerais t'emprunter « ${request.titre} ». La demande t'attend dans Bibliothèque : ${location.origin}${location.pathname}`,
+  }).catch(() => {}) }, 'Prévenir par message') : '');
+  function show() {
+    if (!request) {
+      block.replaceChildren(lent, loan ? el('p', { className: 'note' }, 'Vous pouvez le demander pour son retour.') : '',
+        el('button', { type: 'button', onclick: ask }, 'Demander à l\'emprunter'), status);
+      return;
+    }
+    const { etat } = request;
+    block.replaceChildren(el('p', { className: 'request-state' }, exlibris(owner, 'is-small'), el('span', {}, requestText(request, owner.nom, formatDay(request.cree.slice(0, 10))))),
+      el('div', { className: 'actions' }, ...{
+        demande: [tell(), el('button', { type: 'button', onclick: attempt(() => cancelRequest(request)) }, 'Retirer la demande')],
+        plus_tard: [el('button', { type: 'button', onclick: attempt(() => cancelRequest(request)) }, 'Retirer la demande')],
+        non: [el('button', { type: 'button', onclick: ask }, 'Redemander')],
+        prete: [el('button', { type: 'button', onclick: attempt(() => setRequestState(request, 'rend')) }, 'Je l\'ai rendu')],
+        rend: [el('button', { type: 'button', onclick: attempt(() => setRequestState(request, 'prete')) }, 'Je l\'ai encore')],
+      }[etat]), status);
+  }
+  show();
+  return block;
+}
+
 /** Ligne de prêt : état courant et action (prêter, marquer comme rendu). */
 function loanBlock(item, rerender) {
   const loan = currentLoan(item);
@@ -334,12 +395,11 @@ function loanBlock(item, rerender) {
     rerender(next);
   };
 
-  if (loan && !canEditLibrary()) return el('p', { className: 'loan-current' }, loanText(loan));
-  if (!canEditLibrary()) return null;
+  if (!canEditLibrary()) return requestBlock(item, loan) ?? (loan ? el('p', { className: 'loan-current' }, loanText(loan)) : null);
   if (loan) {
     block.append(
       el('p', { className: 'loan-current' }, loanText(loan)),
-      el('button', { type: 'button', onclick: () => save(giveBack(item, today())) }, 'Marquer comme rendu'));
+      el('button', { type: 'button', onclick: () => { save(giveBack(item, today())); clearGranted(item.id); } }, 'Marquer comme rendu'));
     return block;
   }
   if (item.possession !== 'possede') return null;

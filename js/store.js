@@ -42,6 +42,9 @@ import { newReservation, sharedReading, sharedReadingId } from './family.js';
 import { ME, cleanReaders, mergeReaders, readerKey, readerName, readerOf, renamedReader, withLibraryReader, withReader, withoutReader } from './readers.js';
 import { carryReading, compareVersions, unknownOf } from './keep.js';
 import { APP_VERSION } from './version.js';
+import { cleanProfile } from './profile.js';
+import { answers, assertFree, inbox, myRequest, newRequest, requestId } from './requests.js';
+import { giveBack, lend } from './item-edit.js';
 import { backupDates } from './backup.js';
 import { pinnedTags, savedSearches } from './search.js';
 import { foldedShelves } from './folding.js';
@@ -101,6 +104,9 @@ const state = {
   invitationsEnvoyees: [], // invitations envoyées par ce compte (bibliothèques possédées)
   reservations: new Map(), // réservations de cadeaux de la bibliothèque affichée (jamais lues par son propriétaire)
   gammes: new Map(), // listes de gammes lues dans les sources (users/{uid}/gammes, S55), toutes bibliothèques
+  demandes: [], // demandes d'emprunt : les miennes, et celles des bibliothèques que je gère (S78)
+  demandesOuvertes: new Set(), // bibliothèques où les demandes sont permises (règles v6 publiées)
+  profil: null, // users/{uid}/settings/profil : nom choisi et ex-libris (S78)
   florileges: new Map(), // florilèges de ce compte (users/{uid}/florileges, S66), toutes bibliothèques
   vitrines: new Map(), // vitrines publiées par ce compte, par bibliothèque (users/{uid}/vitrines, S64)
   rafale: [], // codes scannés en rafale ou hors ligne (users/{uid}/rafale), toutes bibliothèques
@@ -185,7 +191,7 @@ const readingRef = (key) => doc(db, 'users', state.user.uid, 'lectures', key);
 const sharedReadingRef = (libId, itemId, reader = ME) => doc(db, 'libraries', libId, 'lectures', sharedReadingId(state.user.uid, itemId, reader));
 /** Personnes dont une lecture peut exister pour un volume : le compte, puis ses proches sans compte. */
 const everyReader = () => [ME, ...state.readers.personnes.map(({ id }) => id)];
-const nameFor = (reader) => readerName(state.readers, reader) || state.user.displayName;
+const nameFor = (reader) => readerName(state.readers, reader) || getProfile().nom;
 const reservationRef = (itemId) => doc(db, ...libraryPath('reservations', itemId));
 
 /** Les écritures ne sont pas attendues : hors ligne, leur confirmation n'arrive qu'au retour du réseau. */
@@ -269,6 +275,43 @@ function openReservations(libraryId) {
     if (state.libraryId !== libraryId) return;
     update({ reservations: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
   }, () => update({ reservations: new Map() })); // règles pas encore publiées : pas de réservations
+}
+
+/**
+ * Demandes d'emprunt (S78) des bibliothèques partagées : toutes si je les gère, sinon les miennes. Règles v6 pas encore publiées :
+ * l'écoute est refusée, et l'application ne propose rien.
+ */
+const requestWatches = new Map(); // bibliothèque → { all, stop, list }
+function closeRequests() {
+  for (const { stop } of requestWatches.values()) stop();
+  requestWatches.clear();
+}
+function openRequests() {
+  const uid = state.user?.uid;
+  const shared = new Map(state.libraries.filter(({ pending, membresIds }) => !pending && (membresIds?.length ?? 0) > 1).map((library) => [library.id, canEdit(library, uid)]));
+  const publish = () => update({
+    demandes: [...requestWatches].flatMap(([bibliotheque, { list }]) => (list ?? []).map((request) => ({ ...request, bibliotheque }))),
+    demandesOuvertes: new Set([...requestWatches].filter(([, { list }]) => list).map(([id]) => id)),
+  });
+  let changed = false;
+  for (const [id, watch] of requestWatches) {
+    if (shared.get(id) === watch.all) continue;
+    watch.stop();
+    requestWatches.delete(id);
+    changed = true;
+  }
+  for (const [id, all] of shared) {
+    if (requestWatches.has(id)) continue;
+    const watch = { all, list: null, stop: () => {} };
+    requestWatches.set(id, watch);
+    const source = collection(db, 'libraries', id, 'demandes');
+    watch.stop = onSnapshot(all ? source : query(source, where('de', '==', uid)), (snapshot) => {
+      if (requestWatches.get(id) !== watch) return;
+      watch.list = snapshot.docs.map((document) => ({ ...document.data(), id: document.id }));
+      publish();
+    }, () => {});
+  }
+  if (changed) publish();
 }
 let creatingMainLibrary = false;
 let mainLibraryChecked = false; // bibliothèque principale et migration vérifiées pour ce compte
@@ -413,6 +456,8 @@ function startSync(user) {
     applyActiveLibrary();
   });
 
+  const stopProfile = onSnapshot(doc(db, 'users', uid, 'settings', 'profil'), (snapshot) => update({ profil: snapshot.data() ?? null }), () => {});
+
   const stopReadings = onSnapshot(collection(db, 'users', uid, 'lectures'), (snapshot) => {
     const lectures = new Map(snapshot.docs.map((document) => [document.id, document.data()]));
     update({ lectures, items: overlaid(state.rawItems, lectures) });
@@ -438,6 +483,7 @@ function startSync(user) {
       ...document.data(), id: document.id, pending: document.metadata.hasPendingWrites,
     })), uid);
     update({ libraries });
+    openRequests();
     // Réponse du serveur (pas seulement la copie locale) : première ouverture ou migration inachevée.
     if (!snapshot.metadata.fromCache && !mainLibraryChecked) ensureMainLibrary(user);
     if (libraries.length) applyActiveLibrary();
@@ -458,6 +504,8 @@ function startSync(user) {
     stopItems = () => {};
     stopReservations();
     stopReservations = () => {};
+    stopProfile();
+    closeRequests();
     openedLibraryId = null;
   };
 }
@@ -470,7 +518,7 @@ onAuthStateChanged(auth, (user) => {
   readersLoaded = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [], gammes: new Map(), vitrines: new Map(), florileges: new Map(),
+    reservations: new Map(), rafale: [], gammes: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), profil: null,
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -791,9 +839,10 @@ export async function deleteLibrary(id) {
   const library = state.libraries.find((candidate) => candidate.id === id);
   if (!library || library.proprietaire !== state.user?.uid) throw new Error('Seul le propriétaire peut supprimer cette bibliothèque.');
   if (id === mainLibraryId(state.user.uid)) throw new Error('La bibliothèque principale ne se supprime pas.');
-  const [items, photos] = await Promise.all([
+  const [items, photos, requests] = await Promise.all([
     getDocs(collection(db, 'libraries', id, 'items')),
     getDocs(collection(db, 'libraries', id, 'photos')),
+    getDocs(collection(db, 'libraries', id, 'demandes')).catch(() => ({ docs: [] })), // S78 ; règles v6 pas encore publiées
   ]);
   const readingKeys = [...state.lectures.keys()].filter((key) => key.startsWith(`${id}__`));
   // Ses vitrines ne survivent pas à la bibliothèque (S64), ses florilèges non plus (S66).
@@ -802,6 +851,7 @@ export async function deleteLibrary(id) {
   await commitInBatches([
     ...items.docs.map((document) => (batch) => batch.delete(document.ref)),
     ...photos.docs.map((document) => (batch) => batch.delete(document.ref)),
+    ...requests.docs.map((document) => (batch) => batch.delete(document.ref)),
     ...readingKeys.map((key) => (batch) => batch.delete(readingRef(key))),
     ...anthologies.map((key) => (batch) => batch.delete(doc(db, 'users', state.user.uid, 'florileges', key))),
   ]);
@@ -837,7 +887,7 @@ export async function deleteLegacyCopy() {
 
 export const isAdmin = () => state.user?.uid === ADMIN_UID;
 
-/** Courriels autorisés à se connecter (config/acces), lisibles par les comptes autorisés. */
+/** Courriels autorisés à se connecter (config/acces), lisibles par l'administrateur seul (règles v6). */
 export async function getAllowedEmails() {
   const snapshot = await getDoc(doc(db, 'config', 'acces'));
   return snapshot.data()?.emails ?? [];
@@ -850,7 +900,82 @@ export function saveAllowedEmails(emails) {
 // --- Partage (S14) ---
 
 const libraryRef = (id) => doc(db, 'libraries', id);
-const myProfile = () => ({ nom: state.user.displayName ?? '', email: normalizeEmail(state.user.email ?? '') });
+/** Mon nom et mon ex-libris (S78), complétés par le nom du compte. */
+export const getProfile = () => cleanProfile(state.profil, state.user?.displayName ?? '');
+const myProfile = () => {
+  const { nom, motif, couleur } = getProfile();
+  return { nom, email: normalizeEmail(state.user.email ?? ''), exlibris: { motif, couleur } };
+};
+
+/** Enregistre mon profil, puis le recopie dans les bibliothèques partagées, où les autres membres le lisent. */
+export async function saveProfile(profile) {
+  const clean = cleanProfile(profile, state.user.displayName ?? '');
+  update({ profil: clean });
+  track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'profil'), clean));
+  const shared = state.libraries.filter(({ pending, membresIds }) => !pending && (membresIds?.length ?? 0) > 1);
+  // Avant les règles v6, un membre non propriétaire ne peut pas changer son profil : il reste enregistré chez lui.
+  const results = await Promise.allSettled(shared.map(({ id }) => updateDoc(libraryRef(id), { [`profils.${state.user.uid}`]: myProfile() })));
+  return results.every(({ status }) => status === 'fulfilled');
+}
+/** Profil d'un membre d'une bibliothèque. */
+export const memberProfile = (libraryId, uid, name = '') => cleanProfile(state.libraries.find(({ id }) => id === libraryId)?.profils?.[uid], name);
+
+// --- Demandes d'emprunt (S78) ---
+
+const requestRef = (libraryId, id) => doc(db, 'libraries', libraryId, 'demandes', id);
+const manages = (libraryId) => canEdit(state.libraries.find(({ id }) => id === libraryId), state.user?.uid);
+export const requestsOpen = (libraryId = state.libraryId) => state.demandesOuvertes.has(libraryId);
+export const getInbox = () => inbox(state.demandes, state.user?.uid, manages);
+export const getAnswers = () => answers(state.demandes, state.user?.uid);
+/** Change quand une demande change : la fiche se redessine alors. */
+export const getRequests = () => state.demandes;
+export const requestKey = (itemId) => JSON.stringify([requestsOpen(), getMyRequest(itemId)]);
+export const getMyRequest = (itemId) => myRequest(state.demandes, state.user?.uid, state.libraryId, itemId);
+
+export function askToBorrow(item, wish) {
+  const request = newRequest({ uid: state.user.uid, nom: getProfile().nom }, item, wish, now());
+  return track(setDoc(requestRef(state.libraryId, requestId(item.id, state.user.uid)), request));
+}
+export const cancelRequest = ({ bibliotheque, id }) => track(deleteDoc(requestRef(bibliotheque, id)));
+/** Change l'état d'une demande. */
+export const setRequestState = ({ bibliotheque, id }, etat) => track(updateDoc(requestRef(bibliotheque, id), { etat, maj: now() }));
+export const markAnswerSeen = ({ bibliotheque, id }) => track(updateDoc(requestRef(bibliotheque, id), { vu: true }));
+
+/** Volume d'une bibliothèque gérée, affichée ou non ; change(volume) est enregistré avec la réponse, en un seul lot. */
+async function answerWith(request, change, etat) {
+  const ref = doc(db, 'libraries', request.bibliotheque, 'items', request.item);
+  const snapshot = await getDoc(ref);
+  if (!snapshot.exists()) throw new Error('Ce volume n\'est plus dans la bibliothèque.');
+  const before = snapshot.data();
+  const batch = writeBatch(db);
+  batch.set(ref, { ...change(before), dates: { ...before.dates, maj: now() } });
+  if (etat) batch.update(requestRef(request.bibliotheque, request.id), { etat, maj: now() });
+  else batch.delete(requestRef(request.bibliotheque, request.id));
+  await track(batch.commit());
+  otherLibrariesCache.delete(request.bibliotheque);
+  /** Annuler : le volume et la demande reviennent. */
+  return () => {
+    const back = writeBatch(db);
+    back.set(ref, before);
+    const { bibliotheque, id, ...record } = request;
+    if (etat) back.set(requestRef(bibliotheque, id), record); // effacée, elle ne peut être reposée que par celui qui demandait
+    otherLibrariesCache.delete(bibliotheque);
+    return track(back.commit());
+  };
+}
+/** « Prêter » : le prêt relié au compte est créé, et la demande dit oui. */
+export const grantRequest = (request) => answerWith(request, (item) => {
+  assertFree(item);
+  return lend(item, memberProfile(request.bibliotheque, request.de, request.nom).nom || request.nom, now().slice(0, 10), { uid: request.de });
+}, 'prete');
+/** « C'est bien rendu » : le prêt est clos, la demande effacée. */
+export const confirmReturn = (request) => answerWith(request, (item) => giveBack(item, now().slice(0, 10)), null);
+/** Retour noté depuis la fiche : les demandes accordées pour ce volume n'ont plus d'objet. */
+export function clearGranted(itemId) {
+  for (const request of state.demandes) {
+    if (request.bibliotheque === state.libraryId && request.item === itemId && ['prete', 'rend'].includes(request.etat)) cancelRequest(request);
+  }
+}
 
 /** Invite un courriel dans une bibliothèque possédée (lecteur ou éditeur). Remplace une invitation en attente. */
 export async function inviteMember(libraryId, email, role) {
@@ -862,7 +987,7 @@ export async function inviteMember(libraryId, email, role) {
   if (Object.values(library.profils ?? {}).some((profile) => profile.email === address)) throw new Error('Cette personne est déjà membre.');
   if (!library.profils?.[state.user.uid]) track(updateDoc(libraryRef(libraryId), { [`profils.${state.user.uid}`]: myProfile() }));
   await track(setDoc(doc(db, 'invitations', invitationId(libraryId, address)), {
-    email: address, bibliotheque: libraryId, nom: library.nom, role, proprietaire: state.user.uid, de: state.user.displayName ?? '', cree: now(),
+    email: address, bibliotheque: libraryId, nom: library.nom, role, proprietaire: state.user.uid, de: getProfile().nom, cree: now(),
   }));
   return address;
 }
@@ -935,7 +1060,7 @@ export async function getAllLibrariesItems() {
 
 /** Réserve un volume de la wishlist d'un autre membre ; le propriétaire de la bibliothèque n'en saura rien. */
 export function reserveGift(itemId) {
-  const reservation = newReservation(state.user.uid, state.user.displayName, now().slice(0, 10));
+  const reservation = newReservation(state.user.uid, getProfile().nom, now().slice(0, 10));
   const reservations = new Map(state.reservations).set(itemId, reservation);
   update({ reservations }); // affichage immédiat, même hors ligne
   return track(setDoc(reservationRef(itemId), reservation));
@@ -953,7 +1078,8 @@ export function cancelGift(itemId) {
  * Activé : copie de mes lectures existantes dans chaque bibliothèque concernée. Retiré : copies effacées.
  */
 export async function setReadingSharing(enabled) {
-  const { uid, displayName } = state.user;
+  const { uid } = state.user;
+  const displayName = getProfile().nom; // S78 : le nom choisi, sinon celui du compte
   const memberOf = new Set(state.libraries.filter(({ pending }) => !pending).map(({ id }) => id));
   const records = [...state.lectures.values()].filter(({ bibliotheque }) => memberOf.has(bibliotheque));
   saveSettings({ ...state.settings, partageLectures: enabled });
@@ -979,7 +1105,8 @@ export async function getFamilyReadings() {
       return []; // règles pas encore publiées
     }
   }));
-  const { uid, displayName } = state.user;
+  const { uid } = state.user;
+  const displayName = getProfile().nom; // S78 : le nom choisi, sinon celui du compte
   const others = lists.flat().filter((record) => record.uid !== uid);
   const mine = [...state.lectures.values()].map((record) => ({ uid, nom: readerName(state.readers, record.lecteur) || (displayName ?? 'Moi'), ...record }));
   return [...mine, ...others];

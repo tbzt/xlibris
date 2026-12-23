@@ -17,7 +17,7 @@ import { rangesOf } from '../ranges.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, themeOf } from '../style.js';
-import { addItems, canEditLibrary, getAnthologies, getItems, getLibrary, getSettings, getUser, putItems, saveSettings, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getAnthologies, getItems, getLibrary, getRequests, getSettings, getUser, putItems, requestKey, saveSettings, subscribe } from '../store.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
 import { createBulkBar } from './bulk-bar.js';
@@ -496,7 +496,7 @@ export function renderCollection(root) {
     }
     markerFor(id)?.setAttribute('aria-expanded', 'true');
     if (record.dataset.mode === 'edit') return; // pas de redessin pendant une saisie
-    const companionsNow = companionsKey(getItems(), item);
+    const companionsNow = companionsKey(getItems(), item) + requestKey(item.id); // S78 : ou sa demande d'emprunt
     if (item === recordItem && companionsNow === recordCompanions) return;
     recordCompanions = companionsNow;
     if (recordItem?.id !== id) delete record.dataset.sheet; // autre volume : mi-hauteur
@@ -1319,7 +1319,12 @@ export function renderCollection(root) {
     // Après le retour en haut de page de app.js, avant l'affichage.
     if (kept?.library === library && kept.scrollY) requestAnimationFrame(() => window.scrollTo(0, kept?.scrollY ?? 0));
   }
+  let requests = getRequests();
   const unsubscribe = subscribe(() => {
+    if (requests !== getRequests()) { // S78 : réponse reçue, fiche ouverte
+      requests = getRequests();
+      if (selectedId && record.dataset.mode !== 'edit') select(selectedId);
+    }
     const { vue, rangement, meuble, murTaille } = getSettings();
     const items = getItems();
     if (vue !== shown.vue || rangement !== shown.rangement || meuble !== shown.meuble || murTaille !== shown.murTaille || themeOf(getSettings()) !== shown.theme) {

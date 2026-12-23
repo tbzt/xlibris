@@ -3,7 +3,7 @@
 Points que Claude ne peut pas vérifier seul : ils demandent un compte Google connecté, parfois un second compte,
 ou le téléphone. Cocher au fur et à mesure ; signaler tout écart (message affiché, capture) pour correction.
 
-Préalable : règles **v5** (S64 ; v4 suffit pour tout sauf la vitrine) (`firestore.rules`) publiées dans la console Firebase (Firestore Database → Règles).
+Préalable : règles **v6** (S78, demandes d'emprunt), ou à défaut **v5** (S64 ; v4 suffit pour tout sauf la vitrine) (`firestore.rules`) publiées dans la console Firebase (Firestore Database → Règles).
 
 ## Compte principal
 
@@ -11,6 +11,8 @@ Préalable : règles **v5** (S64 ; v4 suffit pour tout sauf la vitrine) (`firest
 - [ ] **Inventaire** : totaux, tableau par type, impression (aperçu noir sur blanc, en-têtes répétés).
 - [ ] **Entretien → Fiches à compléter** : « Chercher pour les 10 premières », décocher un champ, enregistrer ; la provenance de la fiche nomme la source.
 - [ ] **Entretien → Tomes manquants** : ajout en wishlist d'un tome manquant.
+- [ ] **Règles version 6** (S78) : publier `firestore.rules` dans la console ; ouvrir ensuite l'application avec les deux comptes : bibliothèques, lectures, vitrine et cadeaux marchent toujours.
+- [ ] **Emprunts entre membres** (S78), après les règles, avec le second compte (rôle lecteur) : « Demander à l'emprunter » → bandeau chez le propriétaire → « Prêter » → « vous prête » chez l'autre → « Je l'ai rendu » → « C'est bien rendu ». Ex-libris changé par le second compte, vu par le premier (Réglages → Bibliothèques → Partage).
 - [ ] **Appareils accordés** (S77), une fois 1.61.0 sur tous : à la version suivante, laisser l'application ouverte, y revenir plus tard → « Une nouvelle version est prête. Recharger ».
 - [ ] **Entretien en cinq minutes** (S76), sur la vraie collection : les premières tâches proposées sont-elles les plus utiles ? « Ouvrir la fiche », corriger, geste Retour → la suivante.
 - [ ] **Où j'en suis** (S75), facultatif : livre en cours → « Noter ma page » ; la retrouver sur l'autre appareil ; marquer « Lu » → la page disparaît, le passage reste.

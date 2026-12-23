@@ -14,6 +14,8 @@
   --wrap: #C9AE86;
   --wrap-ink: #33261A;
   --twine: #8A6A43;
+  /* Ex-libris (S78) : fonds sous --spine-ink, communs à tous les thèmes. */
+  --ex-0: #6B2737; --ex-1: #2F4A3A; --ex-2: #23344F; --ex-3: #76541D; --ex-4: #4B2C45; --ex-5: #474C55; --ex-6: #7A4B2E; --ex-7: #1D5357;
   --leather-0: #6B2737;
   --leather-1: #2F4A3A;
   --leather-2: #23344F;

@@ -1,6 +1,7 @@
 // Écran Réglages : compte, apparence, clés API, sauvegarde, jeu fictif.
 
 import { APP_VERSION } from '../version.js';
+import { renderExlibrisEditor } from './exlibris.js';
 import { renderLibrariesSection } from './libraries-settings.js';
 import { renderSheetImport } from './sheet-import.js';
 import { showcaseLink } from './showcase.js';
@@ -35,6 +36,10 @@ const template = `
 
   <h2>Apparence</h2>
   <div id="theme-choices"></div>
+
+  <section id="exlibris-section" aria-labelledby="exlibris-title" hidden>
+    <details class="settings-group"><summary><h2 id="exlibris-title">Mon ex-libris</h2></summary><div id="exlibris"></div></details>
+  </section>
 
   <!-- S40 (revue design n° 3, D13) : Compte et Apparence ouverts ; le reste replié, titre et flèche seulement. -->
   <section id="libraries-section" aria-labelledby="libraries-title" hidden>
@@ -192,7 +197,13 @@ export function renderSettings(root) {
       share.disabled = false;
     }
   }));
-  const detach = ready ? renderLibrariesSection(find('#libraries')) : () => {};
+  const detachLibraries = ready ? renderLibrariesSection(find('#libraries')) : () => {};
+  find('#exlibris-section').hidden = !ready; // S78
+  const detachProfile = ready ? renderExlibrisEditor(find('#exlibris')) : () => {};
+  const detach = () => {
+    detachLibraries();
+    detachProfile();
+  };
   renderBackupPanel(find('#backup'));
   if (new URLSearchParams(location.hash.split('?')[1] ?? '').get('ouvrir') === 'sauvegarde') { // S74 : venu du rappel
     find('#backup-group').open = true;
