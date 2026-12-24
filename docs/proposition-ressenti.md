@@ -21,6 +21,8 @@ Quatre épreuves, à passer pour chaque effet :
 
 Points, niveaux, badges, séries de jours, objectifs, pourcentages, jauges « 3 sur 5 », confettis, motifs ou cadres à débloquer, album d'ex-libris à compléter, case de carte qui pâlit avec le temps, rappel ou rendez-vous.
 
+> **Règle levée en partie le 2026-12-24** (`docs/proposition-ressenti-2.md` § 1), à la demande de l'utilisateur, qui veut des succès et des trophées pour donner envie de découvrir, de compléter ses séries et de lire davantage. Sont désormais admis : les **badges** (les trophées, trois niveaux), les **objectifs** (les expéditions, sans date limite) et l'**annonce de ce qui manque** (les silhouettes de l'album). Les **jauges** sont admises dans la vitrine des trophées seulement, ni sur les fiches ni dans l'album. **Restent exclus** : séries de jours, rappels, date limite, classement entre personnes, perte d'un trophée, motif ou cadre d'ex-libris à débloquer, sons (S89). Les quatre épreuves ci-dessus valent toujours : un trophée ne dépend d'aucun achat, d'aucun prix ni d'aucune commande.
+
 ## 2. Règles communes
 
 - `js/feel.js` (nouveau) : sons synthétisés par Web Audio, sans fichier ni dépendance, et vibrations. `navigator.vibrate` est déjà appelé dans `js/ui/scan.js` et `js/ui/collection.js` : garder ces motifs, ne pas les doubler.
