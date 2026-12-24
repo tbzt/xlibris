@@ -1204,10 +1204,16 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .archipelago { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .isle-head { display: grid; gap: .5rem; }
 .isle-head .note { margin: 0; }
-.isle-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.isle-tools select { min-height: 2.75rem; max-width: 100%; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: var(--r); }
-.isle-zooms { display: inline-flex; gap: .25rem; }
-.isle-zoom { min-width: 2.75rem; min-height: 2.75rem; font: inherit; font-size: 1.25rem; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: var(--r); }
+/* S104 : un titre comme ceux des rayons, puis des commandes en mots */
+.isle-title { display: flex; align-items: flex-start; gap: .375rem; }
+.isle-title h2 { margin: 0; font-family: var(--serif, inherit); font-size: 2rem; line-height: 1; }
+.isle-tide-modes, .isle-zooms { justify-self: start; }
+.isle-zooms button { flex: none; }
+.isle-total { font-family: var(--serif, inherit); font-size: var(--t-s); color: var(--muted); }
+.isle-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.isle-tools select { min-height: 2.75rem; max-width: 100%; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
+.isle-zooms button { min-width: 2.75rem; color: var(--ink); }
+.isle-zooms .isle-zoom[data-step] { font-size: 1.25rem; line-height: 1; }
 .isle-zoom:disabled { opacity: .45; }
 .isle-trail-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
 .isle-trail-tools[hidden] { display: none; }
@@ -1215,9 +1221,18 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 /* La phrase d'une île, posée au bas du cadre ; vide, elle disparaît. */
 .isle-window { position: relative; min-width: 0; }
 .isle-says {
-  position: absolute; left: .5rem; right: .5rem; bottom: .5rem; z-index: 3; max-height: 40%; overflow: auto; margin: 0; padding: .5rem .75rem;
-  font-size: .875rem; line-height: 1.4; background: var(--bg); border: 1px solid var(--rule); border-radius: var(--r); box-shadow: 0 2px 8px var(--shadow);
+  position: absolute; left: .5rem; bottom: .5rem; z-index: 3; width: min(22rem, calc(100% - 1rem)); max-height: 50%; overflow: auto; margin: 0; padding: .625rem .875rem;
+  font-size: var(--t-s); line-height: 1.4; background: var(--bg); border: 1px solid var(--rule); border-radius: var(--r); box-shadow: 0 2px 8px var(--shadow);
 }
+/* S104 : l'île choisie, en panneau court */
+.isle-panel-title { margin: 0; font-family: var(--serif, inherit); font-size: 1.25rem; line-height: 1.1; }
+.isle-panel-count { font-family: var(--sans, inherit); font-size: var(--t-s); font-weight: 400; color: var(--muted); white-space: nowrap; }
+.isle-panel-kind { margin: .125rem 0 0; color: var(--muted); }
+.isle-panel-links { display: grid; gap: 0; margin: .375rem 0 0; padding: 0; list-style: none; }
+.isle-panel-links li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; }
+.isle-panel-links .link { min-height: 2.25rem; font-weight: 650; }
+.isle-panel-links span { color: var(--muted); }
+.isle-panel-more { margin: .25rem 0 0; }
 .isle-says:empty { display: none; }
 [data-style="cabinet"] .isle-says { box-shadow: none; border: 2px solid var(--ink); }
 .isle-frame {
@@ -1243,7 +1258,7 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .isle-name {
   position: absolute; top: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; padding: 2px 8px; margin: 0;
   font: inherit; font-size: calc(13px / min(1, var(--z))); font-weight: 600; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  color: var(--ink); background: none; border: 0; border-radius: 10px; cursor: pointer;
+  color: var(--ink); background: none; border: 0; border-radius: var(--r); cursor: pointer;
 }
 .isle-name[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .archipelago .isle-cell { position: absolute; overflow: hidden; padding: 0; border-radius: 3px; box-shadow: 0 1px 2px var(--shadow); }
@@ -1265,7 +1280,7 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .isle-sea.is-overview .isle-cell.is-lit { background: var(--accent); outline: 0; }
 .isle-sea.is-overview .isle-name {
   top: 50%; transform: translate(-50%, -50%); max-width: none; overflow: visible; font-size: calc(15px / var(--z)); line-height: 1.2;
-  padding: calc(3px / var(--z)) calc(8px / var(--z)); border-radius: calc(8px / var(--z)); background: color-mix(in srgb, var(--bg) 72%, transparent); z-index: 1; /* S96 : on devine les cases sous le nom */
+  padding: calc(3px / var(--z)) calc(8px / var(--z)); border-radius: var(--r); background: color-mix(in srgb, var(--bg) 72%, transparent); z-index: 1; /* S96 : on devine les cases sous le nom */
 }
 .isle-sea.is-overview .isle-name[aria-pressed="true"] { background: var(--ink); }
 /* S100 (revue n° 5) : île de catégorie (sans genre) en italique ; noms qui en recouvriraient un autre effacés, rendus au
@@ -1302,7 +1317,6 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 /* S96 : les marées. Ce que la marée n'a pas encore découvert disparaît (sans pâlir) ; un volume caché n'est plus atteignable. */
 .isle-tide { display: grid; gap: .25rem; }
 .isle-tide-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
-.isle-tide select { min-height: 2.75rem; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: var(--r); }
 .isle-tide input[type="range"] { flex: 1 1 10rem; min-height: 2.75rem; accent-color: var(--accent); }
 .isle-tide input[hidden], .isle-tide output[hidden], .isle-tide button[hidden] { display: none; }
 .isle-tide-year { min-width: 3.5ch; font-weight: 600; font-variant-numeric: tabular-nums; }

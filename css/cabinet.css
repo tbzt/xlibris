@@ -187,6 +187,20 @@
   & .record dl div.long-text { grid-column: 1 / -1; padding-top: .4375rem; border-top: 2px solid var(--ink); }
   & .record dt { font-size: .875rem; }
   & .record dd { font: 600 1.125rem/1.2 var(--serif); }
+  /* Archipel (S104) : la langue des rayons — titre géant, mots soulignés, filets noirs, angles droits */
+  & #view[data-screen="collection"] .archipelago { margin: .5rem 1.25rem 1.5rem; gap: .875rem; }
+  & .isle-title h2 { font: 850 clamp(2.5rem, 11vw, 3.75rem)/.95 var(--serif); letter-spacing: -.02em; }
+  & .isle-total { font: 650 1.375rem/1 var(--serif); color: var(--ink); }
+  & .isle-tools select { min-height: 2.75rem; border: 2px solid var(--ink); background: var(--bg); font-weight: 600; }
+  & .isle-frame { border: 2px solid var(--ink); }
+  & .isle-says { border: 2px solid var(--ink); box-shadow: none; }
+  & .isle-panel-title { font-weight: 850; font-size: 1.5rem; }
+  & .isle-name { font-family: var(--serif); font-weight: 800; }
+  & .isle-name[aria-pressed="true"] { color: var(--ink); background: var(--bg); box-shadow: inset 0 -4px var(--accent); }
+  & .isle-sea.is-overview .isle-name[aria-pressed="true"] { background: var(--bg); }
+  & .isle-links line { stroke: var(--muted); opacity: .55; }
+  & .isle-links line.is-lit { stroke: var(--ink); opacity: 1; }
+  & .isle.is-linked .isle-shore path { stroke: var(--ink); stroke-dasharray: 5 4; }
   & .record dl div.long-text dd { font: 400 1rem/1.5 var(--sans); }
   & .edit-form .save-bar { margin-inline: -1.25rem; }
 
@@ -328,6 +342,7 @@
     & .record-strip { margin-inline: -2rem; padding-inline: 2rem; }
     & :is(.save-search, .loan-reminder, .next-read, .search-elsewhere, .no-result, .empty-collection) { margin-inline: 2.5rem; }
     & #view[data-screen="collection"] :is(.list, .list-sort) { margin-inline: 2.5rem; width: calc(100% - 5rem); }
+    & #view[data-screen="collection"] .archipelago { margin-inline: 2.5rem; }
     & .groups > section { min-width: 12rem; }
   }
 }

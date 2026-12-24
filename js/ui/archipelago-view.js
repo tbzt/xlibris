@@ -7,7 +7,7 @@
 // laisse une trace, d'île en île. Le chemin n'est gardé que pendant la visite (ctx.isles, tenu par collection.js).
 // Chaque case est un vrai bouton ; la même carte existe en liste, plus bas. Le dessin est le même pour les mêmes volumes.
 
-import { SHORE, archipelago, driftFrom, isDense, linkReason } from '../drift.js';
+import { archipelago, driftFrom, isDense } from '../drift.js';
 import { stampsOf } from '../stamps.js';
 import { TIDES, shownAt, tideNotes, tideSentence, tideYears } from '../tide.js';
 import { describeItem } from '../spine.js';
@@ -54,26 +54,48 @@ const rangeHref = (name) => `#/gamme?nom=${encodeURIComponent(name)}`;
 /** S100, S102 : ce qu'est une île qui n'est pas un genre, en un mot ; null pour une île de genre ou de style. */
 const kindOf = (island) => (island.gamme ? 'gamme' : island.categorie ? 'catégorie' : null);
 
-/** Une phrase pour une île : ce qui la relie aux autres, ou ce qui manque au rivage. */
-function islandSentence(view, id) {
+/** Ce qu'est une île, en un mot ou deux, sous son nom ; '' pour une île de genre où rien n'est à dire. */
+function islandKind(island) {
+  if (!island.id) return '';
+  if (island.gamme) return 'Gamme, sans genre';
+  if (island.categorie) return 'Catégorie, sans genre';
+  if (island.parGenre) return island.parGenre === island.cells.length ? 'Rangés par genre : styles uniques' : `Dont ${island.parGenre} par genre : style unique`; // S103
+  return '';
+}
+
+/**
+ * S104 : l'île choisie, en panneau court plutôt qu'en phrase — son nom et son nombre, ce qu'elle est, ses trois voisines les
+ * plus proches avec ce qui les relie (deux auteurs au plus, ou des styles), puis les liens utiles.
+ */
+function islandPanel(view, id) {
   const island = view.map.islands.find((entry) => entry.id === id);
-  if (!island) return '';
-  const head = island.gamme // S102 : dit, pour ne pas passer pour un genre
-    ? `${island.nom}, ${countOf(island.cells.length, 'volume')} d'une même gamme, sans genre.`
-    : island.categorie
-      ? `${island.nom}, ${countOf(island.cells.length, 'volume')} sans genre, rangés par catégorie.` // S100
-      : island.parGenre && island.parGenre === island.cells.length // S103 : dit, pour qu'on ne cherche pas l'île d'un style
-        ? `${island.nom}, ${countOf(island.cells.length, 'disque')} rangé${island.parGenre > 1 ? 's' : ''} par genre : aucun autre disque ne porte ${island.parGenre > 1 ? 'leurs styles' : 'ses styles'}.`
-        : `${island.nom}, ${countOf(island.cells.length, 'volume')}${island.parGenre ? ` (dont ${countOf(island.parGenre, 'disque')} rangé${island.parGenre > 1 ? 's' : ''} par genre, faute de style partagé)` : ''}.`;
-  if (island.nom === SHORE && !island.id) {
-    return `${head} L'Entretien cherche le genre des livres et des disques qui ont un ISBN ou un EAN ; les autres se complètent dans « Modifier ».`;
+  if (!island) return [];
+  const kind = islandKind(island);
+  const head = el('h3', { className: 'isle-panel-title' }, island.nom, ' ', el('span', { className: 'isle-panel-count' }, countOf(island.cells.length, 'volume')));
+  const parts = [head, kind ? el('p', { className: 'isle-panel-kind' }, kind) : ''];
+  if (!island.id) {
+    parts.push(el('p', { className: 'isle-panel-more' }, el('a', { href: '#/inventaire' }, 'Compléter les genres')));
+    return parts;
   }
-  const names = new Map(view.map.islands.map((entry) => [entry.id, entry.nom]));
-  const linked = view.map.links.filter(({ a, b }) => a === id || b === id);
-  if (!linked.length) return `${head} Aucun auteur ni style ne la relie à une autre île.`;
-  const strongest = linked.slice(0, 3).map((link) => `à ${names.get(link.a === id ? link.b : link.a)} : ${linkReason(link)}`); // links : les plus forts d'abord
-  const rest = linked.length - strongest.length;
-  return `${head} Reliée ${strongest.join(' ; ')}${rest ? ` ; et à ${countOf(rest, 'autre île', 'autres îles')}` : ''}.`;
+  const byId = new Map(view.map.islands.map((entry) => [entry.id, entry]));
+  const linked = view.map.links.filter(({ a, b }) => a === id || b === id); // les plus forts d'abord
+  const why = ({ styles, auteurs }) => [
+    ...auteurs.slice(0, 2).map(({ nom }) => nom),
+    auteurs.length > 2 ? `+${auteurs.length - 2}` : '',
+    styles ? countOf(styles, 'disque commun', 'disques communs') : '',
+  ].filter(Boolean).join(', ');
+  if (linked.length) {
+    parts.push(el('ul', { className: 'isle-panel-links' }, ...linked.slice(0, 3).map((link) => {
+      const other = byId.get(link.a === id ? link.b : link.a);
+      return el('li', {}, el('button', { type: 'button', className: 'link', onclick: () => focusIsland(view, other.id) }, other.nom), el('span', {}, ` ${why(link)}`));
+    })));
+  }
+  const more = [];
+  if (linked.length > 3) more.push(el('span', { className: 'note' }, `+${countOf(linked.length - 3, 'île', 'îles')}`));
+  if (!linked.length) more.push(el('span', { className: 'note' }, 'Reliée à aucune autre île'));
+  if (island.gamme) more.push(el('a', { href: rangeHref(island.nom) }, 'Voir la gamme')); // S102 : l'écran de la gamme
+  if (more.length) parts.push(el('p', { className: 'isle-panel-more' }, ...more.flatMap((node, index) => (index ? [' · ', node] : [node]))));
+  return parts;
 }
 
 // ——— Promenade : zoom, déplacement, boussole ———
@@ -195,9 +217,7 @@ function focusIsland(view, id, { keep = true } = {}) {
   }
   for (const line of view.sea.querySelectorAll('.isle-links line')) line.classList.toggle('is-lit', id != null && (line.dataset.a === id || line.dataset.b === id));
   for (const button of view.sea.querySelectorAll('.isle-name')) button.setAttribute('aria-pressed', String(button.closest('.isle').dataset.island === view.ctx.isles.focus));
-  view.says.textContent = id == null ? '' : islandSentence(view, id);
-  const range = id != null && view.map.islands.find((entry) => entry.id === id && entry.gamme);
-  if (range) view.says.append(' ', el('a', { href: rangeHref(range.nom) }, 'Voir la gamme')); // S102 : l'écran de la gamme
+  view.says.replaceChildren(...(id == null ? [] : islandPanel(view, id)));
   if (keep && view.quietAt != null) quietNames(view); // l'île choisie garde son nom
 }
 
@@ -255,7 +275,7 @@ export function revealOnMap(container, id) {
   delete view.ctx.isles.reveal;
   if (!view.centers.has(id)) {
     if (view.ctx.isles.focus != null) focusIsland(view, null);
-    view.says.textContent = 'Ce volume n\'est pas sur la carte : il est hors de la recherche ou des filtres en cours.';
+    view.says.textContent = 'Hors de la carte : la recherche ou les filtres en cours l\'écartent.';
     view.frame.scrollIntoView({ block: 'nearest' });
     return false;
   }
@@ -270,7 +290,7 @@ export function followArchipelago(container, id) {
   const view = views.get(container);
   if (!view) return;
   view.ctx = { ...view.ctx, selectedId: id };
-  if (id && view.ctx.isles.focus != null) focusIsland(view, null); // un volume ouvert : la phrase de l'île laisse voir la carte
+  if (id && view.ctx.isles.focus != null) focusIsland(view, null); // un volume ouvert : le panneau de l'île laisse voir la carte
   const { trail } = view.ctx.isles;
   if (id && view.centers.has(id) && trail[trail.length - 1] !== id) {
     trail.push(id);
@@ -329,15 +349,17 @@ function applyTide(view) {
 
 function tideControls(view) {
   const { ctx } = view;
-  const mode = el('select', {
-    'aria-label': 'Marée',
-    onchange: ({ target }) => {
-      stopTide(view);
-      ctx.isles.tide = { mode: target.value || null, year: null };
-      applyTide(view);
-    },
-  }, el('option', { value: '' }, 'Sans marée'), ...Object.entries(TIDES).map(([value, label]) => el('option', { value }, `Marée : ${label.toLowerCase()}`)));
-  mode.value = ctx.isles.tide.mode ?? '';
+  // S104 : des mots, comme « Rayon · Univers · Genre » ailleurs, plutôt qu'une liste déroulante
+  const mode = el('div', { className: 'choices segmented isle-tide-modes', role: 'group', 'aria-label': 'Marée' },
+    ...[['', 'Sans marée'], ...Object.entries(TIDES)].map(([value, label]) => el('button', {
+      type: 'button', 'data-tide': value, 'aria-pressed': String((ctx.isles.tide.mode ?? '') === value),
+      onclick: () => {
+        stopTide(view);
+        ctx.isles.tide = { mode: value || null, year: null };
+        for (const button of mode.children) button.setAttribute('aria-pressed', String(button.dataset.tide === value));
+        applyTide(view);
+      },
+    }, label)));
   const yearsNow = () => tideYears([...view.itemOf.values()], ctx.isles.tide.mode).years;
   const slider = el('input', {
     type: 'range', min: '0', max: '0', step: '1', 'aria-label': 'Année',
@@ -374,7 +396,7 @@ function tideControls(view) {
   const year = el('output', { className: 'isle-tide-year' });
   const says = el('p', { className: 'note isle-tide-says' });
   view.tide = { mode, slider, play, year, says };
-  return el('div', { className: 'isle-tide' }, el('div', { className: 'isle-tide-row' }, mode, year, slider, play), says);
+  return el('div', { className: 'isle-tide' }, mode, el('div', { className: 'isle-tide-row' }, year, slider, play), says);
 }
 
 // ——— Dessin ———
@@ -404,9 +426,6 @@ export function renderArchipelago(container, items, ctx) {
   for (const island of map.islands) for (const { item, x, y } of island.cells) view.centers.set(item.id, [island.x + x + half, island.y + y + half]);
 
   const shore = map.islands.find(({ id }) => id === '');
-  const byCategory = map.islands.filter(({ categorie, gamme }) => categorie || gamme); // S102 : et de gamme
-  const byKindLabel = byCategory.some(({ gamme }) => gamme) ? (byCategory.some(({ categorie }) => categorie) ? 'de catégorie ou de gamme' : 'de gamme') : 'de catégorie';
-  const named = map.islands.length - (shore ? 1 : 0) - byCategory.length;
   // S100 (P5) : quand presque toutes les îles se touchent, les traits ne disent plus rien ; ils n'apparaissent qu'autour de
   // l'île choisie ou survolée.
   const dense = isDense(map);
@@ -415,23 +434,25 @@ export function renderArchipelago(container, items, ctx) {
     onclick: () => setZoom(view, view.zoom * (step > 0 ? ZOOM_STEP : 1 / ZOOM_STEP)),
   }, sign);
   view.zoomButtons = [zoomButton(-1, 'Éloigner', '−'), zoomButton(1, 'Rapprocher', '+')];
+  const whole = el('button', {
+    type: 'button', className: 'isle-zoom isle-whole',
+    onclick: () => {
+      setZoom(view, 0);
+      glideTo(view, map.width / 2, map.height / 2);
+    },
+  }, 'Toute la carte');
   const compass = el('select', {
     'aria-label': 'Aller à une île',
     onchange: ({ target }) => {
       const id = target.value;
       target.value = '';
-      if (id === '*') {
-        setZoom(view, 0);
-        glideTo(view, map.width / 2, map.height / 2);
-        return;
-      }
       const island = map.islands.find((entry) => entry.id === id);
       if (!island) return;
       setZoom(view, Math.min(1.2, (view.frame.clientWidth - 24) / island.width, (view.frame.clientHeight - 24) / island.height));
       glideTo(view, island.x + island.width / 2, island.y + island.height / 2);
       focusIsland(view, id);
     },
-  }, el('option', { value: '' }, 'Aller à…'), el('option', { value: '*' }, 'Toute la carte'),
+  }, el('option', { value: '' }, 'Aller à une île'),
   ...[...map.islands].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(({ id, nom, cells }) => el('option', { value: id }, `${nom} (${cells.length})`)));
 
   view.trailCount = el('span', { className: 'note' });
@@ -455,15 +476,15 @@ export function renderArchipelago(container, items, ctx) {
       },
     }, 'Effacer le chemin'));
 
-  view.says = el('p', { className: 'isle-says', role: 'status' });
+  view.says = el('div', { className: 'isle-says', 'aria-live': 'polite' });
+  // S104 : un titre comme ceux des rayons, sans paragraphe ; ce que l'on peut faire se voit en le faisant.
+  const islandCount = map.islands.filter(({ id }) => id).length;
   const head = el('div', { className: 'isle-head' },
-    el('p', { className: 'note' }, named || byCategory.length
-      ? `${[named && countOf(named, 'île'), byCategory.length && `${countOf(byCategory.length, 'île', 'îles')} ${byKindLabel}, en italique (${countOf(byCategory.reduce((sum, { cells }) => sum + cells.length, 0), 'volume')} sans genre)`].filter(Boolean).join(', ')}${shore ? `, et ${countOf(shore.cells.length, 'livre')} sans genre sur le rivage` : ''}. ${dense
-        ? 'Presque toutes partagent un auteur ou un style : les traits n\'apparaissent qu\'autour de l\'île choisie ; touchez un nom pour savoir lesquels.'
-        : 'Les îles proches partagent un style ou un auteur ; touchez un nom pour savoir lequel.'}`
-      : 'Aucun genre renseigné : tout est sur le rivage.',
-    ...(shore ? [' ', el('a', { href: '#/inventaire' }, 'Compléter les genres')] : [])),
-    el('div', { className: 'isle-tools' }, compass, el('span', { className: 'isle-zooms', role: 'group', 'aria-label': 'Zoom' }, ...view.zoomButtons), view.trailTools),
+    el('div', { className: 'isle-title' },
+      el('h2', {}, 'Archipel'),
+      el('span', { className: 'isle-total' }, islandCount.toLocaleString('fr'), el('span', { className: 'visually-hidden' }, ` île${islandCount > 1 ? 's' : ''}`))),
+    shore ? el('p', { className: 'note' }, `${countOf(shore.cells.length, 'livre')} sans genre, sur le rivage. `, el('a', { href: '#/inventaire' }, 'Compléter les genres')) : '',
+    el('div', { className: 'isle-tools' }, compass, el('span', { className: 'choices segmented isle-zooms', role: 'group', 'aria-label': 'Zoom' }, ...view.zoomButtons, whole), view.trailTools),
     tideControls(view));
 
   const links = svg('svg', { class: 'isle-links', 'aria-hidden': 'true', width: map.width, height: map.height });
