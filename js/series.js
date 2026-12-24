@@ -143,3 +143,75 @@ export function wishlistTome(modele, number, date) {
     sources: [{ nom: MANUAL_SOURCE, date, champs: ['titre', 'serie', 'tome', 'auteurs', 'editeur'] }],
   };
 }
+
+// ——— L'album (S106, docs/proposition-ressenti-2.md § 2.2) ———
+//
+// Une page par série : un emplacement par tome numéroté, une silhouette numérotée pour un tome absent. On ne connaît pas
+// le nombre de tomes parus : une série n'est « complète » que si l'utilisateur dit en combien de tomes elle est finie
+// (users/{uid}/series/{id} : { total, date }), et que chaque tome jusque-là est sur l'étagère. Jamais autrement.
+
+const MAX_SERIES_ID = 120;
+const onShelf = (item) => item.possession === 'possede' || (item.possession === 'emprunte' && Boolean(item.emprunt) && !item.emprunt.rendu);
+const PREFERRED = (item) => (onShelf(item) ? 0 : { attendu: 1, wishlist: 2 }[item.possession] ?? 3); // le tome qu'on montre à sa place
+
+/** Identifiant d'une série, utilisable dans une adresse et comme document : « bd~les-tuniques-bleues » ; null hors série. */
+export function seriesDocId(item) {
+  const key = seriesId(item);
+  return key ? key.replace('\u0000', '~').replace(/[^\p{L}\p{N}~]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, MAX_SERIES_ID) || null : null;
+}
+
+/** Total déclaré : un entier de 1 à MAX_TOME, daté ; null pour l'effacer. Lève une erreur lisible sinon. */
+export function declareTotal(total, date) {
+  if (total == null || total === '') return null;
+  const number = Number(total);
+  if (!Number.isInteger(number) || number < 1 || number > MAX_TOME) throw new Error(`Nombre de tomes illisible : un entier de 1 à ${MAX_TOME}.`);
+  return { total: number, date };
+}
+
+/**
+ * L'album d'une série, d'après tous les volumes : { id, nom, type, slots: [{ n, item | null }], horsNumero: [item],
+ * total | null, manquants: [n], surEtagere: n, complete, depasse }, ou null si la série n'a aucun volume.
+ * manquants : emplacements sans aucun volume (ni possédé, ni attendu, ni souhaité). depasse : un tome au-delà du total dit.
+ */
+export function seriesAlbum(items, id, declared = null) {
+  const members = items.filter((item) => seriesDocId(item) === id);
+  if (!members.length) return null;
+  const byNumber = new Map();
+  for (const item of members) {
+    const n = tomeNumber(item.meta.tome);
+    if (n == null) continue;
+    const there = byNumber.get(n);
+    if (!there || PREFERRED(item) < PREFERRED(there)) byNumber.set(n, item);
+  }
+  const known = [...byNumber.keys()];
+  const highest = known.length ? Math.max(...known) : 0;
+  const total = Number.isInteger(declared?.total) ? declared.total : null;
+  const slots = Array.from({ length: Math.max(highest, total ?? 0) }, (_, index) => ({ n: index + 1, item: byNumber.get(index + 1) ?? null }));
+  const horsNumero = members.filter((item) => tomeNumber(item.meta.tome) == null)
+    .sort((a, b) => String(a.meta.titre ?? '').localeCompare(String(b.meta.titre ?? ''), 'fr', { numeric: true }));
+  const depasse = total != null && highest > total;
+  return {
+    id, nom: commonName(members), type: members[0].type, slots, horsNumero, total,
+    manquants: slots.filter(({ item }) => !item).map(({ n }) => n),
+    surEtagere: slots.filter(({ item }) => item && onShelf(item)).length,
+    complete: total != null && !depasse && slots.every(({ item }) => item && onShelf(item)),
+    depasse,
+  };
+}
+
+/** Les séries de la bibliothèque, par nom : [{ id, nom, type, volumes, album }] ; declared : Map id → total déclaré. */
+export function seriesList(items, declared = new Map()) {
+  const ids = [...new Set(items.map(seriesDocId).filter(Boolean))];
+  return ids.map((id) => {
+    const album = seriesAlbum(items, id, declared.get(id));
+    return { id, nom: album.nom, type: album.type, volumes: items.filter((item) => seriesDocId(item) === id).length, album };
+  }).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true }));
+}
+
+/** « 7 tomes · il manque le 4 », « 9 sur 9 · complète » : la ligne de l'album, des nombres seulement. */
+export function albumLine({ slots, manquants, surEtagere, total, complete, depasse }) {
+  const head = total != null && !depasse ? `${surEtagere} sur ${total}` : `${surEtagere} tome${surEtagere > 1 ? 's' : ''}`;
+  if (complete) return `${head} · complète`;
+  if (!slots.length) return 'Aucun tome numéroté';
+  return manquants.length ? `${head} · il manque ${manquants.length > 1 ? 'les' : 'le'} ${formatNumbers(manquants)}` : head;
+}

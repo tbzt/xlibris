@@ -26,7 +26,8 @@ import {
   getReadings,
   addItems, askToBorrow, cancelGift, cancelRequest, canEditLibrary, clearGranted, getMyRequest, getSharing, memberProfile, ownsLibrary, requestsOpen, setRequestState, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
 } from '../store.js';
-import { formatNumbers, tomeNumber, wishlistTome } from '../series.js';
+import { formatNumbers, seriesDocId, tomeNumber, wishlistTome } from '../series.js';
+import { seriesHref } from './series-album.js';
 import { THOUGHT_MAX, canTrack, forgetPlace, inPercent, noteProgress, progressOf, removeThought, spotText, thoughtsOf } from '../progress.js';
 import { MEMORY_MAX, PLAY_LABELS, WITH_MAX, addPlay, knownCompany, playsOf, removePlay, tableSummary } from '../play.js';
 import { stampCard } from './stamp-card.js';
@@ -713,6 +714,7 @@ function companionsBlock(item, { colorOf, onOpen }) {
     missing.length ? el('div', { className: 'strip-note' },
       el('p', {}, `Il vous manque ${missing.length > 1 ? 'les tomes' : 'le tome'} ${formatNumbers(missing)}.`),
       editable ? el('button', { type: 'button', className: 'link', onclick: () => wish(missing) }, missing.length > 1 ? `Ajouter les ${missing.length} en wishlist` : 'Ajouter en wishlist') : '') : '',
+    kind === 'serie' && seriesDocId(item) ? el('p', { className: 'strip-note' }, el('a', { href: seriesHref(seriesDocId(item)) }, 'Voir l\'album')) : '', // S106
     rangeNote);
 }
 

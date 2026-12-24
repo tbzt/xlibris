@@ -286,6 +286,24 @@
   & #view[data-screen="gamme"] { --bg: var(--jdr); --ink: var(--jdr-ink); --muted: var(--jdr-soft); --card: var(--jdr); --rule: var(--jdr-soft); --accent: var(--jdr-ink); --gild: var(--jdr-ink); min-height: calc(100dvh - 3rem); background: var(--bg); color: var(--ink); }
   & #view[data-screen="gamme"] h1 { margin: .75rem 0 1rem; font-size: clamp(min(2.75rem, 13vw), 13vw, 6.5rem); font-weight: 850; line-height: .86; letter-spacing: -.03em; word-spacing: .08em; overflow-wrap: anywhere; hyphens: auto; }
   & .range-page { max-width: none; }
+  /* S106 : l'album — une bande à l'aplat de la salle, le nom en grand, des cadres en filet pour les absents. */
+  & .album-band { margin: 0 calc(-1 * var(--gut)); padding: 1.25rem var(--gut) 1.75rem; color: var(--room-ink, var(--ink)); background: var(--room, var(--bg)); }
+  & .album-band h1 { margin: 0 0 .5rem; font: 850 clamp(2.5rem, 11vw, 5rem)/.92 var(--serif); letter-spacing: -.035em; word-spacing: .08em; hyphens: auto; }
+  & .album-line { margin: 0 0 1.5rem; font: 700 1.0625rem/1.2 var(--sans); }
+  & .album-slots { grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: 1.375rem 1rem; }
+  & .album-slot :is(img, .plate) { border-radius: 0; box-shadow: none; }
+  & .album-slot .status-word { top: auto; bottom: 1.625rem; font: 700 .8125rem/1 var(--sans); padding: .3125rem .4375rem; }
+  & .album-number { margin-top: .375rem; font: 800 1.125rem/1 var(--serif); }
+  & .album-silhouette { color: var(--room-ink, var(--ink)); border: 2px solid currentColor; border-radius: 0; font: 850 3rem/1 var(--serif); letter-spacing: -.03em; opacity: .62; }
+  & .album-silhouette[aria-expanded="true"] { opacity: 1; border-width: 3px; }
+  @media (hover: hover) { & .album-silhouette:hover { opacity: 1; background: none; } }
+  & .album-offer { padding: 1rem 0; color: var(--room-ink, var(--ink)); border: 0; border-block: 2px solid currentColor; border-radius: 0; }
+  & .album-offer h2 { font: 850 1.5rem/1 var(--serif); }
+  & .album-offer :is(a, .link, .note) { color: inherit; }
+  & .album-offer .primary { color: var(--room, var(--bg)); background: var(--room-ink, var(--ink)); border: 0; }
+  & .album-extra h2 { font: 850 1.5rem/1 var(--serif); }
+  & .album-total { border-top: 2px solid var(--ink); }
+  & .album-index-page .range-index .note { font: 700 .9375rem/1.3 var(--sans); }
   & .range-page > p { max-width: 60ch; }
   & .range-hanging { margin: 1.25rem calc(-1 * var(--gut)) 2rem; padding: 0; list-style: none; border-bottom: 2px solid var(--ink); }
   & .range-hanging > li { display: grid; grid-template-columns: min(5.75rem, 26vw) minmax(0, 1fr); gap: .75rem; padding: .875rem var(--gut) 1.375rem; border-top: 2px solid var(--ink); }
@@ -376,6 +394,9 @@
     & .year-band .plate { font-size: .8125rem; }
     & .range-hanging > li { grid-template-columns: 10rem minmax(0, 1fr); padding-block: 1.25rem 2rem; }
     & .range-hanging h3 { font-size: 4rem; }
+    & .album-band { padding-block: 2rem 2.5rem; }
+    & .album-slots { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 1.75rem 1.5rem; }
+    & .album-silhouette { font-size: 4rem; }
     & .range-hanging ul { gap: 1.5rem 1.25rem; }
     & .range-hanging ul li { width: 8.75rem; }
     & .frame-empty { min-height: 11.5rem; }

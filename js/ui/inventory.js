@@ -11,7 +11,8 @@ import { toEstimate } from '../estimation.js';
 import { STALE_DAYS, quotesOverview, refreshQuote, staleQuotes } from '../market.js';
 import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
 import { rangesOf } from '../ranges.js';
-import { formatNumbers, missingTomes, wishlistTome } from '../series.js';
+import { formatNumbers, missingTomes, seriesDocId, wishlistTome } from '../series.js';
+import { seriesHref } from './series-album.js';
 import { CATEGORY_LABELS, RAYON_LABELS, categoryOf, isMusicType, rayonOf } from '../catalog.js';
 import { POSSESSION_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { addItems, canEditLibrary, getItems, getLibrary, getSignature, putItems, saveItem, subscribe } from '../store.js';
@@ -127,7 +128,7 @@ function missingSection(items, editable) {
       const button = el('button', { type: 'button' }, entry.manquants.length > 1 ? `Ajouter les ${entry.manquants.length} en wishlist` : `Ajouter le tome ${entry.manquants[0]} en wishlist`);
       button.addEventListener('click', () => add(entry, entry.manquants, button));
       return el('li', {},
-        el('strong', {}, entry.serie), ` (${CATEGORY_LABELS[entry.type] ?? ''}) — possédés : ${formatNumbers(entry.possedes)}`,
+        el('a', { href: seriesHref(seriesDocId(entry.modele)) }, el('strong', {}, entry.serie)), ` (${CATEGORY_LABELS[entry.type] ?? ''}) — possédés : ${formatNumbers(entry.possedes)}`, // S106 : vers l'album
         entry.wishlist.length ? ` ; en wishlist : ${formatNumbers(entry.wishlist)}` : '',
         entry.attendus.length ? ` ; ${entry.attendus.length > 1 ? 'attendus' : 'attendu'} : ${formatNumbers(entry.attendus)}` : '',
         el('br'), `Manquent : ${formatNumbers(entry.manquants)}`,

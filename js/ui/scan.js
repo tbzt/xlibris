@@ -28,7 +28,9 @@ import { orderFields } from './order-form.js';
 import { leatherFromCover } from '../cover-color.js';
 import { markWanted } from '../duplicates.js';
 import { photoToDataUrl } from '../photo.js';
-import { formatNumbers } from '../series.js';
+import { formatNumbers, seriesDocId, tomeNumber } from '../series.js';
+import { seriesHref } from './series-album.js';
+import { rangeHref } from './range.js';
 import { inFamily } from '../deduce.js';
 import { settleField } from '../evidence.js';
 import { distinctions, triage } from '../triage.js';
@@ -471,12 +473,16 @@ export function renderScan(root) {
     // S89 « Ranger », S105 « Dévoiler » : le volume se retourne sur sa couverture ; la phrase dit sa place, et un fait vrai s'il y en a un.
     const shelved = shelveAdded([{ ...item, id }], { single: true, cover: withPhoto ? photo : null }); // S105 : seul, il se dévoile
     const told = shelved ? [placeText(shelved.place), shelved.find?.texte].filter(Boolean).map((text) => ` ${text}`).join('') : '';
-    closeCard([`${done} : `, recordLink(item, id), `.${told} Scannez le suivant.`]);
+    // S106 : un tome numéroté mène à l'album de sa série, où il se pose ; un volume de gamme, à sa gamme.
+    const albumId = tomeNumber(item.meta.tome) != null ? seriesDocId(item) : null;
+    const gamme = item.type === 'jdr' && item.meta.gamme?.trim();
+    const page = albumId ? [' ', el('a', { href: seriesHref(albumId, id) }, 'Voir l\'album'), '.'] : gamme ? [' ', el('a', { href: rangeHref(gamme) }, 'Voir la gamme'), '.'] : [];
+    closeCard([`${done} : `, recordLink(item, id), `.${told}`, ...page, ' Scannez le suivant.']);
     // S52 : en traitant la file, l'objet suivant à trancher s'ouvre de lui-même.
     const next = fromQueue ? nextToConfirm(ownedNote) : null;
     if (next) {
       openEntry(next);
-      status.replaceChildren(`${done} : `, recordLink(item, id), `.${told} Suivant : ${entryTitle(next)}.`);
+      status.replaceChildren(`${done} : `, recordLink(item, id), `.${told}`, ...page, ` Suivant : ${entryTitle(next)}.`);
     }
   }
 

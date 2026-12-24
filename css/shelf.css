@@ -1028,6 +1028,30 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .trust-missing { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .5rem 0; }
 .trust-missing p { flex: 1 1 12rem; }
 
+/* L'album d'une série (S106) : un emplacement par tome, une silhouette numérotée pour un absent. */
+.album-band h1 { margin-bottom: var(--s-1); overflow-wrap: anywhere; }
+.album-line { margin: 0 0 var(--s-4); font-variant-numeric: tabular-nums; }
+.album-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--s-4) var(--s-3); margin: 0; padding: 0; list-style: none; }
+.album-slot { position: relative; min-width: 0; }
+.album-slot > a { display: block; text-decoration: none; }
+.album-slot :is(img, .plate) { display: flex; width: 100%; height: auto; aspect-ratio: var(--ratio, 2 / 3); object-fit: cover; border-radius: var(--r, 2px); }
+.album-slot .status-word { position: absolute; left: 0; top: 0; padding: .125rem .375rem; font-size: var(--t-s); color: var(--signal-ink, var(--bg)); background: var(--signal, var(--ink)); }
+.album-slot[data-state="wishlist"] :is(img, .plate) { opacity: .55; }
+.album-number { margin: var(--s-1) 0 0; font: 600 var(--t-s)/1.2 var(--serif); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.album-silhouette { display: grid; place-items: center; box-sizing: border-box; width: 100%; aspect-ratio: var(--ratio, 2 / 3); padding: 0; color: var(--muted); background: none; border: 2px dashed var(--muted); border-radius: var(--r, 2px); font: 700 2.25rem/1 var(--serif); font-variant-numeric: tabular-nums; cursor: pointer; }
+.album-silhouette[aria-expanded="true"] { color: var(--ink); border-style: solid; border-color: var(--ink); }
+@media (hover: hover) { .album-silhouette:hover { color: var(--ink); border-color: var(--ink); background: none; } }
+.album-offer-row { grid-column: 1 / -1; }
+.album-offer { padding: var(--s-3); border: 1px solid var(--rule); border-radius: var(--r, 2px); }
+.album-offer h2 { margin: 0 0 var(--s-2); font-size: var(--t-name); }
+.album-offer .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.album-offer .note { margin: var(--s-2) 0 0; }
+.album-extra { margin-top: var(--s-5); }
+.album-total { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: var(--s-5) 0 var(--s-4); padding-top: var(--s-3); border-top: 1px solid var(--rule); }
+.album-total p { flex: 1 1 100%; margin: 0; }
+.album-total input { width: 5rem; }
+.album-total .add-problem { flex: 1 1 100%; }
+
 /* Écran d'une gamme (S55). */
 .range-page { max-width: 60rem; }
 .range-back { margin: 0 0 var(--s-2); }

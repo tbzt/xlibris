@@ -22,13 +22,16 @@ const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.lengt
  * les lectures des autres dans cette bibliothèque (S61).
  * Les items portent les statuts de lecture de la personne qui exporte ; à l'import, ils deviennent ceux de qui importe.
  */
-export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {} } = {}) {
+export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {} } = {}) {
   return JSON.stringify(
-    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file, personnes, lecteur, autresLectures, florileges },
+    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file, personnes, lecteur, autresLectures, florileges, series },
     null,
     2,
   );
 }
+
+/** S106 : total d'une série finie, tel que l'enregistre js/series.js (declareTotal). */
+const isSeriesTotal = (value) => isObject(value) && Number.isInteger(value.total) && value.total >= 1 && value.total <= 300 && typeof value.date === 'string' && Object.keys(value).every((key) => ['total', 'date'].includes(key));
 
 const nameOf = (item, index) => (typeof item?.meta?.titre === 'string' && item.meta.titre.trim() ? `« ${item.meta.titre} »` : `Volume n° ${index + 1}`);
 
@@ -125,6 +128,7 @@ export function parseBackup(text) {
     gammes: Object.fromEntries(Object.entries(isObject(data.gammes) ? data.gammes : {}).filter(([id, range]) => isDocumentId(id) && isRange(range))),
     file: (Array.isArray(data.file) ? data.file : []).filter(isEntry),
     florileges: Object.fromEntries(Object.entries(isObject(data.florileges) ? data.florileges : {}).filter(([id, anthology]) => isDocumentId(id) && isAnthology(anthology))),
+    series: Object.fromEntries(Object.entries(isObject(data.series) ? data.series : {}).filter(([id, total]) => isDocumentId(id) && isSeriesTotal(total))), // S106
     personnes,
     lecteur: typeof data.lecteur === 'string' && knownReader(data.lecteur) ? data.lecteur : null, // null : ancien fichier
     autresLectures: (Array.isArray(data.autresLectures) ? data.autresLectures : []).filter((record) => isObject(record) && byId.has(record.item)

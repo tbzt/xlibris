@@ -106,6 +106,7 @@ const state = {
   invitationsEnvoyees: [], // invitations envoyées par ce compte (bibliothèques possédées)
   reservations: new Map(), // réservations de cadeaux de la bibliothèque affichée (jamais lues par son propriétaire)
   gammes: new Map(), // listes de gammes lues dans les sources (users/{uid}/gammes, S55), toutes bibliothèques
+  series: new Map(), // S106 : nombre de tomes d'une série finie, dit par l'utilisateur (users/{uid}/series), toutes bibliothèques
   demandes: [], // demandes d'emprunt : les miennes, et celles des bibliothèques que je gère (S78)
   demandesOuvertes: new Set(), // bibliothèques où les demandes sont permises (règles v6 publiées)
   liens: null, // liens d'amitié (S82) ; null tant qu'ils ne sont pas lus, ou si les règles v8 manquent
@@ -523,6 +524,10 @@ function startSync(user) {
     update({ gammes: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
   }, (error) => update({ error: describe(error) }));
 
+  const stopSeries = onSnapshot(collection(db, 'users', uid, 'series'), (snapshot) => { // S106
+    update({ series: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
+  }, (error) => update({ error: describe(error) }));
+
   const stopAnthologies = onSnapshot(collection(db, 'users', uid, 'florileges'), (snapshot) => {
     update({ florileges: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
   }, (error) => update({ error: describe(error) }));
@@ -582,6 +587,7 @@ function startSync(user) {
     stopSettings();
     stopBurst();
     stopRanges();
+    stopSeries();
     stopReadings();
     stopReaders();
     stopShowcases();
@@ -608,7 +614,7 @@ onAuthStateChanged(auth, (user) => {
   readersLoaded = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [], gammes: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), profil: null, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
+    reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), profil: null, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -772,6 +778,7 @@ export function getPersonalData(libraryId = state.libraryId) {
   const lecteur = readerOf(state.readers, libraryId);
   return {
     gammes: Object.fromEntries(state.gammes),
+    series: Object.fromEntries(state.series), // S106
     file: state.rafale,
     florileges: Object.fromEntries([...state.florileges].filter(([, { bibliotheque }]) => bibliotheque === libraryId)), // S66
     lecteur,
@@ -854,7 +861,7 @@ export function putItems(items, reader = undefined) {
  * Restaure une sauvegarde (S59) : écrit d'abord, retire ensuite, une fois les écritures confirmées par le serveur ; une panne en
  * route ne laisse donc jamais moins de volumes qu'avant. removed : volumes à retirer ; photosRemoved : photos seules à retirer.
  */
-export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [], lecteur, personnes = [], autresLectures = [], lecturesRemoved = [], florileges = {}, florilegesRemoved = [] }) {
+export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [], lecteur, personnes = [], autresLectures = [], lecturesRemoved = [], florileges = {}, florilegesRemoved = [], series = {}, seriesRemoved = [] }) {
   const personal = (name, id) => doc(db, 'users', state.user.uid, name, id);
   const { libraryId } = state;
   // S61 : les personnes du fichier d'abord ; les statuts des volumes vont à celle dont ils sont, pas à celle affichée.
@@ -866,6 +873,7 @@ export async function restoreBackup({ items, photos = {}, removed = [], photosRe
     putPhotos(photos),
     commitInBatches([
       ...Object.entries(gammes).map(([id, range]) => weighed((batch) => batch.set(personal('gammes', id), range), range)),
+      ...Object.entries(series).map(([id, total]) => (batch) => batch.set(personal('series', id), total)), // S106
       ...Object.entries(florileges).map(([id, anthology]) => ({ id, next: { ...anthology, bibliotheque: libraryId } })).map(({ id, next }) => weighed((batch) => batch.set(personal('florileges', id), next), next)),
       ...file.map((entry) => weighed((batch) => batch.set(personal('rafale', entry.code), entry), entry)),
     ]),
@@ -884,6 +892,7 @@ export async function restoreBackup({ items, photos = {}, removed = [], photosRe
       }),
       ...florilegesRemoved.map((id) => (batch) => batch.delete(personal('florileges', id))),
       ...gammesRemoved.map((id) => (batch) => batch.delete(personal('gammes', id))),
+      ...seriesRemoved.map((id) => (batch) => batch.delete(personal('series', id))),
       ...fileRemoved.map((code) => (batch) => batch.delete(personal('rafale', code))),
     ]),
   ]);
@@ -1303,6 +1312,21 @@ export function saveRange(id, range) {
   update({ gammes }); // affichage immédiat
   const ref = doc(db, 'users', state.user.uid, 'gammes', id);
   return track(range ? setDoc(ref, range) : deleteDoc(ref));
+}
+
+// --- Séries finies (S106) : le nombre de tomes, dit par l'utilisateur ; espace personnel, déjà couvert par les règles ---
+
+/** Totaux dits : Map id de série (js/series.js, seriesDocId) → { total, date }. */
+export const getSeriesTotals = () => state.series;
+
+/** Enregistre le total d'une série ; null l'efface. */
+export function saveSeriesTotal(id, total) {
+  const series = new Map(state.series);
+  if (total) series.set(id, total);
+  else series.delete(id);
+  update({ series }); // affichage immédiat
+  const ref = doc(db, 'users', state.user.uid, 'series', id);
+  return track(total ? setDoc(ref, total) : deleteDoc(ref));
 }
 
 // --- Vitrine publique de la wishlist (S64) : copie lisible sans compte, à part de la bibliothèque ---
