@@ -55,6 +55,14 @@
   & .shortcut-link { font-weight: 600; color: var(--ink); }
   & :is(.save-search, .loan-reminder, .next-read, .search-elsewhere, .no-result, .empty-collection) { margin: .75rem 1.25rem 1rem; }
   & .next-read { border-left-width: 6px; }
+  /* S108 : chaque expédition à l'aplat de sa salle, filet noir, titre en Piazzolla ; angles droits, ni ombre */
+  & .next-read .expeditions { gap: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); border: 2px solid var(--page-ink); }
+  & .next-read .expedition { padding: 1rem 1rem 1.125rem; border: 0; border-radius: 0; outline: 1px solid var(--page-ink); color: var(--room-ink); background: var(--room); --ink: var(--room-ink); --muted: var(--room-soft); --accent: var(--room-ink); }
+  & .expedition h3 { font: 850 clamp(1.375rem, 4.5vw, 1.75rem)/1 var(--serif); letter-spacing: -.02em; }
+  & .expedition p { font-size: 1rem; line-height: 1.4; }
+  & .expedition :is(button, .button) { font-weight: 600; color: var(--room-ink); border-color: var(--room-ink); background: none; border-radius: 0; }
+  & .expedition.is-done { border-style: none; }
+  & .expedition.is-done p { color: var(--room-ink); font-weight: 700; }
 
   /* ——— Salles ——— */
   & [data-salle="livres"] { --room: var(--livres); --room-ink: var(--livres-ink); --room-soft: var(--livres-soft); }
@@ -192,7 +200,7 @@
   & .isle-title h2 { font: 850 clamp(2.5rem, 11vw, 3.75rem)/.95 var(--serif); letter-spacing: -.02em; }
   & .isle-total { font: 650 1.375rem/1 var(--serif); color: var(--ink); }
   & .isle-tools select { min-height: 2.75rem; border: 2px solid var(--ink); background: var(--bg); font-weight: 600; }
-  & .isle-frame { border: 2px solid var(--ink); }
+  & .isle-frame { border: 2px solid var(--page-ink); }
   & .isle-says { border: 2px solid var(--ink); box-shadow: none; }
   & .isle-panel-title { font-weight: 850; font-size: 1.5rem; }
   & .isle-name { font-family: var(--serif); font-weight: 800; }
@@ -226,7 +234,7 @@
     & .scan-modes button { flex: none; }
     & .field input { border-width: 2px; border-color: var(--ink); }
     & .field-row > button { color: var(--bg); background: var(--ink); border-color: var(--ink); font-weight: 700; }
-    & .scan-inputs { gap: 0; margin-top: 0; border: 2px solid var(--ink); }
+    & .scan-inputs { gap: 0; margin-top: 0; border: 2px solid var(--page-ink); }
     & .scan-inputs > :not(input) { flex: 1 1 0; justify-content: center; min-height: 3.25rem; border: 0; font-weight: 700; }
     & .scan-inputs > :not(input) ~ :not(input) { border-left: 2px solid var(--ink); }
     & .scan-inputs:not(:has(> :not(input))) { display: none; }

@@ -30,13 +30,13 @@ export const TROPHIES = [
   { id: 'passeur', famille: 'Partager', nom: 'Passeur', compte: 'prêts rendus', seul: 'prêt rendu', kind: 'personnel' },
 ];
 
-/** Valeur montrable d'un champ : rempli et non déduit, sinon null. */
-function shown(item, field) {
+/** Valeur montrable d'un champ : rempli et non déduit, sinon null (aussi pour les expéditions, S108). */
+export function shown(item, field) {
   const value = item.meta?.[field];
   const filled = Array.isArray(value) ? value.length > 0 : value != null && String(value).trim() !== '';
   return filled && fieldState(item, field) !== 'deduit' ? value : null;
 }
-const key = (text) => normalize(String(text)).replace(/\s+/g, ' ').trim();
+export const key = (text) => normalize(String(text)).replace(/\s+/g, ' ').trim();
 const decadeOf = (item) => {
   const year = Number(shown(item, 'annee'));
   return Number.isInteger(year) && year > 0 ? Math.floor(year / 10) * 10 : null;

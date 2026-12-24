@@ -115,6 +115,7 @@ const state = {
   partages: {}, // ce que chacune de mes bibliothèques montre au cercle (users/{uid}/settings/cercle)
   cercleErreur: '',
   profil: null, // users/{uid}/settings/profil : nom choisi et ex-libris (S78)
+  expeditions: undefined, // S108 : users/{uid}/settings/expeditions, { [bibliothèque]: { liste, ecartees } } ; undefined tant qu'il n'est pas lu
   trophees: undefined, // S107 : users/{uid}/settings/trophees, paliers obtenus ; undefined tant qu'il n'est pas lu, null s'il n'existe pas
   florileges: new Map(), // florilèges de ce compte (users/{uid}/florileges, S66), toutes bibliothèques
   vitrines: new Map(), // vitrines publiées par ce compte, par bibliothèque (users/{uid}/vitrines, S64)
@@ -552,6 +553,7 @@ function startSync(user) {
   const stopCircle = openCircle(user);
 
   const stopProfile = onSnapshot(doc(db, 'users', uid, 'settings', 'profil'), (snapshot) => update({ profil: snapshot.data() ?? null }), () => {});
+  const stopExpeditions = onSnapshot(doc(db, 'users', uid, 'settings', 'expeditions'), (snapshot) => update({ expeditions: snapshot.data() ?? null }), () => {}); // S108
   const stopTrophies = onSnapshot(doc(db, 'users', uid, 'settings', 'trophees'), (snapshot) => update({ trophees: snapshot.data() ?? null }), () => {}); // S107
 
   const stopReadings = onSnapshot(collection(db, 'users', uid, 'lectures'), (snapshot) => {
@@ -603,6 +605,7 @@ function startSync(user) {
     stopReservations = () => {};
     stopProfile();
     stopTrophies();
+    stopExpeditions();
     stopCircle();
     closeRequests();
     openedLibraryId = null;
@@ -617,7 +620,7 @@ onAuthStateChanged(auth, (user) => {
   readersLoaded = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), profil: null, trophees: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
+    reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), profil: null, trophees: undefined, expeditions: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -783,6 +786,7 @@ export function getPersonalData(libraryId = state.libraryId) {
     gammes: Object.fromEntries(state.gammes),
     series: Object.fromEntries(state.series), // S106
     trophees: state.trophees ?? null, // S107
+    expeditions: state.expeditions?.[libraryId] ?? null, // S108
     file: state.rafale,
     florileges: Object.fromEntries([...state.florileges].filter(([, { bibliotheque }]) => bibliotheque === libraryId)), // S66
     lecteur,
@@ -1326,6 +1330,16 @@ export const getTrophies = () => state.trophees;
 export function saveTrophies(trophies) {
   update({ trophees: trophies }); // affichage immédiat
   return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'trophees'), trophies));
+}
+
+// --- Expéditions (S108) : les trois propositions de chaque bibliothèque ; espace personnel, déjà couvert par les règles ---
+
+/** { [id de bibliothèque]: { liste, ecartees } } (js/expeditions.js), null si rien d'enregistré, undefined tant que pas lu. */
+export const getExpeditions = () => state.expeditions;
+
+export function saveExpeditions(libraryId, entry) {
+  update({ expeditions: { ...state.expeditions, [libraryId]: entry } }); // affichage immédiat
+  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'expeditions'), { [libraryId]: entry }, { merge: true }));
 }
 
 // --- Séries finies (S106) : le nombre de tomes, dit par l'utilisateur ; espace personnel, déjà couvert par les règles ---

@@ -23,8 +23,8 @@ let pump = 0;
 const queue = []; // [{ id, niveau, text, link }]
 const recent = new Map(); // id → { before, niveau, at }
 
-/** Sortes qui peuvent avancer ici. */
-function kindsHere() {
+/** Sortes qui peuvent avancer ici (aussi pour les expéditions, S108). */
+export function kindsHere() {
   const kinds = [];
   if (getLibrary()?.proprietaire === getUser()?.uid) kinds.push('collection');
   if (getLibraryReader().id === '') kinds.push('personnel');

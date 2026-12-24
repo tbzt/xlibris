@@ -668,6 +668,15 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .next-read .actions { margin-top: .5rem; }
 .next-read li button.link { position: relative; min-height: 0; padding: 0; vertical-align: baseline; }
 .next-read li button.link::after { content: ""; position: absolute; inset: -.5rem -.25rem; }
+.next-read .next-picks { margin-top: .25rem; }
+/* S108 : les expéditions, en tête de « Et maintenant ? » */
+.next-read .expeditions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; margin: .5rem 0 1rem; padding: 0; list-style: none; }
+.next-read .expedition { display: grid; align-content: start; gap: .25rem; margin: 0; padding: .625rem .75rem; border: 1px solid var(--rule); border-radius: var(--r, 2px); background: var(--bg); }
+.expedition h3 { margin: 0; font: 700 1.25rem/1.15 var(--serif); }
+.expedition p { margin: 0; }
+.expedition .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .375rem; }
+.expedition.is-done { border-style: dashed; }
+.expedition.is-done p { color: var(--muted); }
 .loan-reminder { margin: .25rem 0 1rem; padding-left: .5rem; border-left: 3px solid var(--gild); font-size: var(--t-s); }
 /* S39 (D7) : le titre-lien garde une cible de 44 px sans doubler l'interligne (zone de toucher en pseudo-élément). */
 .loan-reminder button.link { position: relative; min-height: 0; padding: 0; vertical-align: baseline; }

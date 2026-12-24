@@ -14,10 +14,12 @@ import { RAYON_LABELS, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownTags, searchExamples, searchItems, stateView, suggestQuery } from '../search.js';
 import { NEXT_LABELS, candidatesFor, openActivities, suggestFor } from '../next-read.js';
+import { alternatives as otherExpeditions, describe as describeExpedition, replace as replaceExpedition, settle as settleExpeditions, stateOf as expeditionState } from '../expeditions.js';
+import { kindsHere } from './trophy-watch.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
-import { STYLE_LABELS, intoSalles, themeOf } from '../style.js';
-import { addItems, canEditLibrary, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExlibris, getItems, getLibraries, getLibrary, getRequests, getSettings, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
+import { STYLE_LABELS, intoSalles, salleOf, themeOf } from '../style.js';
+import { addItems, canEditLibrary, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExlibris, getExpeditions, getItems, getLibraries, getLibrary, getRequests, getSeriesTotals, getSettings, saveExpeditions, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
 import { mainLibraryId } from '../libraries.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
@@ -1113,9 +1115,31 @@ export function renderCollection(root) {
   let activity = null; // gardée le temps de la visite
   let offered = { items: null, day: '', activities: [] }; // recalculé quand les volumes ou le jour changent, pas à chaque lettre
   function draw(next) {
-    activity = next;
-    picks = suggestFor(activity, getItems());
+    activity = next ?? null;
+    picks = activity ? suggestFor(activity, getItems()) : []; // S108 : les expéditions seules, s'il n'y a rien d'autre
     update();
+  }
+
+  // S108 : les expéditions, en tête du panneau ; trois au plus, gardées d'une visite et d'un appareil à l'autre.
+  let expeditions = { key: null, entry: null, changed: false, options: null };
+  function expeditionsHere(all, day) {
+    const stored = getExpeditions();
+    const library = getLibrary();
+    const key = [all, stored, library?.id, getSeriesTotals(), day];
+    if (expeditions.key && key.every((part, index) => part === expeditions.key[index])) return expeditions;
+    const kinds = stored === undefined || !library ? [] : kindsHere();
+    const options = { totals: getSeriesTotals(), kinds, today: day };
+    if (!kinds.length) expeditions = { key, entry: null, changed: false, options };
+    else {
+      const settled = settleExpeditions(stored?.[library.id], all, options);
+      expeditions = { key, ...settled, options, library: library.id, others: otherExpeditions(settled.entry, all, options) };
+    }
+    return expeditions;
+  }
+  function anotherExpedition(index) {
+    const { entry, options, library } = expeditions;
+    saveExpeditions(library, replaceExpedition(entry, index, getItems(), options));
+    nextRead.querySelector(`[data-another="${index}"]`)?.focus();
   }
   function openNextRead() {
     const { activities } = offered;
@@ -1128,33 +1152,55 @@ export function renderCollection(root) {
     if (offered.items !== all || offered.day !== day) {
       offered = { items: all, day, activities: openActivities(all, day) };
       if (picks) {
-        const left = new Set(candidatesFor(activity, all, day).map(({ item }) => item.id)); // lus ou retirés entre-temps
+        const left = new Set(activity ? candidatesFor(activity, all, day).map(({ item }) => item.id) : []); // lus ou retirés entre-temps
         picks = picks.filter(({ item }) => left.has(item.id));
-        if (!picks.length) {
+        if (!picks.length && activity) {
           activity = offered.activities.includes(activity) ? activity : offered.activities[0] ?? null;
           picks = activity ? suggestFor(activity, all) : null;
         }
       }
     }
-    nextButton.hidden = !offered.activities.length;
+    const trips = expeditionsHere(all, day);
+    const tripList = trips.entry?.liste ?? [];
+    nextButton.hidden = !offered.activities.length && !tripList.length;
+    if (nextButton.hidden && picks) picks = null;
     nextButton.setAttribute('aria-expanded', String(Boolean(picks)));
     nextRead.hidden = !picks;
     if (!picks) return;
+    if (trips.changed) { // ouverte, la liste s'enregistre : tirée la première fois, complétée quand une expédition n'a plus de sens
+      trips.changed = false;
+      saveExpeditions(trips.library, trips.entry);
+    }
     const byId = new Map(all.map((item) => [item.id, item]));
+    const cards = tripList.map((trip) => {
+      const state = expeditionState(trip, all, trips.options);
+      return { state, ...describeExpedition(trip, all, { totals: trips.options.totals, state }) };
+    });
+    const inTrips = new Set(cards.map(({ cible }) => cible.item).filter(Boolean));
+    const shownPicks = picks.filter(({ item }) => !inTrips.has(item.id)); // S108 : un volume déjà proposé en expédition n'est pas redit
     const again = (next, selector) => () => { draw(next); nextRead.querySelector(selector)?.focus(); };
     nextRead.replaceChildren(
       el('h2', { id: 'next-read-title', tabIndex: -1 }, 'Et maintenant ?'),
+      cards.length ? el('ul', { className: 'expeditions', 'aria-label': 'Expéditions' }, ...cards.map((card, index) => {
+        return el('li', { className: `expedition${card.state === 'accomplie' ? ' is-done' : ''}`, 'data-salle': salleOf(card.type) },
+          el('h3', {}, card.titre),
+          el('p', {}, card.phrase),
+          el('div', { className: 'actions' },
+            card.cible.serie ? el('a', { className: 'button', href: `#/serie?id=${encodeURIComponent(card.cible.serie)}` }, 'Voir l\'album')
+              : card.cible.item ? el('button', { type: 'button', onclick: () => select(card.cible.item) }, 'Voir la fiche') : '',
+            trips.others ? el('button', { type: 'button', 'data-another': String(index), 'aria-label': `Une autre, à la place de « ${card.titre} »`, onclick: () => anotherExpedition(index) }, 'Une autre') : ''));
+      })) : '',
       offered.activities.length > 1 ? el('div', { className: 'choices chips', role: 'group', 'aria-labelledby': 'next-read-title' },
         ...offered.activities.map((name) => el('button', { type: 'button', 'aria-pressed': String(name === activity), onclick: again(name, '[aria-pressed="true"]') }, NEXT_LABELS[name]))) : '',
-      el('ul', {}, ...picks.map(({ item, raison }) => {
+      shownPicks.length ? el('ul', { className: 'next-picks' }, ...shownPicks.map(({ item, raison }) => {
         const current = byId.get(item.id) ?? item;
         return el('li', {},
           el('button', { type: 'button', className: 'link', onclick: () => select(current.id) },
             [current.meta.titre, current.meta.tome && `tome ${current.meta.tome}`].filter(Boolean).join(', ')),
           el('span', { className: 'note' }, ` — ${raison}`));
-      })),
+      })) : '',
       el('div', { className: 'actions' },
-        candidatesFor(activity, all, day).length > picks.length ? el('button', { type: 'button', 'data-again': '', onclick: again(activity, '[data-again]') }, 'Autre tirage') : '',
+        activity && candidatesFor(activity, all, day).length > picks.length ? el('button', { type: 'button', 'data-again': '', onclick: again(activity, '[data-again]') }, 'Autre tirage') : '',
         el('button', { type: 'button', onclick: () => { picks = null; update(); nextButton.focus(); } }, 'Fermer')));
   }
 
