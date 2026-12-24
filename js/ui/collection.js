@@ -810,6 +810,12 @@ export function renderCollection(root) {
     morph(marker, () => {
       select(id);
       keepInView(id, { instant: true });
+      // S109 : pris sur l'étagère, le volume se retourne — sa couverture arrive dans la fiche depuis la tranche
+      if (marker?.classList.contains('spine')) {
+        const turned = record.querySelector('.record-cover');
+        turned?.classList.add('is-turning');
+        turned?.addEventListener('animationend', () => turned.classList.remove('is-turning'), { once: true });
+      }
     });
   }
 

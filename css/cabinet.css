@@ -139,6 +139,7 @@
   & .wall .fold { width: 100%; max-width: none; padding: 0; }
   & .tile-missing { display: grid; place-items: center; width: 100%; height: calc(var(--tile-h) * var(--scale, 1)); min-height: 0; padding: 0; border: 2px solid var(--muted); background: none; color: var(--muted); font: 800 2.75rem/1 var(--serif); }
   @media (hover: hover) { & button.tile-missing:hover { color: var(--ink); border-color: var(--ink); background: none; } & .tile:hover { transform: none; outline: 3px solid var(--ink); outline-offset: 3px; } }
+  & .tile:is(:active, .is-pressed):not([aria-expanded="true"]) { transform: translateY(-4px); box-shadow: none; } /* S109 : au Mur, simple soulèvement, souris comprise */
 
   /* Sans couverture : une affiche en négatif de la salle */
   & .plate { justify-content: space-between; align-items: flex-start; gap: .5rem; padding: .4375rem; background: var(--ink) !important; color: var(--bg); box-shadow: none; text-align: left; font: 800 .8125rem/1.08 var(--serif); letter-spacing: -.02em; hyphens: auto; }
@@ -155,6 +156,12 @@
   & .spine[data-status="pile"]::before { width: 8px; border: 0; background: var(--signal); top: 0; left: 0; margin: 0; width: 100%; height: 6px; }
   & .spine[data-status="en_cours"]::after { background: var(--signal); }
   & .spine[data-possession="attendu"] { background: var(--wrap); }
+  & .spine[aria-expanded="true"] { background: none; outline: 2px dashed var(--ink); outline-offset: -2px; } /* S109 : la place vide, filet noir */
+  & .ribbon-edge::before { border: 2px solid var(--ink); border-radius: 0; background: repeating-linear-gradient(to bottom, var(--bg) 0 3px, var(--ink) 3px 4px); }
+  & .ribbon-mark { width: 2px; background: var(--ink); }
+  & .ribbon-edge input::-webkit-slider-thumb { width: .75rem; background: var(--room, var(--signal)); outline: 2px solid var(--ink); outline-offset: -2px; }
+  & .ribbon-edge input::-moz-range-thumb { width: .75rem; background: var(--room, var(--signal)); outline: 2px solid var(--ink); outline-offset: -2px; }
+  & .ribbon-text { font: 700 1.0625rem/1.2 var(--sans); color: var(--ink); }
   & .shelf .shelf-tag { border: 0; padding-left: 0; font: 700 1rem/1.4 var(--serif); }
   & .shelf .run-tag { font: 500 .9375rem/1.5 var(--sans); color: var(--muted); }
   & .shelf ul { padding: 0; background: repeating-linear-gradient(to bottom, transparent 0 var(--foot), var(--ink) var(--foot) calc(var(--foot) + 3px), transparent calc(var(--foot) + 3px) var(--row)); }

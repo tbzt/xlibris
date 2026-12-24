@@ -195,8 +195,10 @@ a.spine { text-decoration: none; }
 }
 .spine[data-possession="emprunte"] { outline: 1px dotted var(--spine-ink); outline-offset: -2px; } /* S29 : médiathèque ; trait fin (S33) pour garder le titre lisible */
 @media (hover: hover) { .spine:hover { transform: translateY(-5px); } button.spine-missing:hover { color: var(--accent); border-color: var(--accent); background: none; } }
-.spine[aria-expanded="true"] { transform: translateY(-14px); box-shadow: 0 10px 14px -8px var(--shadow); }
-.spine[aria-expanded="true"], .spine:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 1; }
+/* S109 : fiche ouverte, le volume est « en main » : sa place reste vide sur l'étagère, marquée d'un filet pointillé. */
+.spine[aria-expanded="true"] { transform: none; box-shadow: none; background: none; outline: 1px dashed var(--muted); outline-offset: -1px; }
+.spine[aria-expanded="true"] > *, .spine[aria-expanded="true"]::before, .spine[aria-expanded="true"]::after { opacity: 0; }
+.spine:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 1; }
 .spine-title {
   flex: 1;
   min-height: 0;
@@ -389,12 +391,12 @@ a.spine { text-decoration: none; }
 :root.record-motion .tile > :is(img, .plate) { transition: none; } /* pendant le vol, la couverture revient pleine */
 /* S39 (D3) : au toucher, la couverture s'enfonce et son ombre se resserre ; .is-pressed est posé dès le contact
    (collection.js), :active reste pour le clavier et la souris. */
-.tile:active, .tile.is-pressed { transform: scale(.95); box-shadow: 0 2px 4px -2px var(--shadow); transition-duration: var(--fast); }
+.tile:active, .tile.is-pressed { transform: translateY(-4px); transition-duration: var(--fast); } /* S109 : au Mur, simple soulèvement */
 /* S39 bis : fiche ouverte, la couverture a quitté le mur (elle est dans la fiche) : sa place reste marquée. */
 .tile[aria-expanded="true"] { background: transparent; box-shadow: none; }
 .tile[aria-expanded="true"] > :is(img, .plate), .tile[aria-expanded="true"]::before, .tile[aria-expanded="true"]::after { opacity: 0; }
 .spine { -webkit-tap-highlight-color: transparent; }
-.spine:is(:active, .is-pressed):not([aria-expanded="true"]) { transform: translateY(-7px); transition-duration: var(--fast); }
+.spine:is(:active, .is-pressed):not([aria-expanded="true"]) { transform: translateY(-12px); transition-duration: 0s; } /* S109 : sort dès l'appui */
 .tile img, .plate { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .plate {
   display: flex;
@@ -724,6 +726,10 @@ details.record-review > summary { cursor: pointer; min-height: 2.75rem; display:
 
 /* Fiche en notice (S47) : cartouche, puis strates séparées par un filet. */
 .record .record-cover { width: 6.75rem; height: auto; aspect-ratio: var(--ratio, .66); box-shadow: var(--object); }
+/* S109 : pris sur l'étagère, le volume se retourne — la couverture pivote depuis la tranche */
+.record .record-cover.is-turning { transform-origin: left center; animation: cover-turn 450ms var(--ease) both; }
+@keyframes cover-turn { from { transform: perspective(60rem) rotateY(-88deg); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .record .record-cover.is-turning { animation: none; } }
 .record-cover.plate { font: italic 500 var(--t-l)/1.1 var(--serif); font-variant-numeric: lining-nums; }
 .record-cover.plate small { font: 600 var(--t-xl)/1 var(--serif); font-variant-numeric: lining-nums; }
 .record-text .record-label { margin: 0 0 .125rem; }
@@ -1174,6 +1180,22 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .record-progress { min-width: 0; }
 .progress-form .field input { max-width: 8rem; }
 .progress-bar { height: 3px; margin: .5rem 0; background: var(--rule); }
+/* S109 : le ruban, un curseur natif le long de la tranche — les pages rayées, le signet pour poignée */
+.ribbon { display: grid; gap: .25rem; margin: .5rem 0 .75rem; }
+.ribbon > label { font: var(--label); font-variant: var(--caps); letter-spacing: var(--caps-space); color: var(--muted); }
+.ribbon-edge { position: relative; height: 2.75rem; }
+.ribbon-edge input { position: relative; z-index: 1; width: 100%; height: 100%; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.ribbon-edge::before { /* la tranche */
+  content: ""; position: absolute; inset: .875rem 0; border: 1px solid var(--rule); border-radius: var(--r, 2px);
+  background: repeating-linear-gradient(to bottom, var(--card) 0 2px, var(--rule) 2px 3px);
+}
+.ribbon-edge input::-webkit-slider-runnable-track { height: 100%; background: none; }
+.ribbon-edge input::-moz-range-track { height: 100%; background: none; }
+.ribbon-edge input::-webkit-slider-thumb { -webkit-appearance: none; width: .625rem; height: 2.75rem; border: 0; border-radius: 0; background: var(--ribbon); }
+.ribbon-edge input::-moz-range-thumb { width: .625rem; height: 2.75rem; border: 0; border-radius: 0; background: var(--ribbon); }
+.ribbon-edge input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ribbon-mark { position: absolute; top: .25rem; left: calc(.3125rem + var(--at) * (100% - .625rem)); width: 1px; height: .5rem; background: var(--ink); }
+.ribbon-text { margin: 0; font-variant-numeric: lining-nums; }
 .progress-bar > span { display: block; height: 100%; background: var(--accent); }
 .thought { min-width: 0; padding: .5rem 0; white-space: pre-line; overflow-wrap: anywhere; }
 .thought small { display: block; margin-top: .125rem; color: var(--muted); }

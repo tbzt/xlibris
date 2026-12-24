@@ -5,6 +5,7 @@
 // users/{uid}/lectures, il ne suit pas les lectures partagées en famille. La place s'efface une fois le livre lu, les notes restent.
 
 import { activityOfType } from './catalog.js';
+import { fieldState } from './evidence.js';
 import { isDay } from './schema.js';
 
 export const THOUGHT_MAX = 1000;
@@ -66,3 +67,21 @@ export function progressErrors(suivi) {
     && (suivi.notes == null || (Array.isArray(suivi.notes) && suivi.notes.every((note) => note && isDay(note.date) && typeof note.texte === 'string' && spot(note))));
   return valid ? [] : ['suivi de lecture invalide'];
 }
+
+/**
+ * Le ruban (S109) : un curseur le long de la tranche pour la page lue, d'un livre en cours dont le nombre de pages est sûr.
+ * → { max, value | null, marks: [page] } ou null : livre audio ou numérique (un pourcentage), pages inconnues ou déduites,
+ * ou page notée au-delà du total (une autre édition : pas de ruban plutôt qu'un ruban faux).
+ */
+export function ribbonOf(item) {
+  if (!canTrack(item) || inPercent(item)) return null;
+  const pages = item.meta?.pages;
+  if (!Number.isInteger(pages) || pages < 2 || fieldState(item, 'pages') === 'deduit') return null;
+  const page = item.suivi?.page ?? null;
+  if (page != null && page > pages) return null;
+  const marks = [...new Set(thoughtsOf(item).map((note) => note.page).filter((at) => Number.isInteger(at) && at >= 1 && at <= pages))].sort((a, b) => a - b);
+  return { max: pages, value: page, marks };
+}
+
+/** Ce que dit le ruban : « page 212 sur 518 », ou « Aucune page notée ». */
+export const ribbonText = (page, max) => (page ? `page ${page.toLocaleString('fr')} sur ${max.toLocaleString('fr')}` : 'Aucune page notée');

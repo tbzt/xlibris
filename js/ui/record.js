@@ -28,7 +28,7 @@ import {
 } from '../store.js';
 import { formatNumbers, seriesDocId, tomeNumber, wishlistTome } from '../series.js';
 import { seriesHref } from './series-album.js';
-import { THOUGHT_MAX, canTrack, forgetPlace, inPercent, noteProgress, progressOf, removeThought, spotText, thoughtsOf } from '../progress.js';
+import { THOUGHT_MAX, canTrack, forgetPlace, inPercent, noteProgress, progressOf, removeThought, ribbonOf, ribbonText, spotText, thoughtsOf } from '../progress.js';
 import { MEMORY_MAX, PLAY_LABELS, WITH_MAX, addPlay, knownCompany, playsOf, removePlay, tableSummary } from '../play.js';
 import { stampCard } from './stamp-card.js';
 import { handsCard } from './hands-card.js';
@@ -518,8 +518,9 @@ function progressBlock(item, save, started) {
   };
   function show() {
     const at = progressOf(item);
-    const bar = at?.part != null ? el('div', { className: 'progress-bar', 'aria-hidden': 'true' }, el('span')) : '';
-    if (bar) bar.firstChild.style.width = `${Math.min(100, at.part * 100)}%`;
+    const ribbon = ribbonOf(item);
+    const bar = ribbon ? ribbonField(item, ribbon, save) : at?.part != null ? el('div', { className: 'progress-bar', 'aria-hidden': 'true' }, el('span')) : '';
+    if (bar && !ribbon) bar.firstChild.style.width = `${Math.min(100, at.part * 100)}%`;
     const link = track ? el('button', { type: 'button', className: 'link progress-add', onclick: openForm }, at ? 'Mettre à jour' : inPercent(item) ? 'Noter où j\'en suis' : 'Noter ma page') : '';
     block.replaceChildren(
       track ? el('p', { className: 'note reading-dates' }, started ? `${started} ` : '', at ? `${capitalize(at.texte)}, le ${formatDay(item.suivi.le)}. ` : '', link) : '', bar,
@@ -530,6 +531,50 @@ function progressBlock(item, save, started) {
   }
   show();
   return block;
+}
+
+const RIBBON_KEYS = 800; // ms après la dernière flèche : une seule écriture pour une série de pas au clavier
+
+/**
+ * Le ruban (S109) : un curseur natif le long de la tranche ; la page s'enregistre au relâchement (ou après les flèches), par le
+ * même noteProgress que le champ « Page », qui reste pour un numéro exact. Les passages notés sont des repères, sans plus.
+ */
+function ribbonField(item, { max, value, marks }, save) {
+  const id = `ribbon-${item.id}`;
+  const input = el('input', { id, type: 'range', min: '1', max: String(max), step: '1', value: String(value ?? 1) });
+  const output = el('output', { className: 'note ribbon-text', htmlFor: id }, capitalize(ribbonText(value, max)));
+  const say = (page) => {
+    const text = capitalize(ribbonText(page, max));
+    output.textContent = text;
+    input.setAttribute('aria-valuetext', text);
+  };
+  say(value);
+  let timer = 0;
+  let byKeys = false;
+  const commit = () => {
+    clearTimeout(timer);
+    const page = Number(input.value);
+    if (page === value) return;
+    const focused = document.activeElement === input;
+    save(noteProgress(item, { place: String(page) }, today()), 'Page notée.');
+    if (focused) requestAnimationFrame(() => document.getElementById(id)?.focus()); // la fiche se redessine
+  };
+  input.addEventListener('input', () => say(Number(input.value)));
+  input.addEventListener('keydown', () => { byKeys = true; });
+  input.addEventListener('pointerdown', () => { byKeys = false; });
+  input.addEventListener('change', () => {
+    clearTimeout(timer);
+    if (byKeys) timer = setTimeout(commit, RIBBON_KEYS);
+    else commit();
+  });
+  input.addEventListener('blur', () => { if (timer) commit(); });
+  const edge = el('div', { className: 'ribbon-edge' }, input,
+    ...marks.map((page) => {
+      const mark = el('span', { className: 'ribbon-mark', 'aria-hidden': 'true' });
+      mark.style.setProperty('--at', String((page - 1) / (max - 1)));
+      return mark;
+    }));
+  return el('div', { className: 'ribbon' }, el('label', { htmlFor: id }, 'Page lue'), edge, output);
 }
 
 /**
