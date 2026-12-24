@@ -468,8 +468,8 @@ export function renderScan(root) {
       attendu: `Ajouté aux attendus${where}`,
       emprunte: item.emprunt?.rendu ? `Noté comme lu à « ${item.emprunt.lieu} »` : `Noté comme emprunté à « ${item.emprunt?.lieu} »`,
     }[possession] ?? `Ajouté à la bibliothèque${where}`;
-    // S89 « Ranger » : le volume trouve sa place sur une bande d'étagère ; la phrase dit où, et un fait vrai s'il y en a un.
-    const shelved = shelveAdded([{ ...item, id }]);
+    // S89 « Ranger », S105 « Dévoiler » : le volume se retourne sur sa couverture ; la phrase dit sa place, et un fait vrai s'il y en a un.
+    const shelved = shelveAdded([{ ...item, id }], { single: true, cover: withPhoto ? photo : null }); // S105 : seul, il se dévoile
     const told = shelved ? [placeText(shelved.place), shelved.find?.texte].filter(Boolean).map((text) => ` ${text}`).join('') : '';
     closeCard([`${done} : `, recordLink(item, id), `.${told} Scannez le suivant.`]);
     // S52 : en traitant la file, l'objet suivant à trancher s'ouvre de lui-même.

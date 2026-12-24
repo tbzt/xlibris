@@ -121,6 +121,17 @@ export function findFor(item, others) {
 }
 
 /**
+ * S105 « Dévoiler » (docs/proposition-ressenti-2.md § 2.1) : quelle scène jouer après un ajout. Un volume ajouté seul au
+ * Scanner se dévoile (il se retourne et montre sa couverture) ; un lot, ou un ajout depuis la file, garde la bande
+ * d'étagère de S89, une seule scène à la fin. Rien n'est arrivé sur l'étagère (wishlist, attendu, emprunt rendu) : null.
+ * Choix de l'utilisateur (2026-12-24) : le dévoilement remplace la bande, la place reste dite en mots.
+ */
+export function sceneFor(added, { single = false } = {}) {
+  if (!added.some(isOnShelf)) return null;
+  return single && added.length === 1 ? 'devoiler' : 'ranger';
+}
+
+/**
  * Un ajout, à l'unité ou par lot : une seule scène (le premier volume posé sur l'étagère) et une trouvaille au plus.
  * items : la bibliothèque, volumes ajoutés compris. → { item, place, find } ou null (wishlist, attendus, emprunts rendus).
  */

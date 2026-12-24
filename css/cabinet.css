@@ -233,6 +233,9 @@
     & .queue h2 { border-top: 2px solid var(--ink); }
   }
   & .verdict-text { font-weight: 800; }
+  /* S105 « Dévoiler » : une bande à toute largeur, à l'aplat de la salle du volume, comme le Mur ; angles droits, ni ombre */
+  & .unveil-scene { left: 0; right: 0; transform: none; width: auto; max-width: none; padding: 1rem var(--gut, 1.25rem) .875rem; background: var(--room, var(--neutre)); color: var(--room-ink, var(--neutre-ink)); border: 0; border-radius: 0; box-shadow: none; }
+  & .unveil-title { max-width: 32rem; font: 850 1.5rem/1.05 var(--serif); letter-spacing: -.01em; word-spacing: .1em; }
   & .viewfinder { position: relative; display: grid; align-items: end; min-height: clamp(12rem, 32vh, 20rem); margin: 0 calc(-1 * var(--gut)) 1.25rem; overflow: hidden; background: var(--chrome); }
   & .viewfinder > * { grid-area: 1 / 1; }
   & .viewfinder .primary { z-index: 1; justify-self: start; min-height: 3.25rem; margin: 0 0 1rem var(--gut); padding: 0 1.125rem; color: var(--signal-ink); background: var(--signal); border: 0; font: 800 1.25rem/1 var(--serif); word-spacing: .1em; }
