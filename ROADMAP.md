@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S104** (version 1.86.0), demandée par l'utilisateur : l'archipel tranchait avec le reste de l'application. Prochaine étape : l'avis de l'utilisateur sur la vraie collection, et le relevé suivant ; aucune session prévue avant. S32 attend la réponse de BoardGameGeek.
+- **Dernière session : S104** (version 1.86.1), demandée par l'utilisateur : l'archipel tranchait avec le reste de l'application. Prochaine étape : l'avis de l'utilisateur sur la vraie collection, et le relevé suivant ; aucune session prévue avant. S32 attend la réponse de BoardGameGeek.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -420,6 +420,7 @@ Direction validée par l'utilisateur, à partir du banc d'essai `docs/banc-resse
   - Tests : aucun nouveau (la vue n'a pas de test en Node) ; 534 passent.
   - Vérifié (Chrome du volet, page d'essai temporaire avec la vraie vue et 166 volumes inventés, retirée) : cabinet clair et acajou, classique vélin, rayonnage nuit ; panneau, onglets de marée, rivage ; aucune erreur. La session Google du volet ayant été perdue, la vue n'a pas été revue sur la vraie collection.
   - **Non vérifié** : votre collection, téléphone réel (l'émulation n'agit pas sur la mise en page), lecteur d'écran (le panneau est une région `aria-live`).
+  - Retouche 1.86.1, à la demande de l'utilisateur (« les îles restent trop grises ») : en cabinet, une île prend la couleur de la salle la plus présente parmi ses volumes (bordeaux pour les livres, bleu pour les BD, vert pour les jeux de rôle, or pour la musique), comme une bande du Mur ; nom et cases du plan général à l'encre de la salle ; le rivage reste neutre. Dans les autres styles, les cases du plan général prennent la teinte de chaque volume au lieu du gris. Vérifié sur page d'essai (cabinet, cabinet clair, cabinet nuit, classique), retirée.
 - [x] **S103 — Des styles qui rassemblent** (2026-12-24, version 1.85.0), proposée d'après le relevé suivant S102 et lancée par l'utilisateur (« Oui ») : plus de la moitié des îles de genre ou de style ne portaient qu'un volume, surtout des styles de disques (d'après l'utilisateur, qui a regardé « La carte en liste »).
   - `js/drift.js` : un disque va dans l'île du premier de ses styles qu'un autre disque porte aussi ; aucun partagé, dans l'île de son genre (Discogs : « Rock », « Electronic ») ; sans genre, dans l'île de sa catégorie, comme avant. Ses autres styles relient toujours les îles. Les îles comptent les disques rangés par style (`parStyle`) ou par genre (`parGenre`). Rien n'est déduit ni écrit ; Dériver garde « Même style » entre deux disques, la fiche tous les styles.
   - Vue : la phrase d'une île le dit (« 6 disques rangés par genre : aucun autre disque ne porte leurs styles », ou « dont 2 disques rangés par genre, faute de style partagé »).

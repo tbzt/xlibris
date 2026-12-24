@@ -14,7 +14,7 @@ import { describeItem } from '../spine.js';
 import { countOf } from '../words.js';
 import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
-import { toCloth } from '../style.js';
+import { salleOf, toCloth } from '../style.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const ZOOM_MAX = 2.5;
@@ -29,8 +29,15 @@ const svg = (name, attributes = {}) => {
   return node;
 };
 
-const cellFace = (item, ctx) => coverImage(item, { loading: 'lazy' })
-  ?? plate('tile-plate', ctx.style === 'classique' ? ctx.colorOf(item) : toCloth(ctx.colorOf(item)), item.meta.titre, '');
+const tint = (item, ctx) => (ctx.style === 'classique' ? ctx.colorOf(item) : toCloth(ctx.colorOf(item)));
+const cellFace = (item, ctx) => coverImage(item, { loading: 'lazy' }) ?? plate('tile-plate', tint(item, ctx), item.meta.titre, '');
+
+/** S104 : la salle (famille d'objets) la plus présente dans une île : sa couleur en cabinet, comme les bandes du Mur. */
+function salleOfIsland(island) {
+  const counts = new Map();
+  for (const { item } of island.cells) counts.set(salleOf(item.type), (counts.get(salleOf(item.type)) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'livres';
+}
 
 function cell({ item, x, y }, size, ctx) {
   const button = el('button', {
@@ -44,7 +51,7 @@ function cell({ item, x, y }, size, ctx) {
     title: item.meta.titre,
     onclick: () => ctx.onPick(item.id),
   }, cellFace(item, ctx));
-  button.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px`;
+  button.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px;--c:${tint(item, ctx)}`; // S104 : sa teinte, en plan général
   return button;
 }
 
@@ -511,7 +518,7 @@ export function renderArchipelago(container, items, ctx) {
         onmouseleave: () => focusIsland(view, ctx.isles.focus, { keep: false }),
       }, island.nom);
       const node = el('section', {
-        className: `isle${island.id ? '' : ' is-shore'}`, 'data-island': island.id, 'aria-label': `${island.nom}${kindOf(island) ? `, ${kindOf(island)}` : ''}, ${countOf(island.cells.length, 'volume')}`,
+        className: `isle${island.id ? '' : ' is-shore'}`, 'data-island': island.id, ...(island.id ? { 'data-salle': salleOfIsland(island) } : {}), 'aria-label': `${island.nom}${kindOf(island) ? `, ${kindOf(island)}` : ''}, ${countOf(island.cells.length, 'volume')}`,
       }, outline, name, ...island.cells.map((entry) => cell(entry, map.cell, ctx)));
       node.style.cssText = `left:${island.x}px;top:${island.y}px;width:${island.width}px;height:${island.height}px`;
       return node;

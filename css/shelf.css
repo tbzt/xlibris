@@ -1276,7 +1276,7 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 }
 /* Plan général : les couvertures s'effacent, les noms grandissent pour rester lisibles. */
 .isle-sea.is-overview .isle-cell > * { visibility: hidden; }
-.isle-sea.is-overview .isle-cell { background: var(--muted); box-shadow: none; }
+.isle-sea.is-overview .isle-cell { background: var(--c, var(--muted)); box-shadow: none; } /* S104 : la teinte du volume, plus le gris */
 .isle-sea.is-overview .isle-cell.is-lit { background: var(--accent); outline: 0; }
 .isle-sea.is-overview .isle-name {
   top: 50%; transform: translate(-50%, -50%); max-width: none; overflow: visible; font-size: calc(15px / var(--z)); line-height: 1.2;
