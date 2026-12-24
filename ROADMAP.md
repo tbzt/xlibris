@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S111 « La carte marine », premier temps** (version 1.92.2) : deuxième maquette, avec de l'eau, et mesure ; rien de branché dans l'archipel. Suite : accord sur la maquette, puis plan du second temps. S32 attend la réponse de BoardGameGeek.
+- **Dernière session : S111 « La carte marine »** (version 1.93.0) : la mer est sous l'archipel, les îles gardent leur place. Suite : S112 « Pensez à un volume », plan à présenter. S32 attend la réponse de BoardGameGeek.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -442,7 +442,7 @@ Demandé par l'utilisateur : des succès et des trophées, pour donner envie de 
   - Tests : 3 nouveaux (`tests/s110.test.mjs`) ; 564 en tout.
   - Vérifié (Chrome du volet, page d'essai avec le vrai Entretien et un faux magasin, retirée) : glissé court → la carte revient, rien d'écrit ; à droite → tampon « Gardé », envol, genre posé, « Annuler », focus sur le titre de la carte suivante ; à gauche → « Écarté », refus enregistré ; « Annuler » → refus retiré, la carte revient ; geste vertical → rien ; bouton « Écarter » → même effet ; Cabinet bureau et mobile (rien ne déborde), Classique. Écart corrigé en cours : le geste ne dépend plus de la capture du pointeur. L'application se charge sur `#/entretien`.
   - **Non vérifié** : vrai doigt sur téléphone, Firestore réel, Rayonnage, lecteur d'écran, sauvegarde et restauration réelles avec des refus.
-- [ ] **S111 — La carte marine** (§ 2.7) : côtes, profondeurs et rose des vents sous l'archipel, à concilier avec les îles aux couleurs de salle (S104). **Avant** : maquette en Cabinet acceptée, coût mesuré.
+- [x] **S111 — La carte marine** (2026-12-24, version 1.93.0) (§ 2.7) : côtes, profondeurs et rose des vents sous l'archipel, à concilier avec les îles aux couleurs de salle (S104). **Avant** : maquette en Cabinet acceptée, coût mesuré.
   - **Tranché** par l'utilisateur (2026-12-24) : en Cabinet, papier nu et filets de profondeur, sans couleur nouvelle.
   - [x] **Premier temps : maquette et mesure** (2026-12-24, 1.92.1).
     - `js/sea.js` (nouveau, pur) : `seaLayer` (contours de `js/drift.js`, deux profondeurs, rose dans le coin le plus dégagé), `seaMarkup` (SVG en texte, couleurs par classes). Un filet = le contour tracé large à l'encre puis recouvert au papier ; l'épaisseur suit `--z` en CSS : un pixel à tout zoom, rien à redessiner.
@@ -456,7 +456,15 @@ Demandé par l'utilisateur : des succès et des trophées, pour donner envie de 
     - De près, le nom d'une île s'écrit à l'encre de la page sur le haut-fond.
     - **Coût mesuré par l'utilisateur** en 1.92.1, première maquette (appareil de 485 px, vraie collection) : pose 3,9 ms, affichage + 17 ms environ, sous la limite de 50 ms. « Relever ma carte » mesure désormais la mer en eau : **à relever de nouveau**, les aplats et les vagues coûtent autrement que les filets.
     - Tests : 1 de plus (568 en tout). Vérifié (Chrome du volet) : Cabinet dans ses trois ambiances, Classique vélin, de loin et de près, mobile. **Non vérifié** : fluidité de la houle et des côtes, Acajou, Nuit, Rayonnage, téléphone.
-  - [ ] **Second temps** : branchement dans l'archipel, sur accord.
+  - [x] **Second temps : branchement** (2026-12-24, 1.93.0). Tranché par l'utilisateur : « places gardées, mais recalcule si nouveau genre intermédiaire apparaît », puis option A (intermédiaire = reliée à deux îles connues au moins).
+    - `js/places.js` (nouveau, pur) : une île qui grandit garde son centre ; de deux îles qui se touchent, la plus petite va dans l'eau libre la plus proche ; nouvelle île reliée à deux îles connues ou plus : carte refaite ; à une seule : posée près d'elle ; à aucune : dans l'eau libre. Une île disparue garde sa place jusqu'au prochain calcul complet. `js/drift.js` : option `places`, `islandShape` et `computePlaces` extraits, calcul d'origine inchangé.
+    - Enregistré dans `users/{uid}/settings/archipel`, par bibliothèque (règles déjà en place), et dans la sauvegarde ; une écriture seulement quand une place change ; hors ligne et jamais lu, on attend plutôt que d'écraser la carte d'un autre appareil. Restauration en fusion : seulement si aucune place n'existe ici.
+    - `js/coast.js` (nouveau) : ce qui a changé depuis la dernière visite sur cet appareil (`localStorage`, `bibliotheque.archipel.<bibliothèque>`) et sa phrase. `js/ui/coast-view.js` (nouveau) : pose la mer ; rivages poussés, îles qui glissent, volumes neufs, une fois, 0,9 s ; rien si les animations sont réduites.
+    - Vue : la mer remplit le cadre, la carte plus petite que lui y est centrée ; à la marée, plages et hauts-fonds se retirent avec leur île ; rivage « Sans genre » en sable ; traits à l'encre. Noms de près à l'encre de la page (défaut de 1.86.1 corrigé), sable foncé dans les thèmes sombres : 4,9:1 au moins. Corrigé en passant : la carte se redessinait une fois détachée, en quittant la page.
+    - Mesuré (catalogue inventé, 362 volumes puis 400 ajouts) : aucun recalcul, quatre îles écartées au plus à la fois, aucun recouvrement ; places connues : 6 à 10 ms au lieu de 34 à 70 ms.
+    - Tests : 6 nouveaux (`tests/s111b.test.mjs`) ; 574 en tout. Vérifié (Chrome du volet, page d'essai avec la vraie Collection et un faux magasin, retirée) : ajouts, île isolée, île intermédiaire, recherche, réouverture, animations réduites (simulées), marées, balade, « Aller à une île », Cabinet, Acajou, Nuit, Rayonnage, mobile.
+    - **Limite** : sous une recherche, un disque peut perdre son style partagé et rejoindre l'île de son genre ; celle-ci, plus grande, peut alors s'écarter d'une voisine le temps du filtre. Rien n'est enregistré.
+    - **Non vérifié** : Firestore réel et deux appareils, fluidité des animations et de la houle, vrai téléphone, coût de cette mer sur la vraie collection, sauvegarde et restauration réelles.
 - [ ] **S112 — Pensez à un volume** (§ 2.8) : l'application devine par questions tirées des fiches ; un champ absent ou déduit n'écarte aucun volume ; entrée discrète.
 
 ### Le ressenti (inscrit le 2026-12-23, d'après `docs/proposition-ressenti.md`)

@@ -115,6 +115,7 @@ const state = {
   partages: {}, // ce que chacune de mes bibliothèques montre au cercle (users/{uid}/settings/cercle)
   cercleErreur: '',
   profil: null, // users/{uid}/settings/profil : nom choisi et ex-libris (S78)
+  archipel: undefined, // S111 : users/{uid}/settings/archipel, { [bibliothèque]: places des îles } ; undefined tant qu'il n'est pas lu
   entretien: undefined, // S110 : users/{uid}/settings/entretien, { refus: { idVolume: [genre] } } ; undefined tant qu'il n'est pas lu
   expeditions: undefined, // S108 : users/{uid}/settings/expeditions, { [bibliothèque]: { liste, ecartees } } ; undefined tant qu'il n'est pas lu
   trophees: undefined, // S107 : users/{uid}/settings/trophees, paliers obtenus ; undefined tant qu'il n'est pas lu, null s'il n'existe pas
@@ -555,6 +556,10 @@ function startSync(user) {
 
   const stopProfile = onSnapshot(doc(db, 'users', uid, 'settings', 'profil'), (snapshot) => update({ profil: snapshot.data() ?? null }), () => {});
   const stopUpkeep = onSnapshot(doc(db, 'users', uid, 'settings', 'entretien'), (snapshot) => update({ entretien: snapshot.data() ?? null }), () => {}); // S110
+  // S111 : hors ligne et jamais lu ici, un document « absent » ne prouve rien : on attend, plutôt que d'écraser la carte d'un autre appareil.
+  const stopPlaces = onSnapshot(doc(db, 'users', uid, 'settings', 'archipel'), (snapshot) => {
+    if (snapshot.exists() || !snapshot.metadata.fromCache) update({ archipel: snapshot.data() ?? null });
+  }, () => {});
   const stopExpeditions = onSnapshot(doc(db, 'users', uid, 'settings', 'expeditions'), (snapshot) => update({ expeditions: snapshot.data() ?? null }), () => {}); // S108
   const stopTrophies = onSnapshot(doc(db, 'users', uid, 'settings', 'trophees'), (snapshot) => update({ trophees: snapshot.data() ?? null }), () => {}); // S107
 
@@ -609,6 +614,7 @@ function startSync(user) {
     stopTrophies();
     stopExpeditions();
     stopUpkeep();
+    stopPlaces();
     stopCircle();
     closeRequests();
     openedLibraryId = null;
@@ -623,7 +629,7 @@ onAuthStateChanged(auth, (user) => {
   readersLoaded = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), profil: null, trophees: undefined, expeditions: undefined, entretien: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
+    reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), profil: null, trophees: undefined, expeditions: undefined, entretien: undefined, archipel: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -791,6 +797,7 @@ export function getPersonalData(libraryId = state.libraryId) {
     trophees: state.trophees ?? null, // S107
     expeditions: state.expeditions?.[libraryId] ?? null, // S108
     entretien: state.entretien ?? null, // S110
+    archipel: state.archipel?.[libraryId] ?? null, // S111
     file: state.rafale,
     florileges: Object.fromEntries([...state.florileges].filter(([, { bibliotheque }]) => bibliotheque === libraryId)), // S66
     lecteur,
@@ -1344,6 +1351,16 @@ export const getUpkeep = () => state.entretien;
 export function saveUpkeep(upkeep) {
   update({ entretien: upkeep }); // affichage immédiat
   return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'entretien'), upkeep));
+}
+
+// --- Archipel (S111) : la place des îles, par bibliothèque ; espace personnel, déjà couvert par les règles ---
+
+/** { [id de bibliothèque]: { iles, largeur, hauteur } } (js/places.js), null si rien d'enregistré, undefined tant que pas lu. */
+export const getIslandPlaces = () => state.archipel;
+
+export function saveIslandPlaces(libraryId, places) {
+  update({ archipel: { ...state.archipel, [libraryId]: places } }); // affichage immédiat
+  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'archipel'), { [libraryId]: places }, { merge: true }));
 }
 
 // --- Expéditions (S108) : les trois propositions de chaque bibliothèque ; espace personnel, déjà couvert par les règles ---

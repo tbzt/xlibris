@@ -1,7 +1,7 @@
-// La carte marine (S111, docs/proposition-ressenti-2.md § 2.7), premier temps : ce que l'on dessinerait sous les cases de
+// La carte marine (S111, docs/proposition-ressenti-2.md § 2.7) : ce que l'on dessinerait sous les cases de
 // l'archipel — lignes de profondeur autour des côtes et rose des vents —, d'après la carte calculée par js/drift.js, inchangé.
-// Fonctions pures : une description, puis un balisage SVG en texte. Rien n'est encore branché dans l'archipel : la maquette
-// (docs/maquette-carte-marine.html) et la mesure du coût (« Relever ma carte ») s'en servent.
+// Fonctions pures : une description, puis un balisage SVG en texte. L'archipel se sert de l'eau (waterMarkup, wavesOf) par
+// js/ui/coast-view.js ; les filets de la première maquette (seaMarkup) ne servent plus qu'à docs/maquette-carte-marine.html.
 //
 // Une ligne de profondeur se trace sans calcul de décalage : le contour de chaque île, tracé large à l'encre (2d + 1) puis
 // recouvert au papier (2d − 1), laisse un filet à la distance d de la côte. Toutes les îles d'un même niveau sont tracées
@@ -69,7 +69,7 @@ export function seaMarkup(layer, { hatch = 0 } = {}) {
   return `<svg class="sea" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="${layer.width}" height="${layer.height}" viewBox="0 0 ${layer.width} ${layer.height}">${levels}${hatch ? `<g class="sea-hatch" stroke-width="${2 * hatch}">${shapes}</g>` : ''}${layer.rose ? roseMarkup(layer.rose) : ''}</svg>`;
 }
 
-/* --- L'eau (deuxième maquette) : « que ça fasse plus mer » --- */
+/* --- L'eau : « que ça fasse plus mer » --- */
 
 /** Largeurs des aplats autour de chaque côte, du large à la plage, en unités de carte. */
 export const SHOALS = { slope: 58, surf: 31, shoal: 27, sand: 8 };

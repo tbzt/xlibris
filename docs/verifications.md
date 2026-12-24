@@ -154,6 +154,7 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 
 ## Téléphone : installation, gestes, hors ligne
 
+- [ ] **La carte marine** (S111), sur l'ordinateur puis le téléphone : Archipel → même carte sur les deux ; ranger un volume, rouvrir l'archipel → son île a grandi, les autres n'ont pas bougé, la phrase « Depuis votre dernière visite » le dit ; vagues et rivages sans saccade ; Réglages → « Relever ma carte », ligne « Mer » sous 50 ms.
 - [ ] **Appareils accordés** (S77), une fois 1.61.0 sur tous : à la version suivante, laisser l'application ouverte, y revenir plus tard → « Une nouvelle version est prête. Recharger ».
 - [ ] **En poche** (S74), sur le téléphone : dans Chrome, page d'un livre → Partager → Bibliothèque (si elle n'y est pas : fermer et rouvrir l'application, attendre un jour, ou la réinstaller) ; faire défiler le mur, passer en mode avion, rouvrir : couvertures présentes, sauf disques Discogs et images Google Books.
 - [ ] **Raccourcis d'application** (S24), téléphone : appui long sur l'icône installée → « Vérifier », « Ajouter » ; le Scanner s'ouvre dans le bon mode, caméra ouverte.

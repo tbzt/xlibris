@@ -2,6 +2,7 @@
 // Le rendu est confié à l'une des trois vues (étagère, mur, liste).
 
 import { localDay } from '../day.js';
+import { isOnShelf } from '../finds.js';
 import { backupReminder, lastBackupDay } from '../backup.js';
 import { activeLoans, loanDuration } from '../family.js';
 import { addDays, dueBorrows, dueText } from '../borrow.js';
@@ -16,10 +17,11 @@ import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions,
 import { NEXT_LABELS, candidatesFor, openActivities, suggestFor } from '../next-read.js';
 import { alternatives as otherExpeditions, describe as describeExpedition, replace as replaceExpedition, settle as settleExpeditions, stateOf as expeditionState } from '../expeditions.js';
 import { kindsHere } from './trophy-watch.js';
+import { placesKey } from '../places.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, salleOf, themeOf } from '../style.js';
-import { addItems, canEditLibrary, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExlibris, getExpeditions, getItems, getLibraries, getLibrary, getRequests, getSeriesTotals, getSettings, saveExpeditions, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExlibris, getExpeditions, getIslandPlaces, saveIslandPlaces, getItems, getLibraries, getLibrary, getRequests, getSeriesTotals, getSettings, saveExpeditions, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
 import { mainLibraryId } from '../libraries.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
@@ -538,6 +540,13 @@ export function renderCollection(root) {
   const sort = { column: 'titre', descending: false };
   const isles = { zoom: null, left: 0, top: 0, trail: [], focus: null, tide: { mode: null, year: null } }; // S94 : l'archipel pendant la visite (rien n'est enregistré)
 
+  // S111 : les places des îles telles que lues ; undefined tant que Firestore n'a pas répondu, null s'il n'y en a pas.
+  const readPlaces = () => {
+    const library = getLibrary()?.id;
+    const stored = getIslandPlaces();
+    return !library ? null : stored === undefined ? undefined : stored?.[library] ?? null;
+  };
+  let islandPlaces; // celles du dernier dessin, en texte : l'écho du serveur n'est pas un changement
   let notesFor = null; // S72 : texte cherché aussi dans les notes et les avis, à la demande
   let viaHero = null; // S68 : volume ouvert depuis sa grande couverture ou la table, et non depuis sa place
   const markerFor = (id) => (viaHero === id && content.querySelector(`[data-hero="${CSS.escape(id)}"]`)) || content.querySelector(`[data-id="${CSS.escape(id)}"]`);
@@ -1020,7 +1029,19 @@ export function renderCollection(root) {
     } else if (vue === 'liste') {
       renderList(content, found, ctx);
     } else if (vue === 'archipel') {
-      renderArchipelago(content, found, { ...ctx, isles }); // S94 : zoom, position et chemin gardés d'un dessin à l'autre
+      const library = getLibrary()?.id ?? null;
+      const home = all.filter(isOnShelf);
+      const places = readPlaces();
+      islandPlaces = placesKey(places);
+      renderArchipelago(content, found, { // S94 : zoom, position et chemin gardés d'un dessin à l'autre
+        ...ctx, isles, library, home,
+        whole: found.length === home.length && found.every(isOnShelf), // S111 : seule la carte entière s'enregistre
+        places,
+        onPlaces: (next) => {
+          islandPlaces = placesKey(next); // cette carte est déjà à l'écran
+          saveIslandPlaces(library, next);
+        },
+      });
     } else {
       const arranged = arrangeItems(found, rangement, (item) => toHex(colorOf(item)));
       const groups = getSettings().style !== 'classique' && rangement === 'type' ? intoSalles(arranged) : arranged;
@@ -1570,6 +1591,8 @@ export function renderCollection(root) {
       computeMissingColors();
     } else if (foldSignature(getSettings().etageresRepliees) !== shown.folds) {
       update(); // S37 : étagère repliée ou dépliée sur un autre appareil (ici, applyFolds a déjà tout fait)
+    } else if (vue === 'archipel' && placesKey(readPlaces()) !== islandPlaces) {
+      update(); // S111 : places lues, ou carte refaite sur un autre appareil
     } else if (requestsChanged) {
       update(); // S85 : un prêt d'ami accordé ou rendu change « À rendre »
     }

@@ -5,6 +5,7 @@
 //
 // La balade : le volume ouvert éclaire ses voisins de « Dériver », reliés à lui avec leur raison ; chaque volume ouvert
 // laisse une trace, d'île en île. Le chemin n'est gardé que pendant la visite (ctx.isles, tenu par collection.js).
+// S111 : la mer sous les îles et la côte qui avance (js/ui/coast-view.js) ; les places des îles se gardent (js/places.js).
 // Chaque case est un vrai bouton ; la même carte existe en liste, plus bas. Le dessin est le même pour les mêmes volumes.
 
 import { archipelago, driftFrom, isDense } from '../drift.js';
@@ -12,6 +13,7 @@ import { stampsOf } from '../stamps.js';
 import { TIDES, shownAt, tideNotes, tideSentence, tideYears } from '../tide.js';
 import { describeItem } from '../spine.js';
 import { countOf } from '../words.js';
+import { newsOf, paintSea, playNews } from './coast-view.js';
 import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
 import { salleOf, toCloth } from '../style.js';
@@ -119,16 +121,23 @@ function setZoom(view, wanted, ax = view.frame.clientWidth / 2, ay = view.frame.
   const { min, max } = zoomBounds(view);
   const zoom = Math.min(max, Math.max(min, wanted || min));
   const before = view.zoom ?? zoom;
-  const [mx, my] = [(frame.scrollLeft + ax) / before, (frame.scrollTop + ay) / before];
+  const [ox, oy] = view.offset ?? [0, 0];
+  const [mx, my] = [(frame.scrollLeft + ax - ox) / before, (frame.scrollTop + ay - oy) / before];
   view.zoom = zoom;
   ctx.isles.zoom = zoom;
-  sizer.style.width = `${Math.ceil(map.width * zoom)}px`;
-  sizer.style.height = `${Math.ceil(map.height * zoom)}px`;
+  // S111 : la mer remplit le cadre ; une carte plus petite que lui y flotte, centrée.
+  const fill = (inner, outer) => (inner <= outer + 1 ? outer : Math.ceil(inner));
+  const [wide, tall] = [fill(map.width * zoom, frame.clientWidth), fill(map.height * zoom, frame.clientHeight)];
+  sizer.style.width = `${wide}px`;
+  sizer.style.height = `${tall}px`;
+  view.offset = [Math.max(0, (wide - map.width * zoom) / 2), Math.max(0, (tall - map.height * zoom) / 2)];
+  sea.style.left = `${view.offset[0]}px`;
+  sea.style.top = `${view.offset[1]}px`;
   sea.style.transform = `scale(${zoom})`;
   sea.style.setProperty('--z', zoom);
   sea.classList.toggle('is-overview', map.cell * zoom < OVERVIEW);
-  frame.scrollLeft = mx * zoom - ax;
-  frame.scrollTop = my * zoom - ay;
+  frame.scrollLeft = mx * zoom + view.offset[0] - ax;
+  frame.scrollTop = my * zoom + view.offset[1] - ay;
   for (const button of view.zoomButtons) button.disabled = button.dataset.step > 0 ? zoom >= max - 0.001 : zoom <= min + 0.001;
   if (Math.abs(zoom - (view.quietAt ?? 0)) > 0.001) { // S100 : les noms se replacent quand le geste s'arrête
     clearTimeout(view.quietTimer);
@@ -158,9 +167,9 @@ function quietNames(view) {
 
 /** Conduit le cadre au point (x, y) de la carte, centré. */
 function glideTo(view, x, y, smooth = true) {
-  const { frame, zoom } = view;
+  const { frame, zoom, offset: [ox, oy] } = view;
   const behavior = smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant';
-  frame.scrollTo({ left: x * zoom - frame.clientWidth / 2, top: y * zoom - frame.clientHeight / 2, behavior });
+  frame.scrollTo({ left: x * zoom + ox - frame.clientWidth / 2, top: y * zoom + oy - frame.clientHeight / 2, behavior });
 }
 
 function walkable(view) {
@@ -208,8 +217,8 @@ function walkable(view) {
     setZoom(view, view.zoom * Math.exp(-event.deltaY * 0.0025), event.clientX - box.left, event.clientY - box.top);
   }, { passive: false });
   frame.addEventListener('scroll', () => {
-    view.ctx.isles.left = frame.scrollLeft / view.zoom;
-    view.ctx.isles.top = frame.scrollTop / view.zoom;
+    view.ctx.isles.left = (frame.scrollLeft - view.offset[0]) / view.zoom;
+    view.ctx.isles.top = (frame.scrollTop - view.offset[1]) / view.zoom;
   }, { passive: true });
 }
 
@@ -347,6 +356,7 @@ function applyTide(view) {
     if (visible) awake.add(node.closest('.isle').dataset.island);
   }
   for (const node of sea.querySelectorAll('.isle')) node.classList.toggle('is-ebb', !awake.has(node.dataset.island));
+  for (const coast of sea.querySelectorAll('[data-coast]')) coast.classList.toggle('is-ebb', !awake.has(coast.dataset.coast)); // S111
   for (const line of sea.querySelectorAll('.isle-links line')) line.classList.toggle('is-ebb', !awake.has(line.dataset.a) || !awake.has(line.dataset.b));
   const notes = [tideSentence(mode, year, shown.size, awake.size)];
   notes.push(...tideNotes(items, mode, year)); // S99 : ce que la marée montre vraiment
@@ -421,13 +431,18 @@ function listing(map, ctx) {
 /**
  * Dessine l'archipel des volumes trouvés dans container. ctx : celui des autres vues (onPick, selectedId, colorOf, style,
  * all), plus isles : { zoom, left, top, trail, focus }, gardé par collection.js d'un dessin à l'autre.
+ * S111 : whole (la carte entière, sans filtre), places (connues ; null : aucune ; undefined : pas encore lues), onPlaces
+ * (places à enregistrer), library et home (tous les volumes sur l'étagère). Sans eux, la carte est calculée et rien n'est gardé.
  */
 export function renderArchipelago(container, items, ctx) {
   views.get(container)?.watcher?.disconnect();
   if (views.get(container)) stopTide(views.get(container));
   ctx.isles.tide ??= { mode: null, year: null };
   const width = Math.max(280, Math.floor(container.clientWidth || container.parentElement?.clientWidth || 360));
-  const map = archipelago(items, { minWidth: width });
+  // Un filtre garde les îles à leur place ; il n'enregistre rien.
+  const places = ctx.places ?? (ctx.whole === false && ctx.home?.length ? archipelago(ctx.home, { minWidth: width }).arrangement.entry : null);
+  const map = archipelago(items, { minWidth: width, places });
+  const keeps = Boolean(ctx.whole && ctx.library && ctx.places !== undefined); // places lues : la carte peut s'enregistrer
   const view = { map, ctx, centers: new Map(), itemOf: new Map(items.map((item) => [item.id, item])), zoom: null };
   const half = map.cell / 2;
   for (const island of map.islands) for (const { item, x, y } of island.cells) view.centers.set(item.id, [island.x + x + half, island.y + y + half]);
@@ -483,6 +498,11 @@ export function renderArchipelago(container, items, ctx) {
       },
     }, 'Effacer le chemin'));
 
+  if (keeps) {
+    const news = newsOf(map, ctx.library, !ctx.isles.visited);
+    ctx.isles.visited = true;
+    if (news) ctx.isles.news = news;
+  }
   view.says = el('div', { className: 'isle-says', 'aria-live': 'polite' });
   // S104 : un titre comme ceux des rayons, sans paragraphe ; ce que l'on peut faire se voit en le faisant.
   const islandCount = map.islands.filter(({ id }) => id).length;
@@ -492,7 +512,8 @@ export function renderArchipelago(container, items, ctx) {
       el('span', { className: 'isle-total' }, islandCount.toLocaleString('fr'), el('span', { className: 'visually-hidden' }, ` île${islandCount > 1 ? 's' : ''}`))),
     shore ? el('p', { className: 'note' }, `${countOf(shore.cells.length, 'livre')} sans genre, sur le rivage. `, el('a', { href: '#/inventaire' }, 'Compléter les genres')) : '',
     el('div', { className: 'isle-tools' }, compass, el('span', { className: 'choices segmented isle-zooms', role: 'group', 'aria-label': 'Zoom' }, ...view.zoomButtons, whole), view.trailTools),
-    tideControls(view));
+    tideControls(view),
+    ctx.isles.news?.text ? el('p', { className: 'note isle-news', role: 'status' }, ctx.isles.news.text) : '');
 
   const links = svg('svg', { class: 'isle-links', 'aria-hidden': 'true', width: map.width, height: map.height });
   const byId = new Map(map.islands.map((island) => [island.id, island]));
@@ -533,8 +554,10 @@ export function renderArchipelago(container, items, ctx) {
   walkable(view);
   const first = ctx.isles.zoom == null;
   setZoom(view, ctx.isles.zoom ?? 0, 0, 0); // première visite : toute la carte
+  const { min } = zoomBounds(view);
+  paintSea(view, Math.max(0, view.frame.clientWidth / min - map.width, view.frame.clientHeight / min - map.height) / 2);
   if (first) glideTo(view, map.width / 2, map.height / 2, false);
-  else view.frame.scrollTo({ left: (ctx.isles.left ?? 0) * view.zoom, top: (ctx.isles.top ?? 0) * view.zoom, behavior: 'instant' });
+  else view.frame.scrollTo({ left: (ctx.isles.left ?? 0) * view.zoom + view.offset[0], top: (ctx.isles.top ?? 0) * view.zoom + view.offset[1], behavior: 'instant' });
   if (ctx.isles.focus != null && byId.has(ctx.isles.focus)) focusIsland(view, ctx.isles.focus);
   if (ctx.selectedId && view.centers.has(ctx.selectedId) && ctx.isles.trail[ctx.isles.trail.length - 1] !== ctx.selectedId) ctx.isles.trail.push(ctx.selectedId);
   paintWalk(view);
@@ -542,10 +565,12 @@ export function renderArchipelago(container, items, ctx) {
   if (ctx.isles.reveal != null) revealOnMap(container, ctx.isles.reveal); // S99 : venu de « Voir dans l'archipel »
   clearTimeout(view.quietTimer);
   quietNames(view);
+  if (ctx.isles.news && ctx.whole) playNews(view, ctx.isles.news);
+  if (keeps && map.arrangement.changed) queueMicrotask(() => ctx.onPlaces(map.arrangement.entry)); // après le dessin : enregistrer prévient les écrans
 
   if (typeof ResizeObserver === 'function') {
     view.watcher = new ResizeObserver(([entry]) => {
-      if (Math.abs(entry.contentRect.width - width) > 40 && container.querySelector('.archipelago')) {
+      if (Math.abs(entry.contentRect.width - width) > 40 && container.isConnected && container.querySelector('.archipelago')) {
         view.watcher.disconnect();
         renderArchipelago(container, items, view.ctx);
       }

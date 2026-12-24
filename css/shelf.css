@@ -1347,18 +1347,19 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
   position: relative; height: min(72vh, 46rem); overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y;
   border: 1px solid var(--rule); border-radius: var(--r); background: var(--bg); cursor: grab;
 }
+.isle-frame { background: var(--sea); } /* S111 */
 .isle-frame.is-grabbing { cursor: grabbing; }
-.isle-sizer { position: relative; }
+.isle-sizer { position: relative; overflow: hidden; min-width: 100%; min-height: 100%; }
 .isle-sea { position: absolute; top: 0; left: 0; transform-origin: 0 0; --z: 1; }
 .isle-links, .isle-walk { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-.isle-links line { stroke: var(--rule); stroke-linecap: round; }
-.isle-links line.is-lit { stroke: var(--accent); }
+.isle-links line { stroke: var(--ink); opacity: .5; stroke-linecap: round; }
+.isle-links line.is-lit { stroke: var(--ink); opacity: 1; }
 .isle-walk { z-index: 2; }
 .isle-trail { fill: none; stroke: var(--stamp-ink); stroke-width: 3; stroke-dasharray: 2 7; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .isle-step { fill: var(--stamp-ink); }
 .isle-near { stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .isle { position: absolute; }
-/* S111 (premier temps : maquette et mesure) : la mer sous les îles — filets de profondeur, rose des vents */
+/* S111 : la mer sous les îles ; les filets de profondeur (.sea-ink, .sea-paper, .sea-hatch) ne servent plus qu'à la maquette */
 .sea { position: absolute; top: 0; left: 0; overflow: hidden; pointer-events: none; }
 .sea path { fill: none; stroke-linejoin: round; }
 .sea-ink { stroke: var(--ink); stroke-width: calc((2 * var(--d) + 1 / var(--z, 1)) * 1px); }
@@ -1367,7 +1368,7 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .sea-rose circle { fill: none; stroke: var(--ink); stroke-width: calc(1px / var(--z, 1)); }
 .sea-rose path { fill: var(--bg); stroke: var(--ink); stroke-width: calc(1px / var(--z, 1)); }
 .sea-rose text { fill: var(--ink); font-family: var(--serif); font-weight: 700; text-anchor: middle; }
-/* S111, deuxième maquette : l'eau en aplats ; la houle berce les vagues quelques secondes, puis se pose */
+/* S111 : l'eau en aplats ; la houle berce les vagues quelques secondes, puis se pose */
 .sea.is-water { overflow: visible; }
 .sea-slope { stroke: var(--sea-slope); }
 .sea-surf { stroke: var(--sea-surf); }
@@ -1381,11 +1382,11 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 @media (prefers-reduced-motion: reduce) { .sea .sea-wave { animation: none; } }
 .isle-shore { position: absolute; inset: 0; overflow: visible; }
 .isle-shore path { fill: var(--card); stroke: var(--rule); stroke-width: 1.5; }
-.isle.is-shore .isle-shore path { fill: none; stroke: var(--muted); stroke-dasharray: 6 5; }
+.isle.is-shore .isle-shore path { fill: var(--sea-sand); stroke: var(--muted); stroke-dasharray: 6 5; }
 .isle.is-focus .isle-shore path { stroke: var(--ink); stroke-width: 3; }
 .isle.is-linked .isle-shore path { stroke: var(--accent); stroke-width: 3; }
 .isle-name {
-  position: absolute; top: 2px; left: 50%; transform: translateX(-50%); max-width: 100%; padding: 2px 8px; margin: 0;
+  position: absolute; top: -3px; left: 50%; transform: translateX(-50%); max-width: 100%; padding: 2px 8px; margin: 0;
   font: inherit; font-size: calc(13px / min(1, var(--z))); font-weight: 600; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   color: var(--ink); background: none; border: 0; border-radius: var(--r); cursor: pointer;
 }
@@ -1454,7 +1455,10 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .archipelago .isle-cell, .isle, .isle-links line { transition: opacity var(--mid); }
 .archipelago .isle-cell.is-ebb { opacity: 0; visibility: hidden; transition: opacity var(--mid), visibility 0s var(--mid); }
 .isle.is-ebb { opacity: 0; visibility: hidden; transition: opacity var(--mid), visibility 0s var(--mid); }
-.isle-links line.is-ebb { opacity: 0; }
+.isle-links line.is-ebb { opacity: 0; visibility: hidden; }
+.sea [data-coast] { transition: opacity var(--mid); }
+.sea [data-coast].is-ebb { opacity: 0; } /* S111 : la plage se retire avec l'île */
+@media (prefers-reduced-motion: reduce) { .sea [data-coast] { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .archipelago .isle-cell, .isle, .isle-links line, .archipelago .isle-cell.is-ebb, .isle.is-ebb { transition: none; } }
 
 /* S97 : nos îles communes. Deux disques par île, à vous et à l'ami, dont l'aire suit le nombre de volumes ; ils se chevauchent

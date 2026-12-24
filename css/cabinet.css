@@ -214,7 +214,7 @@
   /* S104 : une île prend la couleur de sa salle, comme une bande du Mur ; le rivage reste neutre */
   & .isle[data-salle] { --isle: var(--room); --isle-ink: var(--room-ink); }
   & .isle[data-salle] .isle-shore path { fill: var(--isle); stroke: var(--isle); }
-  & .isle[data-salle] > .isle-name { color: var(--isle-ink); }
+  & .isle-sea.is-overview .isle[data-salle] > .isle-name { color: var(--isle-ink); } /* S111 : de près, le nom est sur l'eau, à l'encre de la page */
   & .isle-sea.is-overview .isle[data-salle] > .isle-name { background: color-mix(in srgb, var(--isle) 82%, transparent); }
   & .isle-sea.is-overview .isle[data-salle] .isle-cell { background: var(--isle-ink); opacity: .8; }
   & .isle-sea.is-overview .isle[data-salle] .isle-cell.is-lit { background: var(--signal); opacity: 1; }
@@ -222,8 +222,6 @@
   & .isle-name[aria-pressed="true"] { color: var(--ink); background: var(--bg); box-shadow: inset 0 -4px var(--accent); }
   & .isle-sea.is-overview .isle-name[aria-pressed="true"] { background: var(--bg); }
   & .isle-sea .isle[data-salle] > .isle-name[aria-pressed="true"] { color: var(--isle-ink); background: var(--isle); box-shadow: inset 0 -4px var(--isle-ink); }
-  & .isle-links line { stroke: var(--muted); opacity: .55; }
-  & .isle-links line.is-lit { stroke: var(--ink); opacity: 1; }
   & .isle.is-linked .isle-shore path { stroke: var(--ink); stroke-dasharray: 5 4; }
   & .record dl div.long-text dd { font: 400 1rem/1.5 var(--sans); }
   & .edit-form .save-bar { margin-inline: -1.25rem; }
