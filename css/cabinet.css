@@ -286,6 +286,24 @@
   & #view[data-screen="gamme"] { --bg: var(--jdr); --ink: var(--jdr-ink); --muted: var(--jdr-soft); --card: var(--jdr); --rule: var(--jdr-soft); --accent: var(--jdr-ink); --gild: var(--jdr-ink); min-height: calc(100dvh - 3rem); background: var(--bg); color: var(--ink); }
   & #view[data-screen="gamme"] h1 { margin: .75rem 0 1rem; font-size: clamp(min(2.75rem, 13vw), 13vw, 6.5rem); font-weight: 850; line-height: .86; letter-spacing: -.03em; word-spacing: .08em; overflow-wrap: anywhere; hyphens: auto; }
   & .range-page { max-width: none; }
+  /* S107 : les trophées — filets noirs, Piazzolla, ni dorure ni ombre ; le palier se lit au nombre de filets et en mots. */
+  & .trophies-page h1 { font: 850 clamp(2.5rem, 11vw, 5rem)/.92 var(--serif); letter-spacing: -.035em; }
+  & .trophies-total { font: 700 1.0625rem/1.2 var(--sans); }
+  & .trophy-family { margin: 1.75rem calc(-1 * var(--gut)) 0; padding: 1rem var(--gut) 1.5rem; border-top: 2px solid var(--ink); }
+  & .trophy-family h2 { margin: 0 0 .75rem; font: 850 min(2.375rem, 11vw)/.9 var(--serif); letter-spacing: -.04em; }
+  & .trophy { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  & .trophy h3 { font: 850 1.375rem/1 var(--serif); letter-spacing: -.01em; text-transform: none; }
+  & .trophy-level { font: 700 .875rem/1.2 var(--sans); }
+  & .medal { width: 5.5rem; height: 5.5rem; }
+  & .medal-ground { fill: var(--bg); stroke: none; }
+  & .medal-ring { stroke: var(--ink); stroke-width: 2; }
+  & .medal-motif { stroke: var(--ink); stroke-width: 1.6; }
+  & .trophy-gauge progress { appearance: none; height: .625rem; border: 2px solid var(--ink); border-radius: 0; background: none; }
+  & .trophy-gauge progress::-webkit-progress-bar { background: none; }
+  & .trophy-gauge progress::-webkit-progress-value { background: var(--ink); }
+  & .trophy-gauge progress::-moz-progress-bar { background: var(--ink); }
+  & .trophy-gauge p { font: 700 .8125rem/1.25 var(--sans); color: var(--ink); }
+  & .trophy-note { border-radius: 0; box-shadow: none; font: 700 .9375rem/1.25 var(--sans); }
   /* S106 : l'album — une bande à l'aplat de la salle, le nom en grand, des cadres en filet pour les absents. */
   & .album-band { margin: 0 calc(-1 * var(--gut)); padding: 1.25rem var(--gut) 1.75rem; color: var(--room-ink, var(--ink)); background: var(--room, var(--bg)); }
   & .album-band h1 { margin: 0 0 .5rem; font: 850 clamp(2.5rem, 11vw, 5rem)/.92 var(--serif); letter-spacing: -.035em; word-spacing: .08em; hyphens: auto; }

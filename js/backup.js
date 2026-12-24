@@ -2,6 +2,7 @@
 
 import { localDay } from './day.js';
 import { isAnthology } from './anthology.js';
+import { cleanTrophies } from './trophies.js';
 import { migrateItem } from './catalog.js';
 import { overlayItem } from './libraries.js';
 import { cleanReaders } from './readers.js';
@@ -22,9 +23,9 @@ const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.lengt
  * les lectures des autres dans cette bibliothèque (S61).
  * Les items portent les statuts de lecture de la personne qui exporte ; à l'import, ils deviennent ceux de qui importe.
  */
-export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {} } = {}) {
+export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {}, trophees = null } = {}) {
   return JSON.stringify(
-    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file, personnes, lecteur, autresLectures, florileges, series },
+    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file, personnes, lecteur, autresLectures, florileges, series, ...(trophees ? { trophees } : {}) },
     null,
     2,
   );
@@ -129,6 +130,7 @@ export function parseBackup(text) {
     file: (Array.isArray(data.file) ? data.file : []).filter(isEntry),
     florileges: Object.fromEntries(Object.entries(isObject(data.florileges) ? data.florileges : {}).filter(([id, anthology]) => isDocumentId(id) && isAnthology(anthology))),
     series: Object.fromEntries(Object.entries(isObject(data.series) ? data.series : {}).filter(([id, total]) => isDocumentId(id) && isSeriesTotal(total))), // S106
+    trophees: isObject(data.trophees) ? cleanTrophies(data.trophees) : null, // S107
     personnes,
     lecteur: typeof data.lecteur === 'string' && knownReader(data.lecteur) ? data.lecteur : null, // null : ancien fichier
     autresLectures: (Array.isArray(data.autresLectures) ? data.autresLectures : []).filter((record) => isObject(record) && byId.has(record.item)

@@ -2,10 +2,11 @@
 // imprimer pour les coller dans de vrais livres.
 
 import { seriesDocId } from '../series.js';
+import { cleanTrophies } from '../trophies.js';
 import { categoryOf } from '../catalog.js';
 import { mainLibraryId } from '../libraries.js';
 import { rangesOf } from '../ranges.js';
-import { getAnthologies, getCircle, getExlibris, getItems, getLibraries, getLibrary, getShowcase, getUser, ownsLibrary, selectLibrary, subscribe } from '../store.js';
+import { getAnthologies, getCircle, getExlibris, getItems, getLibraries, getLibrary, getShowcase, getTrophies, getUser, ownsLibrary, selectLibrary, subscribe } from '../store.js';
 import { countOf } from '../words.js';
 import { el } from './dom.js';
 import { exlibrisWorkshop } from './exlibris.js';
@@ -40,6 +41,7 @@ function summary(items, mine) {
   const owned = items.filter(({ possession }) => possession === 'possede').length;
   const ranges = rangesOf(items).length;
   const series = new Set(items.map(seriesDocId).filter(Boolean)).size;
+  const trophies = Object.keys(cleanTrophies(getTrophies()).obtenus).length;
   const anthologies = getAnthologies().length;
   const { amis, recues } = getCircle();
   const showcase = getShowcase();
@@ -47,6 +49,7 @@ function summary(items, mine) {
   const lines = [
     ['#/gamme', 'Gammes', ranges ? countOf(ranges, 'gamme') : 'pas encore'],
     ['#/serie', 'Séries', series ? countOf(series, 'série') : 'pas encore'], // S106 : l'album
+    ['#/trophees', 'Trophées', trophies ? countOf(trophies, 'trophée') : 'pas encore'], // S107 : jamais ce qui reste à gagner
     ['#/florileges', 'Florilèges', anthologies ? countOf(anthologies, 'florilège') : 'pas encore'],
     ['#/inventaire', 'Inventaire', owned ? `${countOf(owned, 'volume')}, valeur, impression` : 'pas encore'],
     ['#/recit', 'Récit de l\'année', `${year}, mois par mois`],

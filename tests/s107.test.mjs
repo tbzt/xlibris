@@ -60,3 +60,34 @@ test('Passeur : prêts rendus seulement ; le relevé ne porte que des nombres', 
   assert.match(text, /partagée avec vous/);
   assert.doesNotMatch(text, /Lucie|Secret|Paul/);
 });
+
+test('Paliers : seuils du relevé, palier suivant, rien au dernier', async () => {
+  const { levelOf, nextStep, THRESHOLDS } = await import('../js/trophies.js');
+  assert.deepEqual(THRESHOLDS.catalogue, [100, 500, 1000]);
+  assert.equal(levelOf('catalogue', 395), 1);
+  assert.equal(levelOf('rencontres', 629), 2);
+  assert.equal(levelOf('integrale', 0), 0);
+  assert.deepEqual(nextStep('catalogue', 395, 1), { cible: 500, valeur: 395, palier: 2 });
+  assert.equal(nextStep('passeur', 20, 3), null);
+});
+
+test('Paliers nouveaux : seulement au-dessus de ce qui est gagné ; en bibliothèque partagée, lectures et prêts seulement', async () => {
+  const { newLevels } = await import('../js/trophies.js');
+  const values = { catalogue: 395, lecteur: 52, passeur: 0, rencontres: 629 };
+  assert.deepEqual(newLevels(values, { catalogue: { niveau: 1 } }), [{ id: 'rencontres', niveau: 2 }, { id: 'lecteur', niveau: 1 }]);
+  assert.deepEqual(newLevels(values, {}, ['personnel']), [{ id: 'lecteur', niveau: 1 }]);
+});
+
+test('Document enregistré nettoyé ; annonce en mots', async () => {
+  const { cleanTrophies, announceText } = await import('../js/trophies.js');
+  assert.deepEqual(cleanTrophies({ obtenus: { lecteur: { niveau: 2, date: '2026-12-24' }, faux: { niveau: 1 }, passeur: { niveau: 4 } }, ceremonie: true }),
+    { obtenus: { lecteur: { niveau: 2, date: '2026-12-24' } }, ceremonie: true });
+  assert.deepEqual(cleanTrophies(null), { obtenus: {}, ceremonie: false });
+  assert.equal(announceText('lecteur', 2), 'Trophée : Lecteur, deuxième palier — 100 lectures terminées.');
+});
+
+test('Au singulier pour un seuil de 1', async () => {
+  const { stepText } = await import('../js/trophies.js');
+  assert.equal(stepText('passeur', 1), '1 prêt rendu');
+  assert.equal(stepText('passeur', 2), '5 prêts rendus');
+});

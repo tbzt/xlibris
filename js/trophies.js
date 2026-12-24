@@ -18,16 +18,16 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** Les onze trophées, par famille. kind : 'collection' (volumes de la bibliothèque) ou 'personnel' (lectures, prêts). */
 export const TROPHIES = [
   { id: 'catalogue', famille: 'Collectionner', nom: 'Catalogue', compte: 'volumes possédés ou empruntés', kind: 'collection' },
-  { id: 'integrale', famille: 'Collectionner', nom: 'Intégrale', compte: 'séries complètes', kind: 'collection' },
+  { id: 'integrale', famille: 'Collectionner', nom: 'Intégrale', compte: 'séries complètes', seul: 'série complète', kind: 'collection' },
   { id: 'rayons', famille: 'Collectionner', nom: 'Cinq rayons', compte: 'sortes d\'objets', kind: 'collection' },
   { id: 'siecle', famille: 'Collectionner', nom: 'Le siècle', compte: 'décennies d\'édition', kind: 'collection' },
   { id: 'explorateur', famille: 'Découvrir', nom: 'Explorateur', compte: 'genres présents', kind: 'collection' },
   { id: 'rencontres', famille: 'Découvrir', nom: 'Rencontres', compte: 'auteurs différents', kind: 'collection' },
   { id: 'premiersPas', famille: 'Découvrir', nom: 'Premiers pas', compte: 'genres où une lecture est terminée', kind: 'personnel' },
   { id: 'lecteur', famille: 'Lire', nom: 'Lecteur', compte: 'lectures terminées', kind: 'personnel' },
-  { id: 'traite', famille: 'Lire', nom: 'D\'une traite', compte: 'séries lues en entier', kind: 'personnel' },
+  { id: 'traite', famille: 'Lire', nom: 'D\'une traite', compte: 'séries lues en entier', seul: 'série lue en entier', kind: 'personnel' },
   { id: 'endormie', famille: 'Lire', nom: 'Belle endormie', compte: 'lus plus d\'un an après leur arrivée', kind: 'personnel' },
-  { id: 'passeur', famille: 'Partager', nom: 'Passeur', compte: 'prêts rendus', kind: 'personnel' },
+  { id: 'passeur', famille: 'Partager', nom: 'Passeur', compte: 'prêts rendus', seul: 'prêt rendu', kind: 'personnel' },
 ];
 
 /** Valeur montrable d'un champ : rempli et non déduit, sinon null. */
@@ -117,4 +117,65 @@ export function trophySurveyText(values, missing, { own = true, version = '' } =
     `Dates d'achat saisies : ${m.achatsDates} volumes. Volumes lus : ${m.lus}. Prêts en cours : ${m.pretsEnCours}.`,
     `Séries : ${m.series} ; nombre de tomes dit pour ${m.seriesTotalDit} ; ${m.seriesSansTrou} sans trou jusqu'au dernier tome connu ; ${m.seriesLuesSansTotal} lues jusqu'au dernier tome connu.`,
   ].join('\n');
+}
+
+// ——— Second temps (1.89.0) : paliers, obtentions, textes ———
+
+/** Seuils des trois paliers, fixés le 2026-12-24 d'après le relevé de la vraie collection. */
+export const THRESHOLDS = {
+  catalogue: [100, 500, 1000], integrale: [1, 5, 15], rayons: [4, 8, 12], siecle: [4, 8, 10],
+  explorateur: [10, 30, 60], rencontres: [100, 500, 1200], premiersPas: [3, 8, 15],
+  lecteur: [25, 100, 250], traite: [1, 3, 8], endormie: [3, 10, 25], passeur: [1, 5, 15],
+};
+/** Motif gravé sur chaque médaille (js/exlibris.js). */
+export const MEDAL_MOTIFS = {
+  catalogue: 'cle', integrale: 'couronne', rayons: 'de', siecle: 'sablier', explorateur: 'boussole', rencontres: 'masque',
+  premiersPas: 'lanterne', lecteur: 'livre', traite: 'plume', endormie: 'lune', passeur: 'navire',
+};
+export const LEVEL_NAMES = ['', 'Premier palier', 'Deuxième palier', 'Troisième palier'];
+export const FAMILIES = ['Collectionner', 'Découvrir', 'Lire', 'Partager'];
+const byId = Object.fromEntries(TROPHIES.map((trophy) => [trophy.id, trophy]));
+export const trophyOf = (id) => byId[id];
+
+/** Palier atteint par une valeur : 0 à 3. */
+export const levelOf = (id, value) => THRESHOLDS[id].filter((step) => value >= step).length;
+
+/** Vers le palier suivant : { cible, valeur, palier } ; null au dernier. */
+export function nextStep(id, value, niveau) {
+  if (niveau >= 3) return null;
+  return { cible: THRESHOLDS[id][niveau], valeur: Math.min(value, THRESHOLDS[id][niveau]), palier: niveau + 1 };
+}
+
+/**
+ * Paliers nouveaux : [{ id, niveau }] pour chaque trophée dont la valeur dépasse le palier enregistré. kinds : sortes qui
+ * peuvent avancer ici (en bibliothèque partagée, les lectures et prêts seulement).
+ */
+export function newLevels(values, obtenus = {}, kinds = ['collection', 'personnel']) {
+  return TROPHIES.filter(({ id, kind }) => kinds.includes(kind) && levelOf(id, values[id] ?? 0) > (obtenus[id]?.niveau ?? 0))
+    .map(({ id }) => ({ id, niveau: levelOf(id, values[id]) }));
+}
+
+/** Document enregistré, nettoyé : { obtenus: { id: { niveau 1-3, date | null } }, ceremonie }. */
+export function cleanTrophies(raw) {
+  const obtenus = {};
+  for (const [id, entry] of Object.entries(raw?.obtenus ?? {})) {
+    if (!byId[id] || ![1, 2, 3].includes(entry?.niveau)) continue;
+    obtenus[id] = { niveau: entry.niveau, date: DAY.test(entry.date ?? '') ? entry.date : null };
+  }
+  return { obtenus, ceremonie: raw?.ceremonie === true };
+}
+
+/** Ce que reconnaît un palier : « 100 volumes possédés ou empruntés ». */
+export const stepText = (id, niveau) => (THRESHOLDS[id][niveau - 1] === 1 && trophyOf(id).seul ? `1 ${trophyOf(id).seul}` : `${THRESHOLDS[id][niveau - 1]} ${trophyOf(id).compte}`);
+
+/** L'annonce d'un palier gagné. */
+export const announceText = (id, niveau) => `Trophée : ${trophyOf(id).nom}, ${LEVEL_NAMES[niveau].toLowerCase()} — ${stepText(id, niveau)}.`;
+
+/** Deux relevés d'obtentions réunis (restauration d'une sauvegarde) : le palier le plus haut, avec sa date. Rien ne se perd. */
+export function mergeTrophies(here, other) {
+  const a = cleanTrophies(here);
+  const b = cleanTrophies(other);
+  const obtenus = { ...a.obtenus };
+  for (const [id, entry] of Object.entries(b.obtenus)) if (entry.niveau > (obtenus[id]?.niveau ?? 0)) obtenus[id] = entry;
+  return { obtenus, ceremonie: a.ceremonie || b.ceremonie };
 }

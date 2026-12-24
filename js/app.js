@@ -22,6 +22,8 @@ import { renderBookplate } from './ui/bookplate.js';
 import { renderAnthologies } from './ui/anthologies.js';
 import { renderRange } from './ui/range.js';
 import { renderSeriesAlbum } from './ui/series-album.js';
+import { renderTrophies } from './ui/trophies.js';
+import { watchTrophies } from './ui/trophy-watch.js';
 import { applyTheme } from './ui/theme-picker.js';
 import { forgetLayers, mayLeave, setLeaveGuard } from './ui/back-stack.js';
 
@@ -39,6 +41,7 @@ const routes = {
   '#/inventaire': { title: 'Inventaire', render: withAccount(renderInventory) },
   '#/gamme': { title: 'Gamme', render: withAccount(renderRange) }, // S55 : « #/gamme?nom=… »
   '#/serie': { title: 'Série', render: withAccount(renderSeriesAlbum) }, // S106 : l'album, « #/serie?id=… »
+  '#/trophees': { title: 'Trophées', render: withAccount(renderTrophies) }, // S107
   '#/florileges': { title: 'Florilèges', render: withAccount(renderAnthologies) }, // S66 : « #/florileges?id=… »
   '#/recit': { title: 'Récit de l\'année', render: withAccount(renderChronicle) }, // S71 : « #/recit?annee=… »
   '#/cercle': { title: 'Cercle', render: withAccount(renderCircle) }, // S82 : « #/cercle?ami=… »
@@ -121,6 +124,8 @@ subscribe(() => {
   }
   dismissSplash();
 });
+
+watchTrophies(); // S107 : un palier gagné s'annonce après le geste
 
 // S74 : ouvert par « Partager » depuis une autre application ; l'adresse reçue quitte aussitôt celle de la page.
 const shared = sharedContent(location.search);

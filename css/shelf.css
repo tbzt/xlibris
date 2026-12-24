@@ -1028,6 +1028,33 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .trust-missing { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .5rem 0; }
 .trust-missing p { flex: 1 1 12rem; }
 
+/* Trophées (S107) : la vitrine, les médailles, la jauge vers le palier suivant ; l'annonce, à la place du bandeau « Annuler ». */
+.trophies-page { max-width: 60rem; }
+.trophies-total { margin: 0 0 var(--s-4); font-variant-numeric: tabular-nums; }
+.trophy-family { margin: var(--s-5) 0 0; }
+.trophy-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: var(--s-4) var(--s-5); margin: var(--s-3) 0 0; padding: 0; list-style: none; }
+.trophy { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: var(--s-3); align-items: start; transition: opacity .35s ease, transform .35s ease; }
+.trophy h3 { margin: 0; font: var(--label); }
+.trophy p { margin: .125rem 0 0; }
+.trophy-level { font-weight: 600; }
+.medal { width: 5rem; height: 5rem; }
+.medal-ground { fill: var(--card); stroke: none; }
+.medal-ring { fill: none; stroke: var(--accent); stroke-width: 1.6; }
+.medal-motif { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.trophy-gauge { margin-top: var(--s-2); }
+.trophy-gauge progress { display: block; width: 100%; max-width: 12rem; height: .5rem; accent-color: var(--accent); }
+.trophy-gauge p { font-size: var(--t-s); color: var(--muted); font-variant-numeric: tabular-nums; }
+.is-unveiling .trophy.is-veiled { opacity: 0; transform: scale(.92); }
+@media (prefers-reduced-motion: reduce) { .trophy { transition: none; } }
+.trophy-note {
+  position: fixed; z-index: 6; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; width: max-content; max-width: calc(100vw - 2rem);
+  padding: .5rem 1rem; background: var(--ink); color: var(--bg); border-radius: var(--r-float); box-shadow: var(--float);
+}
+.trophy-note a { color: var(--bg); font-weight: 600; }
+@media (max-width: 40rem) { .trophy-note { bottom: calc(4.25rem + env(safe-area-inset-bottom)); } }
+@media print { .trophy-note { display: none; } }
+
 /* L'album d'une série (S106) : un emplacement par tome, une silhouette numérotée pour un absent. */
 .album-band h1 { margin-bottom: var(--s-1); overflow-wrap: anywhere; }
 .album-line { margin: 0 0 var(--s-4); font-variant-numeric: tabular-nums; }
