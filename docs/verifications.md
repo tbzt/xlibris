@@ -15,6 +15,7 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 
 ## Collection : vues, recherche, raccourcis, sélection
 
+- [ ] **Relever mes trophées** (S107, 1.88.1) : écran des sources → « Relever mes trophées » → « Copier le relevé », et le coller dans la conversation (sur la bibliothèque qui est à vous).
 - [ ] **L'album** (S106, 1.88.0) : une fiche de BD en série → « Voir l'album » : un emplacement par tome, silhouettes pour les absents ? Toucher une silhouette : wishlist, et « Chez … » si un ami l'a. « Série finie en … tomes » : « complète » n'apparaît qu'une fois tout possédé ? Scanner un tome → « Voir l'album » : il se pose à sa place.
 - [ ] **Dévoiler** (S105, 1.87.0) : scanner un livre et l'ajouter — le dos apparaît-il, puis la couverture, sur la bande de sa salle, en moins d'une seconde et demie ? Un scan juste après coupe-t-il la scène ? Ajouter à la wishlist : rien ne doit se jouer.
 - [ ] **L'archipel en cabinet** (S104, 1.86.0) : Collection → Affichage → Archipel, dans votre style : l'écran parle-t-il la même langue que le Mur ? Toucher une île : le panneau suffit-il ?

@@ -7,7 +7,8 @@ import { createColorLookup } from '../spine.js';
 import { APP_VERSION } from '../version.js';
 import { leaveArchipelago, renderArchipelago } from './archipelago-view.js';
 import { parseCode } from '../isbn.js';
-import { getItems, getSettings } from '../store.js';
+import { getItems, getLibrary, getSeriesTotals, getSettings, getUser } from '../store.js';
+import { gaps, progress, trophySurveyText } from '../trophies.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
 import { el } from './dom.js';
 
@@ -145,6 +146,36 @@ function surveySection(root) {
     status, output);
 }
 
+/** S107 (premier temps) : les valeurs des onze trophées, pour fixer les seuils sur la vraie collection. Rien d'enregistré. */
+function trophySection() {
+  const status = el('p', { role: 'status', className: 'note' });
+  const output = el('pre', { className: 'survey-text', tabIndex: 0, hidden: true });
+  let text = '';
+  const copy = el('button', { type: 'button', hidden: true, onclick: () => {
+    navigator.clipboard?.writeText(text)
+      .then(() => { status.textContent = 'Relevé copié : collez-le dans la conversation.'; })
+      .catch(() => { status.textContent = 'Copie impossible ici : sélectionnez le texte du relevé.'; });
+  } }, 'Copier le relevé');
+  const run = el('button', { type: 'button', className: 'primary', onclick: () => {
+    try {
+      const items = getItems();
+      const totals = getSeriesTotals();
+      text = trophySurveyText(progress(items, totals), gaps(items, totals), { own: getLibrary()?.proprietaire === getUser()?.uid, version: APP_VERSION });
+      output.textContent = text;
+      output.hidden = false;
+      copy.hidden = false;
+      status.textContent = 'Relevé fait sur cet appareil. Rien n\'a été enregistré ni envoyé.';
+    } catch (error) {
+      status.textContent = `Relevé impossible : ${error.message}`;
+    }
+  } }, 'Relever mes trophées');
+  return el('section', { 'aria-labelledby': 'trophy-survey' },
+    el('h2', { id: 'trophy-survey' }, 'Vos trophées, mesurés ici'),
+    el('p', { className: 'note' }, 'Pour fixer les seuils des trophées avant de les montrer : ce que compte chacun dans la bibliothèque affichée, et ce qui ne pourra pas compter (champ absent ou déduit). Des nombres seulement ; ni titre, ni auteur, ni genre.'),
+    el('div', { className: 'field-row' }, run, copy),
+    status, output);
+}
+
 export function renderSourcesTest(root) {
   const input = el('input', { id: 'source-query', type: 'search', autocomplete: 'off', placeholder: 'ISBN, ou titre et auteur' });
   const status = el('p', { role: 'status' });
@@ -176,5 +207,5 @@ export function renderSourcesTest(root) {
   root.replaceChildren(
     el('h1', {}, 'Essai des sources'),
     el('p', { className: 'note' }, 'Outil de mise au point : affiche ce que chaque source renvoie (livres par ISBN, disques par EAN), sans fusion ni enregistrement.'),
-    form, status, results, manualSection(), surveySection(root));
+    form, status, results, manualSection(), surveySection(root), trophySection());
 }

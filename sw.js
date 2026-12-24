@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.88.0';
+const VERSION = '1.88.1';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -106,6 +106,7 @@ const APP_FILES = [
   'js/schema.js',
   'js/search.js',
   'js/series.js',
+  'js/trophies.js',
   'js/sources/bnf.js',
   'js/sources/unimarc.js',
   'js/sources/sudoc.js',
