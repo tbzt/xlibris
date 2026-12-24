@@ -38,6 +38,7 @@ test('Les liens disent pourquoi : auteurs avec leurs volumes, styles portés ens
     vol('f', 'livre', { genre: 'Policier', auteurs: ['Thomas Owen'] }),
     vol('a', 'album', { styles: ['Shoegaze', 'Dream Pop'] }),
     vol('b', 'album', { styles: ['Dream Pop'] }),
+    vol('g', 'album', { styles: ['Shoegaze'] }), // S103 : un style n'a son île que partagé
   ];
   const { links } = islandsOf(items);
   const said = Object.fromEntries(links.map((link) => [`${link.a}/${link.b}`, linkReason(link)]));

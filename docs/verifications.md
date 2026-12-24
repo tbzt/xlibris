@@ -15,6 +15,7 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 
 ## Collection : vues, recherche, raccourcis, sélection
 
+- [ ] **Des styles qui rassemblent** (S103, 1.85.0) : « Relever ma carte » à nouveau, et coller le relevé ; Archipel → toucher une île de disques : la phrase dit-elle combien sont rangés par genre ?
 - [ ] **Les gammes dans l'archipel** (S102, 1.84.0) : « Relever ma carte » à nouveau, et coller le relevé ; Archipel → une île de gamme → « Voir la gamme » ouvre-t-il le bon écran ?
 - [ ] **Le relevé de la carte** (S101, 1.83.0), sur l'ordinateur puis sur le téléphone : Réglages → Avancé → Essai des sources → « Relever ma carte » → « Copier le relevé », et coller les deux relevés dans la conversation.
 - [ ] **Le rivage et la carte entière** (S100, 1.82.0), avec votre collection : Archipel → les BD, comics, JdR sans genre ont-ils leur île de catégorie, en italique ? Le rivage ne garde-t-il que des livres ? Toute la carte : des noms lisibles sans recouvrement ; une île choisie montre-t-elle ses traits ? Les traits cachés vous manquent-ils ? Au téléphone : temps d'ouverture de la carte.

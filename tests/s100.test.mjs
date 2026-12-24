@@ -15,11 +15,10 @@ test('Sans genre : une BD, un jeu de rôle, un disque sans style vont dans l\'î
     vol('d1', 'album'), vol('d2', 'album', { styles: ['Krautrock'] }),
   ]);
   assert.deepEqual(islands.map(({ nom, categorie, items }) => `${nom}${categorie ? ' (catégorie)' : ''} ${items.map(({ id }) => id).join(',')}`), [
+    'Albums (catégorie) d1,d2', // S103 : un style que nul autre disque ne porte, sans genre : l'île de catégorie
     'Bandes dessinées (catégorie) bd1,bd2',
     'Science-fiction bd3,l2',
-    'Albums (catégorie) d1',
     'Jeux de rôle (catégorie) j1',
-    'Krautrock d2',
     `${SHORE} l1`,
   ]);
 });

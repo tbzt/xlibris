@@ -1,7 +1,7 @@
 // Dériver (S93, docs/proposition-ressenti.md § 3 E) : l'archipel de sa propre collection et la dérive d'un volume à son voisin.
 // Fonctions pures, sans hasard caché : les mêmes volumes donnent la même carte ; le seul tirage, « au hasard », est annoncé.
 //
-// Une île par genre (par style pour un disque qui en porte) ; deux îles se rapprochent quand elles partagent un style ou un
+// Une île par genre (par style pour un disque dont un style est partagé, S103) ; deux îles se rapprochent quand elles partagent un style ou un
 // auteur. Tous les volumes ont la même case : ni taille ni couleur ne disent la valeur ou la popularité.
 // Les voisins viennent de ce que l'on possède (ou emprunte encore), chacun avec sa raison, tirée d'un champ ni absent ni déduit.
 
@@ -77,8 +77,21 @@ function rangeIslands(items) {
 }
 
 /**
- * Îles : [{ id, nom, categorie, gamme, items }], un volume dans l'île de son premier nom (style ou genre), les autres noms
- * faisant pont ; sans nom, dans l'île de sa gamme (gamme: true, S102), sinon de sa catégorie (categorie: true), sinon sur le
+ * S103 : île d'un disque. Le premier de ses styles qu'un autre disque porte aussi ; aucun partagé, son genre (« Rock ») :
+ * une île par style rare laissait la moitié des îles à un seul disque. → { nom, parGenre } ou null (pas un disque à styles).
+ */
+function discHome(item, styleCounts) {
+  const names = islandNames(item);
+  if (!isMusicType(item.type) || !names.length || !(item.meta?.styles ?? []).length) return null;
+  const shared = names.find((name) => styleCounts.get(keyOf(name)) >= 2);
+  if (shared) return { nom: shared, parGenre: false };
+  const genre = String(item.meta?.genre ?? '').trim();
+  return genre ? { nom: genre, parGenre: true } : { nom: null, parGenre: false };
+}
+
+/**
+ * Îles : [{ id, nom, categorie, gamme, parGenre, parStyle, items }], un volume dans l'île de son premier nom (style ou genre), les autres noms
+ * faisant pont (un disque : son premier style partagé, sinon son genre, compté dans parGenre ou parStyle — S103) ; sans nom, dans l'île de sa gamme (gamme: true, S102), sinon de sa catégorie (categorie: true), sinon sur le
  * rivage « Sans genre » (id '') ; la plus
  * peuplée d'abord, le rivage à la fin. Liens : [{ a, b, poids }] — styles ou auteurs partagés.
  */
@@ -86,13 +99,22 @@ export function islandsOf(items) {
   const islands = new Map();
   const home = new Map(); // id du volume → id de son île
   const ranges = rangeIslands(items);
+  const styleCounts = new Map(); // S103 : disques par style
   for (const item of items) {
-    const [first] = islandNames(item);
+    if (!isMusicType(item.type)) continue;
+    for (const style of new Set((item.meta?.styles ?? []).map(keyOf).filter(Boolean))) styleCounts.set(style, (styleCounts.get(style) ?? 0) + 1);
+  }
+  const homes = new Map(items.map((item) => [item.id, discHome(item, styleCounts)]));
+  for (const item of items) {
+    const disc = homes.get(item.id);
+    const first = disc ? disc.nom : islandNames(item)[0];
     const range = first ? null : ranges.get(item.id);
     const fallback = first || range ? null : categoryIsland(item);
     const id = first ? keyOf(first) : range?.id ?? fallback?.id ?? '';
-    if (!islands.has(id)) islands.set(id, { id, nom: first || range?.nom || fallback?.nom || SHORE, categorie: Boolean(fallback), gamme: Boolean(range), items: [] });
+    if (!islands.has(id)) islands.set(id, { id, nom: first || range?.nom || fallback?.nom || SHORE, categorie: Boolean(fallback), gamme: Boolean(range), parGenre: 0, parStyle: 0, items: [] });
     islands.get(id).items.push(item);
+    if (disc?.parGenre) islands.get(id).parGenre += 1;
+    else if (disc?.nom) islands.get(id).parStyle += 1;
     home.set(item.id, id);
   }
   const bonds = new Map(); // « a\0b » → { styles: n, auteurs: Map clé → { nom, volumes } }
@@ -103,7 +125,8 @@ export function islandsOf(items) {
     return bonds.get(key);
   };
   for (const item of items) {
-    for (const other of new Set(islandNames(item).slice(1).map(keyOf))) {
+    const own = home.get(item.id);
+    for (const other of new Set(islandNames(item).map(keyOf).filter((name) => name !== own))) { // les styles qui ne sont pas sa maison
       const bond = bondOf(home.get(item.id), other);
       if (bond) bond.styles += 1;
     }
@@ -266,10 +289,10 @@ export function archipelago(items, { minWidth = 360 } = {}) {
     height: Math.max(0, ...[...corners.values()].map(({ y, height: tall }) => y + tall)) + MAP_MARGIN,
     cell: CELL,
     links,
-    islands: islands.map(({ id, nom, categorie, gamme, items: members }) => {
+    islands: islands.map(({ id, nom, categorie, gamme, parGenre, items: members }) => {
       const { cells, width: wide, height: tall, contour } = shapes.get(id);
       const { x, y } = corners.get(id);
-      return { id, nom, categorie, gamme, x, y, width: wide, height: tall, contour, cells: members.map((item, rank) => ({ item, ...cells[rank] })) };
+      return { id, nom, categorie, gamme, parGenre, x, y, width: wide, height: tall, contour, cells: members.map((item, rank) => ({ item, ...cells[rank] })) };
     }),
   };
 }

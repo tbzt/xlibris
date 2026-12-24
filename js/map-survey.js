@@ -22,6 +22,9 @@ export function surveyMap(items) {
     gammes: islands.filter(({ gamme }) => gamme).length, // S102
     volumesEnGamme: islands.filter(({ gamme }) => gamme).reduce((sum, { items: members }) => sum + members.length, 0),
     jdrSansGamme: islands.find(({ id }) => id === '§jdr')?.items.length ?? 0,
+    ilesDeStyle: islands.filter(({ parStyle }) => parStyle).length, // S103 : îles où un disque est rangé par un style partagé
+    disquesParStyle: islands.reduce((sum, { parStyle }) => sum + parStyle, 0),
+    disquesParGenre: islands.reduce((sum, { parGenre }) => sum + parGenre, 0),
     rivage: shore?.items.length ?? 0,
     plusGrandes: islands.filter(({ id }) => id).slice(0, TOP).map(({ nom, categorie, gamme, items: members }) => ({ nom, categorie, gamme, volumes: members.length })),
     uneSeule: islands.filter(({ id, categorie, gamme, items: members }) => id && !categorie && !gamme && members.length === 1).length,
@@ -78,7 +81,7 @@ export function surveyText({ carte, marees, deriver }, device = null, { withName
   const { raisons } = deriver;
   return [
     `Relevé de la carte${version ? `, version ${version}` : ''}`,
-    `Carte : ${carte.volumes} volumes ; ${carte.genres} îles de genre ou de style (${carte.uneSeule} d'un seul volume), ${carte.categories} de catégorie, ${carte.gammes} de gamme (${carte.volumesEnGamme} volumes) ; ${carte.jdrSansGamme} jeux de rôle dans l'île de catégorie ; ${carte.rivage} livres sur le rivage ; ${carte.liens} liens${carte.dense ? ' (traits cachés hors de l\'île choisie)' : ''}.`,
+    `Carte : ${carte.volumes} volumes ; ${carte.genres} îles de genre ou de style (${carte.uneSeule} d'un seul volume), ${carte.categories} de catégorie, ${carte.gammes} de gamme (${carte.volumesEnGamme} volumes) ; ${carte.jdrSansGamme} jeux de rôle dans l'île de catégorie ; disques : ${carte.disquesParStyle} par un style partagé (${carte.ilesDeStyle} îles), ${carte.disquesParGenre} par leur genre faute de style partagé ; ${carte.rivage} livres sur le rivage ; ${carte.liens} liens${carte.dense ? ' (traits cachés hors de l\'île choisie)' : ''}.`,
     `Plus grandes îles : ${carte.plusGrandes.map(({ nom, categorie, gamme, volumes }, index) => `${withNames ? nom : `île ${index + 1}`}${gamme ? ' (gamme)' : categorie ? ' (catégorie)' : ''} ${volumes}`).join(', ') || 'aucune'}.`,
     device ? `Cet appareil (${device.largeur} px) : ouverture ${device.ouvertureMs} ms, un cran de zoom ${device.zoomMs} ms ; en plan général, ${device.nomsAffiches} noms affichés sur ${device.nomsTotal}.` : 'Cet appareil : non mesuré.',
     `Marée années d'édition : ${span(marees.parutions)}.`,

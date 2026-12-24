@@ -62,7 +62,9 @@ function islandSentence(view, id) {
     ? `${island.nom}, ${countOf(island.cells.length, 'volume')} d'une même gamme, sans genre.`
     : island.categorie
       ? `${island.nom}, ${countOf(island.cells.length, 'volume')} sans genre, rangés par catégorie.` // S100
-      : `${island.nom}, ${countOf(island.cells.length, 'volume')}.`;
+      : island.parGenre && island.parGenre === island.cells.length // S103 : dit, pour qu'on ne cherche pas l'île d'un style
+        ? `${island.nom}, ${countOf(island.cells.length, 'disque')} rangé${island.parGenre > 1 ? 's' : ''} par genre : aucun autre disque ne porte ${island.parGenre > 1 ? 'leurs styles' : 'ses styles'}.`
+        : `${island.nom}, ${countOf(island.cells.length, 'volume')}${island.parGenre ? ` (dont ${countOf(island.parGenre, 'disque')} rangé${island.parGenre > 1 ? 's' : ''} par genre, faute de style partagé)` : ''}.`;
   if (island.nom === SHORE && !island.id) {
     return `${head} L'Entretien cherche le genre des livres et des disques qui ont un ISBN ou un EAN ; les autres se complètent dans « Modifier ».`;
   }
