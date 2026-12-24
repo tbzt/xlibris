@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S111 « La carte marine »** (version 1.93.0) : la mer est sous l'archipel, les îles gardent leur place. Suite : S112 « Pensez à un volume », plan à présenter. S32 attend la réponse de BoardGameGeek.
+- **Dernière session : S111 « La carte marine »** (version 1.93.0) : la mer est sous l'archipel, les îles gardent leur place. S112 « Pensez à un volume » passée, à la demande de l'utilisateur (2026-12-24). S32 attend la réponse de BoardGameGeek.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -465,7 +465,7 @@ Demandé par l'utilisateur : des succès et des trophées, pour donner envie de 
     - Tests : 6 nouveaux (`tests/s111b.test.mjs`) ; 574 en tout. Vérifié (Chrome du volet, page d'essai avec la vraie Collection et un faux magasin, retirée) : ajouts, île isolée, île intermédiaire, recherche, réouverture, animations réduites (simulées), marées, balade, « Aller à une île », Cabinet, Acajou, Nuit, Rayonnage, mobile.
     - **Limite** : sous une recherche, un disque peut perdre son style partagé et rejoindre l'île de son genre ; celle-ci, plus grande, peut alors s'écarter d'une voisine le temps du filtre. Rien n'est enregistré.
     - **Non vérifié** : Firestore réel et deux appareils, fluidité des animations et de la houle, vrai téléphone, coût de cette mer sur la vraie collection, sauvegarde et restauration réelles.
-- [ ] **S112 — Pensez à un volume** (§ 2.8) : l'application devine par questions tirées des fiches ; un champ absent ou déduit n'écarte aucun volume ; entrée discrète.
+- **Passée** (2026-12-24, décision de l'utilisateur : « On peut passer celui-ci ») : **S112 — Pensez à un volume** (§ 2.8) : l'application devine par questions tirées des fiches ; un champ absent ou déduit n'écarte aucun volume ; entrée discrète.
 
 ### Le ressenti (inscrit le 2026-12-23, d'après `docs/proposition-ressenti.md`)
 
