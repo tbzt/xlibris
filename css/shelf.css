@@ -1208,6 +1208,16 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .upkeep-volume > img { flex: none; width: min(4.5rem, 25%); height: auto; align-self: flex-start; }
 .upkeep-volume > div { min-width: 0; overflow-wrap: anywhere; }
 .upkeep-volume p { margin: 0 0 .25rem; }
+/* S110 : un genre à trancher d'un glissement — la carte suit le doigt ; le défilement vertical reste libre */
+.swipe-card { position: relative; margin: 1rem 0 .5rem; padding: .75rem; border: 1px solid var(--rule); border-radius: var(--r); background: var(--bg); touch-action: pan-y; user-select: none; cursor: grab; }
+.swipe-card.is-dragging { cursor: grabbing; }
+.swipe-card .upkeep-volume img { pointer-events: none; }
+.swipe-genre { font: 600 var(--t-l)/1.15 var(--serif); }
+.swipe-stamp { position: absolute; z-index: 1; top: -.875rem; background: var(--bg); padding: .125rem .5rem; border: 2px solid currentColor; font: 700 var(--t-m)/1.2 var(--serif); text-transform: uppercase; letter-spacing: .06em; opacity: 0; transition: opacity var(--fast); pointer-events: none; }
+.swipe-stamp.is-keep { left: .75rem; color: var(--accent); transform: rotate(-8deg); }
+.swipe-stamp.is-drop { right: .75rem; color: var(--muted); transform: rotate(8deg); }
+.swipe-card[data-lean="garder"] .is-keep, .swipe-card[data-lean="ecarter"] .is-drop { opacity: 1; }
+.swipe-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .upkeep-all > summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font: 500 var(--t-name)/1.3 var(--serif); }
 
 /* S83 (F4) : le PDF sous le titre de la fiche — ouvrir, ou relier par son seul champ. */

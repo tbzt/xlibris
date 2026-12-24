@@ -15,9 +15,11 @@ import { formatNumbers, missingTomes, seriesDocId, wishlistTome } from '../serie
 import { seriesHref } from './series-album.js';
 import { CATEGORY_LABELS, RAYON_LABELS, categoryOf, isMusicType, rayonOf } from '../catalog.js';
 import { POSSESSION_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { addItems, canEditLibrary, getItems, getLibrary, getSignature, putItems, saveItem, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getItems, getLibrary, getSignature, getUpkeep, putItems, saveItem, saveUpkeep, subscribe } from '../store.js';
+import { salleOf } from '../style.js';
+import { attachSwipe } from './swipe-card.js';
 import { coverImage } from './cover.js';
-import { IN_A_ROW, pickTask } from '../upkeep.js';
+import { IN_A_ROW, isRefused, pickTask, refuseGenre } from '../upkeep.js';
 import { el } from './dom.js';
 import { signature } from './plate.js';
 import { disagreements, settleField } from '../evidence.js';
@@ -260,10 +262,14 @@ function completionSection(items, editable, mode = 'champs') {
 const PROPOSALS_SHOWN = 30;
 
 /** Ce que la bibliothèque dit d'elle-même (S54), sans interroger personne : genre des autres tomes, tome resté dans le titre. */
-function localProposals(items) {
+function localProposals(items, refusals = null) {
   const index = genreIndex(items);
-  const genres = items.map((item) => ({ item, found: deduceGenre(item, items, index) })).filter(({ found }) => found).map(({ item, found }) => ({
+  const genres = items.map((item) => ({ item, found: deduceGenre(item, items, index) }))
+    .filter(({ item, found }) => found && !isRefused(refusals, item.id, found.genre)) // S110 : un genre écarté ne revient pas
+    .map(({ item, found }) => ({
     item,
+    kind: 'genre', genre: found.genre, // S110 : se tranche d'un glissement
+    raison: `comme ${found.nombre > 1 ? `vos ${found.nombre} autres volumes` : 'votre autre volume'} ${found.raison}`,
     text: `${found.genre}, comme ${found.nombre > 1 ? `vos ${found.nombre} autres volumes` : 'votre autre volume'} ${found.raison}`,
     apply: (current) => withDeducedGenre(current, found, today()),
   }));
@@ -582,6 +588,30 @@ function upkeepQueues(items, { duplicates, proposals }) {
   return queues;
 }
 
+/**
+ * S110 : un genre proposé se tranche d'un glissement — à droite gardé (noté « déduit », modifiable), à gauche écarté : refus
+ * durable pour ce volume (users/{uid}/settings/entretien). Deux boutons équivalents font la même chose ; « Annuler » après.
+ */
+function genreCard({ item, genre, raison }, { card, waiting, volume, skip, keep, next }) {
+  const refuse = () => {
+    const before = getUpkeep() ?? null;
+    saveUpkeep(refuseGenre(before, item.id, genre));
+    offerUndo(`${titleOf(item)} : ${genre} écarté.`, () => saveUpkeep(before ?? { refus: {} }));
+    next();
+  };
+  const sheet = el('div', { className: 'swipe-card', 'data-salle': salleOf(item.type) },
+    el('span', { className: 'swipe-stamp is-keep', 'aria-hidden': 'true' }, 'Gardé'),
+    el('span', { className: 'swipe-stamp is-drop', 'aria-hidden': 'true' }, 'Écarté'),
+    volume(item, el('p', { className: 'swipe-genre' }, genre), el('p', {}, unbreakable(capitalize(raison)))));
+  const decide = attachSwipe(sheet, (outcome) => (outcome === 'garder' ? keep() : refuse()));
+  return card('Un genre à trancher', waiting, sheet,
+    el('p', { className: 'note' }, 'Glissez à droite pour le garder, à gauche pour l\'écarter : il ne sera plus proposé pour ce volume.'),
+    el('div', { className: 'actions swipe-actions' },
+      el('button', { type: 'button', onclick: () => decide('ecarter') }, 'Écarter'),
+      el('button', { type: 'button', onclick: () => decide('garder') }, `Garder : ${genre}`),
+      skip()));
+}
+
 /** La carte : une tâche, ses réponses, « Passer ». searchNode(mode) : la rubrique de recherche, prêtée à la carte. */
 function taskCard({ sorte, tache, reste }, { next, searchNode }) {
   const id = 'upkeep-task';
@@ -602,6 +632,7 @@ function taskCard({ sorte, tache, reste }, { next, searchNode }) {
       }
       next(sorte);
     };
+    if (proposal.kind === 'genre') return genreCard(proposal, { card, waiting, volume, skip, keep: apply, next: () => next(sorte) });
     return card('D\'après vos autres volumes', waiting, volume(proposal.item, el('p', {}, unbreakable(capitalize(proposal.text)))),
       el('div', { className: 'actions' }, el('button', { type: 'button', className: 'primary', onclick: apply }, 'Appliquer'), skip()));
   }
@@ -651,7 +682,7 @@ export function renderMaintenance(root) {
     const items = getItems();
     const editable = canEditLibrary();
     const duplicates = findDuplicates(items);
-    const proposals = localProposals(items);
+    const proposals = localProposals(items, getUpkeep());
     const task = !editable ? null : lent ? { sorte: lent, tache: {}, reste: 0 } : pickTask(upkeepQueues(items, { duplicates, proposals }), visit);
     if (task && SEARCHES[task.sorte]) lent = task.sorte;
     const inList = (mode) => (mode === lent ? el('p', { className: 'note' }, `${COMPLETION_MODES[mode].title} : en haut de l'écran.`) : searches[mode]);

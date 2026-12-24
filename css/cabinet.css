@@ -320,6 +320,11 @@
   & .trophy-gauge p { font: 700 .8125rem/1.25 var(--sans); color: var(--ink); }
   & .trophy-note { border-radius: 0; box-shadow: none; font: 700 .9375rem/1.25 var(--sans); }
   /* S106 : l'album — une bande à l'aplat de la salle, le nom en grand, des cadres en filet pour les absents. */
+  /* S110 : la carte à trancher, à l'aplat de la salle du volume, filet noir ; tampon en Piazzolla, angles droits, ni ombre */
+  & .swipe-card { border: 2px solid var(--page-ink); border-radius: 0; color: var(--room-ink); background: var(--room); --ink: var(--room-ink); --muted: var(--room-soft); --accent: var(--room-ink); }
+  & .swipe-card .upkeep-volume img { border-radius: 0; box-shadow: none; }
+  & .swipe-genre { font: 850 clamp(1.75rem, 7vw, 2.5rem)/.95 var(--serif); letter-spacing: -.03em; }
+  & .swipe-stamp { border: 2px solid var(--page-ink); border-radius: 0; font: 850 1.25rem/1.1 var(--serif); color: var(--room); background: var(--room-ink); }
   & .album-band { margin: 0 calc(-1 * var(--gut)); padding: 1.25rem var(--gut) 1.75rem; color: var(--room-ink, var(--ink)); background: var(--room, var(--bg)); }
   & .album-band h1 { margin: 0 0 .5rem; font: 850 clamp(2.5rem, 11vw, 5rem)/.92 var(--serif); letter-spacing: -.035em; word-spacing: .08em; hyphens: auto; }
   & .album-line { margin: 0 0 1.5rem; font: 700 1.0625rem/1.2 var(--sans); }

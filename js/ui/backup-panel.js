@@ -4,10 +4,11 @@
 import { localDay } from '../day.js';
 import { backupProblems, createBackup, lastBackupDay, parseBackup, planRestore } from '../backup.js';
 import {
-  canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getReadings, getSettings, getStatus, getExpeditions, getTrophies, restoreBackup,
-  saveExpeditions, saveSettings, saveTrophies,
+  canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getReadings, getSettings, getStatus, getExpeditions, getTrophies, getUpkeep, restoreBackup,
+  saveExpeditions, saveSettings, saveTrophies, saveUpkeep,
 } from '../store.js';
 import { mergeTrophies } from '../trophies.js';
+import { mergeRefusals } from '../upkeep.js';
 import { agree, countOf } from '../words.js';
 import { el } from './dom.js';
 import { formatDay } from './view-helpers.js';
@@ -121,6 +122,7 @@ export function renderBackupPanel(root) {
       const series = Object.fromEntries(Object.entries(backup.series ?? {}).filter(([id]) => mode === 'replace' || !Object.hasOwn(before.series, id))); // S106
       await restoreBackup({ florileges, series, items: backup.items, photos: backup.photos, removed: plan.retires, gammes, file, lecteur: backup.lecteur ?? undefined, personnes: backup.personnes, autresLectures: backup.autresLectures });
       if (backup.expeditions?.liste.length && (mode === 'replace' || !getExpeditions()?.[library.id]?.liste?.length)) saveExpeditions(library.id, backup.expeditions); // S108
+      if (Object.keys(backup.entretien?.refus ?? {}).length) saveUpkeep(mergeRefusals(getUpkeep(), backup.entretien)); // S110 : aucun refus ne se perd
       if (backup.trophees) saveTrophies(mergeTrophies(getTrophies(), backup.trophees)); // S107 : un palier gagné ne se perd pas
       if (mode === 'replace' && backup.settings) saveSettings({ ...backup.settings, sauvegardes: getSettings().sauvegardes, bibliotheque: library.id });
 
