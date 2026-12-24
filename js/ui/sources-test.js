@@ -2,7 +2,9 @@
 
 import { isOnShelf } from '../finds.js';
 import { manualFields } from '../insights.js';
+import { archipelago } from '../drift.js';
 import { surveyCollection, surveyText } from '../map-survey.js';
+import { seaLayer, seaMarkup } from '../sea.js';
 import { createColorLookup } from '../spine.js';
 import { APP_VERSION } from '../version.js';
 import { leaveArchipelago, renderArchipelago } from './archipelago-view.js';
@@ -103,6 +105,57 @@ function measureDevice(items, width) {
   }
 }
 
+const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+/** Deux images affichées ; au plus une seconde, un onglet caché n'en affiche pas. */
+const twoFrames = () => new Promise((resolve) => {
+  const late = setTimeout(() => resolve(false), 1000);
+  requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(late); resolve(true); }));
+});
+
+/**
+ * S111 (premier temps) : ce que coûterait la mer (côtes, profondeurs, rose) sous l'archipel, médiane de trois essais. La couche
+ * est posée toute la carte visible, presque transparente, derrière la page, puis retirée : rien ne change dans l'archipel.
+ * affichageMs : temps ajouté à deux images par rapport à une page au repos ; une estimation, à une image près (16 ms à 60 Hz).
+ */
+async function measureSea(items, width) {
+  const shelf = items.filter(isOnShelf);
+  if (!shelf.length) return null;
+  const calculs = [];
+  const poses = [];
+  const repos = [];
+  const affichages = [];
+  let layer = null;
+  let visible = true;
+  for (let round = 0; round < 3; round += 1) {
+    const start = performance.now();
+    const map = archipelago(shelf, { minWidth: width });
+    calculs.push(performance.now() - start);
+    const idle = performance.now();
+    visible = (await twoFrames()) && visible;
+    repos.push(performance.now() - idle);
+    const host = el('div', { 'aria-hidden': 'true', inert: true });
+    host.style.cssText = `position:fixed;inset:0;overflow:hidden;opacity:.01;z-index:-1;pointer-events:none`;
+    document.body.append(host);
+    try {
+      const drawn = performance.now();
+      layer = seaLayer(map);
+      host.innerHTML = seaMarkup(layer);
+      host.firstElementChild.style.cssText = `transform-origin:0 0;--z:${Math.min(1, width / layer.width)};transform:scale(var(--z))`;
+      host.firstElementChild.getBoundingClientRect();
+      poses.push(performance.now() - drawn);
+      visible = (await twoFrames()) && visible;
+      affichages.push(performance.now() - drawn);
+    } finally {
+      host.remove();
+    }
+  }
+  return {
+    cotes: layer.coasts.length, points: layer.points, largeur: Math.round(layer.width), hauteur: Math.round(layer.height),
+    calculMs: Math.round(median(calculs)), poseMs: Math.round(median(poses) * 10) / 10,
+    affichageMs: visible ? Math.max(0, Math.round(median(affichages) - median(repos))) : null,
+  };
+}
+
 /** S101 (suite de la revue n° 5) : le relevé de la carte, à copier dans la conversation. */
 function surveySection(root) {
   const status = el('p', { role: 'status', className: 'note' });
@@ -128,7 +181,9 @@ function surveySection(root) {
     try {
       const items = getItems();
       survey = surveyCollection(items);
-      device = measureDevice(items, Math.max(280, Math.floor(root.clientWidth || innerWidth)));
+      const width = Math.max(280, Math.floor(root.clientWidth || innerWidth));
+      device = measureDevice(items, width);
+      if (device) device.mer = await measureSea(items, width); // S111
       show();
       copy.hidden = false;
       status.textContent = 'Relevé fait sur cet appareil. Rien n\'a été enregistré ni envoyé.';

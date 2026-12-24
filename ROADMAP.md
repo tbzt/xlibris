@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S110 « Trancher »** (version 1.92.0), sixième du « Ressenti, suite ». Prochaine : S111 « La carte marine » (maquette en Cabinet et coût mesuré avant tout code). S32 attend la réponse de BoardGameGeek.
+- **Dernière session : S111 « La carte marine », premier temps** (version 1.92.1) : maquette et mesure ; rien de branché dans l'archipel. Suite : accord sur la maquette, relevés ordinateur et téléphone, puis plan du second temps. S32 attend la réponse de BoardGameGeek.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -443,6 +443,15 @@ Demandé par l'utilisateur : des succès et des trophées, pour donner envie de 
   - Vérifié (Chrome du volet, page d'essai avec le vrai Entretien et un faux magasin, retirée) : glissé court → la carte revient, rien d'écrit ; à droite → tampon « Gardé », envol, genre posé, « Annuler », focus sur le titre de la carte suivante ; à gauche → « Écarté », refus enregistré ; « Annuler » → refus retiré, la carte revient ; geste vertical → rien ; bouton « Écarter » → même effet ; Cabinet bureau et mobile (rien ne déborde), Classique. Écart corrigé en cours : le geste ne dépend plus de la capture du pointeur. L'application se charge sur `#/entretien`.
   - **Non vérifié** : vrai doigt sur téléphone, Firestore réel, Rayonnage, lecteur d'écran, sauvegarde et restauration réelles avec des refus.
 - [ ] **S111 — La carte marine** (§ 2.7) : côtes, profondeurs et rose des vents sous l'archipel, à concilier avec les îles aux couleurs de salle (S104). **Avant** : maquette en Cabinet acceptée, coût mesuré.
+  - **Tranché** par l'utilisateur (2026-12-24) : en Cabinet, papier nu et filets de profondeur, sans couleur nouvelle.
+  - [x] **Premier temps : maquette et mesure** (2026-12-24, 1.92.1).
+    - `js/sea.js` (nouveau, pur) : `seaLayer` (contours de `js/drift.js`, deux profondeurs, rose dans le coin le plus dégagé), `seaMarkup` (SVG en texte, couleurs par classes). Un filet = le contour tracé large à l'encre puis recouvert au papier ; l'épaisseur suit `--z` en CSS : un pixel à tout zoom, rien à redessiner.
+    - `docs/maquette-carte-marine.html` : catalogue inventé, vraies îles, styles de l'application ; Cabinet (trois ambiances), Classique gravé (hachures), avec ou sans mer, plan général ou de près, « Ranger un volume ».
+    - « Relever ma carte » : une ligne « Mer (essai S111) » de plus (nombres et temps, médiane de trois ; affichage estimé à une image près). Limite proposée : 50 ms sur le téléphone.
+    - **Constat, à trancher avant le second temps** : « une île gagne du terrain » ne se verrait pas avec `js/drift.js` inchangé. Sur le catalogue inventé, un volume de plus fait changer de place presque toutes les îles dans la plupart des cas (40 îles sur 47 de plus d'une demi-case, glissement commun déduit, en médiane), parfois d'un bord à l'autre. La maquette compare « Places gardées » (simulées) et « Places recalculées ».
+    - **Défaut trouvé, non corrigé** : en Cabinet, de près, les noms d'îles sont à l'encre de la salle sur le papier (clair sur clair en « Couleur »), depuis 1.86.1 (`css/cabinet.css`, `.isle[data-salle] > .isle-name`). La maquette montre le nom à l'encre de la page sur fond de papier.
+    - Tests : 3 nouveaux (`tests/s111.test.mjs`) ; 567 en tout. Vérifié (Chrome du volet) : quatre ambiances, plan général et de près, mobile sans débordement, ajout de volumes ; relevé sur page d'essai retirée : couche posée en 3 à 5 ms. **Non vérifié** : temps d'affichage (le volet ne produit pas d'images : « non mesuré »), fluidité des animations, vraie collection, téléphone.
+  - [ ] **Second temps** : branchement dans l'archipel, sur accord.
 - [ ] **S112 — Pensez à un volume** (§ 2.8) : l'application devine par questions tirées des fiches ; un champ absent ou déduit n'écarte aucun volume ; entrée discrète.
 
 ### Le ressenti (inscrit le 2026-12-23, d'après `docs/proposition-ressenti.md`)

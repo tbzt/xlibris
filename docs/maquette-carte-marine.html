@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="fr" data-style="cabinet" data-theme="cabinet">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Maquette : la carte marine</title>
+<!-- S111, premier temps. Catalogue inventé ; îles et places calculées par le vrai js/drift.js, mer par js/sea.js, styles de
+     l'application. Rien n'est branché dans l'archipel : cette page sert à accepter ou refuser le dessin. -->
+<link rel="stylesheet" href="../css/fonts.css"><link rel="stylesheet" href="../css/themes.css"><link rel="stylesheet" href="../css/base.css"><link rel="stylesheet" href="../css/shelf.css"><link rel="stylesheet" href="../css/cabinet.css">
+<style>
+  .mock { padding: 1rem clamp(.75rem, 3vw, 2.5rem) 2rem; }
+  h1 { margin: 0 0 .5rem; font: 850 clamp(2.25rem, 9vw, 4.5rem)/.95 var(--serif); letter-spacing: -.035em; }
+  .mock-tools { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 0 0 .75rem; }
+  .mock-tools > div { display: flex; flex-wrap: wrap; gap: .25rem; }
+  .mock-tools button { min-height: 2.75rem; padding: .25rem .75rem; font: 600 .9375rem/1.2 var(--sans); color: var(--ink); background: none; border: 1px solid var(--ink); border-radius: var(--r); cursor: pointer; }
+  .mock-tools button[aria-pressed="true"] { color: var(--bg); background: var(--ink); }
+  #say { min-height: 1.5em; margin: 0 0 .75rem; }
+  .isle-frame { position: relative; overflow: auto; height: min(74vh, 50rem); background: var(--bg); }
+  .isle-sizer { position: relative; margin: auto; }
+  .isle-cell { background: var(--c); }
+  .isle-sea.is-overview .isle-cell.is-new { background: var(--signal); opacity: 1; }
+  /* Proposé avec la mer : de près, le nom à l'encre de la page sur un papier qui interrompt les filets. */
+  .isle-sea:not(.is-overview) .isle[data-salle] > .isle-name { color: var(--ink); background: var(--bg); cursor: default; }
+  .isle-cell.is-new { background: var(--signal); outline: 2px solid var(--ink); }
+</style>
+</head>
+<body>
+<div class="mock">
+<h1>La carte marine</h1>
+<div class="mock-tools">
+  <div role="group" aria-label="Style" id="looks"></div>
+  <div role="group" aria-label="Mer" id="seas"></div>
+  <div role="group" aria-label="Zoom" id="zooms"></div>
+  <div role="group" aria-label="Places des îles" id="places"></div>
+  <div><button type="button" id="add">Ranger un volume</button></div>
+</div>
+<p id="say" role="status">Catalogue inventé. Les îles et leurs places sont celles que l’application calculerait.</p>
+<div class="archipelago"><div class="isle-frame" tabindex="0" aria-label="Carte"><div class="isle-sizer"><div class="isle-sea"></div></div></div></div>
+</div>
+<script type="module">
+import { archipelago } from '../js/drift.js';
+import { seaLayer, seaMarkup } from '../js/sea.js';
+import { salleOf } from '../js/style.js';
+
+const $ = (selector) => document.querySelector(selector);
+let serial = 0;
+const vol = (type, meta, n) => { serial += 1; return { id: `v${serial}`, type, possession: 'possede', supports: ['papier'], sources: [], meta: { titre: `Volume ${serial}`, auteurs: [`Auteur ${n}`], ...meta } }; };
+/* Auteurs : propres à l'île, sauf un volume sur douze environ, qui fait un pont vers une autre. */
+const author = (island, k) => (k % 12 === 5 ? `pont ${(island * 7 + k) % 23}` : `${island}-${k % 9}`);
+const books = [['Fantastique', 36], ['Roman', 30], ['Science-fiction', 26], ['Policier', 17], ['Essai', 13], ['Histoire', 11], ['Poésie', 9], ['Théâtre', 6], ['Conte', 5], ['Philosophie', 4], ['Voyage', 4], ['Humour', 3], ['Biographie', 2], ['Jeunesse', 2], ['Art', 1], ['Cuisine', 1], ['Nature', 1], ['Politique', 1], ['Correspondance', 1], ['Western', 1]];
+const ranges = [['Les Marches grises', 34], ['Port-Cendre', 17], ['Néon et Rouille', 12], ['La Couronne creuse', 9], ['Abysses', 8], ['Royaumes de sel', 7], ['Hiver sans fin', 5], ['Le Bureau 9', 5], ['Orbites', 4], ['Vermine d’or', 3], ['Contes noirs', 3], ['Grand Large', 2], ['Les Veilleurs', 2], ['Cité-Lanterne', 2]];
+const styles = [['Indie Rock', 6], ['Trip Hop', 4], ['Ambient', 4], ['Post-Punk', 3], ['Folk', 3], ['Chanson', 2], ['Dub', 2], ['Hard Bop', 2], ['House', 2], ['Krautrock', 1], ['Baroque', 1]];
+let items = [
+  ...books.flatMap(([genre, count], g) => Array.from({ length: count }, (_, k) => vol('livre', { genre }, author(g, k)))),
+  ...ranges.flatMap(([gamme, count], g) => Array.from({ length: count }, (_, k) => vol('jdr', { gamme }, author(40 + g, k)))),
+  ...Array.from({ length: 20 }, (_, k) => vol('comics', {}, author(70, k))), ...Array.from({ length: 18 }, (_, k) => vol('bd', {}, author(71, k))),
+  ...Array.from({ length: 7 }, (_, k) => vol('jdr', {}, author(72, k))),
+  ...styles.flatMap(([style, count], g) => Array.from({ length: count }, (_, k) => vol('vinyle', { genre: 'Electronic', styles: [style] }, author(80 + g, k)))),
+];
+
+const LOOKS = [['Cabinet, couleur', 'cabinet', 'cabinet'], ['Cabinet, clair', 'cabinet', 'cabinet-clair'], ['Cabinet, nuit', 'cabinet', 'cabinet-nuit'], ['Classique, vélin', 'classique', 'velin']];
+const state = { look: 0, sea: true, near: false, kept: true, fresh: null };
+const frame = $('.isle-frame');
+const sea = $('.isle-sea');
+let map = null;
+let centres = new Map();
+
+const salle = (island) => {
+  const counts = new Map();
+  for (const { item } of island.cells) counts.set(salleOf(item.type), (counts.get(salleOf(item.type)) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0][0];
+};
+const node = (tag, className, css = '') => { const made = document.createElement(tag); made.className = className; made.style.cssText = css; return made; };
+
+function draw() {
+  const [, style, theme] = LOOKS[state.look];
+  Object.assign(document.documentElement.dataset, { style, theme });
+  map = archipelago(items, { minWidth: 900 });
+  if (state.kept) { // essai : chaque île garde son centre ; js/drift.js, lui, recalcule toutes les places
+    for (const island of map.islands) {
+      const at = centres.get(island.id);
+      if (at) { island.x = at[0] - island.width / 2; island.y = at[1] - island.height / 2; }
+    }
+  }
+  centres = new Map(map.islands.map((island) => [island.id, [island.x + island.width / 2, island.y + island.height / 2]]));
+  sea.replaceChildren();
+  if (state.sea) sea.insertAdjacentHTML('beforeend', seaMarkup(seaLayer(map), { hatch: style === 'classique' ? 9 : 0 }));
+  for (const island of map.islands) {
+    const isle = node('section', 'isle', `left:${island.x}px;top:${island.y}px;width:${island.width}px;height:${island.height}px`);
+    isle.dataset.salle = salle(island);
+    isle.dataset.island = island.id;
+    isle.innerHTML = `<svg class="isle-shore" aria-hidden="true" width="${island.width}" height="${island.height}"><path d="${island.contour}"/></svg>`;
+    const name = node('span', 'isle-name');
+    name.textContent = island.nom;
+    isle.append(name, ...island.cells.map(({ item, x, y }) => node('span', `isle-cell${item.id === state.fresh ? ' is-new' : ''}`,
+      `left:${x}px;top:${y}px;width:${map.cell}px;height:${map.cell}px;--c:var(--leather-${Number(item.id.slice(1)) % 7})`)));
+    sea.append(isle);
+  }
+  zoom();
+}
+function zoom() {
+  const z = state.near ? 1 : Math.min(1, (frame.clientWidth - 4) / map.width, (frame.clientHeight - 4) / map.height);
+  sea.style.setProperty('--z', z);
+  sea.style.width = `${map.width}px`; sea.style.height = `${map.height}px`; sea.style.transform = `scale(${z})`;
+  sea.classList.toggle('is-overview', map.cell * z < 22);
+  $('.isle-sizer').style.cssText = `width:${map.width * z}px;height:${map.height * z}px`;
+  const shown = []; // comme l'application : un nom s'efface plutôt que d'en recouvrir un autre, les grandes îles d'abord
+  for (const name of sea.querySelectorAll('.isle-name')) {
+    name.classList.remove('is-quiet');
+    const box = name.getBoundingClientRect();
+    if (shown.some((other) => box.left < other.right + 3 && other.left < box.right + 3 && box.top < other.bottom + 3 && other.top < box.bottom + 3)) name.classList.add('is-quiet');
+    else shown.push(box);
+  }
+}
+function group(host, labels, current, pick) {
+  $(host).replaceChildren(...labels.map((label, index) => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.textContent = label; button.setAttribute('aria-pressed', String(index === current()));
+    button.onclick = () => { pick(index); draw(); for (const [at, other] of [...$(host).children].entries()) other.setAttribute('aria-pressed', String(at === current())); };
+    return button;
+  }));
+}
+group('#looks', LOOKS.map(([label]) => label), () => state.look, (index) => { state.look = index; });
+group('#seas', ['Avec la mer', 'Sans la mer'], () => (state.sea ? 0 : 1), (index) => { state.sea = index === 0; });
+group('#zooms', ['Toute la carte', 'De près'], () => (state.near ? 1 : 0), (index) => { state.near = index === 1; });
+
+group('#places', ['Places gardées', 'Places recalculées (aujourd’hui)'], () => (state.kept ? 0 : 1), (index) => { state.kept = index === 0; });
+
+/* La côte qui avance : les îles glissent de leur ancienne place, celle qui grandit pousse son rivage, la mer suit. */
+const targets = ['Policier', 'Poésie', 'Conte', 'Voyage', 'Cuisine'];
+let turn = 0;
+$('#add').onclick = () => {
+  const genre = targets[turn % targets.length];
+  turn += 1;
+  const before = new Map(map.islands.map((island) => [island.id, island]));
+  const added = vol('livre', { genre }, `neuf ${turn}`);
+  items = [...items, added];
+  state.fresh = added.id;
+  draw();
+  const grownId = () => map.islands.find(({ cells }) => cells.some(({ item }) => item.id === added.id)).id;
+  const moved = map.islands.filter((island) => { const old = before.get(island.id); return old && island.id !== grownId() && Math.hypot(old.x - island.x, old.y - island.y) > 1; }).length;
+  const grown = map.islands.find(({ cells }) => cells.some(({ item }) => item.id === added.id));
+  $('#say').textContent = `Un volume rangé en ${genre} : ${grown.cells.length} volumes sur l’île. ${moved ? `${moved} île${moved > 1 ? 's' : ''} sur ${map.islands.length} ${moved > 1 ? 'changent' : 'change'} de place.` : 'Aucune autre île ne bouge.'}`;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const timing = { duration: 700, easing: 'cubic-bezier(.2, .8, .2, 1)' };
+  for (const island of map.islands) {
+    const old = before.get(island.id);
+    if (!old || (old.x === island.x && old.y === island.y && old.width === island.width && old.height === island.height)) continue;
+    const [sx, sy] = [old.width / island.width, old.height / island.height];
+    const isle = sea.querySelector(`.isle[data-island="${CSS.escape(island.id)}"]`);
+    isle.animate([{ translate: `${old.x - island.x}px ${old.y - island.y}px` }, { translate: '0 0' }], timing);
+    isle.querySelector('.isle-shore path').animate([{ transform: `scale(${sx}, ${sy})` }, { transform: 'none' }], timing);
+    for (const coast of sea.querySelectorAll(`[data-coast="${CSS.escape(island.id)}"]`)) {
+      coast.animate([{ transform: `translate(${old.x}px, ${old.y}px) scale(${sx}, ${sy})` }, { transform: `translate(${island.x}px, ${island.y}px) scale(1)` }], timing);
+    }
+  }
+  sea.querySelector('.is-new')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: 1000 });
+};
+addEventListener('resize', zoom);
+draw();
+</script>
+</body>
+</html>

@@ -1358,6 +1358,15 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .isle-step { fill: var(--stamp-ink); }
 .isle-near { stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .isle { position: absolute; }
+/* S111 (premier temps : maquette et mesure) : la mer sous les îles — filets de profondeur, rose des vents */
+.sea { position: absolute; top: 0; left: 0; overflow: hidden; pointer-events: none; }
+.sea path { fill: none; stroke-linejoin: round; }
+.sea-ink { stroke: var(--ink); stroke-width: calc((2 * var(--d) + 1 / var(--z, 1)) * 1px); }
+.sea-paper { stroke: var(--bg); stroke-width: calc((2 * var(--d) - 1 / var(--z, 1)) * 1px); }
+.sea-hatch { stroke: var(--muted); stroke-dasharray: 1 4; }
+.sea-rose circle { fill: none; stroke: var(--ink); stroke-width: calc(1px / var(--z, 1)); }
+.sea-rose path { fill: var(--bg); stroke: var(--ink); stroke-width: calc(1px / var(--z, 1)); }
+.sea-rose text { fill: var(--ink); font-family: var(--serif); font-weight: 700; text-anchor: middle; }
 .isle-shore { position: absolute; inset: 0; overflow: visible; }
 .isle-shore path { fill: var(--card); stroke: var(--rule); stroke-width: 1.5; }
 .isle.is-shore .isle-shore path { fill: none; stroke: var(--muted); stroke-dasharray: 6 5; }
