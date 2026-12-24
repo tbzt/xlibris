@@ -36,6 +36,7 @@
 }
 
 :root[data-theme="velin"], :root:not([data-style="classique"]) .showcase-preview {
+  --sea: #A9C3BF; --sea-slope: #BAD0CA; --sea-shoal: #D0DED5; --sea-surf: #F3EDE0; --sea-sand: #E3D2A8; --sea-wave: #5E817E; /* S111 : la mer */
   color-scheme: light;
   --bg: #F3EDE2;
   --ink: #2B241E;
@@ -55,6 +56,7 @@
 }
 
 :root[data-theme="acajou"] {
+  --sea: #1F3B40; --sea-slope: #28494D; --sea-shoal: #345A5C; --sea-surf: #7FA09B; --sea-sand: #A88F62; --sea-wave: #6E9592; /* S111 : la mer */
   color-scheme: dark;
   --bg: #2A1D18;
   --ink: #EEE2CC;
@@ -74,6 +76,7 @@
 }
 
 :root[data-theme="nuit"] {
+  --sea: #10242E; --sea-slope: #17303B; --sea-shoal: #213F4A; --sea-surf: #587985; --sea-sand: #8C7B58; --sea-wave: #4C7080; /* S111 : la mer */
   color-scheme: dark;
   --bg: #14161B;
   --ink: #DEDAD2;
@@ -101,6 +104,7 @@
 
 /* Cabinet : os et encre autour, jaune pour signaler ; une salle par famille d'objets (fond, encre, encre atténuée). */
 :root[data-theme^="cabinet"] {
+  --sea: #4FA3BD; --sea-slope: #74BACD; --sea-shoal: #A6D7DE; --sea-surf: #F4F1EA; --sea-sand: #F2DDA4; --sea-wave: #DDF0F1; /* S111 : la mer */
   color-scheme: light;
   --bg: #F4F1EA; --ink: #17140F; --muted: #5B554A; --rule: #CFC8BA; --card: #E8E3D8; --tag: #F4F1EA; --accent: #17140F;
   --shelf: #17140F; --plank-top: #17140F; --shadow: rgb(0 0 0 / 0);
@@ -119,6 +123,7 @@
   --neutre: #17140F; --neutre-ink: #F4F1EA; --neutre-soft: #CFC9BD;
 }
 :root[data-theme="cabinet-clair"] {
+  --sea: #A9D6E2; --sea-slope: #C0E2EA; --sea-shoal: #DAF0F2; --sea-surf: #FFFFFF; --sea-sand: #F5E6BC; --sea-wave: #4B93A9; /* S111 : la mer */
   --scan: #FFEB9C;
   --livres: #F0D3CF; --livres-ink: #5C1022; --livres-soft: #7A3040;
   --bd: #CDDCF2; --bd-ink: #142F61; --bd-soft: #34507F;
@@ -129,6 +134,7 @@
   --neutre: #E8E3D8; --neutre-ink: #17140F; --neutre-soft: #5B554A;
 }
 :root[data-theme="cabinet-nuit"] {
+  --sea: #0C2B3A; --sea-slope: #123848; --sea-shoal: #1B4A5B; --sea-surf: #6FA3B2; --sea-sand: #A8925F; --sea-wave: #4F8496; /* S111 : la mer */
   color-scheme: dark;
   --bg: #14120F; --ink: #E9E4D8; --muted: #A8A294; --rule: #3A362E; --card: #221F19; --tag: #14120F; --accent: #E9E4D8;
   --shelf: #E9E4D8; --plank-top: #E9E4D8; --chrome: #0B0A08; --chrome-ink: #E9E4D8; --scan: #1F1A0A; --scan-ink: #FFD43A; --scan-soft: #CDB65E; --scan-field: #14120F; --gild: #F0C25A; --to-read: #F0C25A; --ribbon: #E0625A;
@@ -145,6 +151,7 @@
 
 /* Bibliothèque : un mur clair, un meuble peint, une table de bois. */
 :root[data-theme^="rayonnage"] {
+  --sea: #4FA3BD; --sea-slope: #74BACD; --sea-shoal: #A6D7DE; --sea-surf: #F4F1EA; --sea-sand: #F2DDA4; --sea-wave: #DDF0F1; /* S111 : la mer */
   color-scheme: light;
   --bg: #F2ECDD; --ink: #26221B; --muted: #655D4E; --rule: #D8CFBB; --card: #FFFAF0; --tag: #F7F2E4; --accent: #2C4B3D;
   --shelf: #16291F; --plank-top: #3F6654; --shadow: rgb(20 30 20 / .4);
@@ -155,6 +162,7 @@
   --map-auteur: #8F2440; --map-ensemble: #2F6DB5; --map-univers: #A87508;
 }
 :root[data-theme="rayonnage-nuit"] {
+  --sea: #0C2B3A; --sea-slope: #123848; --sea-shoal: #1B4A5B; --sea-surf: #6FA3B2; --sea-sand: #A8925F; --sea-wave: #4F8496; /* S111 : la mer */
   color-scheme: dark;
   --bg: #1B1D1A; --ink: #E8E2D3; --muted: #A9A493; --rule: #3A3E37; --card: #262925; --tag: #E9E2CF; --accent: #A9CDB8;
   --shelf: #0B120E; --plank-top: #37584A; --chrome: #101A15; --case: #16241D; --niche: #0F1A15;

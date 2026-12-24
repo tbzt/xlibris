@@ -1367,6 +1367,18 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .sea-rose circle { fill: none; stroke: var(--ink); stroke-width: calc(1px / var(--z, 1)); }
 .sea-rose path { fill: var(--bg); stroke: var(--ink); stroke-width: calc(1px / var(--z, 1)); }
 .sea-rose text { fill: var(--ink); font-family: var(--serif); font-weight: 700; text-anchor: middle; }
+/* S111, deuxième maquette : l'eau en aplats ; la houle berce les vagues quelques secondes, puis se pose */
+.sea.is-water { overflow: visible; }
+.sea-slope { stroke: var(--sea-slope); }
+.sea-surf { stroke: var(--sea-surf); }
+.sea-shoal { stroke: var(--sea-shoal); }
+.sea-sand { stroke: var(--sea-sand); }
+.sea .sea-wave { stroke: var(--sea-wave); stroke-width: calc(2px / var(--z, 1)); stroke-linecap: round; animation: sea-swell 2.4s ease-in-out 2; }
+.sea-wave + .sea-wave { animation-direction: reverse; }
+.is-water .sea-rose path { fill: var(--sea-sand); }
+.is-water .sea-rose circle { fill: none; }
+@keyframes sea-swell { 25% { transform: translateX(16px); } 75% { transform: translateX(-16px); } }
+@media (prefers-reduced-motion: reduce) { .sea .sea-wave { animation: none; } }
 .isle-shore { position: absolute; inset: 0; overflow: visible; }
 .isle-shore path { fill: var(--card); stroke: var(--rule); stroke-width: 1.5; }
 .isle.is-shore .isle-shore path { fill: none; stroke: var(--muted); stroke-dasharray: 6 5; }

@@ -17,11 +17,13 @@
   .mock-tools button[aria-pressed="true"] { color: var(--bg); background: var(--ink); }
   #say { min-height: 1.5em; margin: 0 0 .75rem; }
   .isle-frame { position: relative; overflow: auto; height: min(74vh, 50rem); background: var(--bg); }
-  .isle-sizer { position: relative; margin: auto; }
+  .has-water { background: var(--sea); }
+  .isle-sizer { position: relative; overflow: hidden; }
   .isle-cell { background: var(--c); }
   .isle-sea.is-overview .isle-cell.is-new { background: var(--signal); opacity: 1; }
   /* Proposé avec la mer : de près, le nom à l'encre de la page sur un papier qui interrompt les filets. */
   .isle-sea:not(.is-overview) .isle[data-salle] > .isle-name { color: var(--ink); background: var(--bg); cursor: default; }
+  .has-water .isle-sea:not(.is-overview) .isle[data-salle] > .isle-name { background: none; }
   .isle-cell.is-new { background: var(--signal); outline: 2px solid var(--ink); }
 </style>
 </head>
@@ -40,7 +42,7 @@
 </div>
 <script type="module">
 import { archipelago } from '../js/drift.js';
-import { seaLayer, seaMarkup } from '../js/sea.js';
+import { seaLayer, seaMarkup, waterMarkup, wavesOf } from '../js/sea.js';
 import { salleOf } from '../js/style.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -60,7 +62,7 @@ let items = [
 ];
 
 const LOOKS = [['Cabinet, couleur', 'cabinet', 'cabinet'], ['Cabinet, clair', 'cabinet', 'cabinet-clair'], ['Cabinet, nuit', 'cabinet', 'cabinet-nuit'], ['Classique, vélin', 'classique', 'velin']];
-const state = { look: 0, sea: true, near: false, kept: true, fresh: null };
+const state = { look: 0, sea: 0, near: false, kept: true, fresh: null };
 const frame = $('.isle-frame');
 const sea = $('.isle-sea');
 let map = null;
@@ -85,7 +87,10 @@ function draw() {
   }
   centres = new Map(map.islands.map((island) => [island.id, [island.x + island.width / 2, island.y + island.height / 2]]));
   sea.replaceChildren();
-  if (state.sea) sea.insertAdjacentHTML('beforeend', seaMarkup(seaLayer(map), { hatch: style === 'classique' ? 9 : 0 }));
+  const layer = seaLayer(map);
+  if (state.sea === 0) sea.insertAdjacentHTML('beforeend', waterMarkup(layer, wavesOf(map, layer.rose, { margin: map.width })));
+  if (state.sea === 1) sea.insertAdjacentHTML('beforeend', seaMarkup(layer, { hatch: style === 'classique' ? 9 : 0 }));
+  frame.classList.toggle('has-water', state.sea === 0);
   for (const island of map.islands) {
     const isle = node('section', 'isle', `left:${island.x}px;top:${island.y}px;width:${island.width}px;height:${island.height}px`);
     isle.dataset.salle = salle(island);
@@ -104,7 +109,9 @@ function zoom() {
   sea.style.setProperty('--z', z);
   sea.style.width = `${map.width}px`; sea.style.height = `${map.height}px`; sea.style.transform = `scale(${z})`;
   sea.classList.toggle('is-overview', map.cell * z < 22);
-  $('.isle-sizer').style.cssText = `width:${map.width * z}px;height:${map.height * z}px`;
+  const wide = Math.max(frame.clientWidth, map.width * z);
+  $('.isle-sizer').style.cssText = `width:${wide}px;height:${Math.max(frame.clientHeight, map.height * z)}px`;
+  sea.style.left = `${(wide - map.width * z) / 2}px`;
   const shown = []; // comme l'application : un nom s'efface plutôt que d'en recouvrir un autre, les grandes îles d'abord
   for (const name of sea.querySelectorAll('.isle-name')) {
     name.classList.remove('is-quiet');
@@ -122,7 +129,7 @@ function group(host, labels, current, pick) {
   }));
 }
 group('#looks', LOOKS.map(([label]) => label), () => state.look, (index) => { state.look = index; });
-group('#seas', ['Avec la mer', 'Sans la mer'], () => (state.sea ? 0 : 1), (index) => { state.sea = index === 0; });
+group('#seas', ['L’eau', 'Papier nu (avant)', 'Sans la mer'], () => state.sea, (index) => { state.sea = index; });
 group('#zooms', ['Toute la carte', 'De près'], () => (state.near ? 1 : 0), (index) => { state.near = index === 1; });
 
 group('#places', ['Places gardées', 'Places recalculées (aujourd’hui)'], () => (state.kept ? 0 : 1), (index) => { state.kept = index === 0; });

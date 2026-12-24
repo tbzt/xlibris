@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S111 « La carte marine », premier temps** (version 1.92.1) : maquette et mesure ; rien de branché dans l'archipel. Suite : accord sur la maquette, relevés ordinateur et téléphone, puis plan du second temps. S32 attend la réponse de BoardGameGeek.
+- **Dernière session : S111 « La carte marine », premier temps** (version 1.92.2) : deuxième maquette, avec de l'eau, et mesure ; rien de branché dans l'archipel. Suite : accord sur la maquette, puis plan du second temps. S32 attend la réponse de BoardGameGeek.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -451,6 +451,11 @@ Demandé par l'utilisateur : des succès et des trophées, pour donner envie de 
     - **Constat, à trancher avant le second temps** : « une île gagne du terrain » ne se verrait pas avec `js/drift.js` inchangé. Sur le catalogue inventé, un volume de plus fait changer de place presque toutes les îles dans la plupart des cas (40 îles sur 47 de plus d'une demi-case, glissement commun déduit, en médiane), parfois d'un bord à l'autre. La maquette compare « Places gardées » (simulées) et « Places recalculées ».
     - **Défaut trouvé, non corrigé** : en Cabinet, de près, les noms d'îles sont à l'encre de la salle sur le papier (clair sur clair en « Couleur »), depuis 1.86.1 (`css/cabinet.css`, `.isle[data-salle] > .isle-name`). La maquette montre le nom à l'encre de la page sur fond de papier.
     - Tests : 3 nouveaux (`tests/s111.test.mjs`) ; 567 en tout. Vérifié (Chrome du volet) : quatre ambiances, plan général et de près, mobile sans débordement, ajout de volumes ; relevé sur page d'essai retirée : couche posée en 3 à 5 ms. **Non vérifié** : temps d'affichage (le volet ne produit pas d'images : « non mesuré »), fluidité des animations, vraie collection, téléphone.
+  - [x] **Deuxième maquette : de l'eau** (2026-12-24, 1.92.2). « Je veux que ça fasse plus mer » : le papier nu à filets est abandonné par l'utilisateur ; il reste visible dans la maquette pour comparer.
+    - `js/sea.js` : `waterMarkup` (aplats autour des côtes : fond qui remonte, écume, haut-fond, plage de sable) et `wavesOf` (vagues par bancs, au large seulement, tirage fixe). Ni dégradé, ni ombre. Six couleurs `--sea…` par thème dans `css/themes.css`, Rayonnage compris (non regardé). Les vagues se balancent environ cinq secondes puis se posent ; immobiles si les animations sont réduites.
+    - De près, le nom d'une île s'écrit à l'encre de la page sur le haut-fond.
+    - **Coût mesuré par l'utilisateur** en 1.92.1, première maquette (appareil de 485 px, vraie collection) : pose 3,9 ms, affichage + 17 ms environ, sous la limite de 50 ms. « Relever ma carte » mesure désormais la mer en eau : **à relever de nouveau**, les aplats et les vagues coûtent autrement que les filets.
+    - Tests : 1 de plus (568 en tout). Vérifié (Chrome du volet) : Cabinet dans ses trois ambiances, Classique vélin, de loin et de près, mobile. **Non vérifié** : fluidité de la houle et des côtes, Acajou, Nuit, Rayonnage, téléphone.
   - [ ] **Second temps** : branchement dans l'archipel, sur accord.
 - [ ] **S112 — Pensez à un volume** (§ 2.8) : l'application devine par questions tirées des fiches ; un champ absent ou déduit n'écarte aucun volume ; entrée discrète.
 

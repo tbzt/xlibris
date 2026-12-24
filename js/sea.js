@@ -68,3 +68,48 @@ export function seaMarkup(layer, { hatch = 0 } = {}) {
   const levels = layer.depths.map((depth) => `<g class="sea-ink" style="--d:${depth}" stroke-width="${2 * depth + 1}">${shapes}</g><g class="sea-paper" style="--d:${depth}" stroke-width="${2 * depth - 1}">${shapes}</g>`).join('');
   return `<svg class="sea" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="${layer.width}" height="${layer.height}" viewBox="0 0 ${layer.width} ${layer.height}">${levels}${hatch ? `<g class="sea-hatch" stroke-width="${2 * hatch}">${shapes}</g>` : ''}${layer.rose ? roseMarkup(layer.rose) : ''}</svg>`;
 }
+
+/* --- L'eau (deuxième maquette) : « que ça fasse plus mer » --- */
+
+/** Largeurs des aplats autour de chaque côte, du large à la plage, en unités de carte. */
+export const SHOALS = { slope: 58, surf: 31, shoal: 27, sand: 8 };
+const WAVE = 72; // longueur d'une vague dessinée
+const WAVE_STEP = [210, 118]; // une vague au plus par maille
+const WAVE_CLEAR = SHOALS.slope + 6; // distance gardée aux îles
+
+/** Tirage fixe d'après la maille : la mer est la même à chaque ouverture. */
+const drawAt = (i, j, salt) => {
+  const value = Math.sin(i * 127.1 + j * 311.7 + salt * 74.7) * 43758.5453;
+  return value - Math.floor(value);
+};
+
+/** Vagues au large : [{ x, y }], jamais sur une île, ses hauts-fonds ou la rose ; margin : mer au-delà de la carte, de chaque côté. */
+export function wavesOf(map, rose = null, { margin = 0 } = {}) {
+  const blocks = map.islands.map(({ x, y, width, height }) => [x - WAVE_CLEAR, y - WAVE_CLEAR, x + width + WAVE_CLEAR, y + height + WAVE_CLEAR]);
+  if (rose) blocks.push([rose.x - rose.r * 1.2, rose.y - rose.r * 1.6, rose.x + rose.r * 1.2, rose.y + rose.r * 1.2]);
+  const waves = [];
+  const [stepX, stepY] = WAVE_STEP;
+  for (let j = Math.floor(-margin / stepY); j * stepY < map.height + margin; j += 1) {
+    for (let i = Math.floor(-margin / stepX); i * stepX < map.width + margin; i += 1) {
+      if (drawAt(i >> 1, j >> 1, 3) + drawAt(i, j, 4) < 0.95) continue; // par bancs, avec des plages d'eau calme
+      const x = i * stepX + Math.abs(j % 2) * (stepX / 2) + drawAt(i, j, 1) * 70;
+      const y = j * stepY + 20 + drawAt(i, j, 2) * 50;
+      if (blocks.some(([left, top, right, bottom]) => x + WAVE > left && x < right && y + 10 > top && y - 10 < bottom)) continue;
+      waves.push({ x, y });
+    }
+  }
+  return waves;
+}
+
+const wavePath = ({ x, y }) => `M${fixed(x)} ${fixed(y)}q${WAVE / 8} -13 ${WAVE / 4} 0t${WAVE / 4} 0t${WAVE / 4} 0t${WAVE / 4} 0`;
+
+/**
+ * La mer en aplats : fond qui remonte, écume, haut-fond, plage, puis les vagues en deux houles et la rose. Des aplats
+ * seulement (ni dégradé, ni ombre) ; toutes les couleurs viennent du thème par les classes.
+ */
+export function waterMarkup(layer, waves = []) {
+  const shapes = layer.coasts.map(({ id, x, y, d }) => `<path data-coast="${escapeAttribute(id)}" transform="translate(${fixed(x)} ${fixed(y)})" d="${d}"/>`).join('');
+  const bands = Object.entries(SHOALS).map(([name, distance]) => `<g class="sea-${name}" stroke-width="${2 * distance}">${shapes}</g>`).join('');
+  const swell = [0, 1].map((side) => `<path class="sea-wave" d="${waves.filter((_, index) => index % 2 === side).map(wavePath).join('')}"/>`).join('');
+  return `<svg class="sea is-water" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="${layer.width}" height="${layer.height}" viewBox="0 0 ${layer.width} ${layer.height}">${bands}${swell}${layer.rose ? roseMarkup(layer.rose) : ''}</svg>`;
+}

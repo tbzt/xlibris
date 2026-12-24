@@ -4,7 +4,7 @@ import { isOnShelf } from '../finds.js';
 import { manualFields } from '../insights.js';
 import { archipelago } from '../drift.js';
 import { surveyCollection, surveyText } from '../map-survey.js';
-import { seaLayer, seaMarkup } from '../sea.js';
+import { seaLayer, waterMarkup, wavesOf } from '../sea.js';
 import { createColorLookup } from '../spine.js';
 import { APP_VERSION } from '../version.js';
 import { leaveArchipelago, renderArchipelago } from './archipelago-view.js';
@@ -139,7 +139,7 @@ async function measureSea(items, width) {
     try {
       const drawn = performance.now();
       layer = seaLayer(map);
-      host.innerHTML = seaMarkup(layer);
+      host.innerHTML = waterMarkup(layer, wavesOf(map, layer.rose));
       host.firstElementChild.style.cssText = `transform-origin:0 0;--z:${Math.min(1, width / layer.width)};transform:scale(var(--z))`;
       host.firstElementChild.getBoundingClientRect();
       poses.push(performance.now() - drawn);
