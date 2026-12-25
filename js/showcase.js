@@ -19,18 +19,23 @@ export const PUBLIC_FIELDS = ['titre', 'sousTitre', 'tome', 'auteurs', 'editeur'
 /** Florilège (S66) : ni envie, ni prix, ni lien, ni catégorie ; le mot écrit pour ce volume. */
 export const ANTHOLOGY_FIELDS = ['titre', 'sousTitre', 'tome', 'auteurs', 'editeur', 'annee', 'couverture', 'mot'];
 
+const SIGNED = /^(token|sid|session.*|access.*|password|pwd)$/i;
 /**
- * Couverture publiable : celles du Catalogue général de la BnF, sous Licence Ouverte (source et date à citer). Les autres
- * (boutiques, Open Library, Inventaire…) n'ont pas de licence claire : une plaque titrée les remplace.
+ * Adresse d'image publiable (décidé par l'utilisateur le 2026-12-25 : toutes les couvertures, plus seulement celles de la BnF).
+ * L'image reste sur son site, rien n'est copié. Refusées : une adresse non chiffrée, locale, ou qui porte un mot de passe ou un
+ * jeton ; et les photos personnelles, qui ne sont pas des adresses. Une plaque titrée les remplace.
  */
 export function publicCover(url) {
   try {
-    const { protocol, hostname } = new URL(url);
-    return protocol === 'https:' && hostname === 'openapi.bnf.fr' ? url : null;
+    const { protocol, hostname, username, password, searchParams } = new URL(url);
+    const isPublicSite = /\.[a-z][a-z0-9-]*$/i.test(hostname) && !/\.(local|localhost|lan|home|internal|test)$/i.test(hostname);
+    return protocol === 'https:' && isPublicSite && !username && !password && ![...searchParams.keys()].some((name) => SIGNED.test(name)) ? url : null;
   } catch {
     return null;
   }
 }
+/** Couverture du Catalogue général de la BnF : sa Licence Ouverte demande de citer la source. */
+export const isBnfCover = (url) => url?.startsWith('https://openapi.bnf.fr/') ?? false;
 
 const TRACKING = /^(utm_.*|ref|fbclid|gclid|mc_.*|aff.*|partner.*|session.*|token|sid)$/i;
 /** Lien « vu chez » sans paramètres de suivi ni identifiants ; null s'il n'est pas une adresse web. */

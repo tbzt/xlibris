@@ -155,7 +155,7 @@ export function renderShowcase(root) {
   root.replaceChildren(
     el('p', {}, el('a', { href: '#/' }, 'Retour à la collection')),
     el('h1', { tabIndex: -1 }, 'Vitrine de la wishlist'),
-    el('p', {}, `Une page à part, lisible sans compte par toute personne qui en a l'adresse. Elle montre une copie de la wishlist de « ${library.nom} » : titre, auteur, éditeur, année, catégorie et envie. Rien d'autre de votre bibliothèque n'y est.`),
+    el('p', {}, `Une page à part, lisible sans compte par toute personne qui en a l'adresse. Elle montre une copie de la wishlist de « ${library.nom} » : couverture, titre, auteur, éditeur, année, catégorie et envie. Vos photos de couverture et le reste de votre bibliothèque n'y sont pas.`),
     panel.live,
     el('div', { className: 'showcase-form' },
       el('div', { className: 'field' }, el('label', { htmlFor: title.id }, 'Titre, visible de tous'), title),

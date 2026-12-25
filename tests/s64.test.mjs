@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { PUBLIC_FIELDS, buildShowcase, fingerprint, isShowcaseId, newShowcaseId, publicCover, publicLink, publicVolume, readShowcase, wishes } from '../js/showcase.js';
+import { PUBLIC_FIELDS, buildShowcase, fingerprint, isBnfCover, isShowcaseId, newShowcaseId, publicCover, publicLink, publicVolume, readShowcase, wishes } from '../js/showcase.js';
 
 const D = '2026-12-22';
 const BNF = 'https://openapi.bnf.fr/couverture/image/image/recupererImage?idArk=ark:/12148/cb1&couverture=1';
@@ -33,9 +33,10 @@ test('Prix visé et lien : seulement s\'ils sont demandés', () => {
   assert.equal(publicLink('https://moi:motdepasse@site.example/x'), 'https://site.example/x');
 });
 
-test('Couvertures : celles de la BnF seulement', () => {
-  assert.equal(publicCover(BNF), BNF);
-  for (const url of ['https://covers.openlibrary.org/b/1.jpg', 'http://openapi.bnf.fr/x', 'https://openapi.bnf.fr.evil.example/x', undefined]) assert.equal(publicCover(url), null, String(url));
+test('Couvertures : celles de tous les sites ; ni photo personnelle, ni adresse locale, ni jeton', () => {
+  for (const url of [BNF, 'https://covers.openlibrary.org/b/1.jpg', 'https://books.google.com/books/content?id=x&img=1&imgtk=y']) assert.equal(publicCover(url), url);
+  assert.deepEqual([BNF, 'https://covers.openlibrary.org/b/1.jpg', null].map(isBnfCover), [true, false, false]);
+  for (const url of ['http://openapi.bnf.fr/x', 'data:image/jpeg;base64,AAAA', 'blob:https://x.example/1', 'https://localhost/x.jpg', 'https://192.168.1.2/x.jpg', 'https://nas.local/x.jpg', 'https://moi:secret@x.example/1.jpg', 'https://x.example/1.jpg?token=abc', undefined]) assert.equal(publicCover(url), null, String(url));
 });
 
 test('Wishlist seulement, sans les volumes écartés ; refus lisibles', () => {
@@ -57,7 +58,7 @@ test('Empreinte : change avec le contenu, pas avec la date', () => {
 test('Lecture par un visiteur : le contenu est relu, rien d\'actif ne passe', () => {
   const showcase = buildShowcase([full()], { titre: 'X', prix: true, liens: true }, D);
   assert.equal(readShowcase(showcase).volumes[0].titre, 'Lanternes');
-  const forged = readShowcase({ format: 1, titre: 'X', publieLe: 'n\'importe', volumes: [{ titre: 'A', lien: 'javascript:alert(1)', couverture: 'https://espion.example/x.gif', auteurs: 'x', envie: 9 }, { titre: 3 }, null] });
+  const forged = readShowcase({ format: 1, titre: 'X', publieLe: 'n\'importe', volumes: [{ titre: 'A', lien: 'javascript:alert(1)', couverture: 'javascript:alert(1)', auteurs: 'x', envie: 9 }, { titre: 3 }, null] });
   assert.deepEqual([forged.publieLe, forged.volumes], [null, [{ titre: 'A', mot: null, sousTitre: null, tome: null, editeur: null, categorie: 'Volumes', auteurs: [], annee: null, envie: null, couverture: null, prixVise: null, lien: null }]]);
   for (const data of [undefined, null, {}, { format: 2, titre: 'X', volumes: [] }]) assert.equal(readShowcase(data), null);
 });

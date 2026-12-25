@@ -44,7 +44,7 @@ function readBoxes() {
 
 const measuring = new Map(); // adresse → promesse
 /** Mesure une image, une fois pour toutes ; rejetée hors ligne : elle sera mesurée la fois suivante. */
-function measure(url) {
+function measure(url, remember) {
   if (!measuring.has(url)) {
     measuring.set(url, new Promise((resolve, reject) => {
       const image = new Image();
@@ -60,6 +60,7 @@ function measure(url) {
         const known = readBoxes();
         known.set(url, box ? [box.top, box.right, box.bottom, box.left].map((part) => Math.round(part * 1000) / 10) : []);
         while (known.size > MAX) known.delete(known.keys().next().value);
+        if (!remember) return resolve();
         try {
           localStorage.setItem(BOX_KEY, JSON.stringify(Object.fromEntries(known)));
         } catch { /* stockage plein : mesurée de nouveau à la prochaine ouverture */ }
@@ -78,9 +79,9 @@ function measure(url) {
 
 /**
  * Montre la couverture sans le blanc qui l'entoure. Déjà mesurée : aussitôt ; sinon après chargement, et l'image émet « measured »
- * pour que la vue reprenne ses proportions (trueRatio).
+ * pour que la vue reprenne ses proportions (trueRatio). remember : false sur la page publique, qui ne garde rien chez le visiteur.
  */
-export function cropPadding(image, url) {
+export function cropPadding(image, url, { remember = true } = {}) {
   if (!isPadded(url)) return;
   const apply = () => {
     const box = readBoxes().get(url);
@@ -91,7 +92,7 @@ export function cropPadding(image, url) {
     return;
   }
   image.addEventListener('load', () => {
-    measure(url).then(() => {
+    measure(url, remember).then(() => {
       apply();
       image.dispatchEvent(new Event('measured'));
     }).catch(() => {});

@@ -81,7 +81,7 @@ Confort (S16) : `etiquettes: []` et `manuel.emplacement` (communs) ; `avis: { no
 Cotes (S19) : `coteHistorique: [{ date, prix, devise, enVente }]` (relevés Discogs, un par jour). File du Scanner : `users/{uid}/rafale/{code}` = `{ code, kind: 'isbn' | 'objet' | 'sans-code', bibliotheque, ajoute, statut, essais, verifie?, type?, choix?, defaut?, fiche?, candidats?, refusee?, titre?, photo? }` (S52 : `code` vaut `objet-…` sans code-barres ; `candidats` garde les notices reçues).
 Florilèges (S66) : `users/{uid}/florileges/{id}` { bibliotheque, titre, presentation, volumes: [id], mots: { id: texte }, couverture, cree, maj } ; leur vitrine a la clé `florilege-{id}` dans `users/{uid}/vitrines`.
 
-Vitrine (S64) : `vitrines/{id}` { format, titre, publieLe, volumes } public ; `vitrines/{id}/prive/proprietaire` { uid } ; `users/{uid}/vitrines/{bibliothèque}` { id, titre, prix, liens, exclus, publieLe, empreinte }.
+Vitrine (S64) : `vitrines/{id}` { format, titre, publieLe, volumes } public ; `vitrines/{id}/prive/proprietaire` { uid } ; `users/{uid}/vitrines/{bibliothèque}` { id, titre, prix, liens, exclus, publieLe, empreinte }. Couvertures de tous les sites, par leur adresse, sans copie (S121) ; jamais les photos personnelles.
 
 Diagnostic (S63) : `soupcon` { titre, date } et `verifie` { anomalie: jour }, communs, facultatifs.
 
