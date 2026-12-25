@@ -112,7 +112,7 @@ Gardez « Essai » pour les parcours 2 et 6. La supprimer ensuite est définitif
 |---|---|---|
 | 1. Sauvegarde | 2026-12-25 | Bon : la sauvegarde se restaure bien (dit par l'utilisateur) |
 | 2. Deux appareils | 2026-12-25 | Bon : validé par l'utilisateur. En chemin : une couverture qui n'arrivait pas laissait un vide sur le mur (plaque titrée depuis 1.100.1). L'image venait d'inventaire.io, inaccessible depuis ce téléphone, hors de l'application ; raison inconnue |
-| 3. Dix objets | | |
+| 3. Dix objets | 2026-12-25 | Bon : dix objets bien scannés (dit par l'utilisateur). Couvertures absentes sur le téléphone, inventaire.io y étant toujours inaccessible |
 | 4. Entretien | | |
 | 5. Désaccord | | |
 | 6. Styles | | |
