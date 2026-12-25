@@ -558,6 +558,13 @@ a.bookmarklet {
 .local-list label { overflow-wrap: anywhere; }
 
 /* Diagnostic de l'Entretien (S63) */
+.local-list li > label { flex: 1; min-width: 0; }
+.local-list li > button { flex: none; }
+.aside-list { list-style: none; margin: .5rem 0; padding: 0; max-width: 40rem; }
+.aside-list li { display: flex; align-items: center; justify-content: space-between; gap: 0 1rem; padding: .375rem 0; border-top: 1px solid var(--rule); }
+.aside-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.aside-list li .note { display: block; margin: 0; }
+.aside-list li > button { flex: none; }
 .diagnosis { margin: var(--s-3) 0 var(--s-4); }
 .diagnosis h3 { margin: 0; }
 .diagnosis > .note { margin: 0 0 var(--s-1); }

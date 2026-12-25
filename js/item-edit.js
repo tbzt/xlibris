@@ -122,6 +122,11 @@ export function applyEdit(item, values, date) {
     delete next.controle;
     delete next.verifie;
   }
+  // S113 : un autre code, ou un titre corrigé après un soupçon, appelle une nouvelle recherche.
+  if (changed.some((field) => ID_FIELDS.includes(field)) || (item.soupcon && changed.includes('titre'))) {
+    delete next.recherches;
+    delete next.trouve;
+  }
   // S53 : la valeur donnée par une source et corrigée ici reste connue (« corrigé par vous ; la BnF : … »).
   for (const field of changed) {
     const from = (item.sources ?? []).find(({ nom, champs }) => nom !== MANUAL_SOURCE && champs?.includes(field))?.nom;

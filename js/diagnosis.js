@@ -46,7 +46,8 @@ function codeProblem({ ids }) {
 /** Champs essentiels absents qu'aucune recherche groupée ne remplira : pas de code, ou cherchés en vain. */
 function incomplete(item) {
   const code = [item.ids?.isbn, item.ids?.ean].find(Boolean);
-  if (code && !isPeriodical(code) && !item.recherches?.champs) return null;
+  if (code && !isPeriodical(code) && !item.recherches?.champs && !item.recherches?.tout) return null;
+  if (item.trouve) return null; // S113 : une réponse attend d'être validée
   const games = rayonOf(item) === 'ludotheque' && item.type !== 'jdr'; // un jeu de société n'a pas toujours d'auteur nommé
   const missing = missingFields(item).filter((field) => NAMES[field] && !(games && field === 'auteurs'));
   return missing.length ? `Sans ${missing.map((field) => NAMES[field]).join(', ').replace(/, ([^,]*)$/, ' ni $1')}${code ? ', cherché en vain' : ''}.` : null;
@@ -94,6 +95,13 @@ export function diagnose(items) {
 
 /** « C'est normal » : l'anomalie n'est plus signalée pour ce volume. */
 export const markNormal = (item, anomalie, date) => ({ ...item, verifie: { ...item.verifie, [anomalie]: date } });
+
+/** « Reprendre » (S113) : l'anomalie sera signalée de nouveau. */
+export function unmarkNormal(item, anomalie) {
+  const { [anomalie]: gone, ...others } = item.verifie ?? {};
+  const { verifie, ...rest } = item;
+  return Object.keys(others).length ? { ...rest, verifie: others } : rest;
+}
 
 /** Les sources parlent d'un autre ouvrage : noté, pour ne pas l'oublier avec l'écran. */
 export const withSuspicion = (item, titre, date) => ({ ...item, soupcon: { titre, date }, controle: date });

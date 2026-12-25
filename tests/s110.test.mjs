@@ -1,7 +1,7 @@
 // S110 : trancher — le geste, et le refus durable d'un genre proposé.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cleanRefusals, isRefused, mergeRefusals, refuseGenre, swipeOutcome } from '../js/upkeep.js';
+import { cleanUpkeep, isRefused, mergeUpkeep, refuseGenre, swipeOutcome } from '../js/upkeep.js';
 
 test('Le geste : un tiers de la largeur, ou un geste vif dans le même sens', () => {
   assert.equal(swipeOutcome(130, 360), 'garder');
@@ -21,6 +21,6 @@ test('Refus : propre au volume et au genre, sans casse ni accents', () => {
 });
 
 test('Refus lus et réunis : formes inconnues écartées, rien ne se perd', () => {
-  assert.deepEqual(cleanRefusals({ refus: { a: ['Roman', 3, ''], b: 'x', '': ['y'] } }), { refus: { a: ['roman'] } });
-  assert.deepEqual(mergeRefusals({ refus: { a: ['roman'] } }, { refus: { a: ['poesie'], c: ['essai'] } }), { refus: { a: ['roman', 'poesie'], c: ['essai'] } });
+  assert.deepEqual(cleanUpkeep({ refus: { a: ['Roman', 3, ''], b: 'x', '': ['y'] } }), { refus: { a: ['roman'] } });
+  assert.deepEqual(mergeUpkeep({ refus: { a: ['roman'] } }, { refus: { a: ['poesie'], c: ['essai'] } }), { refus: { a: ['roman', 'poesie'], c: ['essai'] } });
 });

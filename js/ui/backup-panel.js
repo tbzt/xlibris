@@ -8,7 +8,7 @@ import {
   saveExpeditions, saveIslandPlaces, saveSettings, saveTrophies, saveUpkeep,
 } from '../store.js';
 import { mergeTrophies } from '../trophies.js';
-import { mergeRefusals } from '../upkeep.js';
+import { mergeUpkeep } from '../upkeep.js';
 import { agree, countOf } from '../words.js';
 import { el } from './dom.js';
 import { formatDay } from './view-helpers.js';
@@ -123,7 +123,7 @@ export function renderBackupPanel(root) {
       await restoreBackup({ florileges, series, items: backup.items, photos: backup.photos, removed: plan.retires, gammes, file, lecteur: backup.lecteur ?? undefined, personnes: backup.personnes, autresLectures: backup.autresLectures });
       if (backup.expeditions?.liste.length && (mode === 'replace' || !getExpeditions()?.[library.id]?.liste?.length)) saveExpeditions(library.id, backup.expeditions); // S108
       if (backup.archipel && (mode === 'replace' || !getIslandPlaces()?.[library.id])) saveIslandPlaces(library.id, backup.archipel); // S111
-      if (Object.keys(backup.entretien?.refus ?? {}).length) saveUpkeep(mergeRefusals(getUpkeep(), backup.entretien)); // S110 : aucun refus ne se perd
+      if (backup.entretien) saveUpkeep(mergeUpkeep(getUpkeep(), backup.entretien)); // S110, S113 : aucun choix ne se perd
       if (backup.trophees) saveTrophies(mergeTrophies(getTrophies(), backup.trophees)); // S107 : un palier gagné ne se perd pas
       if (mode === 'replace' && backup.settings) saveSettings({ ...backup.settings, sauvegardes: getSettings().sauvegardes, bibliotheque: library.id });
 

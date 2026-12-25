@@ -70,7 +70,8 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
   pdf: { lien, service },
   sources: [{ nom, date, champs: [], accord: [] }], // accord (S53) : champs donnés par une autre source et confirmés par celle-ci
   preuves: { champ: [{ source, valeur }] },    // S53, facultatif : désaccords entre sources (valeur retenue d'abord), autres couvertures
-  recherches: { champs, genre, serie },        // S54, facultatif : date d'une recherche sans résultat, par rubrique de l'Entretien
+  recherches: { tout, panne, champs, genre, serie }, // S113, facultatif : date de la recherche (tout) ou d'une panne ; les trois derniers : avant S113
+  trouve: { date, champs, sources },           // S113, facultatif : réponse des sources à valider dans l'Entretien
   controle: 'AAAA-MM-JJ',                      // S53, facultatif : fiche comparée aux sources
   dates: { ajout, maj }
 }

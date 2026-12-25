@@ -43,13 +43,19 @@ const ARTICLES = { bnf: 'la ', sudoc: 'le ', grog: 'le ' };
 export const sourcePhrase = (name) => `${ARTICLES[name] ?? ''}${SOURCE_LABELS[name] ?? name}`;
 
 /** Interroge les sources pour un code ; retourne { [source]: [candidats] } (une source en erreur est ignorée). */
-export async function lookupGroups(code) {
+export const lookupGroups = async (code) => (await lookupReport(code)).groups;
+
+/** Comme lookupGroups, en disant quelles sources n'ont pas répondu (S113) : { groups, pannes: [source] }. */
+export async function lookupReport(code) {
   const parsed = parseCode(code);
-  if (!parsed) return {};
+  if (!parsed) return { groups: {}, pannes: [] };
   const value = parsed.kind === 'isbn' ? parsed.isbn13 : (parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code);
   const keys = currentKeys();
   const sources = sourcesForCode(parsed.kind, keys, parsed.code);
   const outcomes = await Promise.allSettled(sources.map((source) => source.lookupByCode(value, keys)));
   if (outcomes.length && outcomes.every(({ status }) => status === 'rejected')) throw new Error('aucune source n\'a répondu');
-  return Object.fromEntries(sources.map(({ name }, index) => [name, outcomes[index].value ?? []]));
+  return {
+    groups: Object.fromEntries(sources.map(({ name }, index) => [name, outcomes[index].value ?? []])),
+    pannes: sources.filter((source, index) => outcomes[index].status === 'rejected').map(({ name }) => name),
+  };
 }

@@ -19,10 +19,10 @@ test('Passée : la suivante ; toutes passées : rien', () => {
 });
 
 test('Cent codes faux ne cachent pas le reste : cinq, puis une autre sorte, puis on y revient', () => {
-  const queues = { code: queue('code', 100), genre: queue('genre', 1) };
+  const queues = { code: queue('code', 100), recherche: queue('recherche', 1) };
   assert.equal(pickTask(queues, { done: { code: IN_A_ROW - 1 } }).sorte, 'code');
-  assert.equal(pickTask(queues, { done: { code: IN_A_ROW } }).sorte, 'genre');
-  assert.equal(pickTask(queues, { done: { code: IN_A_ROW, genre: IN_A_ROW } }).sorte, 'code');
+  assert.equal(pickTask(queues, { done: { code: IN_A_ROW } }).sorte, 'recherche');
+  assert.equal(pickTask(queues, { done: { code: IN_A_ROW, recherche: IN_A_ROW } }).sorte, 'code');
 });
 
 test('Toute anomalie du diagnostic a sa place', () => {

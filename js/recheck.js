@@ -67,6 +67,7 @@ export function replaceNotice(item, { source, candidate }, groups, date) {
     controle: date,
   };
   delete next.preuves;
+  delete next.trouve; // S113 : réponse à l'ancienne notice
   const trust = evidence(picks, next, date);
   next.sources = trust.sources;
   if (Object.keys(trust.preuves).length) next.preuves = trust.preuves;

@@ -45,5 +45,10 @@ export function findDuplicates(items) {
     .sort((a, b) => b.items.length - a.items.length || a.items[0].meta.titre.localeCompare(b.items[0].meta.titre, 'fr'));
 }
 
+/** Revient sur « exemplaire voulu » (S113) : le groupe sera signalé de nouveau. */
+export function unmarkWanted(item) {
+  const { doublonVu, ...manuel } = item.manuel ?? {};
+  return { ...item, manuel };
+}
 /** Marque un volume comme exemplaire voulu (plusieurs exemplaires gardés exprès). */
 export const markWanted = (item) => ({ ...item, manuel: { ...item.manuel, doublonVu: true } });

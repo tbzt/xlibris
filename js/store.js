@@ -54,6 +54,7 @@ import { migrateItem } from './catalog.js';
 import { anthologiesOf } from './anthology.js';
 import { newShowcaseId } from './showcase.js';
 import { packOperations, sizeOf } from './batches.js';
+import { upkeepPatch } from './upkeep.js';
 
 const SETTINGS_KEY = 'bibliotheque.ui'; // copie locale, pour afficher le bon thème avant la connexion
 const SYNCED_KEY = 'bibliotheque.synchro.'; // + id de bibliothèque : date de la copie locale (Vérifier, S20)
@@ -1343,14 +1344,17 @@ export function saveTrophies(trophies) {
   return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'trophees'), trophies));
 }
 
-// --- Entretien (S110) : genres proposés et refusés ; espace personnel, déjà couvert par les règles ---
+// --- Entretien (S110, S113) : ce qu'on y a refusé, laissé tel quel ou remis à plus tard ; espace personnel, déjà couvert par les règles ---
 
-/** { refus: { idVolume: [genre normalisé] } } (js/upkeep.js), null si rien d'enregistré, undefined tant que pas lu. */
+/** { refus, laisses, plusTard } (cleanUpkeep, js/upkeep.js), null si rien d'enregistré, undefined tant que pas lu. */
 export const getUpkeep = () => state.entretien;
 
+/** S113 : seules les différences partent, par-dessus le document : deux appareils ne s'effacent pas leurs choix. */
 export function saveUpkeep(upkeep) {
+  const patch = upkeepPatch(state.entretien, upkeep, deleteField());
+  if (!patch) return Promise.resolve();
   update({ entretien: upkeep }); // affichage immédiat
-  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'entretien'), upkeep));
+  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'entretien'), patch, { merge: true }));
 }
 
 // --- Archipel (S111) : la place des îles, par bibliothèque ; espace personnel, déjà couvert par les règles ---

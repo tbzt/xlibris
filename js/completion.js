@@ -30,7 +30,7 @@ const SEARCH_AGAIN_DAYS = 180;
 /** Cherché en vain il y a moins de six mois (S54) : pas reproposé à chaque visite. */
 const searchedRecently = ({ recherches }, mode, today) => Boolean(mode && today && recherches?.[mode]
   && (Date.parse(today) - Date.parse(recherches[mode])) / 86400000 < SEARCH_AGAIN_DAYS);
-/** Note une recherche sans résultat. */
+/** Note une recherche faite (S54 : sans résultat ; S113 : quel que soit son résultat, sous « tout »). */
 export const markSearched = (item, mode, date) => ({ ...item, recherches: { ...item.recherches, [mode]: date } });
 
 // S27 : catégories de musique (catalog.js).
@@ -55,6 +55,45 @@ export function toComplete(items, { essential = ESSENTIAL, essentialOf = () => e
     .filter((item) => (!types || types.includes(item.type)) && codeOf(item) && !searchedRecently(item, mode, today) && missingFields(item).some((field) => essentialOf(item).includes(field)))
     .map((item) => ({ item, missing: missingFields(item) }))
     .sort((a, b) => b.missing.length - a.missing.length || a.item.meta.titre.localeCompare(b.item.meta.titre, 'fr'));
+}
+
+// --- Une seule recherche par volume (S113) : tout ce qui lui manque, en une fois ---
+
+const FAILED_AGAIN_DAYS = 7;
+/** Champs dont l'absence justifie une recherche : essentiels, genre (livres, disques), série et tome ou gamme (bandes dessinées, JdR). */
+function wantedFields(item, today) {
+  const wanted = (mode, { essential, essentialOf = () => essential, types = null }) => (
+    (types && !types.includes(item.type)) || searchedRecently(item, mode, today) ? [] : essentialOf(item));
+  return new Set([...wanted('champs', { essential: ESSENTIAL }), ...wanted('genre', GENRE_SEARCH), ...wanted('serie', SERIES_SEARCH)]);
+}
+
+/**
+ * Volumes à chercher, les moins complets d'abord. N'y sont pas : ceux qui ont déjà une réponse à valider, ceux cherchés il y a moins
+ * de six mois (même complétés en partie ; sept jours si une source était en panne), ceux laissés incomplets exprès.
+ */
+export function toSearch(items, today) {
+  const recent = ({ recherches }) => recherches?.panne && (Date.parse(today) - Date.parse(recherches.panne)) / 86400000 < FAILED_AGAIN_DAYS;
+  return items.filter((item) => codeOf(item) && !item.trouve && !item.verifie?.incomplet && !searchedRecently(item, 'tout', today) && !recent(item))
+    .map((item) => ({ item, missing: missingFields(item), wanted: wantedFields(item, today) }))
+    .filter(({ missing, wanted }) => missing.some((field) => wanted.has(field)))
+    .sort((a, b) => b.missing.length - a.missing.length || a.item.meta.titre.localeCompare(b.item.meta.titre, 'fr'))
+    .map(({ item }) => item);
+}
+
+/** La réponse des sources, gardée sur la fiche jusqu'à ce qu'on la valide : trouve { date, champs, sources }. */
+export const withFinding = (item, { fields, sources }, date) => ({ ...item, trouve: { date, champs: fields, sources } });
+export function withoutFinding(item) {
+  if (!item.trouve) return item;
+  const { trouve, ...rest } = item;
+  return rest;
+}
+
+/** Réponse encore utile : champs toujours vides et non refusés. { fields, sources } (forme de completionFor), ou null. */
+export function findingOf(item, refused = () => false) {
+  if (!item.trouve) return null;
+  const missing = missingFields(item);
+  const fields = Object.fromEntries(Object.entries(item.trouve.champs ?? {}).filter(([field, value]) => missing.includes(field) && !refused(field, value)));
+  return Object.keys(fields).length ? { fields, sources: item.trouve.sources ?? [] } : null;
 }
 
 const words = (title) => new Set(normalize(title ?? '').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2));

@@ -3,7 +3,7 @@
 import { localDay } from './day.js';
 import { isAnthology } from './anthology.js';
 import { cleanEntry } from './expeditions.js';
-import { cleanRefusals } from './upkeep.js';
+import { cleanUpkeep } from './upkeep.js';
 import { cleanPlaces } from './places.js';
 import { cleanTrophies } from './trophies.js';
 import { migrateItem } from './catalog.js';
@@ -135,7 +135,7 @@ export function parseBackup(text) {
     series: Object.fromEntries(Object.entries(isObject(data.series) ? data.series : {}).filter(([id, total]) => isDocumentId(id) && isSeriesTotal(total))), // S106
     trophees: isObject(data.trophees) ? cleanTrophies(data.trophees) : null, // S107
     expeditions: isObject(data.expeditions) ? cleanEntry(data.expeditions) : null, // S108
-    entretien: isObject(data.entretien) ? cleanRefusals(data.entretien) : null, // S110
+    entretien: isObject(data.entretien) ? cleanUpkeep(data.entretien) : null, // S110
     archipel: cleanPlaces(data.archipel), // S111 : null si absent
     personnes,
     lecteur: typeof data.lecteur === 'string' && knownReader(data.lecteur) ? data.lecteur : null, // null : ancien fichier
