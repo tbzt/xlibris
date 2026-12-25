@@ -111,7 +111,7 @@ Gardez « Essai » pour les parcours 2 et 6. La supprimer ensuite est définitif
 | Parcours | Date | Résultat |
 |---|---|---|
 | 1. Sauvegarde | 2026-12-25 | Bon : la sauvegarde se restaure bien (dit par l'utilisateur) |
-| 2. Deux appareils | 2026-12-25 | Fiche renommée bien reçue, mais sa couverture laissait un vide sur le mur : plaque titrée depuis 1.100.1, mais le téléphone ne reçoit toujours pas l'image, visible sur l'ordinateur : cause à trouver. Changements du téléphone vus sur l'ordinateur : à confirmer |
+| 2. Deux appareils | 2026-12-25 | Fiche renommée bien reçue, mais sa couverture laissait un vide sur le mur : plaque titrée depuis 1.100.1, mais le téléphone ne reçoit toujours pas l'image, visible sur l'ordinateur. Image d'Inventaire : servie normalement (Chrome sur ordinateur, application en ligne et son service worker), sans CORS, donc jamais gardée hors ligne. Reste à savoir si le téléphone peut l'ouvrir seule. Changements du téléphone vus sur l'ordinateur : à confirmer |
 | 3. Dix objets | | |
 | 4. Entretien | | |
 | 5. Désaccord | | |

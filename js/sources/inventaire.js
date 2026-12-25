@@ -1,5 +1,5 @@
 // Inventaire (inventaire.io), base libre et collaborative de livres, reliée à Wikidata (S51). Échantillon :
-// docs/samples/inventaire-isbn.json. Sans clé, CORS ouvert, images comprises (la teinte du dos se calcule).
+// docs/samples/inventaire-isbn.json. Sans clé, CORS ouvert pour l'API ; plus pour les images (relevé du 2026-12-25) : affichées, mais ni gardées hors ligne ni lisibles pour la teinte du dos.
 // Notices souvent maigres (titre et couverture), d'où sa place en fin de priorité ; mais elle connaît des JdR français
 // récents ou épuisés que les catalogues ignorent, et c'est la source qui donne le plus de couvertures.
 
