@@ -53,7 +53,7 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
     joueursMin, joueursMax, dureeMin, dureeMax, ageMin, // S35, jeux : nombres ; durée en minutes ; une borne peut manquer
     mecanismes: [],                             // S35, jeux : « Cartes », « Combinaison » (Philibert)
     genre,                                      // S22 : « Roman », « Poésie », « Electronic »… (BnF 686/105, Discogs), corrigeable
-    styles: [],                                 // S22, musique : styles Discogs ; S118 : tout ce qui se lit, en plus du genre unique
+    styles: [],                                 // S22, musique : styles Discogs ; S118 : tout ce qui se lit, en plus du genre unique ; S119 : ceux qui sont déduits sont listés dans sources[].styles
   },
   univers: { valeur, deduit: true },           // déduit par Claude, corrigeable
   souhait: { envie: 1 | 2 | 3, prixVise, lien }, // S25, wishlist : très envie, envie, un jour ; retiré à l'achat

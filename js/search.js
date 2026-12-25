@@ -56,7 +56,7 @@ const matchers = {
   emplacement: (item, value) => (value === NO_PLACE ? !item.manuel?.emplacement?.trim()
     : normalize(item.manuel?.emplacement ?? '').trim() === normalize(value).trim()),
   // Genre (S22) et éditeur ou label : comparés sans casse ni accents ; NO_GENRE : volumes sans genre.
-  genre: (item, value) => (value === NO_GENRE ? !item.meta.genre?.trim() : normalize(item.meta.genre ?? '').trim() === normalize(value).trim()),
+  genre: (item, value) => (value === NO_GENRE ? !item.meta.genre?.trim() : [item.meta.genre, ...(item.meta.styles ?? [])].some((name) => normalize(name ?? '').trim() === normalize(value).trim())), // S119 : ou un de ses styles
   style: (item, value) => (item.meta.styles ?? []).some((style) => normalize(style).trim() === normalize(value).trim()), // S118
   editeur: (item, value) => normalize(item.meta.editeur ?? '').trim() === normalize(value).trim(),
   // Édition (2026-12-21) : « 6e édition », « Anarchy »… ; comparée sans casse ni accents.
@@ -176,8 +176,8 @@ export function suggestQuery(items, query) {
 const ALIASES = {
   jdr: ({ type }) => type === 'jdr',
   bd: ({ type }) => type === 'bd',
-  sf: ({ meta }) => /science fiction/.test(plainWords(meta.genre)),
-  polar: ({ meta }) => /policier|thriller/.test(plainWords(meta.genre)),
+  sf: ({ meta }) => /science fiction|\bsf\b/.test(plainWords([meta.genre, ...(meta.styles ?? [])].join(' '))),
+  polar: ({ meta }) => /policier|thriller|\bpolar\b/.test(plainWords([meta.genre, ...(meta.styles ?? [])].join(' '))),
 };
 const LANGUAGE_WORDS = {
   francais: 'fr', anglais: 'en', allemand: 'de', espagnol: 'es', italien: 'it', japonais: 'ja', neerlandais: 'nl', portugais: 'pt',

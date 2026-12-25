@@ -91,7 +91,8 @@ export const isMusicType = (type) => rayonOfType(type) === 'musique';
 
 // Livres (type « livre ») : la catégorie affichée vient du genre (Roman, Essai…), corrigeable dans Modifier.
 const BOOK_FORMS = [
-  { label: 'Roman', plural: 'Romans', genres: ['roman', 'policier', 'thriller', 'science-fiction', 'fantasy', 'fantastique', 'horreur'] },
+  { label: 'Roman', plural: 'Romans', genres: ['roman', 'policier', 'thriller', 'science-fiction', 'fantasy', 'fantastique', 'horreur', // S119 : préciser le genre d'un roman ne le sort pas des Romans
+    'western', 'romance', 'aventure', 'espionnage', 'roman policier', 'roman noir', 'roman historique', 'polar', 'sf', 'dystopie', 'uchronie', 'space opera', 'cyberpunk', 'steampunk', 'urban fantasy'] },
   { label: 'Nouvelles', plural: 'Nouvelles', genres: ['nouvelles'] },
   { label: 'Poésie', plural: 'Poésie', genres: ['poesie'] },
   { label: 'Théâtre', plural: 'Théâtre', genres: ['theatre'] },

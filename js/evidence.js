@@ -10,6 +10,7 @@
 import { normalize } from './search.js';
 
 export const MANUAL = 'manuel';
+export const DEDUCED_SOURCE = 'vos-volumes'; // valeurs déduites des autres volumes (js/deduce.js)
 
 /** Champs comparés entre sources, avec leur nom dans une phrase. Les autres varient trop d'un catalogue à l'autre. */
 export const COMPARED = {
@@ -110,6 +111,33 @@ export function fieldState(item, field) {
   if (giver.deduit) return 'deduit';
   return item.sources.some(({ accord }) => accord?.includes(field)) ? 'confirme' : 'source';
 }
+
+// S119 : une déduction ne prouve rien. Les styles d'un volume peuvent être en partie déduits, en partie saisis : l'entrée
+// déduite de la provenance garde la liste des siens (styles: […]) ; une entrée d'avant S119 n'en a pas, et vaut pour tous, sauf
+// si le champ a été touché à la main depuis.
+
+/** Vous avez vidé ce champ : c'est un choix, aucune déduction ne le remplit. */
+export const isEmptied = (item, field) => {
+  const value = item.meta?.[field];
+  return isManual(item, field) && (Array.isArray(value) ? !value.length : !String(value ?? '').trim());
+};
+
+/** Styles déduits, parmi ceux du volume. */
+export function deducedStyles(item) {
+  const styles = item.meta?.styles ?? [];
+  const entry = (item.sources ?? []).find(({ deduit, champs }) => deduit && champs?.includes('styles'));
+  if (!entry) return [];
+  if (!entry.styles) return isManual(item, 'styles') ? [] : styles;
+  const known = new Set(entry.styles.map((style) => normalize(style)));
+  return styles.filter((style) => known.has(normalize(style)));
+}
+/** Styles saisis ou donnés par une source : les seuls sur lesquels s'appuyer. */
+export function solidStyles(item) {
+  const deduced = new Set(deducedStyles(item));
+  return (item.meta?.styles ?? []).filter((style) => !deduced.has(style));
+}
+/** Genre saisi ou donné par une source, sinon null. */
+export const solidGenre = (item) => (item.meta?.genre?.trim() && fieldState(item, 'genre') !== 'deduit' ? item.meta.genre.trim() : null);
 
 /** Champs en désaccord, non tranchés : [{ field, values: [{ source, valeur }] }]. */
 export const disagreements = (item) => Object.keys(item.preuves ?? {}).filter((field) => COMPARED[field] && fieldState(item, field) === 'desaccord')

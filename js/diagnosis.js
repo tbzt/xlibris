@@ -7,7 +7,8 @@
 
 import { isMusicType, rayonOf } from './catalog.js';
 import { missingFields } from './completion.js';
-import { disagreements } from './evidence.js';
+import { disagreements, solidGenre, solidStyles } from './evidence.js';
+import { isProposed, isShort, spellingKey } from './genre.js';
 import { isPeriodical, parseCode } from './isbn.js';
 import { nameKey } from './ranges.js';
 import { tomeNumber } from './series.js';
@@ -120,6 +121,36 @@ function majority(values) {
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
   const [first, second] = [...counts].sort((a, b) => b[1] - a[1]);
   return first && first[1] > (second?.[1] ?? 0) ? first[0] : null;
+}
+
+/**
+ * Genres et styles écrits de plusieurs façons (S119) : Map écriture à remplacer → écriture retenue. La plus fréquente parmi les
+ * valeurs non déduites ; à égalité, celle que propose l'application, sinon rien. Une abréviation (« SF ») ne l'emporte jamais.
+ * Sans les disques, dont les noms viennent de Discogs.
+ */
+export function genreSpellings(items) {
+  const groups = new Map(); // clé → Map écriture → n
+  const note = (name, n) => {
+    const key = spellingKey(name);
+    if (!key) return;
+    if (!groups.has(key)) groups.set(key, new Map());
+    const spellings = groups.get(key);
+    spellings.set(name.trim(), (spellings.get(name.trim()) ?? 0) + n);
+  };
+  for (const item of items) {
+    if (isMusicType(item.type)) continue;
+    const solid = [solidGenre(item), ...solidStyles(item)].filter(Boolean);
+    for (const name of [item.meta.genre, ...(item.meta.styles ?? [])]) if (name?.trim()) note(name, solid.includes(name) || solid.includes(name.trim()) ? 1 : 0);
+  }
+  const chosen = new Map();
+  for (const spellings of groups.values()) {
+    if (spellings.size < 2) continue;
+    const whole = [...spellings].filter(([name]) => !isShort(name)).sort((a, b) => b[1] - a[1]);
+    const best = whole.filter(([, n]) => n === whole[0][1]);
+    const keep = best.length === 1 ? best[0][0] : best.find(([name]) => isProposed(name))?.[0];
+    if (keep) for (const name of spellings.keys()) if (name !== keep) chosen.set(name, keep);
+  }
+  return chosen;
 }
 
 /**

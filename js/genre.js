@@ -182,6 +182,18 @@ const STYLES = {
   manga: ['Shônen', 'Seinen', 'Shôjo', 'Josei', 'Aventure', 'Historique', 'Sport', 'Humour'],
   bd: ['Aventure', 'Historique', 'Enquête', 'Humour', 'Dystopie', 'Space opera', 'Western', 'Romance'],
 };
+
+// S119 : une seule orthographe. Abréviations, toujours remplacées par le nom entier quand il est aussi dans la bibliothèque.
+const SHORT = { sf: 'sciencefiction', scifi: 'sciencefiction', polar: 'policier', romanpolicier: 'policier', postapo: 'postapocalyptique' };
+const bare = (value) => styleKey(value).split(/[^\p{L}\p{N}]+/u).map((word) => (word.length > 3 ? word.replace(/s$/, '') : word)).join('');
+/** Même nom à l'écriture près : casse, accents, tirets, espaces, pluriel, abréviation courante. */
+export const spellingKey = (value) => SHORT[bare(value)] ?? bare(value);
+/** Ce nom est-il une abréviation ? */
+export const isShort = (value) => Object.hasOwn(SHORT, bare(value));
+const PROPOSED = new Set([...BOOK_GENRES, ...Object.values(STYLES).flat(), ...FORM_STYLES.map(([, name]) => name)]);
+/** Écriture proposée par l'application : départage une égalité. */
+export const isProposed = (value) => PROPOSED.has(value);
+
 /** Styles à proposer pour une catégorie : ceux de ses volumes, du plus porté au moins porté, puis la liste ci-dessus. [] sans styles. */
 export function styleSuggestions(items, type) {
   if (!hasStyles(type)) return [];

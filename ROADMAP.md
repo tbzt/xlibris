@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S118 « Un genre et des styles »** (version 1.99.0). S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
+- **Dernière session : S119 « Un genre sûr »** (version 1.100.0), première des trois de `docs/revue-consolidation.md` ; suivent « Le terrain » et « Une seule langue ». S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -428,6 +428,16 @@ Demandé par l'utilisateur : accéder à son compte, aux réglages et aux troph�
   - Fichiers : ceux-là, `js/piles.js`, `js/ui/` (trust-view, upkeep, record, scan), `css/` (shelf, cabinet, rayonnage), `sw.js`, `js/version.js`, BRIEF.
   - Tests : 5 nouveaux (`tests/s117.test.mjs`), 591 en tout. Vérifié (Chrome du volet, vraie application, faux magasin et fausses sources, retirés) : un champ, cinq champs, tout prendre puis corriger, saisie vide ou fausse, enregistrement, « Annuler », redessin de la fiche, ajout au Scanner ; 320 et 375 px, ordinateur ; Cabinet, Classique nuit, Rayonnage.
   - **Non vérifié** : vrai compte, vraies réponses des sources, vrai téléphone, lecteur d'écran.
+- [x] **S119 — Un genre sûr** (2026-12-25, version 1.100.0), session 1 de `docs/revue-consolidation.md` (P2 à P5). Plan accepté (« Go ») avec l'ajout automatique au Scanner gardé et la mention « (déduit) ».
+  - **Une déduction n'est plus une preuve** (`js/deduce.js`, `solidGenre` et `solidStyles` de `js/evidence.js`) : seuls comptent les genres et styles saisis ou donnés par une source. Origine corrigée : l'Entretien propose de corriger les tomes déduits (`outdatedGenre`, `outdatedStyles`). Pour les styles, seulement quand plus aucun volume ne porte l'un d'eux : un volume de plus qui en porte moins ne fait pas de bruit.
+  - **Provenance des styles** : l'entrée déduite de `sources[]` garde la liste des siens (`styles`) ; ceux qu'on ajoute sont à l'utilisateur, les autres restent déduits. Une fiche d'avant S119 n'a pas cette liste : tous ses styles sont déduits, ou aucun si le champ a été touché à la main. Un genre ou des styles vidés à la main ne sont plus proposés d'après la série.
+  - **Fiche** : « (déduit) » après le genre et après chaque style concerné, dans la Notice complète.
+  - **Orthographes** (`genreSpellings`, `spellingKey`) : genres et styles réunis à la casse, aux accents, aux tirets et au pluriel près, et cinq abréviations (SF, sci-fi, polar, roman policier, post-apo). La plus fréquente l'emporte ; à égalité, le nom proposé par l'application, sinon rien. Les disques restent à l'écriture de Discogs. Une ligne par volume dans l'Entretien, « Laisser tel quel » possible.
+  - **Filtre Genre** : le genre ou un style ; la recherche « sf » et « polar » aussi. **Romans** : Western, Romance, Aventure, Espionnage, et les genres romanesques voisins (Dystopie, Uchronie, Space opera, Cyberpunk, Steampunk, Urban fantasy).
+  - Hors plan, trouvé à l'essai : la Liste sur téléphone dépassait de l'écran quand la colonne de statut était étroite (« Lu » seul) ou vide ; corrigé (`css/shelf.css`), et la revue rectifiée.
+  - Tests : 8 nouveaux (`tests/s119.test.mjs`) ; 606 en tout. Règles Firestore inchangées ; aucune fiche réécrite d'office.
+  - Vérifié (Chrome du volet, page d'essai temporaire avec les vrais modules et un faux magasin, retirée) : Entretien (genre à revoir, orthographes, toute la pile), fiche, « Modifier », filtre, ajout au Scanner d'un livre réel avec les réponses en direct de la BnF et d'Inventaire ; Liste à 320 et 375 px. Fiche en Cabinet et Classique nuit, Entretien en Cabinet et Rayonnage (1 280 px).
+  - **Non vérifié** : votre collection (nombre et justesse des propositions d'orthographe), votre compte, un vrai téléphone, un lecteur d'écran.
 - [x] **S118 — Un genre et des styles** (2026-12-25, version 1.99.0). Demandé par l'utilisateur (« il peut souvent y avoir plusieurs genres ») ; choix : « Un seul genre et des styles, lance S118 ».
   - `meta.styles` (S22, disques) vaut aussi pour livres, BD, comics, mangas, jeux de rôle et livres-jeux (`hasStyles`, `js/media.js`). Le genre reste unique : il décide du rayon, du tri et de l'île.
   - Sources : le genre le plus précis est retenu, les autres deviennent des styles, chacun attribué à sa source ; « Roman » et « Documentaire », trop larges, n'en deviennent pas. Philibert (« Lovecraftien / Horreur Cosmique » : genre Horreur, deux styles), Sudoc (zone 608), Inventaire (identifiants Wikidata, libellés relevés le jour même). Compléter une fiche ne change pas son genre : celui des sources, s'il diffère, est proposé en style.

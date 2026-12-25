@@ -1,6 +1,6 @@
 # Revue de consolidation — 2026-12-25 (version 1.99.0)
 
-Aucun fichier de l'application n'a été modifié. Chaque constat porte sa preuve :
+Aucun fichier de l'application n'a été modifié pendant cette revue. La session 1 de la feuille de route a été faite ensuite (S119, version 1.100.0). Chaque constat porte sa preuve :
 
 - **[code]** : lu dans la source ;
 - **[exécuté]** : vraies fonctions de l'application, lancées sur des volumes inventés ;
@@ -39,7 +39,7 @@ Aucun fichier de l'application n'a été modifié. Chaque constat porte sa preuv
 6. **Un Entretien qui se souvient** : « Plus tard » et « Laisser tel quel » ont le même sens et les mêmes mots dans l'Entretien, les Séries et l'Inventaire [code].
 7. **Le Cabinet.** Salles de couleur, titres géants, filets noirs, jaune réservé au signal : une vraie identité, qui ne ressemble pas à un gabarit.
 8. **La vie privée par construction** : le Cercle et les vitrines copient des champs nommés, jamais la fiche entière.
-9. **Une base accessible** : aucun contraste sous le seuil AA sur 14 écrans dans les 8 ambiances, aucun bouton sans nom, aucun champ sans étiquette dans « Modifier », aucun débordement à 375 px [simulé].
+9. **Une base accessible** : aucun contraste sous le seuil AA sur 14 écrans dans les 8 ambiances, aucun bouton sans nom, aucun champ sans étiquette dans « Modifier », aucun débordement à 375 px, sauf la Liste [simulé]. *Corrigé le même jour : une première mesure, faussée, disait « aucun ». La Liste dépassait de 20 à 36 px quand le seul statut visible était « Lu » ou qu'il n'y en avait aucun ; réparé en S119.*
 10. **598 tests qui passent en 6 secondes**, sans outil de construction.
 
 ---

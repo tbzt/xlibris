@@ -2,7 +2,7 @@
 
 import { cloudService } from './pdf.js';
 import { parseRange, rangeText } from './games.js';
-import { COMPARED } from './evidence.js';
+import { COMPARED, deducedStyles } from './evidence.js';
 import { closeBorrow } from './borrow.js';
 import { validateItem } from './schema.js';
 import { normalize } from './search.js';
@@ -115,7 +115,7 @@ export function applyEdit(item, values, date) {
     ...Object.keys({ ...item.meta, ...next.meta }).filter((field) => !sameValue(item.meta[field], next.meta[field])),
     ...ID_FIELDS.filter((field) => !sameValue(item.ids?.[field], next.ids?.[field])),
   ];
-  next.sources = markManual(item.sources ?? [], changed, date);
+  next.sources = markManual(stillDeduced(item, next.meta, changed), changed, date);
   // S116 : une description reprise d'une source, puis retouchée, le dit.
   if (!sameValue(item.manuel?.notes, next.manuel?.notes) && item.sources?.some(({ champs }) => champs?.includes('notes'))) next.sources = markManual(next.sources, ['notes'], date);
   // S63 : titre ou code corrigé, le soupçon « autre ouvrage » tombe et la fiche peut être comparée de nouveau.
@@ -139,6 +139,18 @@ export function applyEdit(item, values, date) {
   const errors = validateItem(next);
   if (errors.length) throw new Error(`Modification refusée : ${errors.join(', ')}.`);
   return next;
+}
+
+/** Provenance après une correction (S119) : le genre corrigé n'est plus déduit ; des styles déduits, ceux qu'on a gardés le restent. */
+function stillDeduced(item, meta, changed) {
+  if (!changed.includes('genre') && !changed.includes('styles')) return item.sources ?? [];
+  const styles = deducedStyles(item).filter((style) => meta.styles?.includes(style));
+  return (item.sources ?? []).flatMap((source) => {
+    if (!source.deduit) return [source];
+    const { styles: before, ...rest } = source;
+    const champs = (source.champs ?? []).filter((field) => !(field === 'genre' && changed.includes('genre')) && !(field === 'styles' && !styles.length));
+    return champs.length ? [{ ...rest, champs, ...(champs.includes('styles') ? { styles } : {}) }] : [];
+  });
 }
 
 /** Étiquettes saisies « à vendre, Noël » → sans doublon (casse et accents ignorés), dans l'ordre saisi. */

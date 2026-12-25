@@ -3,30 +3,52 @@
 
 import { applyBulk } from './bulk.js';
 import { CATEGORY_LABELS, isMusicType, rayonOf } from './catalog.js';
-import { deduceGenre, deduceStyles, genreIndex, styleIndex, withDeducedGenre, withDeducedStyles } from './deduce.js';
-import { harmonize } from './diagnosis.js';
+import { deduceGenre, deduceStyles, genreIndex, outdatedGenre, outdatedStyles, styleIndex, withDeducedGenre, withDeducedStyles } from './deduce.js';
+import { genreSpellings, harmonize } from './diagnosis.js';
+import { deducedStyles, solidGenre, solidStyles } from './evidence.js';
+import { spellingKey } from './genre.js';
 import { markManual } from './item-edit.js';
 import { normalize } from './search.js';
 import { isLeft, isRefused } from './upkeep.js';
 import { withVolume } from './volume.js';
 
+/** « comme vos 3 autres volumes de la série « … » ». */
+const asOthers = ({ nombre, raison }) => `comme ${nombre > 1 ? `vos ${nombre} autres volumes` : 'votre autre volume'} ${raison}`;
+
+/** Même volume, genre et styles à l'écriture retenue (S119) ; un nom déduit le reste. chosen : genreSpellings(). */
+function respell(item, chosen, date) {
+  const rename = (name) => chosen.get(name.trim()) ?? name;
+  const genre = item.meta.genre?.trim() ? rename(item.meta.genre) : item.meta.genre;
+  const seen = new Set(genre ? [spellingKey(genre)] : []);
+  const styles = (item.meta.styles ?? []).map(rename).filter((name) => { const key = spellingKey(name); return !seen.has(key) && seen.add(key); });
+  const deduced = deducedStyles(item).map(rename).filter((name) => styles.includes(name));
+  const changed = [
+    ...(genre !== item.meta.genre && solidGenre(item) ? ['genre'] : []),
+    ...(solidStyles(item).some((name) => rename(name) !== name) ? ['styles'] : []),
+  ];
+  const meta = { ...item.meta, ...(genre ? { genre } : {}), styles };
+  if (!styles.length) delete meta.styles;
+  const sources = (item.sources ?? []).map((source) => (source.deduit && source.champs?.includes('styles') ? { ...source, styles: deduced } : source));
+  return { ...item, meta, sources: markManual(sources, changed, date) };
+}
+
 /** Ce que la bibliothèque dit d'elle-même (S54), sans interroger personne : genre des autres tomes, tome resté dans le titre. */
 export function localProposals(items, refusals, date) {
   const index = genreIndex(items);
-  const genres = items.map((item) => ({ item, found: deduceGenre(item, items, index) }))
+  const genres = items.map((item) => ({ item, found: deduceGenre(item, items, index) ?? outdatedGenre(item, index) }))
     .filter(({ item, found }) => found && !isRefused(refusals, item.id, found.genre)) // S110 : un genre écarté ne revient pas
     .map(({ item, found }) => ({
     item,
     kind: 'genre', cle: `genre:${item.id}:${found.genre}`, champs: ['genre'], genre: found.genre, // S110 : se tranche d'un glissement
-    raison: `comme ${found.nombre > 1 ? `vos ${found.nombre} autres volumes` : 'votre autre volume'} ${found.raison}`,
-    text: `genre : ${found.genre}, comme ${found.nombre > 1 ? `vos ${found.nombre} autres volumes` : 'votre autre volume'} ${found.raison}`,
+    raison: `${found.ancien ? `au lieu de « ${found.ancien} », déduit, ` : ''}${asOthers(found)}`,
+    text: `genre : ${found.genre}${found.ancien ? ` au lieu de « ${found.ancien} » (déduit)` : ''}, ${asOthers(found)}`,
     apply: (current) => withDeducedGenre(current, found, date),
   }));
   // S118 : les styles que partagent les autres volumes de la série ou de la gamme.
   const styled = styleIndex(items);
-  const styles = items.map((item) => ({ item, found: deduceStyles(item, items, styled) })).filter(({ found }) => found).map(({ item, found }) => ({
+  const styles = items.map((item) => ({ item, found: deduceStyles(item, items, styled) ?? outdatedStyles(item, styled) })).filter(({ found }) => found).map(({ item, found }) => ({
     item, kind: 'styles', cle: `styles:${item.id}:${found.styles.map(normalize).sort().join(',')}`, champs: ['styles'],
-    text: `styles : ${found.styles.join(', ')}, comme ${found.nombre > 1 ? `${found.nombre} autres volumes` : 'un autre volume'} ${found.raison}`,
+    text: `styles : ${found.styles.join(', ')}${found.ancien ? ` au lieu de « ${found.ancien.join(', ')} » (${found.ancien.length > 1 ? 'déduits' : 'déduit'})` : ''}, comme ${found.nombre > 1 ? `${found.nombre} autres volumes` : 'un autre volume'} ${found.raison}`,
     apply: (current) => withDeducedStyles(current, found, date),
   }));
   const volumes = items.filter(({ type, meta }) => !isMusicType(type) && rayonOf({ type }) !== 'films' && withVolume(meta) !== meta).map((item) => {
@@ -54,5 +76,18 @@ export function localProposals(items, refusals, date) {
       return { ...current, meta: { ...current.meta, [champ]: valeur, ...(alsoTitle ? { titre: valeur } : {}) }, sources: markManual(current.sources ?? [], alsoTitle ? [champ, 'titre'] : [champ], date) };
     },
   }));
-  return [...[...volumes, ...uniform, ...styles].filter(({ cle }) => !isLeft(refusals, cle)), ...genres];
+  // S119 : genres et styles écrits de plusieurs façons ; un volume dont le genre ou les styles sont déjà à revoir attend son tour.
+  const chosen = genreSpellings(items);
+  const busy = new Set([...genres, ...styles].map(({ item }) => item.id));
+  const spelled = !chosen.size ? [] : items.filter((item) => !isMusicType(item.type) && !busy.has(item.id)).flatMap((item) => {
+    const wrong = [...new Set([item.meta.genre, ...(item.meta.styles ?? [])].filter((name) => name && chosen.has(name.trim())).map((name) => name.trim()))];
+    if (!wrong.length) return [];
+    return [{
+      item, cle: `ecriture:${item.id}:${wrong.map((name) => `${name}>${chosen.get(name)}`).join(',')}`,
+      champs: [...(wrong.includes(item.meta.genre?.trim()) ? ['genre'] : []), ...(item.meta.styles?.some((name) => wrong.includes(name.trim())) ? ['styles'] : [])],
+      text: wrong.map((name) => `« ${name} » à écrire « ${chosen.get(name)} », comme ailleurs`).join(' ; '),
+      apply: (current) => respell(current, chosen, date),
+    }];
+  });
+  return [...[...volumes, ...uniform, ...styles, ...spelled].filter(({ cle }) => !isLeft(refusals, cle)), ...genres];
 }

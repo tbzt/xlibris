@@ -478,6 +478,9 @@ a.spine { text-decoration: none; }
   .list .swatch { margin-right: .375rem; }
   .row-byline { display: block; margin-right: -4.5rem; /* passe sous le statut, qui n'occupe que la première ligne */ padding-left: .875rem; font-size: var(--t-s); color: var(--muted); }
   .row-byline:empty { display: none; }
+  /* S119 : la ligne d'auteur dépassait de l'écran sous une colonne plus étroite que prévu (« Lu » seul) ou vide. */
+  .list tbody td:is(.col-statut, .col-envie) { width: 4rem; }
+  .list:not(:has(td:is(.col-statut, .col-envie):not(:empty))) :is(.row-byline, td) { width: auto; margin-right: 0; }
 }
 
 /* Transitions entre rangements et vues (API View Transitions, ignorée ailleurs) */

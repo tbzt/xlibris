@@ -7,7 +7,7 @@
 
 import { categoryOf, isMusicType } from './catalog.js';
 import { layoutGraph } from './culture.js';
-import { fieldState } from './evidence.js';
+import { fieldState, solidStyles } from './evidence.js';
 import { isOnShelf } from './finds.js';
 import { cleanPlaces, placeIslands, placesOf } from './places.js';
 import { nameKey } from './ranges.js';
@@ -43,7 +43,7 @@ export function islandNames(item) {
 }
 
 /** Styles d'un volume qui se lit (S118) : ils ne donnent pas d'île, seulement des liens ; [] s'ils sont déduits. */
-const printedStyles = (item) => (printed(item.type) && shown(item, 'styles') ? item.meta.styles.map((style) => String(style).trim()).filter(Boolean) : []);
+const printedStyles = (item) => (printed(item.type) ? solidStyles(item).map((style) => String(style).trim()).filter(Boolean) : []);
 
 /**
  * S100 (revue n° 5, P1) : île d'un volume sans genre ni style. Une BD, un comics, un jeu… n'ont pas de genre dans les notices
@@ -362,7 +362,7 @@ function reasons(item, other, counts) {
   if (shown(item, 'editeur') && shown(other, 'editeur') && keyOf(item.meta.editeur) === keyOf(other.meta.editeur) && (counts.editeurs.get(keyOf(item.meta.editeur)) ?? 0) <= BROAD) {
     found.push({ kind: 'editeur', texte: `Même ${music ? 'label' : 'éditeur'} : ${item.meta.editeur.trim()}` });
   }
-  const styles = isMusicType(other.type) === music && shown(item, 'styles') && shown(other, 'styles') ? item.meta.styles.filter((style) => other.meta.styles.some((theirsStyle) => keyOf(theirsStyle) === keyOf(style))) : [];
+  const styles = isMusicType(other.type) === music ? solidStyles(item).filter((style) => solidStyles(other).some((theirsStyle) => keyOf(theirsStyle) === keyOf(style))) : [];
   const style = styles.find((name) => (counts.names.get(keyOf(name)) ?? 0) <= BROAD);
   if (style) found.push({ kind: 'style', texte: `Même style : ${style.trim()}` });
   else if (shown(item, 'genre') && shown(other, 'genre') && keyOf(item.meta.genre) === keyOf(other.meta.genre) && (counts.names.get(keyOf(item.meta.genre)) ?? 0) <= BROAD) {

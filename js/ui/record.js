@@ -10,7 +10,7 @@ import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '..
 import { ACTIVITY_LABELS, activityOfType, categoryOf, categoryPath, peopleLabel, publisherLabel, statusChoicesFor, statusLabelsFor } from '../catalog.js';
 import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
-import { disagreements, otherCovers, settleField, trustSummary } from '../evidence.js';
+import { deducedStyles, disagreements, otherCovers, settleField, solidGenre, trustSummary } from '../evidence.js';
 import { settleAll } from '../choices.js';
 import { markNormal } from '../diagnosis.js';
 import { compareToSources, noticesOf, replaceNotice } from '../recheck.js';
@@ -115,14 +115,14 @@ function longText(text) {
  * Nom qui mène aux volumes qui le partagent (S72). values : un nom ou plusieurs ; criteriaOf(nom) : { query } ou un filtre de la
  * Collection. Rien n'est cliquable si le volume est le seul à le porter : le geste ne mènerait qu'à lui.
  */
-function names(values, criteriaOf, onBrowse) {
+function names(values, criteriaOf, onBrowse, deduced = []) {
   const list = [values].flat().filter(Boolean);
   if (!list.length) return null;
   return el('span', {}, ...list.flatMap((nom, index) => {
     const criteria = criteriaOf(nom);
     const shared = onBrowse && searchItems(getItems(), criteria).length > 1;
     return [index ? ', ' : '', shared
-      ? el('button', { type: 'button', className: 'link name-link', title: `Voir les volumes : ${nom}`, onclick: () => onBrowse(criteria) }, nom) : nom];
+      ? el('button', { type: 'button', className: 'link name-link', title: `Voir les volumes : ${nom}`, onclick: () => onBrowse(criteria) }, nom) : nom, deduced.includes(nom) ? ' (déduit)' : ''];
   }));
 }
 const byText = (nom) => ({ query: nom.replace(/(^|\s)-+/g, '$1') }); // un tiret en tête exclurait le mot
@@ -141,8 +141,8 @@ function notice(item, onBrowse) {
       Gamme: names(meta.gamme, byText, onBrowse),
       'Titre original': meta.titreOriginal, // S50
       Univers: univers?.valeur && el('span', {}, names(univers.valeur, byText, onBrowse), univers.deduit ? ' (déduit)' : ''),
-      Genre: names(meta.genre, byFilter('genre'), onBrowse),
-      Styles: names(meta.styles, byFilter('style'), onBrowse),
+      Genre: names(meta.genre, byFilter('genre'), onBrowse, meta.genre && !solidGenre(item) ? [meta.genre] : []), // S119
+      Styles: names(meta.styles, byFilter('style'), onBrowse, deducedStyles(item)),
       'Système de jeu': meta.systeme, // S34
       Joueurs: playersText(meta), // S35 : jeux
       Durée: durationText(meta),
