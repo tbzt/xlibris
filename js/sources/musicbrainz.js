@@ -5,12 +5,14 @@
 import { barcodeForms } from '../isbn.js';
 
 export { barcodeForms };
-import { candidate, fetchFrom, yearFrom } from './common.js';
+import { genreFromMusicBrainz } from '../genre.js';
+import { candidate, compact, fetchFrom, yearFrom } from './common.js';
 
 export const name = 'musicbrainz';
 export const handles = ['cd', 'vinyle'];
 
 const API = 'https://musicbrainz.org/ws/2/release';
+const GROUPS = 'https://musicbrainz.org/ws/2/release-group';
 const COVERS = 'https://coverartarchive.org/release';
 const SPACING_MS = 1100;
 const RETRIES = [1500, 3000];
@@ -113,13 +115,33 @@ async function withCovers(releases, confidenceOf) {
   }));
 }
 
+/**
+ * Genres votés de l'album (S120) : le pressage n'en porte pas, son groupe de parutions si. Une requête de plus, pour le premier
+ * pressage seulement. → { id, names } ; { id, failed } si le service n'a pas répondu (le reste de la notice est gardé) ; null sans groupe.
+ */
+async function albumGenres(release) {
+  const id = release?.['release-group']?.id;
+  if (!id) return null;
+  try {
+    return { id, names: genreFromMusicBrainz((await throttled(`${GROUPS}/${id}?inc=genres&fmt=json`)).genres) };
+  } catch {
+    return { id, failed: true };
+  }
+}
+
 export async function lookupByCode(code) {
   const forms = barcodeForms(code);
   if (!forms) return [];
   const query = forms.map((form) => `barcode:${form}`).join(' OR ');
   const response = await throttled(`${API}?query=${encodeURIComponent(query)}&fmt=json&limit=25`);
   const releases = sortReleases((response.releases ?? []).filter((release) => forms.includes(release.barcode)));
-  return withCovers(releases.slice(0, 8), () => 0.8);
+  const [candidates, voted] = await Promise.all([withCovers(releases.slice(0, 8), () => 0.8), albumGenres(releases[0])]);
+  if (!voted) return candidates;
+  return candidates.map((one, index) => {
+    if (releases[index]['release-group']?.id !== voted.id) return one;
+    if (voted.failed) return { ...one, partiel: true };
+    return { ...one, fields: compact({ ...one.fields, meta: { ...one.fields.meta, ...voted.names } }) };
+  });
 }
 
 /** Caractères spéciaux de la syntaxe de recherche (Lucene) neutralisés. */

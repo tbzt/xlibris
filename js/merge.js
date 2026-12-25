@@ -3,7 +3,7 @@
 import { isMusicType, rayonOfType, resolveKind } from './catalog.js';
 import { evidence } from './evidence.js';
 import { validateItem } from './schema.js';
-import { cleanStyles, mostPrecise } from './genre.js';
+import { cleanStyles, mostPrecise, musicStyles } from './genre.js';
 import { printed } from './media.js';
 import { normalize } from './search.js';
 import { withVolume } from './volume.js';
@@ -136,7 +136,7 @@ export function mergeCandidates(picks, type, date) {
   const given = new Map(order.map((source) => [source, []]));
 
   for (const field of META_FIELDS) {
-    if (field === 'styles' && !isMusicType(category)) continue; // réunis plus bas
+    if (field === 'styles') continue; // réunis plus bas
     const last = FIELD_LAST[field] ?? [];
     const fieldOrder = [...new Set([...(FIELD_PRIORITY[field] ?? []), ...order.filter((name) => !last.includes(name)), ...last])].filter((name) => picks[name]);
     // Un sous-titre qui répète le titre n'apprend rien (S51).
@@ -154,6 +154,18 @@ export function mergeCandidates(picks, type, date) {
     if (!source) continue;
     meta[field] = picks[source].fields.meta[field];
     given.get(source).push(field);
+  }
+  // Styles d'un disque (S120) : ceux de la première source, complétés par les autres, qui donnent aussi leur genre s'il diffère.
+  if (isMusicType(category)) {
+    let styles = null;
+    for (const source of order) {
+      const { genre } = picks[source].fields.meta ?? {};
+      const named = picks[source].fields.meta?.styles ?? [];
+      const next = musicStyles(styles ?? named, styles ? [...named, genre] : [genre], meta.genre);
+      if ((next?.length ?? 0) > (styles?.length ?? 0)) given.get(source).push('styles');
+      styles = next;
+    }
+    if (styles) meta.styles = styles;
   }
   // Styles d'un volume qui se lit (S118) : ceux de toutes les sources, et les genres qui n'ont pas été retenus.
   if (!isMusicType(category)) {

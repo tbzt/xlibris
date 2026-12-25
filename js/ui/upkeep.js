@@ -3,7 +3,7 @@
 
 import { localDay } from '../day.js';
 import { CATEGORY_LABELS, isMusicType, peopleLabel, publisherLabel } from '../catalog.js';
-import { FIELD_LABELS, codeOf, completionFor, findingOf, markSearched, withFinding } from '../completion.js';
+import { FIELD_LABELS, codeOf, completionFor, findingOf, markAnswered, withFinding } from '../completion.js';
 import { ANOMALIES, unmarkNormal, withSuspicion } from '../diagnosis.js';
 import { markWanted, unmarkWanted } from '../duplicates.js';
 import { disagreements } from '../evidence.js';
@@ -80,7 +80,7 @@ function searchSection({ compare, onAnswers }) {
         if (!current || codeOf(current) !== codeOf(item)) continue;
         const completion = completionFor(current, groups, today());
         // Une source en panne avait peut-être la réponse : sept jours seulement.
-        const searched = markSearched(current, pannes.length ? 'panne' : 'tout', today());
+        const searched = markAnswered(current, pannes, today());
         if (completion.status === 'mismatch') {
           seen.others += 1;
           saveItem(withSuspicion(searched, completion.titre, today())); // S63
@@ -125,7 +125,7 @@ function searchSection({ compare, onAnswers }) {
 
   const node = el('section', { className: 'upkeep-card', 'aria-labelledby': 'upkeep-task' },
     el('h2', { id: 'upkeep-task', tabIndex: -1 }, 'Chercher dans les catalogues'), body, progress,
-    explain(`Une seule recherche par volume, d'après son ISBN ou son EAN, pour tout ce qui lui manque (${Object.values(FIELD_LABELS).join(', ')}). Rien n'est enregistré dans la fiche sans votre validation, et un champ déjà rempli n'est jamais remplacé. Un volume cherché n'est pas redemandé avant six mois, ou sept jours si une source était en panne.${currentKeys().discogs ? '' : ' Le genre des disques demande un jeton Discogs (Menu → Avancé).'}`, false),
+    explain(`Une seule recherche par volume, d'après son ISBN ou son EAN, pour tout ce qui lui manque (${Object.values(FIELD_LABELS).join(', ')}). Rien n'est enregistré dans la fiche sans votre validation, et un champ déjà rempli n'est jamais remplacé ; un disque qui n'a qu'un style peut en recevoir d'autres. Un volume cherché n'est pas redemandé avant six mois, ou sept jours si une source était en panne.${currentKeys().discogs ? '' : ' Sans jeton Discogs (Menu → Avancé), le genre et les styles des disques ne viennent que de MusicBrainz, souvent incomplet.'}`, false),
     compare.node);
   refresh();
   return { node, refresh: () => { refresh(); compare.refresh(); } };

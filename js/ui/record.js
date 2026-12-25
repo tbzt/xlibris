@@ -290,9 +290,9 @@ function trustBlock(item, rerender, editable) {
   });
 
   // Champs vides que les sources remplissent : proposés, jamais ajoutés d'office.
-  const completion = notices.length ? completionFor(item, compared.groups, today()) : { status: 'none' };
+  const completion = notices.length ? completionFor(item, compared.groups, today(), { enrich: true }) : { status: 'none' };
   if (completion.fields?.couvertureUrl) delete completion.fields.couvertureUrl; // choisie plus haut, en image
-  const missing = completion.status === 'found' && Object.keys(completion.fields).length ? describeFields(completion.fields) : '';
+  const missing = completion.status === 'found' && Object.keys(completion.fields).length ? describeFields(completion.fields, item) : '';
 
   const block = el('details', { open: trustOpen === item.id },
     el('summary', {}, 'Détail des sources'),
@@ -302,7 +302,7 @@ function trustBlock(item, rerender, editable) {
     provenance(item),
     editable && code ? el('div', { className: 'actions' }, compare) : '',
     status,
-    editable && missing ? el('div', { className: 'trust-missing' }, el('p', {}, `Champs vides à remplir : ${missing}.`),
+    editable && missing ? el('div', { className: 'trust-missing' }, el('p', {}, `À ajouter : ${missing}.`),
       el('button', { type: 'button', onclick: () => save(applyCompletion(item, completion), 'Champs ajoutés.') }, 'Remplir')) : '',
     editable && notices.length ? el('details', { open: Boolean(compared.other) }, el('summary', {}, 'Ce n\'est pas le bon ouvrage ?'),
       el('p', { className: 'note' }, 'Prenez la bonne notice : vos saisies, votre exemplaire, vos lectures et vos prêts sont gardés.'),

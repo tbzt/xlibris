@@ -51,10 +51,11 @@ export function splitTitle(title = '') {
   return { titre: title.slice(separator + 3), auteurs: artist === 'Various' ? [] : [artist] };
 }
 
-export function resultToFields(result, forms) {
+/** others : autres pressages du même album, pour leurs styles (S120). */
+export function resultToFields(result, forms, others = []) {
   const { titre, auteurs } = splitTitle(result.title);
   const format = result.formats?.[0];
-  const { genre, styles } = genreFromDiscogs(result); // S22 : genre et styles, pour filtrer et ranger
+  const { genre, styles } = genreFromDiscogs(result, others); // S22 : genre et styles, pour filtrer et ranger
   return {
     type: formatType(result.formats),
     meta: {
@@ -72,13 +73,16 @@ export function resultToFields(result, forms) {
   };
 }
 
+/** Autres pressages du même album (master_id, 0 ou absent si Discogs ne les relie pas) portant ce code. */
+export const samePressings = (result, results) => (result.master_id ? results.filter((other) => other !== result && other.master_id === result.master_id) : []);
+
 export async function lookupByCode(code, keys = {}) {
   const forms = barcodeForms(code);
   if (!forms || !keys.discogs) return [];
   const url = `${API}/database/search?barcode=${forms[0]}&type=release&per_page=50`;
   const response = await fetchFrom(name, url, { headers: authorization(keys) });
-  return sortResults(matchingResults(response, forms)).slice(0, MAX_CANDIDATES)
-    .map((result) => candidate(name, 0.85, resultToFields(result, forms)));
+  const results = sortResults(matchingResults(response, forms));
+  return results.slice(0, MAX_CANDIDATES).map((result) => candidate(name, 0.85, resultToFields(result, forms, samePressings(result, results))));
 }
 
 export async function search(text, keys = {}) {

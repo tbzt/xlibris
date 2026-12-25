@@ -4,7 +4,8 @@
 // remplir : à compléter à la main. Un volume est dans la première pile où il a quelque chose, et dans une seule ; les autres
 // exemplaires d'un doublon sont montrés sur la carte du premier et n'ont la leur qu'une fois le doublon tranché.
 
-import { applyCompletion, describeFields, findingOf, missingFields, toSearch, withoutFinding } from './completion.js';
+import { applyCompletion, describeFields, findingOf, missingFields, styleRefusal, toSearch, withoutFinding } from './completion.js';
+import { isMusicType } from './catalog.js';
 import { diagnose, incomplete, markNormal } from './diagnosis.js';
 import { findDuplicates, markWanted } from './duplicates.js';
 import { settleAll } from './choices.js';
@@ -67,7 +68,7 @@ export function buildPiles(items, upkeep, today, absents = new Set()) {
       const fromTitle = mine.some(({ cle }) => cle.startsWith('tome:')); // le titre dit déjà la série et le tome
       for (const [field, value] of Object.entries(finding.fields)) {
         if (fromTitle && ['serie', 'tome'].includes(field)) continue;
-        cardOf(item).lignes.push({ cle: `trouve:${field}`, sorte: 'trouve', field, value, texte: describeFields({ [field]: value }), sources: finding.sources.filter(({ champs }) => champs.includes(field)).map(({ nom }) => nom), sur: true });
+        cardOf(item).lignes.push({ cle: `trouve:${field}`, sorte: 'trouve', field, value, texte: describeFields({ [field]: value }, item), sources: finding.sources.filter(({ champs }) => champs.includes(field)).map(({ nom }) => nom), sur: true });
       }
     }
     for (const proposal of mine) {
@@ -128,7 +129,12 @@ export function settleCard({ item: before, lignes }, { coches, choix = {}, saisi
     const kept = found.filter(({ cle }) => coches.has(cle));
     item = applyCompletion(item, { fields: Object.fromEntries(kept.map(({ field, value }) => [field, value])), sources: item.trouve.sources });
     item = withoutFinding(item);
-    if (!partiel) for (const { cle, field, value, texte } of found) if (!coches.has(cle)) memory = leaveAsIs(memory, findingKey(item.id, field, value), { id: item.id, texte }, today);
+    for (const { cle, field, value, texte } of partiel ? [] : found) {
+      if (coches.has(cle)) continue;
+      // S120 : les styles d'un disque se refusent un par un, pour ne pas revenir dans une liste un peu différente.
+      if (field === 'styles' && isMusicType(item.type)) for (const style of value) memory = leaveAsIs(memory, findingKey(item.id, ...styleRefusal(style)), { id: item.id, texte: `style : ${style}` }, today);
+      else memory = leaveAsIs(memory, findingKey(item.id, field, value), { id: item.id, texte }, today);
+    }
   }
   for (const { cle, proposal } of lignes.filter(({ sorte }) => sorte === 'local')) {
     if (coches.has(cle)) item = proposal.apply(item);

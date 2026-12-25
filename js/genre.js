@@ -153,11 +153,52 @@ export function stylesFromWikidata(ids = []) {
 /** Le plus précis des genres donnés par plusieurs sources : « Roman » cède la place à « Policier », rien d'autre ne se remplace. */
 export const mostPrecise = (genres) => genres.find((genre) => genre && genre !== 'Roman') ?? genres.find(Boolean) ?? null;
 
-/** Genre (le premier, le plus large : « Electronic », « Rock ») et styles d'un résultat Discogs. */
-export function genreFromDiscogs(result) {
-  const genre = result?.genre?.find((value) => typeof value === 'string' && value.trim()) ?? null;
-  const styles = [...new Set((result?.style ?? []).filter((value) => typeof value === 'string' && value.trim()))];
-  return { genre, styles: styles.length ? styles : null };
+// S120 : noms si larges qu'ils ne disent presque rien d'un disque (genres de Discogs) : gardés en dernier, sans île à eux.
+// « Reggae » et « Blues » n'y sont pas : ils sont aussi des styles, assez précis pour réunir.
+const BROAD_MUSIC = new Set(['electronic', 'rock', 'pop', 'hiphop', 'jazz', 'classical', 'latin', 'funksoul', 'stagescreen', 'nonmusic', 'brassmilitary', 'childrens']);
+export const isBroadMusic = (name) => BROAD_MUSIC.has(spellingKey(name));
+const isName = (value) => typeof value === 'string' && value.trim() !== '';
+
+/**
+ * Styles d'un disque (S120) : own, tels quels, puis more sans ce qui est déjà dit (à l'écriture près) ni le genre ; les noms larges
+ * à la fin. « Funk / Soul » n'ajoute rien à « Funk » ; un nom à virgule (« Folk, World, & Country ») se couperait en trois à la saisie.
+ */
+export function musicStyles(own, more = [], genre = null) {
+  const kept = [...new Set(own.filter(isName))];
+  const seen = new Set([...kept, genre].filter(Boolean).map(spellingKey));
+  for (const name of more) {
+    if (!isName(name) || name.includes(',') || seen.has(spellingKey(name)) || (name.includes(' / ') && name.split(' / ').some((part) => seen.has(spellingKey(part))))) continue;
+    seen.add(spellingKey(name));
+    kept.push(name);
+  }
+  const sorted = [...kept.filter((name) => !isBroadMusic(name)), ...kept.filter(isBroadMusic)];
+  return sorted.length ? sorted : null;
+}
+
+/**
+ * Genre (le premier, le plus large : « Electronic », « Rock ») et styles d'un résultat Discogs. S120 : styles aussi des autres
+ * pressages du même album (others), puis les autres genres.
+ */
+export function genreFromDiscogs(result, others = []) {
+  const genre = result?.genre?.find(isName) ?? null;
+  const all = [result, ...others];
+  return { genre, styles: musicStyles(result?.style ?? [], [...all.flatMap((one) => one?.style ?? []), ...all.flatMap((one) => one?.genre ?? [])], genre) };
+}
+
+// MusicBrainz écrit tout en minuscules ; Discogs met une capitale à chaque mot (« Trip Hop », « Synth-pop »).
+const ACRONYMS = { 'r&b': 'R&B', edm: 'EDM', idm: 'IDM', ebm: 'EBM', aor: 'AOR', uk: 'UK', nwobhm: 'NWOBHM' };
+const capital = (word) => ACRONYMS[word] ?? word.charAt(0).toUpperCase() + word.slice(1);
+const likeDiscogs = (name) => (/chanson|variété|française/.test(name) ? capital(name) : name.split(' ').map(capital).join(' '));
+const MAX_VOTED = 6;
+/**
+ * Genre et styles d'un album MusicBrainz (docs/samples/musicbrainz-release-group.json) : genres votés, les plus votés d'abord.
+ * Sous le cinquième des voix du premier, un nom ne compte pas (« interview » : 1 voix, « electronic » : 18). Genre : le premier nom large, comme Discogs.
+ */
+export function genreFromMusicBrainz(genres = []) {
+  const voted = genres.filter(({ name, count }) => isName(name) && count > 0).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  const names = voted.filter(({ count }) => count * 5 >= voted[0].count).slice(0, MAX_VOTED).map(({ name }) => likeDiscogs(name.trim()));
+  const genre = names.find(isBroadMusic) ?? names[0] ?? null;
+  return { genre, styles: musicStyles([], names, genre) };
 }
 
 /** Genres déjà utilisés dans la collection, puis les propositions, sans doublon (casse ignorée), pour un type. */

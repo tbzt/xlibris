@@ -3,7 +3,8 @@
 // chaque champ ajouté porte sa provenance ; l'utilisateur valide avant tout enregistrement.
 
 import { isMusicType } from './catalog.js';
-import { cleanStyles } from './genre.js';
+import { isManual } from './evidence.js';
+import { cleanStyles, musicStyles, spellingKey } from './genre.js';
 import { parseCode } from './isbn.js';
 import { printed } from './media.js';
 import { consistentPicks, defaultPicks, mergeCandidates } from './merge.js';
@@ -38,6 +39,25 @@ export const markSearched = (item, mode, date) => ({ ...item, recherches: { ...i
 
 // S27 : catégories de musique (catalog.js).
 const isEmpty = (value) => value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
+
+// S120 : un disque sans style, ou qui n'en a qu'un, en cherche d'autres ; des styles touchés à la main restent comme ils sont.
+const THIN_STYLES = 1;
+const canGainStyles = (item) => isMusicType(item.type) && !isManual(item, 'styles');
+const isThin = (item) => canGainStyles(item) && (item.meta?.styles ?? []).length <= THIN_STYLES;
+/** Styles que ce disque n'a pas encore (ni en genre), à l'écriture près. */
+function newStyles(item, styles) {
+  const had = new Set([...(item.meta?.styles ?? []), item.meta?.genre].filter(Boolean).map(spellingKey));
+  return (styles ?? []).filter((style) => !had.has(spellingKey(style)));
+}
+/** Clé d'un style, pour le refuser seul : il ne reviendra pas dans une autre liste. */
+export const styleRefusal = (style) => ['style', spellingKey(style)];
+
+/** Note une recherche complète, ou à refaire dans sept jours si une source n'a pas répondu ; les styles des disques ont leur date (S120). */
+export function markAnswered(item, pannes, date) {
+  if (pannes.length) return markSearched(item, 'panne', date);
+  const searched = markSearched(item, 'tout', date);
+  return isMusicType(item.type) ? markSearched(searched, 'styles', date) : searched;
+}
 
 /** Code à relancer : ISBN, sinon EAN ; null sans code. */
 export const codeOf = ({ ids }) => ids?.isbn || ids?.ean || null;
@@ -77,9 +97,10 @@ function wantedFields(item, today) {
  */
 export function toSearch(items, today) {
   const recent = ({ recherches }) => recherches?.panne && (Date.parse(today) - Date.parse(recherches.panne)) / 86400000 < FAILED_AGAIN_DAYS;
-  return items.filter((item) => parseCode(codeOf(item)) && !item.trouve && !item.verifie?.incomplet && !(item.soupcon && !item.verifie?.autre) && !searchedRecently(item, 'tout', today) && !recent(item))
+  const seeksStyles = (item) => isThin(item) && !searchedRecently(item, 'styles', today); // S120 : même un disque déjà cherché avant
+  return items.filter((item) => parseCode(codeOf(item)) && !item.trouve && !item.verifie?.incomplet && !(item.soupcon && !item.verifie?.autre) && (!searchedRecently(item, 'tout', today) || seeksStyles(item)) && !recent(item))
     .map((item) => ({ item, missing: missingFields(item), wanted: wantedFields(item, today) }))
-    .filter(({ missing, wanted }) => missing.some((field) => wanted.has(field)))
+    .filter(({ item, missing, wanted }) => seeksStyles(item) || missing.some((field) => wanted.has(field)))
     .sort((a, b) => b.missing.length - a.missing.length || a.item.meta.titre.localeCompare(b.item.meta.titre, 'fr'))
     .map(({ item }) => item);
 }
@@ -97,6 +118,11 @@ export function findingOf(item, refused = () => false) {
   if (!item.trouve) return null;
   const missing = missingFields(item);
   const fields = Object.fromEntries(Object.entries(item.trouve.champs ?? {}).filter(([field, value]) => missing.includes(field) && !refused(field, value)));
+  if (isMusicType(item.type)) {
+    delete fields.styles;
+    const styles = canGainStyles(item) ? newStyles(item, item.trouve.champs?.styles).filter((style) => !refused(...styleRefusal(style))) : [];
+    if (styles.length) fields.styles = styles;
+  }
   return Object.keys(fields).length ? { fields, sources: item.trouve.sources ?? [] } : null;
 }
 
@@ -105,9 +131,10 @@ const words = (title) => new Set(normalize(title ?? '').split(/[^\p{L}\p{N}]+/u)
 /**
  * Complément proposé pour un volume, d'après les candidats des sources ({ [source]: [candidat…] }, le premier retenu).
  * Retourne { status: 'found', fields, sources } | { status: 'none' } | { status: 'mismatch', titre }. only : champs retenus (S22).
+ * enrich (S120) : des styles en plus pour un disque qui en a déjà plusieurs ; sans lui, seulement s'il n'en a qu'un ou aucun.
  * mismatch : le titre trouvé ne partage aucun mot avec celui de la fiche (code mal saisi, base erronée) : rien n'est proposé.
  */
-export function completionFor(item, groups, date, { only = null } = {}) {
+export function completionFor(item, groups, date, { only = null, enrich = false } = {}) {
   const firstPicks = defaultPicks(groups);
   if (!Object.keys(firstPicks).length) return { status: 'none' };
   const { picks } = consistentPicks(firstPicks, item.type);
@@ -127,6 +154,11 @@ export function completionFor(item, groups, date, { only = null } = {}) {
   }
   const fields = {};
   for (const field of missingFields(item)) if ((!only || only.includes(field)) && !isEmpty(merged.meta[field])) fields[field] = merged.meta[field];
+  if (isMusicType(item.type)) {
+    delete fields.styles;
+    const styles = (!only || only.includes('styles')) && (enrich ? canGainStyles(item) : isThin(item)) ? newStyles(item, merged.meta.styles) : [];
+    if (styles.length) fields.styles = styles;
+  }
   if (!Object.keys(fields).length) return { status: 'none' };
   // Provenance : chaque champ ajouté, rattaché à la source qui l'a fourni.
   const sources = merged.sources
@@ -139,6 +171,7 @@ export function completionFor(item, groups, date, { only = null } = {}) {
 export function applyCompletion(item, completion, chosen = Object.keys(completion.fields)) {
   const fields = Object.fromEntries(Object.entries(completion.fields).filter(([field]) => chosen.includes(field)));
   if (!Object.keys(fields).length) return item;
+  if (fields.styles && item.meta.styles?.length) fields.styles = musicStyles(item.meta.styles, fields.styles, item.meta.genre); // S120 : ajoutés, rien n'est retiré
   const sources = [...(item.sources ?? [])];
   for (const { nom, date, champs } of completion.sources) {
     const added = champs.filter((field) => field in fields);
@@ -150,10 +183,11 @@ export function applyCompletion(item, completion, chosen = Object.keys(completio
   return { ...item, meta: { ...item.meta, ...fields }, sources };
 }
 
-/** « éditeur : Dargaud ; 48 pages ; couverture » : résumé lisible d'un complément. */
-export function describeFields(fields) {
+/** « éditeur : Dargaud ; 48 pages ; couverture » : résumé lisible d'un complément. item : ses styles s'ajoutent à ceux qu'il a. */
+export function describeFields(fields, item = null) {
   return Object.entries(fields).map(([field, value]) => {
     if (field === 'couvertureUrl') return 'couverture';
+    if (field === 'styles' && item?.meta.styles?.length) return `styles en plus : ${value.join(', ')}`;
     if (field === 'pages') return `${value} pages`;
     return `${FIELD_LABELS[field]} : ${Array.isArray(value) ? value.join(', ') : value}`;
   }).join(' ; ');

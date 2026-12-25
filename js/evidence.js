@@ -92,7 +92,8 @@ export function evidence(picks, { meta, sources = [] }, date = null) {
   };
 }
 
-const isManual = (item, field) => (item.sources ?? []).some(({ nom, champs }) => nom === MANUAL && champs?.includes(field));
+/** Champ saisi, choisi ou corrigé par l'utilisateur. */
+export const isManual = (item, field) => (item.sources ?? []).some(({ nom, champs }) => nom === MANUAL && champs?.includes(field));
 
 /**
  * État d'un champ rempli : 'corrige' (vous, contre une source), 'choisi' (vous, une des valeurs proposées), 'saisi' (vous,

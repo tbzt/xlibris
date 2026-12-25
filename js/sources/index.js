@@ -56,6 +56,7 @@ export async function lookupReport(code) {
   if (outcomes.length && outcomes.every(({ status }) => status === 'rejected')) throw new Error('aucune source n\'a répondu');
   return {
     groups: Object.fromEntries(sources.map(({ name }, index) => [name, outcomes[index].value ?? []])),
-    pannes: sources.filter((source, index) => outcomes[index].status === 'rejected').map(({ name }) => name),
+    // S120 : une notice partielle (genres MusicBrainz non reçus) compte comme une panne : redemandée dans sept jours.
+    pannes: sources.filter((source, index) => outcomes[index].status === 'rejected' || outcomes[index].value?.some(({ partiel }) => partiel)).map(({ name }) => name),
   };
 }

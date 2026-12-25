@@ -9,6 +9,7 @@ import { categoryOf, isMusicType } from './catalog.js';
 import { layoutGraph } from './culture.js';
 import { fieldState, solidStyles } from './evidence.js';
 import { isOnShelf } from './finds.js';
+import { isBroadMusic } from './genre.js';
 import { cleanPlaces, placeIslands, placesOf } from './places.js';
 import { nameKey } from './ranges.js';
 import { normalize } from './search.js';
@@ -90,9 +91,10 @@ function rangeIslands(items) {
 function discHome(item, styleCounts) {
   const names = islandNames(item);
   if (!isMusicType(item.type) || !names.length || !(item.meta?.styles ?? []).length) return null;
-  const shared = names.find((name) => styleCounts.get(keyOf(name)) >= 2);
-  if (shared) return { nom: shared, parGenre: false };
   const genre = String(item.meta?.genre ?? '').trim();
+  // S120 : « Pop » ou « Rock » parmi les styles ne fait pas une maison, sauf s'il est aussi le genre.
+  const shared = names.find((name) => styleCounts.get(keyOf(name)) >= 2 && (!isBroadMusic(name) || !genre || keyOf(name) === keyOf(genre)));
+  if (shared) return { nom: shared, parGenre: false };
   return genre ? { nom: genre, parGenre: true } : { nom: null, parGenre: false };
 }
 
@@ -133,7 +135,7 @@ export function islandsOf(items) {
   };
   for (const item of items) {
     const own = home.get(item.id);
-    for (const other of new Set([...islandNames(item), ...printedStyles(item)].map(keyOf).filter((name) => name !== own))) { // les styles qui ne sont pas sa maison
+    for (const other of new Set([...islandNames(item), ...printedStyles(item)].filter((name) => !(isMusicType(item.type) && isBroadMusic(name))).map(keyOf).filter((name) => name !== own))) { // les styles qui ne sont pas sa maison ; un nom large ne relie rien (S120)
       const bond = bondOf(home.get(item.id), other);
       if (bond) bond[isMusicType(item.type) ? 'styles' : 'volumes'] += 1;
     }
@@ -363,7 +365,7 @@ function reasons(item, other, counts) {
     found.push({ kind: 'editeur', texte: `Même ${music ? 'label' : 'éditeur'} : ${item.meta.editeur.trim()}` });
   }
   const styles = isMusicType(other.type) === music ? solidStyles(item).filter((style) => solidStyles(other).some((theirsStyle) => keyOf(theirsStyle) === keyOf(style))) : [];
-  const style = styles.find((name) => (counts.names.get(keyOf(name)) ?? 0) <= BROAD);
+  const style = styles.find((name) => !(music && isBroadMusic(name)) && (counts.names.get(keyOf(name)) ?? 0) <= BROAD);
   if (style) found.push({ kind: 'style', texte: `Même style : ${style.trim()}` });
   else if (shown(item, 'genre') && shown(other, 'genre') && keyOf(item.meta.genre) === keyOf(other.meta.genre) && (counts.names.get(keyOf(item.meta.genre)) ?? 0) <= BROAD) {
     found.push({ kind: 'genre', texte: `Même genre : ${item.meta.genre.trim()}` });
