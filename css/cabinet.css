@@ -28,6 +28,12 @@
   & #view[data-screen="collection"]:not(:has(> .search-line)) { max-width: 72rem; margin-inline: auto; padding: 0 1.25rem 3rem; } /* connexion, refus, ouverture */
   & #view[data-screen="florileges"] h1 { font-size: clamp(min(2.75rem, 12vw), 12vw, 5rem); font-weight: 850; line-height: .9; letter-spacing: -.03em; word-spacing: .08em; text-wrap: balance; overflow-wrap: anywhere; }
   & :is(.invitations, .update-note) { margin-inline: 1.25rem; }
+  & .choice-option { border: 2px solid var(--ink); }
+  & .choice-option + .choice-option { margin-top: -2px; }
+  & .choice-covers .choice-option { margin: 0; }
+  & .choice-value { font: 700 1.125rem/1.2 var(--serif); }
+  & .choice-option:has(input[type="radio"]:checked) { color: var(--signal-ink); background: var(--signal); box-shadow: none; --ink: var(--signal-ink); --muted: var(--signal-ink); --accent: var(--signal-ink); }
+  & .choice-option:has(input[type="radio"]:checked) input[type="text"] { background: transparent; }
   & .menu-name { font-weight: 850; font-size: 1.625rem; line-height: 1; letter-spacing: -.02em; }
   & .menu-body .plate-contents li { border-bottom: 2px solid var(--ink); }
   & nav a { color: var(--chrome-muted); font-weight: 550; }

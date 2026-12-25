@@ -1,7 +1,8 @@
-// Confiance dans une fiche, en clair (S53) : phrase de synthèse, désaccords à trancher, autres couvertures, notices.
+// Confiance dans une fiche, en clair (S53) : phrase de synthèse, désaccords, autres couvertures, notices.
 // Partagé par la fiche, le Scanner et l'Entretien.
 
-import { COMPARED, contradicts, disagreements, fieldState, otherCovers, trustSummary } from '../evidence.js';
+import { groupedValues } from '../choices.js';
+import { COMPARED, disagreements, fieldState, otherCovers, trustSummary } from '../evidence.js';
 import { distinctions } from '../triage.js';
 import { countOf } from '../words.js';
 import { sourcePhrase } from '../sources/index.js';
@@ -17,41 +18,17 @@ export function valueText(field, value) {
   return String(value);
 }
 
-/** Valeurs distinctes d'un désaccord, avec toutes les sources de chacune : [{ valeur, sources: [nom] }]. */
-export function groupedValues(field, values) {
-  const groups = [];
-  for (const { source, valeur } of values) {
-    const same = groups.find((group) => !contradicts(field, group.valeur, valeur));
-    if (same) same.sources.push(source);
-    else groups.push({ valeur, sources: [source] });
-  }
-  return groups;
-}
-
-const enumerate = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0]);
-const from = (sources) => enumerate(sources.map((name) => (name === 'manuel' ? 'votre fiche' : sourcePhrase(name))));
+export const enumerate = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0]);
+const from = (sources) => enumerate(sources.map((name) => (name === 'manuel' ? 'origine non notée' : sourcePhrase(name))));
 
 /** « Année : 2000 (la BnF) ou 1969 (Open Library) » : un désaccord en une phrase. */
 export const disagreementText = ({ field, values }) => `${COMPARED[field]} : ${groupedValues(field, values)
   .map(({ valeur, sources }) => `${valueText(field, valeur)} (${from(sources)})`).join(' ou ')}`;
 
-/**
- * Désaccords à trancher : une ligne par champ, un bouton par valeur ; la valeur de la fiche est marquée. onPick(field, valeur) ;
- * sans onPick (consultation), texte seul.
- */
-export function disagreementList(item, onPick) {
+/** Désaccords en toutes lettres (consultation) ; pour les trancher : js/ui/choice-board.js. */
+export function disagreementList(item) {
   const list = disagreements(item);
-  if (!list.length) return '';
-  return el('ul', { className: 'trust-list' }, ...list.map(({ field, values }) => {
-    if (!onPick) return el('li', {}, disagreementText({ field, values }));
-    const labelId = `trust-${item.id ?? 'fiche'}-${field}`;
-    return el('li', { role: 'group', 'aria-labelledby': labelId },
-      el('span', { id: labelId, className: 'trust-field' }, COMPARED[field]),
-      ...groupedValues(field, values).map(({ valeur, sources }, index) => el('button', {
-        type: 'button', className: 'trust-value', onclick: () => onPick(field, valeur),
-      },
-      el('span', {}, `${index ? 'Prendre' : 'Garder'} ${valueText(field, valeur)}`), el('small', {}, from(sources)))));
-  }));
+  return list.length ? el('ul', { className: 'trust-list' }, ...list.map((conflict) => el('li', {}, disagreementText(conflict)))) : '';
 }
 
 /** Autres couvertures trouvées, à choisir d'un geste. onPick(adresse). Une image qui ne se charge pas se retire. */

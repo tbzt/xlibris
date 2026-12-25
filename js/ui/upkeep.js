@@ -6,23 +6,23 @@ import { CATEGORY_LABELS, isMusicType, peopleLabel, publisherLabel } from '../ca
 import { FIELD_LABELS, codeOf, completionFor, findingOf, markSearched, withFinding } from '../completion.js';
 import { ANOMALIES, unmarkNormal, withSuspicion } from '../diagnosis.js';
 import { markWanted, unmarkWanted } from '../duplicates.js';
-import { COMPARED, disagreements } from '../evidence.js';
+import { disagreements } from '../evidence.js';
 import { genreSuggestions } from '../genre.js';
 import { PILES, buildPiles, isSingleGenre, leaveCard, putOffRest, settleCard } from '../piles.js';
 import { compareToSources } from '../recheck.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { seriesDocId } from '../series.js';
-import { SOURCE_LABELS, currentKeys, lookupGroups, lookupReport, sourcePhrase } from '../sources/index.js';
+import { SOURCE_LABELS, currentKeys, lookupGroups, lookupReport } from '../sources/index.js';
 import { canEditLibrary, getItems, getUpkeep, putItems, saveItem, saveUpkeep, subscribe } from '../store.js';
 import { salleOf } from '../style.js';
 import { LATER_DAYS, findingKey, isLeft, postpone, resume, setAside } from '../upkeep.js';
 import { agree, capitalize, countOf } from '../words.js';
 import { explain, lineButton } from './answers.js';
+import { choiceBoard } from './choice-board.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
 import { attachSwipe } from './swipe-card.js';
-import { groupedValues, valueText } from './trust-view.js';
 import { deleteWithUndo, offerUndo } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
 
@@ -217,18 +217,8 @@ function duplicateEntry({ raison, items: members }, rerender) {
 
 // --- La carte ---
 
-/** Propositions, désaccords, confirmation : une ligne chacune. */
-function lineNode({ cle, sorte, texte, sur, value, sources, field, conflict }, prefix) {
-  if (sorte === 'desaccord') {
-    return el('fieldset', { className: 'card-choice' }, el('legend', {}, `${COMPARED[conflict.field]}\u00a0: les sources se contredisent`),
-      ...groupedValues(conflict.field, conflict.values).map(({ valeur, sources: from }, index) => {
-        const id = `${prefix}-${conflict.field}-${index}`;
-        const radio = el('input', { type: 'radio', id, name: `${prefix}-${conflict.field}`, checked: index === 0, 'data-choice': conflict.field });
-        radio.choice = valeur;
-        const names = from.map((name) => (name === 'manuel' ? 'votre fiche' : sourcePhrase(name))).join(', ');
-        return el('div', { className: 'check' }, radio, el('label', { htmlFor: id }, valueText(conflict.field, valeur), el('span', { className: 'note' }, ` (${names})`)));
-      }));
-  }
+/** Propositions, confirmation : une ligne chacune. */
+function lineNode({ cle, sorte, texte, sur, value, sources, field }, prefix) {
   const id = `${prefix}-${cle}`;
   const from = sorte === 'trouve' && sources.length ? `, d'après ${sources.map((name) => SOURCE_LABELS[name] ?? name).join(', ')}` : '';
   return el('div', { className: 'check' }, el('input', { type: 'checkbox', id, checked: sur, 'data-line': cle }),
@@ -284,12 +274,15 @@ function cardNode(card, act) {
   }
 
   const alert = el('p', { className: 'card-error', role: 'alert' });
+  const board = lignes.some(({ sorte }) => sorte === 'desaccord') ? choiceBoard(item, { prefix }) : null; // S117
   const proposals = lignes.filter(({ sorte }) => sorte !== 'autre');
+  const simple = proposals.filter(({ sorte }) => sorte !== 'desaccord');
   const confirm = lignes.filter(({ sorte }) => sorte === 'autre');
   const form = el('form', { className: 'upkeep-card', 'aria-labelledby': 'upkeep-task', noValidate: true },
-    title(doublon && !proposals.length && !champs.length ? 'Un doublon\u00a0?' : proposals.length ? 'Est-ce juste\u00a0?' : 'À remplir'), volumeHead(item),
+    title(doublon && !proposals.length && !champs.length ? 'Un doublon\u00a0?' : simple.length ? 'Est-ce juste\u00a0?' : board ? 'Les sources se contredisent' : 'À remplir'), volumeHead(item),
     doublon ? duplicateEntry(doublon, act.rerender) : '',
-    proposals.length ? el('div', { className: 'card-lines' }, ...proposals.map((line) => lineNode(line, prefix))) : '',
+    simple.length ? el('div', { className: 'card-lines' }, ...simple.map((line) => lineNode(line, prefix))) : '',
+    board?.node ?? '',
     ...problemes.map(({ anomalie, texte }) => el('p', { className: 'card-problem' }, anomalie === 'incomplet' ? '' : el('strong', {}, `${ANOMALIES[anomalie].titre}. `), unbreakable(texte))),
     confirm.length ? el('div', { className: 'card-lines' }, ...confirm.map((line) => lineNode(line, prefix))) : '',
     champs.length ? el('div', { className: 'card-fields' }, ...champs.map((field) => fieldNode(item, field, prefix))) : '',
@@ -301,10 +294,9 @@ function cardNode(card, act) {
     event.preventDefault();
     alert.textContent = '';
     const coches = new Set([...form.querySelectorAll('[data-line]:checked')].map((box) => box.dataset.line));
-    const choix = Object.fromEntries([...form.querySelectorAll('[data-choice]:checked')].map((radio) => [radio.dataset.choice, radio.choice]));
     const saisies = Object.fromEntries([...form.querySelectorAll('.card-fields input')].filter((input) => input.value.trim() !== input.defaultValue.trim()).map((input) => [input.name, input.value]));
     try {
-      act.save(card, { coches, choix, saisies });
+      act.save(card, { coches, choix: board?.read() ?? {}, saisies });
     } catch (error) {
       alert.textContent = error.message;
     }

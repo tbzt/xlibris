@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S116 « Le menu en haut à gauche, et les notes »** (version 1.97.0). Prochaine : S117 « Trancher un désaccord », plan présenté, à lancer par l'utilisateur. S32 attend la réponse de BoardGameGeek.
+- **Dernière session : S117 « Trancher un désaccord »** (version 1.98.0). S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -419,7 +419,15 @@ Demandé par l'utilisateur : accéder à son compte, aux réglages et aux troph�
   - Fichiers : `index.html`, `sw.js`, `js/app.js`, `js/version.js`, `js/item-edit.js`, `js/ui/` (home-menu, bookplate, collection, labels, record, settings, textes ailleurs), `css/` (base, shelf, cabinet, rayonnage), tests, BRIEF.
   - Tests : `tests/s115.test.mjs` et `tests/s84.test.mjs` adaptés, 586 en tout. Vérifié (Chrome du volet, vraie application et faux magasin, retirés) : ouverture, quatre fermetures, liens, même écran, retour, autre bibliothèque, réglages ouverts à leur place, déconnexion, nom long à 320 px, 375 px, tablette, ordinateur, trois styles ; notes longues, d'une source, retouchées.
   - **Non vérifié** : vrai téléphone, vrai compte, lecteur d'écran.
-- [ ] **S117 — Trancher un désaccord.** Plan présenté le 2026-12-25 : les sources qui ont servi à la fiche et leurs champs ; pour chaque champ, la valeur en place d'abord, avec sa source et celles qui la confirment, puis les autres ; « Autre valeur » ; « Tout prendre à… » une source, à corriger avant d'enregistrer ; couvertures en images. Même présentation dans l'Entretien, la fiche et le Scanner. À corriger au passage : « votre fiche » désigne en fait une valeur d'origine non notée. Limité aux champs comparés (`COMPARED`) et à la couverture : les autres valeurs écartées ne sont pas conservées.
+- [x] **S117 — Trancher un désaccord** (2026-12-25, version 1.98.0). Plan accepté par l'utilisateur (« Oui, lance S117 »).
+  - `js/choices.js` (nouveau, pur) : pour chaque champ, la valeur en place avec sa source et celles qui la confirment, puis les autres valeurs avec leurs sources ; choix tout prêts d'une source ; lecture d'une valeur saisie ; sources qui ont servi à la fiche. `js/ui/choice-board.js` (nouveau) : la même présentation dans l'Entretien, la fiche (« Enregistrer ces choix », annulable) et le Scanner.
+  - « Tout prendre » : ce qui est en place, ou une source ; chaque champ reste modifiable avant d'enregistrer. « Autre valeur » ouvre une case, contrôlée (année et pages en nombre). Les couvertures s'ajoutent à un désaccord, en images, sauf si une photo a été prise ; sans désaccord, elles restent dans « Détail des sources ».
+  - Deux années voisines (1968, 1969) ne sont plus réunies sous une seule valeur : chacune reste à sa source. « Votre fiche » devient « origine non notée », ce que c'était.
+  - Entretien et fiche : enregistrer confirme aussi les champs laissés en place. Scanner : un champ sans choix reste à trancher plus tard ; les choix restent visibles et modifiables jusqu'à l'ajout.
+  - Limite : seulement les champs comparés (`COMPARED`) et la couverture ; ailleurs, les valeurs écartées ne sont pas conservées. « Confirmé » garde la tolérance de S53 (un an d'écart, 10 % de pages).
+  - Fichiers : ceux-là, `js/piles.js`, `js/ui/` (trust-view, upkeep, record, scan), `css/` (shelf, cabinet, rayonnage), `sw.js`, `js/version.js`, BRIEF.
+  - Tests : 5 nouveaux (`tests/s117.test.mjs`), 591 en tout. Vérifié (Chrome du volet, vraie application, faux magasin et fausses sources, retirés) : un champ, cinq champs, tout prendre puis corriger, saisie vide ou fausse, enregistrement, « Annuler », redessin de la fiche, ajout au Scanner ; 320 et 375 px, ordinateur ; Cabinet, Classique nuit, Rayonnage.
+  - **Non vérifié** : vrai compte, vraies réponses des sources, vrai téléphone, lecteur d'écran.
 
 ### Le ressenti, suite (inscrit le 2026-12-24, d'après `docs/proposition-ressenti-2.md`)
 

@@ -32,7 +32,7 @@ import { formatNumbers, seriesDocId, tomeNumber } from '../series.js';
 import { seriesHref } from './series-album.js';
 import { rangeHref } from './range.js';
 import { inFamily } from '../deduce.js';
-import { settleField } from '../evidence.js';
+import { answersOf, choicesOf, settleAll } from '../choices.js';
 import { distinctions, triage } from '../triage.js';
 import { queuedMatches } from '../burst.js';
 import { parseTitleQuery, sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
@@ -40,7 +40,8 @@ import {
   addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getFriendCatalogues, getItems, getItem, getLibraries, getLibrary, getSettings, getSync, putBurstEntry, putItems, saveItem, savePhoto, saveSettings, subscribe,
 } from '../store.js';
 import { queueRecordOpen } from './collection.js';
-import { coverChoices, disagreementList } from './trust-view.js';
+import { choiceBoard } from './choice-board.js';
+import { coverChoices } from './trust-view.js';
 import { el } from './dom.js';
 import {
   claimCode, dropEntry, enqueueCode, entryTitle, keepObject, mountQueuePanel, nextToConfirm, patchEntry, processQueue, queueEntries, queueEntry, settleEntry,
@@ -730,8 +731,12 @@ export function renderScan(root) {
     };
   }
 
-  /** Fiche fusionnée, avec les valeurs que l'utilisateur a préférées dans la carte (S53) : désaccord tranché, couverture. */
-  const settled = (state, merged) => Object.entries(state.prefere ?? {}).reduce((fiche, [field, valeur]) => settleField(fiche, field, valeur, today()), merged);
+  /** Fiche fusionnée, avec ce que l'utilisateur a choisi dans la carte (S53, S117) : désaccords tranchés, couverture. */
+  const settled = (state, merged) => settleAll(merged, { ...state.couverture, ...answersOf(choicesOf(merged), state.choix ?? {}, { tout: false }) }, today());
+  /** Pour l'affichage : une valeur en cours de saisie, pas encore valable, attend. */
+  const shownWith = (state, merged) => {
+    try { return settled(state, merged); } catch { return merged; }
+  };
 
   /** Pourquoi cette fiche est proposée (S52) : sources d'accord, ou ce qui reste à vérifier. */
   function trust(state, merged, picks, rejected, allPicks) {
@@ -799,12 +804,10 @@ export function renderScan(root) {
     }
 
     const merged = mergeCandidates(picks, typeOf(state), today());
-    const chosen = settled(state, merged);
+    const chosen = shownWith(state, merged);
     const { meta } = chosen;
-    const prefer = (field, valeur) => {
-      state.prefere = { ...state.prefere, [field]: valeur };
-      renderProposal(state);
-    };
+    // S117 : les choix se comparent à la fiche des sources, pas à la fiche déjà tranchée : ils restent visibles et modifiables.
+    const board = done ? choiceBoard(merged, { prefix: 'scan', draft: (state.choix ??= {}), tout: false, source: false, onChange: (id) => { renderProposal(state); document.getElementById(id)?.focus({ preventScroll: true }); } }) : null;
     const price = state.kind === 'objet' ? null
       : priceField(state, meta.prixInitial?.devise === 'EUR' ? euros(meta.prixInitial.montant) : '');
     const borrowed = Object.values(picks).find(({ otherEdition }) => otherEdition);
@@ -819,7 +822,7 @@ export function renderScan(root) {
         ...list.map((_, index) => {
           const id = `edition-${source}-${index}`;
           const radio = el('input', { type: 'radio', name: `edition-${source}`, id, checked: retained[source] === index });
-          radio.addEventListener('change', () => { state.choice[source] = index; state.trusted = source; state.prefere = {}; renderProposal(state); document.getElementById(id)?.focus(); });
+          radio.addEventListener('change', () => { state.choice[source] = index; state.trusted = source; state.choix = {}; state.couverture = {}; renderProposal(state); document.getElementById(id)?.focus(); });
           return el('div', { className: 'radio' }, radio, el('label', { htmlFor: id }, labels[index]));
         }));
     });
@@ -842,8 +845,8 @@ export function renderScan(root) {
       addButtons((possession) => buildItem(withScannedCode(settled(state, mergeCandidates(picks, typeOf(state), today())), state), { type: chosenType(state), possession }), price),
       ...editions,
       // Les réponses complètes seulement : une liste qui change sous le doigt se touche mal.
-      done ? disagreementList(chosen, prefer) : '',
-      done ? coverChoices(chosen, (url) => prefer('couvertureUrl', url)) : '',
+      board ? el('div', { className: 'proposal-choices' }, el('h3', {}, 'Les sources se contredisent'), el('p', { className: 'note' }, 'Sans choix de votre part, la valeur en place est gardée et le désaccord reste à trancher plus tard.'), board.node)
+        : done ? coverChoices(chosen, (couvertureUrl) => { state.couverture = { couvertureUrl }; renderProposal(state); }) : '',
       photoChoice(meta.couvertureUrl),
       cardActions(state),
       progress));

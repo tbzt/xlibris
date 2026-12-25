@@ -7,7 +7,8 @@
 import { applyCompletion, describeFields, findingOf, missingFields, toSearch, withoutFinding } from './completion.js';
 import { diagnose, incomplete, markNormal } from './diagnosis.js';
 import { findDuplicates, markWanted } from './duplicates.js';
-import { disagreements, settleField } from './evidence.js';
+import { settleAll } from './choices.js';
+import { disagreements } from './evidence.js';
 import { parseCode } from './isbn.js';
 import { applyEdit } from './item-edit.js';
 import { localProposals } from './proposals.js';
@@ -132,7 +133,7 @@ export function settleCard({ item: before, lignes }, { coches, choix = {}, saisi
     if (coches.has(cle)) item = proposal.apply(item);
     else if (!partiel) memory = leaveProposal(memory, proposal, today);
   }
-  for (const [field, valeur] of Object.entries(choix)) item = settleField(item, field, valeur, today);
+  item = settleAll(item, choix, today);
   if (Object.keys(saisies).length) item = applyEdit(item, saisies, today);
   if (coches.has('autre') && item.soupcon) item = markNormal(item, 'autre', today);
   return { item, upkeep: memory };

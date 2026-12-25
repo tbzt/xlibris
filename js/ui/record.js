@@ -11,6 +11,7 @@ import { ACTIVITY_LABELS, activityOfType, categoryOf, categoryPath, peopleLabel,
 import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
 import { disagreements, otherCovers, settleField, trustSummary } from '../evidence.js';
+import { settleAll } from '../choices.js';
 import { markNormal } from '../diagnosis.js';
 import { compareToSources, noticesOf, replaceNotice } from '../recheck.js';
 import { FIELD_LABELS, applyCompletion, completionFor, describeFields } from '../completion.js';
@@ -38,6 +39,7 @@ import { exlibris } from './plate.js';
 import { companions, headingOf, sameName } from '../companions.js';
 import { searchItems } from '../search.js';
 import { coverRatio, describeItem, spineTitle } from '../spine.js';
+import { choiceBoard } from './choice-board.js';
 import { coverImage, plate } from './cover.js';
 import { dailyPick, driftFrom } from '../drift.js';
 import { beyondCard } from './beyond-card.js';
@@ -207,6 +209,7 @@ function provenance({ sources }) {
 
 // Comparaison demandée depuis la fiche : gardée le temps de la visite, la fiche se redessinant à chaque enregistrement.
 let compared = null; // { id, groups, message }
+let choosing = null; // { id, draft } : désaccords en train d'être tranchés (S117)
 let trustOpen = null; // volume dont le bloc « Sources » est ouvert
 
 /** « 1 désaccord entre sources · 2 autres couvertures » : lien discret vers le bloc « Sources », rien s'il n'y a rien à voir. */
@@ -220,11 +223,25 @@ function trustLink(item, root) {
     onclick: () => {
       const block = root.querySelector('.record-trust');
       const details = block.querySelector('details');
-      if (covers) details.open = true; // les couvertures sont dans le détail, les désaccords toujours visibles
+      if (covers && !conflicts) details.open = true; // S117 : avec un désaccord, les couvertures sont parmi les choix
       block.scrollIntoView({ block: 'start' });
-      (conflicts ? block.querySelector('button') : details.querySelector('summary')).focus({ preventScroll: true });
+      (conflicts ? block.querySelector('.choice-board input') : details.querySelector('summary')).focus({ preventScroll: true });
     },
   }, capitalize([conflicts && countOf(conflicts, 'désaccord entre sources', 'désaccords entre sources'), covers && (item.meta.couvertureUrl ? countOf(covers, 'autre couverture', 'autres couvertures') : countOf(covers, 'couverture proposée', 'couvertures proposées'))].filter(Boolean).join(' · ')));
+}
+
+/** Désaccords à trancher sur la fiche : les choix, puis un seul enregistrement, annulable. */
+function choiceForm({ node, read }, onSave) {
+  const alert = el('p', { className: 'card-error', role: 'alert' });
+  return el('form', { className: 'choice-form', noValidate: true, onsubmit: (event) => {
+    event.preventDefault();
+    alert.textContent = '';
+    try {
+      onSave(read());
+    } catch (error) {
+      alert.textContent = error.message;
+    }
+  } }, node, alert, el('div', { className: 'actions' }, el('button', { className: 'primary' }, 'Enregistrer ces choix')));
 }
 
 /**
@@ -243,7 +260,9 @@ function trustBlock(item, rerender, editable) {
     offerUndo(text, async () => restoreItem(item, await photo));
     rerender(next);
   };
-  const pick = editable ? (field, valeur) => save(settleField(item, field, valeur, today()), `${capitalize(PROVENANCE_LABELS[field])} : votre choix est gardé.`) : null;
+  // S117 : les choix en cours survivent à un redessin de la fiche.
+  if (choosing?.id !== item.id) choosing = { id: item.id, draft: {} };
+  const board = editable ? choiceBoard(item, { prefix: 'fiche', draft: choosing.draft }) : null;
   const pickCover = editable ? (url) => save(settleField(item, 'couvertureUrl', url, today()), 'Couverture changée.') : null;
   const status = el('p', { className: 'note', role: 'status' }, compared?.id === item.id ? compared.message : '');
   const notices = compared?.id === item.id ? noticesOf(compared.groups) : [];
@@ -279,7 +298,7 @@ function trustBlock(item, rerender, editable) {
     el('summary', {}, 'Détail des sources'),
     trustSentence(item) && el('p', {}, trustSentence(item)),
     correctionList(item),
-    coverChoices(item, pickCover),
+    board && !item.manuel?.photoCouverture ? '' : coverChoices(item, pickCover), // déjà parmi les choix
     provenance(item),
     editable && code ? el('div', { className: 'actions' }, compare) : '',
     status,
@@ -301,7 +320,7 @@ function trustBlock(item, rerender, editable) {
     el('p', {}, `Pour ce code, les sources donnent « ${item.soupcon.titre} ». Est-ce le bon ouvrage ?`),
     el('button', { type: 'button', onclick: () => { trustOpen = item.id; block.open = true; compare.click(); } }, 'Voir les notices'),
     el('button', { type: 'button', onclick: () => save(markNormal(item, 'autre', today()), 'Noté : c\'est le bon ouvrage.') }, 'C\'est le bon')) : '';
-  return strate('record-trust', 'Sources', state, suspicion, disagreementList(item, pick), block);
+  return strate('record-trust', 'Sources', state, suspicion, board ? choiceForm(board, (choix) => { choosing = null; save(settleAll(item, choix, today()), 'Vos choix sont gardés.'); }) : disagreementList(item), block);
 }
 
 /** Prêts et emprunts terminés ; les emprunts passés sont gardés depuis S60. */

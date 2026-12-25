@@ -136,7 +136,7 @@
 
 @media (min-width: 64rem) {
   [data-style="rayonnage"] {
-    & .masthead { padding-inline: 2.5rem; background: var(--chrome); color: var(--chrome-ink); border: 0; }
+    & .masthead { padding: 0 2.5rem; background: var(--chrome); color: var(--chrome-ink); border: 0; }
     & .masthead .sync { color: var(--chrome-muted); }
     & .menu-button .mark { width: 3.25rem; height: var(--head); margin-left: -2.5rem; border-radius: 0; }
     & nav { align-self: stretch; }
