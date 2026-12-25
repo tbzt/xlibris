@@ -35,7 +35,7 @@ Aucun fichier de l'application n'a été modifié pendant cette revue. La sessio
 2. **La provenance par champ**, avec le désaccord montré plutôt que caché (S53, S117).
 3. **Une raison par proposition.** Dériver, « Et maintenant ? », l'Entretien et le Cercle disent pourquoi. Le hasard est annoncé comme tel.
 4. **Aucune date inventée** : tampon sans jour, trophée sans date, marée qui dit ce qu'elle ignore.
-5. **« Annuler » partout**, y compris sur les actions groupées.
+5. **« Annuler » presque partout**, y compris sur les actions groupées. *Rectifié : l'enregistrement de « Modifier » n'en a pas, ni l'ajout de styles aux autres volumes qu'on y coche.*
 6. **Un Entretien qui se souvient** : « Plus tard » et « Laisser tel quel » ont le même sens et les mêmes mots dans l'Entretien, les Séries et l'Inventaire [code].
 7. **Le Cabinet.** Salles de couleur, titres géants, filets noirs, jaune réservé au signal : une vraie identité, qui ne ressemble pas à un gabarit.
 8. **La vie privée par construction** : le Cercle et les vitrines copient des champs nommés, jamais la fiche entière.
@@ -159,11 +159,11 @@ Quatre règles, sans refonte :
 3. **Scanner dix objets réels** : deux jeux de rôle, deux disques, une BD, un manga. Genre et styles justes ?
 4. **Entretien** : traiter dix volumes, enregistrer, « Annuler », revenir sur l'autre appareil. Rien ne revient ?
 5. **Trancher un désaccord** et vérifier que la fiche garde votre choix après une nouvelle recherche.
-6. **Étendre des styles à une gamme**, puis « Annuler ».
+6. **Donner des styles à plusieurs volumes** par la sélection, puis « Annuler ».
 7. **Cercle avec un vrai ami** : ce qu'il voit, ce qu'il ne voit pas, une demande d'emprunt.
 8. **Vérifier en mode avion**, en boutique.
 
-Les 117 cases ouvertes n'ont pas à être toutes faites : ces huit parcours couvrent ce qui peut perdre ou fausser des données.
+Le détail de chaque parcours est dans `docs/parcours-terrain.md`. Les 117 cases ouvertes n'ont pas à être toutes faites : ces huit parcours couvrent ce qui peut perdre ou fausser des données.
 
 ---
 

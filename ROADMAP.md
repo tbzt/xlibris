@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S119 « Un genre sûr »** (version 1.100.0), première des trois de `docs/revue-consolidation.md` ; suivent « Le terrain » et « Une seule langue ». S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
+- **Dernière session : S119 « Un genre sûr »** (version 1.100.0), première des trois de `docs/revue-consolidation.md` ; suivent « Le terrain » (huit parcours à faire par l'utilisateur, `docs/parcours-terrain.md`) et « Une seule langue ». S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
