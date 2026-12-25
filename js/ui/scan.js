@@ -944,7 +944,7 @@ export function renderScan(root) {
       if (isClip(value)) useClip(value, code);
       else if (pastedClip && value === pastedClip.url) useClip(pastedClip.text, code);
       else if (value && relay) readPage(value, code);
-      else if (value) status.textContent = 'Sans relais de lecture, collez la fiche copiée par le favori « Copier la fiche » (Chez vous → Avancé).';
+      else if (value) status.textContent = 'Sans relais de lecture, collez la fiche copiée par le favori « Copier la fiche » (Menu → Avancé).';
       else url.focus();
     };
     const clipHint = el('p', { className: 'note' },

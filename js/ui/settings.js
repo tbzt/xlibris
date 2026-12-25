@@ -1,4 +1,4 @@
-// Écran Réglages (le compte est sur « Chez vous », S115) : apparence, clés API, sauvegarde, jeu fictif.
+// Écran Réglages (le compte est dans le menu, S116) : apparence, clés API, sauvegarde, jeu fictif.
 
 import { APP_VERSION } from '../version.js';
 import { renderLibrariesSection } from './libraries-settings.js';
@@ -26,8 +26,6 @@ const keyField = ({ id, label, usage }) => `
 
 const template = `
   <h1>Réglages</h1>
-
-  <p><a href="#/chez-vous">Chez vous</a> <span class="note">: votre compte, votre ex-libris et le reste.</span></p>
 
   <h2 id="apparence" tabindex="-1">Apparence</h2>
   <div id="theme-choices"></div>

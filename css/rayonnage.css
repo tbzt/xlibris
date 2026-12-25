@@ -138,6 +138,7 @@
   [data-style="rayonnage"] {
     & .masthead { padding-inline: 2.5rem; background: var(--chrome); color: var(--chrome-ink); border: 0; }
     & .masthead .sync { color: var(--chrome-muted); }
+    & .menu-button .mark { width: 3.25rem; height: var(--head); margin-left: -2.5rem; border-radius: 0; }
     & nav { align-self: stretch; }
     & nav a { display: grid; place-items: center; min-height: var(--head); padding: 0 .25rem; color: var(--chrome-muted); border: 0; }
     & nav a[aria-current="page"] { color: var(--chrome-ink); font-weight: 600; box-shadow: inset 0 -5px var(--wood); }

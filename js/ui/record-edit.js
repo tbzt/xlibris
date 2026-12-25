@@ -222,7 +222,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     const outcomes = await Promise.allSettled(lookups);
     const covers = coversOf(outcomes.flatMap((outcome) => outcome.value ?? []));
     findCovers.disabled = false;
-    const keyHint = keys.googlebooks ? '' : ' Une clé Google Books (Chez vous → Avancé) élargit la recherche.';
+    const keyHint = keys.googlebooks ? '' : ' Une clé Google Books (Menu → Avancé) élargit la recherche.';
     coverStatus.textContent = covers.length
       ? `${countOf(covers.length, 'couverture trouvée', 'couvertures trouvées')} : choisissez-en une.`
       : `Aucune couverture trouvée : collez l'adresse d'une page, prenez une photo ou collez l'adresse d'une image.${keyHint}`;
@@ -269,7 +269,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     if (!url) return pageInput.focus();
     const clip = isClip(url) ? url : pastedClip?.url === url ? pastedClip.text : null;
     if (!clip && !relay) {
-      say(el('p', {}, 'Sans relais de lecture, collez la fiche copiée par le favori « Copier la fiche » (Chez vous → Avancé).'));
+      say(el('p', {}, 'Sans relais de lecture, collez la fiche copiée par le favori « Copier la fiche » (Menu → Avancé).'));
       return;
     }
     if (!clip && !isKnownPage(url)) {
@@ -334,7 +334,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     el('summary', {}, relay ? 'Remplir depuis une page ou une fiche copiée' : 'Remplir depuis une fiche copiée'),
     el('label', { htmlFor: pageInput.id, className: 'visually-hidden' }, relay ? 'Adresse d\'une page (GRoG, Black Book, Philibert) ou fiche copiée' : 'Fiche copiée'),
     el('div', { className: 'field-row' }, pageInput, readPage, pasteClip),
-    el('p', { className: 'note' }, 'Sur la page de l\'ouvrage, cliquez sur le favori « Copier la fiche » (Chez vous → Avancé), puis collez ici.'),
+    el('p', { className: 'note' }, 'Sur la page de l\'ouvrage, cliquez sur le favori « Copier la fiche » (Menu → Avancé), puis collez ici.'),
     pageReport);
 
   // Univers : saisie libre, avec les univers déjà utilisés en suggestion ; application à la série d'un geste.

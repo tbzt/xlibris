@@ -377,7 +377,7 @@ export function renderRange(root) {
         philibert?.suite && relay ? el('button', { type: 'button', className: 'primary', disabled: busy, onclick: () => readShop(philibert.suite) }, 'Lire la suite de la liste') : '',
         el('button', { type: 'button', className: range?.volumes ? '' : 'primary', disabled: busy, onclick: readBnf }, bnf ? 'Relire à la BnF' : 'Chercher à la BnF'),
         canEditLibrary() ? el('button', { type: 'button', id: 'range-add', onclick: () => openForm() }, 'Ajouter un ouvrage') : ''),
-      relay ? form : el('p', { className: 'note' }, 'Pour lire aussi Philibert : adresse du relais à indiquer dans ', el('a', { href: '#/reglages?ouvrir=avance' }, 'Chez vous → Avancé'), '.'));
+      relay ? form : el('p', { className: 'note' }, 'Pour lire aussi Philibert : adresse du relais à indiquer dans ', el('a', { href: '#/reglages?ouvrir=avance' }, 'Menu → Avancé'), '.'));
   }
 
   function render() {

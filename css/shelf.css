@@ -940,8 +940,9 @@ body:has(.bulk-bar:not([hidden])) .undo-bar { bottom: calc(var(--bulk-height, 3r
 .page-differ { margin: .25rem 0; padding-left: 1.25rem; font-size: var(--t-s); }
 
 /* S34 : note longue (description d'une page produit) — premier paragraphe, suite repliée */
-.record dl div.long-text { display: block; } /* pas la ligne « libellé : valeur » de .record dl div */
-.record .long-head, .record .long-rest p { margin: 0; }
+.record .long-head, .record .long-rest p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.record-notes :is(.long-head, .long-rest p) { max-width: 42rem; font-size: 1rem; line-height: 1.5; color: var(--ink); }
+.record-notes .long-head { margin-top: .375rem; }
 .record .long-rest summary { padding: .25rem 0; }
 
 /* Repli (S37 ; mur et rayons, S38). Le corps se replie en hauteur (grille 1fr → 0fr) et s'efface ; la marque pivote.
@@ -1138,10 +1139,9 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .reader-panel [hidden] { display: none; }
 .reader-panel .field-row { align-items: center; }
 
-/* Bibliothèque affichée, en tête des raccourcis du téléphone (S65) */
-.shortcuts .library-picker { display: none; }
+/* Menu, en tête des raccourcis du téléphone (S116) */
 @media (max-width: 40rem) {
-  .search .shortcuts .library-picker:not([hidden]) { display: block; flex: none; padding-right: .75rem; border-right: 1px solid var(--rule); }
+  .search .shortcuts .menu-button { display: inline-flex; max-width: min(14rem, 62vw); padding-right: .75rem; border-right: 1px solid var(--rule); color: var(--ink); font-weight: 600; }
 }
 
 /* Lien vers les florilèges, au bout des raccourcis (S66) */

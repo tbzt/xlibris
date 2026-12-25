@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.96.1';
+const VERSION = '1.97.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -60,7 +60,7 @@ const APP_FILES = [
   'js/exlibris.js',
   'js/exlibris-ideas.js',
   'js/ui/bookplate.js',
-  'js/ui/home-tab.js',
+  'js/ui/home-menu.js',
   'js/ui/labels.js',
   'js/ui/requests-banner.js',
   'js/ui/update-note.js',
@@ -162,7 +162,6 @@ const APP_FILES = [
   'js/ui/inventory.js',
   'js/ui/invitations-banner.js',
   'js/ui/libraries-settings.js',
-  'js/ui/library-picker.js',
   'js/ui/list-view.js',
   'js/ui/quick-menu.js',
   'js/ui/record-edit.js',

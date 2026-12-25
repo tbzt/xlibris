@@ -43,7 +43,7 @@ test('Exemples de recherche : pris dans la collection, chacun trouve un volume, 
   assert.ok(searchExamples(items, 6).includes('Shadowrun -Scénario'), 'une exclusion, quand la gamme a plusieurs types d\'ouvrage');
 });
 
-test('Collection : la ligne des raccourcis ne garde que des vues ; le sommaire est sur la page de garde', () => {
+test('Collection : la ligne des raccourcis ne garde que des vues ; le sommaire est dans le menu', () => {
   const collection = readFileSync(new URL('../js/ui/collection.js', import.meta.url), 'utf8');
   const row = collection.slice(collection.indexOf("'aria-label': 'Raccourcis'"), collection.indexOf("'Que lire ensuite ?')"));
   assert.ok(!/anthologiesLink|rangesLink/.test(row), 'Gammes et Florilèges quittent la ligne');
@@ -52,6 +52,6 @@ test('Collection : la ligne des raccourcis ne garde que des vues ; le sommaire e
   for (const label of ['Wishlist', 'Attendus', 'Médiathèque']) assert.match(collection, new RegExp(`label: '${label}'.*onlyIfAlert: true`), `${label} : sur alerte seulement`);
   assert.match(collection, /line\.append\(displayToggle, filtersToggle, bar,/, 'grand écran : l\'affichage derrière son bouton');
   assert.match(collection, /function showReadOnly\(\)/);
-  const bookplate = readFileSync(new URL('../js/ui/bookplate.js', import.meta.url), 'utf8');
+  const bookplate = readFileSync(new URL('../js/ui/home-menu.js', import.meta.url), 'utf8');
   for (const href of ['#/gamme', '#/florileges', '#/inventaire', '#/recit', '#/cercle', '#/vitrine']) assert.ok(bookplate.includes(`'${href}'`), href);
 });

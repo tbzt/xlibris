@@ -21,11 +21,10 @@ import { placesKey } from '../places.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, salleOf, themeOf } from '../style.js';
-import { addItems, canEditLibrary, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExlibris, getExpeditions, getIslandPlaces, saveIslandPlaces, getItems, getLibraries, getLibrary, getRequests, getSeriesTotals, getSettings, saveExpeditions, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExpeditions, getIslandPlaces, saveIslandPlaces, getItems, getLibraries, getLibrary, getRequests, getSeriesTotals, getSettings, saveExpeditions, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
 import { mainLibraryId } from '../libraries.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
-import { exlibris } from './plate.js';
 import { createBulkBar } from './bulk-bar.js';
 import { el, icon } from './dom.js';
 import { renderList } from './list-view.js';
@@ -34,7 +33,7 @@ import { queueScanSearch } from './scan.js';
 import { renderRecord } from './record.js';
 import { companionsKey } from '../companions.js';
 import { countOf } from '../words.js';
-import { mountLibraryPicker } from './library-picker.js';
+import { mountMenuButton } from './home-menu.js';
 import { createSheet } from './sheet.js';
 import { renderShelves } from './shelf-view.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
@@ -279,11 +278,8 @@ export function renderCollection(root) {
       el('button', { type: 'reset' }, 'Réinitialiser')));
   const displaySheet = createSheet('Affichage', { onClose: () => displayLayer.sync(false) });
   const filtersSheet = createSheet('Filtres', { onClose: () => showFilters(false), footer: el('div', { className: 'sheet-foot' }, showFound) });
-  const libraryPicker = el('div', { className: 'library-picker' });
-  const stopLibraryPicker = mountLibraryPicker(libraryPicker, 'library-select-collection');
-  // S84 (revue n° 3, F1, F13) : la vignette d'ex-libris ouvre la page de garde, sommaire de la bibliothèque (Gammes,
-  // Florilèges, Cercle, Inventaire, Récit, Vitrine) ; la ligne des raccourcis ne garde que des vues filtrées.
-  const bookplateLink = el('a', { className: 'shortcut-link bookplate-link', href: '#/ex-libris', title: 'Page de garde de cette bibliothèque' }); // S80 ; S115 : seulement hors de la vôtre, que l'onglet « Chez vous » ouvre
+  const menuButton = el('button', { type: 'button', className: 'menu-button' }); // S116 : sur téléphone, l'en-tête cède la place à la recherche
+  const stopMenuButton = mountMenuButton(menuButton);
   const circleLink = el('a', { className: 'shortcut-link', href: '#/cercle' }); // S82
   const keepSearch = el('button', { type: 'button', className: 'keep-search', hidden: true, 'aria-controls': 'save-search' }); // S72
   const form = el('form', { id: 'collection-search', className: 'search', 'aria-label': 'Affichage et filtres' },
@@ -294,9 +290,8 @@ export function renderCollection(root) {
       choiceField('Taille', 'murTaille', { petite: 'Petite', moyenne: 'Moyenne', grande: 'Grande' }),
       choiceField('Style', 'style', STYLE_LABELS)), // S68 : téléphone ; sur grand écran, dans les Réglages
     el('div', { className: 'choices shortcuts', role: 'group', 'aria-label': 'Raccourcis' },
-      bookplateLink,
-      libraryPicker,
-      circleLink, // S84 : ici seulement avec une invitation reçue ; sinon au sommaire (page de garde)
+      menuButton,
+      circleLink, // S84 : ici seulement avec une invitation reçue ; sinon dans le menu
       keepSearch,
       ...SHORTCUTS.map(({ label }, index) => el('button', { type: 'button', 'data-shortcut': String(index) }, label)),
       el('span', { className: 'saved-searches', style: 'display: contents' }), // recherches gardées (S72)
@@ -932,13 +927,6 @@ export function renderCollection(root) {
     const { recues } = getCircle();
     circleLink.hidden = !recues.length;
     circleLink.replaceChildren(...[recues.length && el('span', { className: 'alert-dot', 'aria-hidden': 'true' }), 'Cercle ', el('span', { className: 'shortcut-count' }, recues.length.toLocaleString('fr')), recues.length && el('span', { className: 'visually-hidden' }, ` ${recues.length > 1 ? 'invitations reçues' : 'invitation reçue'}`)].filter(Boolean));
-    bookplateLink.hidden = getLibrary()?.id === mainLibraryId(getUser()?.uid); // S115
-    const plate = getExlibris();
-    if (bookplateLink.dataset.key !== JSON.stringify(plate)) {
-      bookplateLink.dataset.key = JSON.stringify(plate);
-      bookplateLink.setAttribute('aria-label', `Sommaire de la bibliothèque, ex-libris : ${plate.nom || 'le vôtre'}`);
-      bookplateLink.replaceChildren(exlibris(plate, 'is-small'));
-    }
     showPinnedTags(all);
     showSavedSearches(all);
     showOldLoans(all);
@@ -1601,7 +1589,7 @@ export function renderCollection(root) {
   return () => {
     kept = { library, fields: Object.fromEntries(new FormData(form)), expanded: [...expanded], sort: { ...sort }, scrollY: window.scrollY };
     unsubscribe();
-    stopLibraryPicker();
+    stopMenuButton();
     stopBack();
     root.removeEventListener('reselect', onReselect);
     window.removeEventListener('beforeunload', onBeforeUnload);

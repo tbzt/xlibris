@@ -116,6 +116,8 @@ export function applyEdit(item, values, date) {
     ...ID_FIELDS.filter((field) => !sameValue(item.ids?.[field], next.ids?.[field])),
   ];
   next.sources = markManual(item.sources ?? [], changed, date);
+  // S116 : une description reprise d'une source, puis retouchée, le dit.
+  if (!sameValue(item.manuel?.notes, next.manuel?.notes) && item.sources?.some(({ champs }) => champs?.includes('notes'))) next.sources = markManual(next.sources, ['notes'], date);
   // S63 : titre ou code corrigé, le soupçon « autre ouvrage » tombe et la fiche peut être comparée de nouveau.
   if (changed.some((field) => ['titre', ...ID_FIELDS].includes(field))) {
     delete next.soupcon;

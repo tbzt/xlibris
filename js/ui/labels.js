@@ -32,5 +32,5 @@ export function renderLabels(root) {
       el('div', { className: 'field' }, el('label', { htmlFor: select.id }, 'Format'), select),
       el('p', { className: 'check' }, lightBox, el('label', { htmlFor: lightBox.id }, 'Fond blanc (moins d\'encre)')),
       el('div', { className: 'actions' }, el('button', { type: 'button', className: 'primary', onclick: () => window.print() }, 'Imprimer une feuille'),
-        el('a', { className: 'button', href: '#/chez-vous' }, 'Chez vous')))), sheet);
+        el('a', { className: 'button', href: '#/chez-vous' }, 'Votre ex-libris')))), sheet);
 }

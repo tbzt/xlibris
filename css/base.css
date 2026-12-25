@@ -95,39 +95,47 @@ nav a { padding: .5rem 0; color: var(--muted); text-decoration: none; border-bot
 nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
 .nav-icon { display: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
-/* S115 : l'ex-libris dans la barre ; une silhouette tant que le compte n'est pas ouvert, dans tous les styles. */
-:root nav a[href="#/chez-vous"] { display: flex; align-items: center; justify-content: center; gap: .5rem; }
-:root nav a[href="#/chez-vous"] .nav-icon { display: block; color: inherit; flex: none; width: 1.375rem; height: 1.375rem; }
-:root nav a[href="#/chez-vous"] .nav-icon[hidden] { display: none; }
-.exlibris.mark { width: 1.25rem; height: 1.5rem; outline: 1px solid color-mix(in srgb, currentColor 45%, transparent); }
-@media (max-width: 40rem) { :root nav a[href="#/chez-vous"] { flex-direction: column; gap: .125rem; } }
-@media (min-width: 40.01rem) { nav a[href="#/chez-vous"] { margin-left: auto; } }
-/* Cabinet et Rayonnage n'ont que des mots dans la barre : l'ex-libris y est un aplat de toute la hauteur, comme Scanner, motif seul
-   (le mot reste lu à voix haute, et au survol). Classique a des icônes : la vignette en prend la hauteur. */
-@media (max-width: 40rem), (min-width: 64rem) {
-  :root:is([data-style="cabinet"], [data-style="rayonnage"]) nav a[href="#/chez-vous"]:has(> .mark) {
-    position: relative; min-width: 4rem;
-    & > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    & > .mark { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: .25rem; background: var(--ex-ground); outline: 0; }
-    & > .mark .ex-ground { fill: none; }
-    &::before { z-index: 1; }
-    &:focus-visible > .mark { outline: 3px solid var(--ex-ink); outline-offset: -6px; }
-  }
-  :root[data-style="cabinet"] nav a[href="#/chez-vous"][aria-current="page"] > .mark { box-shadow: inset 0 5px var(--ex-ink); }
-}
-@media (min-width: 64rem) { :root[data-style="rayonnage"] nav a[href="#/chez-vous"][aria-current="page"] > .mark { box-shadow: inset 0 -5px var(--wood); } }
-@media (max-width: 40rem) { :root[data-style="classique"] .mark { width: 1.125rem; height: min(1.375rem, 8vw); } }
+/* Menu (S116), en haut à gauche : l'ex-libris en aplat, motif seul, puis le nom de la bibliothèque affichée. Une silhouette tant que
+   le compte n'est pas ouvert. */
+.menu-button { display: inline-flex; align-items: center; gap: .625rem; min-width: 0; max-width: 100%; min-height: 2.75rem; padding: 0; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; }
+.menu-button .menu-library { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-block: .15em; }
+.menu-button .icon { flex: none; }
+.menu-button .menu-person { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.menu-button .mark { box-sizing: border-box; width: 2.25rem; height: 2.75rem; padding: .25rem; background: var(--ex-ground); border-radius: var(--r); }
+.mark .ex-ground { fill: none; }
+.masthead .menu-button { flex: 0 1 auto; }
+.shortcuts .menu-button { display: none; }
+
+.home-menu { position: fixed; inset: 0 auto 0 0; box-sizing: border-box; width: min(25rem, calc(100vw - 2.5rem)); height: 100dvh; max-height: none; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; color: var(--ink); background: var(--bg); border: 0; }
+.home-menu[open] { animation: menu-in var(--mid) var(--ease); }
+.home-menu::backdrop { background: color-mix(in srgb, var(--splash) 55%, transparent); }
+@keyframes menu-in { from { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .home-menu[open] { animation: none; } }
+.menu-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: stretch; justify-content: space-between; color: var(--ex-ink); background: var(--ex-ground); }
+.menu-head > a { flex: 1 1 auto; display: flex; align-items: center; gap: .875rem; min-width: 0; padding: .875rem 0 .875rem 1.25rem; color: inherit; text-decoration: none; }
+.menu-head > a > span { min-width: 0; }
+.menu-head > a > span > span { display: block; font-size: var(--t-s); text-decoration: underline; text-underline-offset: .2em; }
+.menu-head > .menu-name { margin: 0; padding: .875rem 1.25rem; }
+.menu-head .mark { width: 3rem; height: 3.6rem; }
+.menu-head .close { flex: none; align-self: center; margin-right: .5rem; color: inherit; }
+.menu-head .icon { background: currentColor; }
+.menu-head :focus-visible { outline-color: currentColor; outline-offset: -4px; }
+.menu-name { display: block; font: 600 1.375rem/1.15 var(--serif); overflow-wrap: anywhere; }
+.menu-body { padding: .25rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom)); }
+.menu-body .plate-contents li { flex-wrap: nowrap; justify-content: space-between; }
+.menu-body .plate-contents li a { flex: 1 0 auto; max-width: 100%; text-decoration: none; }
+.menu-body .plate-contents li .note { text-align: right; }
+.menu-libraries li button { display: inline-flex; align-items: center; gap: .5rem; flex: 1 1 auto; min-width: 0; min-height: 2.75rem; padding: 0; color: inherit; background: none; border: 0; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.menu-libraries li button[aria-current] { font-weight: 750; }
 
 /* Téléphone (S20) : onglets en bas, à portée du pouce, Scanner au centre. */
 @media (max-width: 40rem) {
   body { padding-top: 1rem; padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
   /* S39 (D1) : en-tête plus sobre, pour laisser voir les volumes dès l'ouverture. */
   .masthead { padding-bottom: .5rem; }
-  /* S65 : avec plusieurs bibliothèques, le nom de celle qu'on regarde remplace celui de l'application, sur la même ligne. */
-  .masthead:has(> .library-picker:not([hidden])) .brand { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   nav {
     position: fixed; inset: auto 0 0; z-index: 5;
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0;
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--card); border-top: 1px solid var(--rule);
   }
@@ -137,7 +145,7 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
     position: relative;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem;
     min-height: 3.5rem; padding: .375rem .125rem .25rem;
-    font-size: min(var(--t-xs), 3.4vw); letter-spacing: .01em; text-align: center; border-bottom: 0; /* S44 : texte agrandi, cinq onglets dans l'écran */
+    font-size: min(var(--t-xs), 3.4vw); letter-spacing: .01em; text-align: center; border-bottom: 0; /* S44 : texte agrandi, tous les onglets dans l'écran */
     -webkit-tap-highlight-color: transparent;
   }
   nav a::before {
@@ -150,7 +158,7 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
   .nav-icon { display: block; width: min(1.375rem, 8vw); height: min(1.375rem, 8vw); transition: transform var(--fast); }
   nav a:active .nav-icon { transform: scale(.88); }
   nav a[href="#/bilan"] { order: 1; }
-  nav a[href="#/scanner"] { order: 2; color: var(--ink); }
+  nav a[href="#/scanner"] { order: 5; color: var(--ink); }
   nav a[href="#/scanner"] .nav-icon {
     box-sizing: content-box; width: 1.5rem; height: 1.5rem; padding: .625rem; margin-top: -1.375rem;
     color: var(--bg); background: var(--accent); border-radius: 50%;
@@ -159,7 +167,6 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
   nav a[href="#/scanner"][aria-current="page"] .nav-icon { color: var(--bg); }
   nav a[href="#/scanner"]::before { display: none; }
   nav a[href="#/entretien"] { order: 3; }
-  nav a[href="#/chez-vous"] { order: 4; }
 }
 
 /* Choix du thème (Réglages) : pastille de couleur devant le nom. */
@@ -244,7 +251,7 @@ button {
 @media (hover: hover) { button:hover { background: var(--card); } }
 button, a.button, label.button { -webkit-tap-highlight-color: transparent; transition: transform var(--fast), background-color var(--fast); }
 button:active:not(:disabled):not(.tile):not(.spine), a.button:active, label.button:active { transform: translateY(1px); }
-button:active:not(:disabled):not(.link):not(.tile):not(.spine):not(.shelf-fold):not(.close) { background: var(--card); }
+button:active:not(:disabled):not(.link):not(.tile):not(.spine):not(.shelf-fold):not(.close):not(.menu-button) { background: var(--card); }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 /* Libellé de champ fichier présenté comme un bouton (le champ reste accessible au clavier) */
@@ -311,7 +318,6 @@ p > button.link, .loan-reminder button.link { font-weight: inherit; text-decorat
 .bar-value { display: block; font-size: var(--t-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Bibliothèques */
-.library-picker select { min-height: 2.75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); padding: 0 .5rem; max-width: min(16rem, calc(100vw - 6rem)); }
 .library-list { list-style: none; padding: 0; margin: .5rem 0 1rem; }
 .library-row { padding: .5rem 0; border-bottom: 1px solid var(--rule); }
 /* S40 (D13) : nom à gauche, « affichée » et boutons à droite, alignés ; le reste (renommer, partage) dessous. */
@@ -355,8 +361,8 @@ details.settings-group:first-of-type, section > details.settings-group { margin-
 .request p { margin: 0 0 .5rem; }
 .request-word { display: block; margin-top: .25rem; color: var(--muted); }
 /* Encre et fond : teinté (encre claire sur la couleur) ou ivoire (l'inverse). */
-.exlibris, .bookplate { --ex-ink: var(--spine-ink); --ex-ground: var(--ex); }
-:is(.exlibris, .bookplate).is-ivoire { --ex-ink: var(--ex); --ex-ground: var(--paper); }
+.exlibris, .bookplate, .menu-head[class*="is-"] { --ex-ink: var(--spine-ink); --ex-ground: var(--ex); }
+:is(.exlibris, .bookplate, .menu-head).is-ivoire { --ex-ink: var(--ex); --ex-ground: var(--paper); }
 .bookplate.is-white { --ex-ground: var(--ex-white); }
 .exlibris { flex: none; width: 2.5rem; height: 3.25rem; }
 .exlibris.is-small { width: 1.375rem; height: 1.8125rem; vertical-align: middle; }
@@ -410,7 +416,6 @@ details.settings-group:first-of-type, section > details.settings-group { margin-
 .ex-sample { font-size: 1.5rem; }
 .ex-sample.ex-capitales { text-transform: uppercase; font-size: 1.25rem; }
 .ex-save { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: 1rem; }
-.shortcuts .bookplate-link { padding: 0 .375rem 0 0; }
 @media (min-width: 60rem) {
   .bookplate-page { grid-template-columns: 20rem minmax(0, 1fr); gap: 3.5rem; align-items: start; }
   .plate-figure, .is-editing .plate-figure { width: 100%; padding: 0; position: sticky; top: 5.5rem; background: none; }
@@ -561,7 +566,6 @@ a.button.primary { color: var(--bg); background: var(--accent); border-color: va
     min-height: var(--head); padding: .5rem 0; background: var(--bg);
   }
   nav { order: 1; flex: 1 1 auto; flex-basis: auto; gap: 1.75rem; }
-  .library-picker { order: 2; }
   .sync { order: 3; flex-basis: auto; max-width: 20rem; }
 }
 
@@ -604,17 +608,7 @@ a.bookmarklet {
 @media (prefers-reduced-motion: reduce) { .splash g { animation: none; } .splash { transition: none; } }
 @media print { .splash { display: none; } }
 
-/* Bibliothèque affichée, sur téléphone (S65) : un nom et une flèche, sans cadre */
 @media (max-width: 40rem) {
-  .library-picker select {
-    field-sizing: content; max-width: min(18rem, calc(100vw - 3rem)); min-height: 2.75rem; padding: 0 1.5rem 0 0; border: 0; border-radius: 0; appearance: none; text-overflow: ellipsis;
-    background: transparent;
-  }
-  .library-picker { position: relative; max-width: 100%; }
-  .library-picker::after { content: ""; position: absolute; top: 50%; right: 0; width: 1.25rem; height: 1.25rem; margin-top: -.625rem; mask: var(--i-chevron) center / contain no-repeat; background: var(--muted); pointer-events: none; }
-  .masthead .library-picker select { font: italic 500 var(--t-xl)/1.2 var(--serif); }
-  body:has(#view > .search-line:not([hidden])) .masthead > .library-picker { display: none; }
-  .shortcuts .library-picker select { max-width: min(11rem, 60vw); font: 500 var(--t-s)/1.2 var(--sans); }
   .library-row > :is(p, .actions) { grid-column: 1 / -1; justify-content: flex-start; } /* le nom sur sa ligne, les boutons dessous */
 }
 

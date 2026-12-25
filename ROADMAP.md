@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S115 « Votre ex-libris comme porte d'entrée »** (version 1.96.1) ; « Repenser l'interface » est terminé. S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
+- **Dernière session : S116 « Le menu en haut à gauche, et les notes »** (version 1.97.0). Prochaine : S117 « Trancher un désaccord », plan présenté, à lancer par l'utilisateur. S32 attend la réponse de BoardGameGeek.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -411,6 +411,15 @@ Demandé par l'utilisateur : accéder à son compte, aux réglages et aux troph�
   - Réglages : compte et ex-libris partis sur « Chez vous », ainsi que les liens Cercle, Florilèges et Vitrine de « Famille » ; `?ouvrir=…` ouvre n'importe quel réglage. « Réglages → Avancé » devient « Chez vous → Avancé » dans les textes, en lien où c'est possible.
   - Tests : `tests/s115.test.mjs` (3 : chaque écran a un chemin, la barre, les réglages nommés existent), 585 en tout. Vérifié (Chrome du volet, vraie page et faux magasin, retirés) : tous les liens de la page, chaque réglage ouvert à sa place, composer et enregistrer, bibliothèque d'un autre, seconde bibliothèque, non connecté, compte refusé, déconnexion ; 320 et 375 px sans débordement, ordinateur ; Cabinet couleur et nuit, Classique vélin et nuit, Rayonnage jour.
   - **Non vérifié** : vrai compte et connexion Google depuis cette page, vrai téléphone, impression des étiquettes depuis leur nouvel écran.
+- [x] **S116 — Le menu en haut à gauche, et les notes** (2026-12-25, version 1.97.0). Demandé par l'utilisateur (« mettre tout ça en haut à gauche là où il y a le nom ») ; plan accepté.
+  - `js/ui/home-menu.js` (nouveau ; remplace `home-tab.js` et `library-picker.js`) : un bouton, votre ex-libris et le nom de la bibliothèque affichée, dans l'en-tête et, sur téléphone, en tête des raccourcis de la Collection. Il ouvre un volet : vos bibliothèques (à la place de la liste déroulante), Vous, Vos rayons, Vos proches, Réglages, Compte. Retour, Échap, la croix ou un appui à côté le referment.
+  - La barre n'a plus que quatre onglets : Collection, Bilan, Entretien, Scanner (en dernier dans les trois styles).
+  - `#/chez-vous` ne garde que l'ex-libris en grand, l'atelier et les étiquettes ; la page de garde d'une autre bibliothèque s'ouvre depuis le menu, sa vignette quitte les raccourcis. « Chez vous → Avancé » devient « Menu → Avancé ».
+  - Fiche : bloc « Notes » juste après « Mon exemplaire », quelques lignes puis « Lire la suite », avec leur origine si une source les a données ; rien si le champ est vide ; la ligne quitte la notice complète. Une description retouchée est désormais notée comme telle (`js/item-edit.js`) ; celles retouchées avant cette version restent dites « d'après » leur source.
+  - Fichiers : `index.html`, `sw.js`, `js/app.js`, `js/version.js`, `js/item-edit.js`, `js/ui/` (home-menu, bookplate, collection, labels, record, settings, textes ailleurs), `css/` (base, shelf, cabinet, rayonnage), tests, BRIEF.
+  - Tests : `tests/s115.test.mjs` et `tests/s84.test.mjs` adaptés, 586 en tout. Vérifié (Chrome du volet, vraie application et faux magasin, retirés) : ouverture, quatre fermetures, liens, même écran, retour, autre bibliothèque, réglages ouverts à leur place, déconnexion, nom long à 320 px, 375 px, tablette, ordinateur, trois styles ; notes longues, d'une source, retouchées.
+  - **Non vérifié** : vrai téléphone, vrai compte, lecteur d'écran.
+- [ ] **S117 — Trancher un désaccord.** Plan présenté le 2026-12-25 : les sources qui ont servi à la fiche et leurs champs ; pour chaque champ, la valeur en place d'abord, avec sa source et celles qui la confirment, puis les autres ; « Autre valeur » ; « Tout prendre à… » une source, à corriger avant d'enregistrer ; couvertures en images. Même présentation dans l'Entretien, la fiche et le Scanner. À corriger au passage : « votre fiche » désigne en fait une valeur d'origine non notée. Limité aux champs comparés (`COMPARED`) et à la couverture : les autres valeurs écartées ne sont pas conservées.
 
 ### Le ressenti, suite (inscrit le 2026-12-24, d'après `docs/proposition-ressenti-2.md`)
 

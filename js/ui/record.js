@@ -67,7 +67,7 @@ function scopeTag(kind) {
   const help = kind === 'commun'
     ? `Fiche commune : les membres de « ${getLibrary()?.nom ?? ''} » la voient et peuvent la modifier.`
     : (getSettings().partageLectures
-      ? 'À vous : vos lectures terminées sont visibles des membres (Chez vous → Famille) ; note et avis restent à vous.'
+      ? 'À vous : vos lectures terminées sont visibles des membres (Menu → Famille) ; note et avis restent à vous.'
       : 'À vous seul : les autres membres ne le voient pas.');
   return el('span', { className: `scope-tag ${kind}`, title: help }, kind);
 }
@@ -96,15 +96,15 @@ const strate = (className, title, side, ...children) => el('section', { classNam
 /** « Mon exemplaire », selon ce que l'on en a. */
 const ownTitle = ({ possession }) => ({ wishlist: 'En wishlist', emprunte: 'Mon emprunt', attendu: 'Ma commande' }[possession] ?? (sharedLibrary() ? 'L\'exemplaire' : 'Mon exemplaire'));
 
-/** Texte long (plus de 400 caractères) : son premier paragraphe, la suite repliée sous « Lire la suite ». */
+/** Texte long (plus de 260 caractères) : son premier paragraphe ou ses premières lignes, la suite repliée sous « Lire la suite ». */
 function longText(text) {
-  if (!text || text.length <= 400) return text;
-  // Coupure à la fin d'un paragraphe entre 120 et 400 caractères, sinon au dernier espace avant 300 ; la suite
+  if (!text || text.length <= 260) return el('p', { className: 'long-head' }, text);
+  // Coupure à la fin d'un paragraphe entre 80 et 260 caractères, sinon au dernier espace avant 200 ; la suite
   // reprend là où le début s'arrête (sans le répéter).
-  const paragraph = text.indexOf('\n\n', 120);
-  const cut = paragraph > 0 && paragraph <= 400 ? paragraph : text.slice(0, 300).search(/\s+\S*$/);
-  const head = paragraph > 0 && paragraph <= 400 ? text.slice(0, cut) : `${text.slice(0, cut)}…`;
-  const rest = paragraph > 0 && paragraph <= 400 ? text.slice(cut + 2) : `…${text.slice(cut).trimStart()}`;
+  const paragraph = text.indexOf('\n\n', 80);
+  const cut = paragraph > 0 && paragraph <= 260 ? paragraph : text.slice(0, 200).search(/\s+\S*$/);
+  const head = paragraph > 0 && paragraph <= 260 ? text.slice(0, cut) : `${text.slice(0, cut)}…`;
+  const rest = paragraph > 0 && paragraph <= 260 ? text.slice(cut + 2) : `…${text.slice(cut).trimStart()}`;
   return el('div', { className: 'long-text' }, el('p', { className: 'long-head' }, head),
     el('details', { className: 'long-rest' }, el('summary', {}, 'Lire la suite'), el('p', {}, rest)));
 }
@@ -181,7 +181,6 @@ function notice(item, onBrowse) {
       'Prix payé': manuel?.prixPaye != null && `${manuel.prixPaye.toLocaleString('fr')} €`,
       'Acheté le': manuel?.dateAchat && formatDay(manuel.dateAchat),
       Étiquettes: names(etiquettes, byFilter('etiquette'), onBrowse),
-      Notes: longText(manuel?.notes), // S34 : une description de page peut être longue
     },
   };
   return el('div', { className: 'record-notice' }, ...Object.entries(parts).map(([title, rows]) => {
@@ -1094,7 +1093,7 @@ function estimationBlock(item, rerender) {
     }
   }
   if (!keys.discogs) {
-    block.append(el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans ', el('a', { href: '#/reglages?ouvrir=avance' }, 'Chez vous → Avancé'), ' pour relever la cote.'));
+    block.append(el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans ', el('a', { href: '#/reglages?ouvrir=avance' }, 'Menu → Avancé'), ' pour relever la cote.'));
     return block;
   }
   const button = el('button', { type: 'button' }, comparable ? 'Actualiser la cote' : 'Relever la cote Discogs');
@@ -1304,6 +1303,14 @@ function pagesOf(item, rerender) {
   return pages.length ? el('div', { className: 'record-pages' }, ...pages) : '';
 }
 
+/** Notes (S116) : quelques lignes juste après « Mon exemplaire », la suite repliée ; l'origine si une source les a données. */
+function notesBlock({ manuel, sources = [] }) {
+  if (!manuel?.notes) return '';
+  const gave = (test) => sources.find(({ nom, champs }) => test(nom === 'manuel') && champs?.includes('notes'));
+  const origin = gave((own) => !own);
+  return strate('record-notes', ['Notes', scopeTag('commun')], origin ? `d'après ${sourceLabel(origin.nom)}${gave((own) => own) ? ', retouchées par vous' : ''}` : '', longText(manuel.notes));
+}
+
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
   const { meta } = item;
@@ -1357,6 +1364,7 @@ export function renderRecord(root, item, options) {
           },
         }, 'Modifier') : '',
         lendingNow ? '' : loan)),
+    notesBlock(item),
     companionsBlock(item, options) ?? '',
     driftBlock(item, options) ?? '',
     item.possession === 'possede' || item.possession === 'emprunte' ? beyondCard(item) ?? '' : '', // S95
