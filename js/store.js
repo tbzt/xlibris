@@ -757,7 +757,11 @@ export function getPhoto(id) {
   const key = photoKey(id);
   if (!photoCache.has(key)) {
     photoCache.set(key, getDoc(photoRef(id))
-      .then((snapshot) => snapshot.data()?.data ?? null)
+      .then((snapshot) => {
+        const data = snapshot.data()?.data ?? null;
+        if (!data) photoCache.delete(key); // pas encore arrivée d'un autre appareil : redemandée la prochaine fois
+        return data;
+      })
       .catch(() => {
         photoCache.delete(key);
         return null;
