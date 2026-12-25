@@ -5,7 +5,7 @@ import { applyCompletion, findingOf, markSearched, toSearch, withFinding, withou
 import { diagnose, markNormal, unmarkNormal } from '../js/diagnosis.js';
 import { applyEdit } from '../js/item-edit.js';
 import { validateItem } from '../js/schema.js';
-import { cleanUpkeep, findingKey, isLeft, isPostponed, justSearched, leaveAsIs, mergeUpkeep, postpone, refuseGenre, resume, setAside, upkeepPatch } from '../js/upkeep.js';
+import { cleanUpkeep, findingKey, isLeft, isPostponed, leaveAsIs, mergeUpkeep, postpone, refuseGenre, resume, setAside, upkeepPatch } from '../js/upkeep.js';
 
 const D = '2026-12-25';
 const book = (id, meta = {}, extra = {}) => ({
@@ -24,7 +24,6 @@ test('Cherché, même complété en partie : pas avant six mois ; une panne : se
   assert.equal(partial.meta.editeur, 'E');
   assert.deepEqual(toSearch([partial], '2027-03-01'), []);
   assert.deepEqual(ids(toSearch([partial], '2027-07-01')), ['a']);
-  assert.deepEqual([justSearched(partial, '2027-01-23'), justSearched(partial, '2027-01-24'), justSearched(book('x'), D)], [true, false, false], 'ne revient pas aussitôt en carte');
   const down = markSearched(book('b'), 'panne', D);
   assert.deepEqual(toSearch([down], '2026-12-30'), []);
   assert.deepEqual(ids(toSearch([down], '2027-01-02')), ['b']);

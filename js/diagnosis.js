@@ -44,7 +44,7 @@ function codeProblem({ ids }) {
 }
 
 /** Champs essentiels absents qu'aucune recherche groupée ne remplira : pas de code, ou cherchés en vain. */
-function incomplete(item) {
+export function incomplete(item) {
   const code = [item.ids?.isbn, item.ids?.ean].find(Boolean);
   if (code && !isPeriodical(code) && !item.recherches?.champs && !item.recherches?.tout) return null;
   if (item.trouve) return null; // S113 : une réponse attend d'être validée

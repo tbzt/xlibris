@@ -3,7 +3,8 @@
 import { getLibrary, getStatus, getSync, getUser, subscribe } from './store.js';
 import { syncText } from './sync.js';
 import { renderSettings } from './ui/settings.js';
-import { renderInventory, renderMaintenance } from './ui/inventory.js';
+import { renderInventory } from './ui/inventory.js';
+import { renderMaintenance } from './ui/upkeep.js';
 import { renderCollection } from './ui/collection.js';
 import { renderDenied } from './ui/denied.js';
 import { mountRequestsBanner } from './ui/requests-banner.js';

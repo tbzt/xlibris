@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S113 « Un Entretien qui se souvient »** (version 1.94.0). Suivantes, à la demande de l'utilisateur : S114 « Un Entretien par volume », S115 « Votre ex-libris comme porte d'entrée », chacune sur plan accepté. S32 attend la réponse de BoardGameGeek.
+- **Dernière session : S114 « Un Entretien par volume »** (version 1.95.0). Suivante, sur plan accepté : S115 « Votre ex-libris comme porte d'entrée ». S32 attend la réponse de BoardGameGeek.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -394,7 +394,15 @@ Demandé par l'utilisateur : accéder à son compte, aux réglages et aux troph�
   - Tests : 7 nouveaux (`tests/s113.test.mjs`) ; 581 en tout. Vérifié (Chrome du volet, page d'essai avec le vrai Entretien, faux magasin et fausses sources, retirée) : recherche de dix volumes (réponse, rien, autre ouvrage, erreur, panne), rechargement, champ décoché, « Annuler », « Plus tard », « Laisser tel quel », « Mis de côté » et « Reprendre », 375 px sans débordement.
   - **Limite** : un appareil resté en 1.93.0 qui écarte un genre efface les « Plus tard » et « Laisser tel quel » enregistrés par un appareil à jour.
   - **Non vérifié** : Firestore réel et deux appareils, vraies sources dans ce nouveau déroulé, vrai téléphone, styles Classique et Rayonnage, sauvegarde et restauration réelles.
-- [ ] **S114 — Un Entretien par volume** : une carte par volume, avec tout ce qui le concerne ; trois piles (« À valider », « À chercher », « À remplir à la main »), un volume dans une seule à la fois ; tomes manquants avec les séries, cotes et estimations avec l'inventaire. **Tranché** par l'utilisateur (2026-12-25) : « Par volume ».
+- [x] **S114 — Un Entretien par volume** (2026-12-25, version 1.95.0). **Tranché** par l'utilisateur (2026-12-25) : « Par volume », puis « Remplir dans la carte ».
+  - `js/piles.js` (nouveau, pur) : `buildPiles` répartit la bibliothèque en trois piles — à valider (réponse d'une source, de vos autres volumes, désaccord, doublon), à chercher, à remplir à la main —, un volume dans la première où il a quelque chose et dans une seule ; `settleCard` et `leaveCard` appliquent une carte en une fois. `js/proposals.js` (nouveau) : propositions tirées de vos volumes, sorties de l'écran. `js/ui/upkeep.js` (nouveau) : l'écran, sorti de `js/ui/inventory.js`.
+  - La carte : une ligne par proposition, un choix par désaccord, une case par champ manquant ou douteux (genre, série, gamme et éditeur suggérés d'après vos volumes). « Enregistrer et suivant », « Laisser tel quel » et « Plus tard » valent pour tout le volume ; un geste, une annulation. Une suppression de doublon garde son propre bouton. Un code saisi est contrôlé.
+  - Ce qui reste vide après « Enregistrer » est remis à trente jours, pour ne pas revenir aussitôt ; si la fiche peut maintenant être cherchée (code corrigé), elle va dans « À chercher ». Remplace le délai de S113 propre à « Incomplets ».
+  - Un genre seul se tranche toujours d'un glissement (S110) ; avec d'autres lignes, non.
+  - « Toute la pile » : liste à cocher ; en liste, seul ce qui est sûr s'enregistre et rien n'est refusé. Une saisie en cours survit à un redessin.
+  - Déplacés : tomes manquants dans « Séries », volumes à estimer et cotes dans « Inventaire » (non imprimés). Un code illisible, ou peut-être d'un autre ouvrage, n'est plus envoyé aux sources.
+  - Tests : 5 nouveaux (`tests/s114.test.mjs`), `tests/s76.test.mjs` retiré avec l'ordre des tâches qu'il décrivait ; 582 en tout. Vérifié (Chrome du volet, page d'essai avec les vrais écrans, faux magasin et fausses sources, retirée) : glissement, enregistrement, champ décoché, « Annuler », doublon (garder, supprimer), désaccord, code faux puis corrigé, recherche de dix volumes, validation en liste, consultation, 375 px sans débordement, Cabinet, Classique nuit, Rayonnage clair, ordinateur.
+  - **Non vérifié** : Firestore réel et deux appareils, vraies sources, vrai téléphone, cotes Discogs dans leur nouvelle place, vraie collection (nombre de volumes par pile).
 - [ ] **S115 — Votre ex-libris comme porte d'entrée** : l'ex-libris remplace l'onglet « Réglages » et ouvre « Chez vous » (vous, vos proches, vos bibliothèques, réglages) ; toujours sa propre page, même dans la bibliothèque d'un autre.
 
 ### Le ressenti, suite (inscrit le 2026-12-24, d'après `docs/proposition-ressenti-2.md`)

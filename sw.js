@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.94.0';
+const VERSION = '1.95.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -62,6 +62,7 @@ const APP_FILES = [
   'js/ui/bookplate.js',
   'js/ui/requests-banner.js',
   'js/ui/update-note.js',
+  'js/ui/upkeep.js',
   'js/cover-url.js',
   'js/ui/chronicle.js',
   'js/ui/readers-settings.js',
@@ -97,6 +98,7 @@ const APP_FILES = [
   'js/pdf.js',
   'js/photo.js',
   'js/words.js',
+  'js/proposals.js',
   'js/publisher.js',
   'js/ranges.js',
   'js/ranking.js',
@@ -108,6 +110,7 @@ const APP_FILES = [
   'js/series.js',
   'js/expeditions.js',
   'js/sea.js',
+  'js/piles.js',
   'js/places.js',
   'js/coast.js',
   'js/ui/coast-view.js',
@@ -194,6 +197,7 @@ const APP_FILES = [
   'js/wish.js',
   'js/showcase.js',
   'js/anthology.js',
+  'js/ui/answers.js',
   'js/ui/anthologies.js',
   'js/vitrine.js',
   'js/ui/showcase.js',

@@ -1,34 +1,9 @@
-// Entretien, une chose à la fois (S76) : quelle tâche montrer maintenant. Fonctions pures.
+// Mémoire de l'Entretien et geste pour trancher. Fonctions pures. Ce qu'il y a à faire est réparti dans js/piles.js.
 // S110 : trancher un genre proposé d'un glissement ; un genre écarté est un refus durable, propre au volume.
 // S113 : l'Entretien se souvient. « Plus tard » met un volume de côté trente jours, toutes rubriques comprises ; « Laisser tel
 // quel » écarte une proposition pour de bon. Tout se retrouve sous « Mis de côté ».
 
 import { normalize } from './search.js';
-
-/**
- * Sortes de tâches, la plus utile d'abord : ce que la bibliothèque sait déjà remplir seule, les fiches fausses, ce que les sources
- * peuvent remplir, puis ce qui se tranche. Dix rubriques et des centaines de lignes ne disent pas par où commencer.
- */
-export const TASK_ORDER = ['local', 'autre', 'code', 'titre', 'tome', 'recherche', 'doublon', 'desaccord', 'incomplet'];
-/** Au-delà, on passe à une autre sorte : cent codes faux ne doivent pas cacher tout le reste. */
-export const IN_A_ROW = 5;
-
-/**
- * queues : { sorte: [{ cle, … }] } ; skipped : clés passées pendant cette visite ; done : { sorte: nombre de tâches vues }.
- * → { sorte, tache, reste } ou null s'il n'y a plus rien à montrer.
- */
-export function pickTask(queues, { skipped = new Set(), done = {} } = {}) {
-  let best = null;
-  for (const sorte of TASK_ORDER) {
-    const waiting = (queues[sorte] ?? []).filter(({ cle }) => !skipped.has(cle));
-    if (!waiting.length) continue;
-    const round = Math.floor((done[sorte] ?? 0) / IN_A_ROW);
-    if (!best || round < best.round) best = { sorte, tache: waiting[0], reste: waiting.length, round };
-  }
-  if (!best) return null;
-  const { round, ...task } = best;
-  return task;
-}
 
 // --- Trancher (S110) ---
 
@@ -90,9 +65,6 @@ export function postpone(upkeep, keys, today) {
   return { ...clean, plusTard: { ...Object.fromEntries(running), ...Object.fromEntries(keys.map((key) => [key, shiftDay(today, LATER_DAYS)])) } };
 }
 export const isPostponed = (upkeep, key, today) => (upkeep?.plusTard?.[key] ?? '') > today;
-
-/** Fiche cherchée depuis moins de trente jours : ce qui y manque encore attend dans sa rubrique, sans revenir aussitôt en carte. */
-export const justSearched = ({ recherches }, today) => Boolean(recherches?.tout && shiftDay(recherches.tout, LATER_DAYS) > today);
 
 /** « Laisser tel quel » : cette proposition ne revient plus. id : volume concerné ('' pour une série) ; texte : ce qu'on a laissé. */
 export function leaveAsIs(upkeep, key, { id = '', texte = '' }, today) {

@@ -3,6 +3,7 @@
 // chaque champ ajouté porte sa provenance ; l'utilisateur valide avant tout enregistrement.
 
 import { isMusicType } from './catalog.js';
+import { parseCode } from './isbn.js';
 import { consistentPicks, defaultPicks, mergeCandidates } from './merge.js';
 import { normalize } from './search.js';
 
@@ -69,11 +70,12 @@ function wantedFields(item, today) {
 
 /**
  * Volumes à chercher, les moins complets d'abord. N'y sont pas : ceux qui ont déjà une réponse à valider, ceux cherchés il y a moins
- * de six mois (même complétés en partie ; sept jours si une source était en panne), ceux laissés incomplets exprès.
+ * de six mois (même complétés en partie ; sept jours si une source était en panne), ceux laissés incomplets exprès, ceux dont le code
+ * est illisible ou désigne peut-être un autre ouvrage.
  */
 export function toSearch(items, today) {
   const recent = ({ recherches }) => recherches?.panne && (Date.parse(today) - Date.parse(recherches.panne)) / 86400000 < FAILED_AGAIN_DAYS;
-  return items.filter((item) => codeOf(item) && !item.trouve && !item.verifie?.incomplet && !searchedRecently(item, 'tout', today) && !recent(item))
+  return items.filter((item) => parseCode(codeOf(item)) && !item.trouve && !item.verifie?.incomplet && !(item.soupcon && !item.verifie?.autre) && !searchedRecently(item, 'tout', today) && !recent(item))
     .map((item) => ({ item, missing: missingFields(item), wanted: wantedFields(item, today) }))
     .filter(({ missing, wanted }) => missing.some((field) => wanted.has(field)))
     .sort((a, b) => b.missing.length - a.missing.length || a.item.meta.titre.localeCompare(b.item.meta.titre, 'fr'))

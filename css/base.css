@@ -473,7 +473,7 @@ details:has(> .family-table) { overflow-x: auto; } /* S44 : texte agrandi, le ta
   .inventory-table tr > td:empty { display: none; }
 }
 .sheet-columns select { max-width: 12rem; }
-.missing-list > li, .duplicate-list > li { margin: 0 0 1rem; }
+.missing-list > li { margin: 0 0 1rem; }
 .print-only { display: none; }
 
 @media print {
@@ -556,26 +556,11 @@ a.bookmarklet {
 .local-list li { display: flex; align-items: flex-start; gap: .75rem; padding: .625rem 0; border-bottom: 1px solid var(--rule); }
 .local-list input { flex: none; width: 1.25rem; height: 1.25rem; margin: .125rem 0; accent-color: var(--accent); }
 .local-list label { overflow-wrap: anywhere; }
-
-/* Diagnostic de l'Entretien (S63) */
-.local-list li > label { flex: 1; min-width: 0; }
-.local-list li > button { flex: none; }
 .aside-list { list-style: none; margin: .5rem 0; padding: 0; max-width: 40rem; }
 .aside-list li { display: flex; align-items: center; justify-content: space-between; gap: 0 1rem; padding: .375rem 0; border-top: 1px solid var(--rule); }
 .aside-list li > div { min-width: 0; overflow-wrap: anywhere; }
 .aside-list li .note { display: block; margin: 0; }
 .aside-list li > button { flex: none; }
-.diagnosis { margin: var(--s-3) 0 var(--s-4); }
-.diagnosis h3 { margin: 0; }
-.diagnosis > .note { margin: 0 0 var(--s-1); }
-.diagnosis ul { margin: 0; padding: 0; list-style: none; }
-.diagnosis li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; padding: .375rem 0; border-top: 1px solid var(--rule); }
-.diagnosis .fold-count { margin-left: .25rem; font: 400 var(--t-s)/1 var(--sans); color: var(--muted); }
-.diagnosis .actions { gap: 0 1.5rem; }
-.diagnosis li > div { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }
-.diagnosis li a { display: inline-block; padding: .25rem 0; }
-.diagnosis li .note { display: block; margin: 0; }
-.diagnosis li > button { flex: none; }
 
 /* Ouverture (S65) : le logo de l'écran de lancement d'Android, à la même place, dont les livres se soulèvent l'un après l'autre
    tant que la bibliothèque se charge. Rien n'est retardé : il s'efface dès qu'elle est prête, ou de lui-même après 15 s. */

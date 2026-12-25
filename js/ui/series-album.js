@@ -7,12 +7,15 @@
 // « &colle=id » (lien « Voir l'album » du Scanner) : le tome qui vient d'arriver se pose à sa place.
 
 import { friendsWith } from '../circle.js';
+import { CATEGORY_LABELS } from '../catalog.js';
 import { localDay } from '../day.js';
-import { albumLine, declareTotal, seriesAlbum, seriesList, wishlistTome } from '../series.js';
+import { albumLine, declareTotal, formatNumbers, missingTomes, seriesAlbum, seriesDocId, seriesList, wishlistTome } from '../series.js';
 import { coverRatio, createColorLookup, describeItem, spineTitle } from '../spine.js';
-import { addItems, canEditLibrary, getFriendCatalogues, getItems, getSeriesTotals, saveSeriesTotal, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getFriendCatalogues, getItems, getSeriesTotals, getUpkeep, saveSeriesTotal, subscribe } from '../store.js';
 import { salleOf, toCloth } from '../style.js';
+import { isLeft, isPostponed } from '../upkeep.js';
 import { countOf } from '../words.js';
+import { explain, leave, lineButton, putOff } from './answers.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
@@ -24,10 +27,44 @@ const WORDS = { wishlist: 'Wishlist', attendu: 'Attendu', emprunte: 'Emprunté' 
 export const seriesHref = (id, glued = null) => `#/serie?id=${encodeURIComponent(id)}${glued ? `&colle=${encodeURIComponent(glued)}` : ''}`;
 const param = (name) => new URLSearchParams(location.hash.split('?')[1] ?? '').get(name)?.trim() ?? '';
 
+/** Séries à trou, sauf celles remises à plus tard ou laissées telles quelles (S113). Dans l'Entretien jusqu'à S114. */
+function missingHere() {
+  const upkeep = getUpkeep();
+  return missingTomes(getItems()).filter((entry) => !isPostponed(upkeep, seriesKeyOf(entry), localDay()) && !isLeft(upkeep, seriesKeyOf(entry)));
+}
+const seriesKeyOf = (entry) => `serie:${seriesDocId(entry.modele)}`;
+
+/** Séries incomplètes, avec ajout en wishlist des tomes manquants. */
+function missingSection(series, editable) {
+  const add = (entry, numbers, button) => {
+    const ids = addItems(numbers.map((number) => wishlistTome(entry.modele, number, localDay())));
+    button.disabled = true;
+    button.textContent = numbers.length > 1 ? `${numbers.length} tomes ajoutés en wishlist` : 'Ajouté en wishlist';
+    offerUndoAdd(`${entry.serie} : ${button.textContent.toLowerCase()}.`, ids);
+  };
+  if (!series.length) return '';
+  return el('section', { 'aria-labelledby': 'series-missing', className: 'series-missing' },
+    el('h2', { id: 'series-missing' }, 'Tomes manquants'),
+    el('ul', { className: 'missing-list' }, ...series.map((entry) => {
+      const button = el('button', { type: 'button' }, entry.manquants.length > 1 ? `Ajouter les ${entry.manquants.length} en wishlist` : `Ajouter le tome ${entry.manquants[0]} en wishlist`);
+      button.addEventListener('click', () => add(entry, entry.manquants, button));
+      return el('li', {},
+        el('a', { href: seriesHref(seriesDocId(entry.modele)) }, el('strong', {}, entry.serie)), ` (${CATEGORY_LABELS[entry.type] ?? ''}) — possédés : ${formatNumbers(entry.possedes)}`, // S106 : vers l'album
+        entry.wishlist.length ? ` ; en wishlist : ${formatNumbers(entry.wishlist)}` : '',
+        entry.attendus.length ? ` ; ${entry.attendus.length > 1 ? 'attendus' : 'attendu'} : ${formatNumbers(entry.attendus)}` : '',
+        el('br'), `Manquent : ${formatNumbers(entry.manquants)}`,
+        editable ? el('div', { className: 'actions' }, button,
+          lineButton('Plus tard', entry.serie, () => putOff([seriesKeyOf(entry)], entry.serie)),
+          lineButton('Laisser tel quel', entry.serie, () => leave(seriesKeyOf(entry), { texte: `« ${entry.serie} » : tomes manquants` }, entry.serie))) : '');
+    })),
+    explain('D\'après les champs « Série » et « Tome » des fiches (tomes numérotés seulement) : chaque série possédée doit être complète jusqu\'à son dernier tome numéroté. Les tomes parus après le dernier possédé ne sont pas connus de l\'application.', true));
+}
+
 function renderIndex(root) {
   const list = seriesList(getItems(), getSeriesTotals());
   root.replaceChildren(el('div', { className: 'range-page album-index-page' },
     el('h1', {}, 'Séries'),
+    missingSection(missingHere(), canEditLibrary()),
     list.length
       ? el('ul', { className: 'range-index' }, ...list.map(({ id, nom, album }) => el('li', {},
         el('a', { href: seriesHref(id) }, nom), el('span', { className: 'note' }, albumLine(album)))))
