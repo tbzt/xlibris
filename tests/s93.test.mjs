@@ -46,10 +46,10 @@ test('Aucune île n\'en recouvre une autre ; toutes tiennent dans la carte ; tou
   assert.equal(map.islands.reduce((sum, { cells }) => sum + cells.length, 0), 300, 'chaque volume a sa case, une seule');
 });
 
-test('Dériver : trois voisins, une raison différente chacun, puis un « au hasard » hors des voisins', () => {
+test('Dériver : trois voisins, une raison chacun, le style avant le label (S118), puis un « au hasard » hors des voisins', () => {
   const { voisins, hasard } = driftFrom(shelf()[0], shelf());
   assert.deepEqual(voisins.map(({ item, raison }) => `${item.id} ${raison}`), [
-    'f Même artiste : Slowdive', 'c Même label : Creation', 'b Même style : Dream Pop',
+    'f Même artiste : Slowdive', 'c Même style : Shoegaze', 'b Même style : Dream Pop',
   ]);
   assert.ok(hasard && !['a', 'b', 'c', 'f'].includes(hasard.id));
 });

@@ -57,6 +57,7 @@ const matchers = {
     : normalize(item.manuel?.emplacement ?? '').trim() === normalize(value).trim()),
   // Genre (S22) et éditeur ou label : comparés sans casse ni accents ; NO_GENRE : volumes sans genre.
   genre: (item, value) => (value === NO_GENRE ? !item.meta.genre?.trim() : normalize(item.meta.genre ?? '').trim() === normalize(value).trim()),
+  style: (item, value) => (item.meta.styles ?? []).some((style) => normalize(style).trim() === normalize(value).trim()), // S118
   editeur: (item, value) => normalize(item.meta.editeur ?? '').trim() === normalize(value).trim(),
   // Édition (2026-12-21) : « 6e édition », « Anarchy »… ; comparée sans casse ni accents.
   edition: (item, value) => normalize(item.meta.edition ?? '').trim() === normalize(value).trim(),
@@ -81,6 +82,7 @@ export function distinctValues(values) {
 export const knownTags = (items) => distinctValues(items.flatMap(({ etiquettes }) => etiquettes ?? []));
 export const knownPlaces = (items) => distinctValues(items.map(({ manuel }) => manuel?.emplacement));
 export const knownGenres = (items) => distinctValues(items.map(({ meta }) => meta?.genre));
+export const knownStyles = (items) => distinctValues(items.flatMap(({ meta }) => meta?.styles ?? []));
 export const knownPublishers = (items) => distinctValues(items.map(({ meta }) => meta?.editeur));
 export const knownEditions = (items) => distinctValues(items.map(({ meta }) => meta?.edition));
 

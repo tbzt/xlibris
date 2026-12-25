@@ -3,7 +3,8 @@
 import { isMusicType, rayonOfType, resolveKind } from './catalog.js';
 import { evidence } from './evidence.js';
 import { validateItem } from './schema.js';
-import { mostPrecise } from './genre.js';
+import { cleanStyles, mostPrecise } from './genre.js';
+import { printed } from './media.js';
 import { normalize } from './search.js';
 import { withVolume } from './volume.js';
 
@@ -135,6 +136,7 @@ export function mergeCandidates(picks, type, date) {
   const given = new Map(order.map((source) => [source, []]));
 
   for (const field of META_FIELDS) {
+    if (field === 'styles' && !isMusicType(category)) continue; // réunis plus bas
     const last = FIELD_LAST[field] ?? [];
     const fieldOrder = [...new Set([...(FIELD_PRIORITY[field] ?? []), ...order.filter((name) => !last.includes(name)), ...last])].filter((name) => picks[name]);
     // Un sous-titre qui répète le titre n'apprend rien (S51).
@@ -152,6 +154,15 @@ export function mergeCandidates(picks, type, date) {
     if (!source) continue;
     meta[field] = picks[source].fields.meta[field];
     given.get(source).push(field);
+  }
+  // Styles d'un volume qui se lit (S118) : ceux de toutes les sources, et les genres qui n'ont pas été retenus.
+  if (!isMusicType(category)) {
+    const styles = printed(category) ? cleanStyles(order.flatMap((source) => [picks[source].fields.meta?.genre, ...(picks[source].fields.meta?.styles ?? [])]), meta.genre) : null;
+    if (styles) meta.styles = styles;
+    for (const source of styles ? order : []) {
+      const { genre, styles: named = [] } = picks[source].fields.meta ?? {};
+      if (cleanStyles([genre, ...(named ?? [])], meta.genre)) given.get(source).push('styles');
+    }
   }
   for (const source of order) {
     for (const [key, value] of Object.entries(picks[source].fields.ids ?? {})) {
@@ -185,7 +196,7 @@ export function buildItem({ meta, ids, sources, notes, preuves }, { type: kind, 
 
 // Champs qui décrivent l'œuvre plutôt que l'édition : seuls repris d'une autre édition.
 // La langue en est exclue : l'autre édition peut être l'original ou une traduction.
-const WORK_FIELDS = ['titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'genre', 'systeme', 'typeOuvrage', 'titreOriginal',
+const WORK_FIELDS = ['titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'genre', 'styles', 'systeme', 'typeOuvrage', 'titreOriginal',
   'joueursMin', 'joueursMax', 'dureeMin', 'dureeMax', 'ageMin', 'mecanismes'];
 
 /**

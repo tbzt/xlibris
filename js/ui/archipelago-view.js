@@ -66,7 +66,7 @@ const kindOf = (island) => (island.gamme ? 'gamme' : island.categorie ? 'catégo
 /** Ce qu'est une île, en un mot ou deux, sous son nom ; '' pour une île de genre où rien n'est à dire. */
 function islandKind(island) {
   if (!island.id) return '';
-  if (island.gamme) return 'Gamme, sans genre';
+  if (island.gamme) return 'Gamme';
   if (island.categorie) return 'Catégorie, sans genre';
   if (island.parGenre) return island.parGenre === island.cells.length ? 'Rangés par genre : styles uniques' : `Dont ${island.parGenre} par genre : style unique`; // S103
   return '';
@@ -88,10 +88,12 @@ function islandPanel(view, id) {
   }
   const byId = new Map(view.map.islands.map((entry) => [entry.id, entry]));
   const linked = view.map.links.filter(({ a, b }) => a === id || b === id); // les plus forts d'abord
-  const why = ({ styles, auteurs }) => [
+  const why = ({ styles, volumes, communs, auteurs }) => [
     ...auteurs.slice(0, 2).map(({ nom }) => nom),
     auteurs.length > 2 ? `+${auteurs.length - 2}` : '',
     styles ? countOf(styles, 'disque commun', 'disques communs') : '',
+    volumes ? countOf(volumes, 'volume commun', 'volumes communs') : '',
+    ...communs.slice(0, 2), // S118 : styles partagés
   ].filter(Boolean).join(', ');
   if (linked.length) {
     parts.push(el('ul', { className: 'isle-panel-links' }, ...linked.slice(0, 3).map((link) => {

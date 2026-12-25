@@ -17,10 +17,9 @@ const shelf = [
 test('Une île par gamme partagée, au nom le plus fréquent ; seul dans sa gamme ou sans gamme : l\'île de catégorie', () => {
   const { islands, links } = islandsOf(shelf);
   assert.deepEqual(islands.map(({ nom, gamme, categorie, items }) => `${nom}${gamme ? ' (gamme)' : ''}${categorie ? ' (catégorie)' : ''} ${items.map(({ id }) => id).join(',')}`), [
+    'Nephilim (gamme) d1,g1,n1,n2', // S118 : g1 a un genre, et reste dans sa gamme
     'L\'Appel de Cthulhu (gamme) c3,c1,c2', // rangés par gamme puis titre : « Appel » avant « L'Appel »
-    'Nephilim (gamme) d1,n1,n2',
     'Jeux de rôle (catégorie) s1,x1',
-    'Fantastique g1',
   ]);
   assert.deepEqual(links.map(({ auteurs }) => auteurs.map(({ nom }) => nom)), [['Sandy Petersen']], 'deux gammes reliées par leur auteur');
 });
@@ -34,7 +33,7 @@ test('Une gamme déduite ne fait pas d\'île', () => {
 test('La carte et le relevé portent la marque de gamme', () => {
   assert.ok(archipelago(shelf).islands.find(({ nom }) => nom === 'Nephilim').gamme);
   const { carte } = surveyCollection(shelf);
-  assert.deepEqual([carte.gammes, carte.volumesEnGamme, carte.jdrSansGamme, carte.categories, carte.genres], [2, 6, 2, 1, 1]);
-  assert.match(surveyText(surveyCollection(shelf)), /2 de gamme \(6 volumes\) ; 2 jeux de rôle dans l'île de catégorie/);
-  assert.match(surveyText(surveyCollection(shelf)), /Plus grandes îles : L'Appel de Cthulhu \(gamme\) 3/);
+  assert.deepEqual([carte.gammes, carte.volumesEnGamme, carte.jdrSansGamme, carte.categories, carte.genres], [2, 7, 2, 1, 0]);
+  assert.match(surveyText(surveyCollection(shelf)), /2 de gamme \(7 volumes\) ; 2 jeux de rôle dans l'île de catégorie/);
+  assert.match(surveyText(surveyCollection(shelf)), /Plus grandes îles : Nephilim \(gamme\) 4/);
 });

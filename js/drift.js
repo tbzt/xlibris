@@ -12,6 +12,7 @@ import { isOnShelf } from './finds.js';
 import { cleanPlaces, placeIslands, placesOf } from './places.js';
 import { nameKey } from './ranges.js';
 import { normalize } from './search.js';
+import { printed } from './media.js';
 import { seriesId } from './series.js';
 import { compareItems } from './spine.js';
 
@@ -23,6 +24,7 @@ const ISLAND_HEAD = 30; // le nom de l'île, au-dessus du rivage
 const MIN_ISLAND = 140;
 const MAP_MARGIN = 48;
 const NEIGHBOURS = 3;
+const WIDE_STYLE = 6; // îles : au-delà, un style partagé relierait tout à tout
 const BROAD = 30; // un genre, un éditeur ou une année partagés par plus de volumes ne disent rien de deux d'entre eux (S99 : éditeur et année aussi)
 
 const keyOf = (text) => normalize(String(text ?? '')).replace(/\s+/g, ' ').trim();
@@ -39,6 +41,9 @@ export function islandNames(item) {
   const genre = String(item.meta?.genre ?? '').trim();
   return genre ? [genre] : [];
 }
+
+/** Styles d'un volume qui se lit (S118) : ils ne donnent pas d'île, seulement des liens ; [] s'ils sont déduits. */
+const printedStyles = (item) => (printed(item.type) && shown(item, 'styles') ? item.meta.styles.map((style) => String(style).trim()).filter(Boolean) : []);
 
 /**
  * S100 (revue n° 5, P1) : île d'un volume sans genre ni style. Une BD, un comics, un jeu… n'ont pas de genre dans les notices
@@ -59,7 +64,8 @@ export function categoryIsland(item) {
 function rangeIslands(items) {
   const byKey = new Map(); // clé → { ids, spellings: Map orthographe → n }
   for (const item of items) {
-    if (islandNames(item).length || !shown(item, 'gamme')) continue;
+    // S118 : un jeu de rôle reste dans l'île de sa gamme, même avec un genre.
+    if ((item.type !== 'jdr' && islandNames(item).length) || !shown(item, 'gamme')) continue;
     const name = String(item.meta.gamme).trim();
     const key = nameKey(name);
     if (!key) continue;
@@ -108,8 +114,8 @@ export function islandsOf(items) {
   const homes = new Map(items.map((item) => [item.id, discHome(item, styleCounts)]));
   for (const item of items) {
     const disc = homes.get(item.id);
-    const first = disc ? disc.nom : islandNames(item)[0];
-    const range = first ? null : ranges.get(item.id);
+    const range = ranges.get(item.id);
+    const first = disc ? disc.nom : range ? null : islandNames(item)[0];
     const fallback = first || range ? null : categoryIsland(item);
     const id = first ? keyOf(first) : range?.id ?? fallback?.id ?? '';
     if (!islands.has(id)) islands.set(id, { id, nom: first || range?.nom || fallback?.nom || SHORE, categorie: Boolean(fallback), gamme: Boolean(range), parGenre: 0, parStyle: 0, items: [] });
@@ -118,19 +124,33 @@ export function islandsOf(items) {
     else if (disc?.nom) islands.get(id).parStyle += 1;
     home.set(item.id, id);
   }
-  const bonds = new Map(); // « a\0b » → { styles: n, auteurs: Map clé → { nom, volumes } }
+  const bonds = new Map(); // « a\0b » → { styles: n (disques), volumes: n (lus : style ou genre de l'autre île), communs: Set de styles, auteurs: Map clé → { nom, volumes } }
   const bondOf = (a, b) => {
     if (!a || !b || a === b || !islands.has(a) || !islands.has(b)) return null;
     const key = a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
-    if (!bonds.has(key)) bonds.set(key, { styles: 0, auteurs: new Map() });
+    if (!bonds.has(key)) bonds.set(key, { styles: 0, volumes: 0, communs: new Map(), auteurs: new Map() });
     return bonds.get(key);
   };
   for (const item of items) {
     const own = home.get(item.id);
-    for (const other of new Set(islandNames(item).map(keyOf).filter((name) => name !== own))) { // les styles qui ne sont pas sa maison
+    for (const other of new Set([...islandNames(item), ...printedStyles(item)].map(keyOf).filter((name) => name !== own))) { // les styles qui ne sont pas sa maison
       const bond = bondOf(home.get(item.id), other);
-      if (bond) bond.styles += 1;
+      if (bond) bond[isMusicType(item.type) ? 'styles' : 'volumes'] += 1;
     }
+  }
+  // S118 : deux îles dont des volumes portent le même style (deux gammes lovecraftiennes). Un style répandu ne relie plus rien.
+  const byStyle = new Map(); // clé → { nom, homes: Set île }
+  for (const item of items) {
+    for (const style of printedStyles(item)) {
+      const key = keyOf(style);
+      if (!byStyle.has(key)) byStyle.set(key, { nom: style, homes: new Set() });
+      byStyle.get(key).homes.add(home.get(item.id));
+    }
+  }
+  for (const [key, { nom, homes: carriers }] of byStyle) {
+    const list = [...carriers].sort();
+    if (list.length > WIDE_STYLE) continue;
+    for (let i = 0; i < list.length; i += 1) for (let j = i + 1; j < list.length; j += 1) bondOf(list[i], list[j])?.communs.set(key, nom);
   }
   const byAuthor = new Map(); // clé → { nom, homes: Map île → volumes }
   for (const item of items) {
@@ -151,10 +171,10 @@ export function islandsOf(items) {
   const ordered = [...islands.values()]
     .map((island) => ({ ...island, items: island.items.sort(compareItems) }))
     .sort((a, b) => (a.id === '') - (b.id === '') || b.items.length - a.items.length || a.nom.localeCompare(b.nom, 'fr'));
-  const links = [...bonds].map(([key, { styles, auteurs }]) => {
+  const links = [...bonds].map(([key, { styles, volumes, communs, auteurs }]) => {
     const [a, b] = key.split('\u0000');
     const authors = [...auteurs.values()].sort((x, y) => y.volumes - x.volumes || x.nom.localeCompare(y.nom, 'fr'));
-    return { a, b, poids: styles + authors.length, styles, auteurs: authors };
+    return { a, b, poids: styles + volumes + communs.size + authors.length, styles, volumes, communs: [...communs.values()], auteurs: authors };
   }).sort((x, y) => y.poids - x.poids || x.a.localeCompare(y.a) || x.b.localeCompare(y.b));
   return { islands: ordered, links };
 }
@@ -163,13 +183,15 @@ export function islandsOf(items) {
 export const isDense = ({ links, islands }) => links.length > 20 && links.length > 2 * islands.length;
 
 /** Pourquoi deux îles sont reliées, en une phrase courte : « Jean Ray (4 volumes), Thomas Owen (2 volumes) » ou « 3 disques portent les deux styles ». */
-export function linkReason({ styles, auteurs }) {
+export function linkReason({ styles, volumes = 0, communs = [], auteurs }) {
   const parts = [];
   if (auteurs.length) {
     const named = auteurs.slice(0, 2).map(({ nom, volumes }) => `${nom} (${volumes} volumes)`);
     parts.push(named.join(', ') + (auteurs.length > 2 ? ` et ${auteurs.length - 2} autre${auteurs.length > 3 ? 's' : ''}` : ''));
   }
   if (styles) parts.push(`${styles} ${styles > 1 ? 'disques portent' : 'disque porte'} les deux styles`);
+  if (volumes) parts.push(`${volumes} ${volumes > 1 ? 'volumes tiennent' : 'volume tient'} des deux`); // S118
+  if (communs.length) parts.push(`${communs.length > 1 ? 'styles communs' : 'style commun'} : ${communs.slice(0, 2).join(', ')}`);
   return parts.join(' ; ');
 }
 
@@ -340,7 +362,7 @@ function reasons(item, other, counts) {
   if (shown(item, 'editeur') && shown(other, 'editeur') && keyOf(item.meta.editeur) === keyOf(other.meta.editeur) && (counts.editeurs.get(keyOf(item.meta.editeur)) ?? 0) <= BROAD) {
     found.push({ kind: 'editeur', texte: `Même ${music ? 'label' : 'éditeur'} : ${item.meta.editeur.trim()}` });
   }
-  const styles = music && shown(item, 'styles') && shown(other, 'styles') ? item.meta.styles.filter((style) => other.meta.styles.some((theirsStyle) => keyOf(theirsStyle) === keyOf(style))) : [];
+  const styles = isMusicType(other.type) === music && shown(item, 'styles') && shown(other, 'styles') ? item.meta.styles.filter((style) => other.meta.styles.some((theirsStyle) => keyOf(theirsStyle) === keyOf(style))) : [];
   const style = styles.find((name) => (counts.names.get(keyOf(name)) ?? 0) <= BROAD);
   if (style) found.push({ kind: 'style', texte: `Même style : ${style.trim()}` });
   else if (shown(item, 'genre') && shown(other, 'genre') && keyOf(item.meta.genre) === keyOf(other.meta.genre) && (counts.names.get(keyOf(item.meta.genre)) ?? 0) <= BROAD) {
@@ -350,10 +372,10 @@ function reasons(item, other, counts) {
     && (counts.annees.get(yearKey(item)) ?? 0) <= BROAD) {
     found.push({ kind: 'annee', texte: `Même année d'édition : ${item.meta.annee}` }); // S99 : celle de la fiche, pas de l'œuvre
   }
-  return found;
+  return found.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
 }
 
-const KIND_ORDER = ['auteur', 'editeur', 'style', 'genre', 'annee'];
+const KIND_ORDER = ['auteur', 'style', 'editeur', 'genre', 'annee']; // S118 : un style partagé en dit plus que l'éditeur
 const yearKey = (item) => `${isMusicType(item.type) ? 'm' : 'l'}${Number(item.meta.annee)}`;
 
 /**
@@ -367,7 +389,7 @@ export function driftFrom(item, items, pick = () => 0) {
   const counts = { names: new Map(), editeurs: new Map(), annees: new Map() };
   const add = (map, key) => key && map.set(key, (map.get(key) ?? 0) + 1);
   for (const other of items.filter(isOnShelf)) {
-    for (const name of new Set([...islandNames(other), other.meta?.genre].filter(Boolean).map(keyOf))) add(counts.names, name);
+    for (const name of new Set([...islandNames(other), ...printedStyles(other), other.meta?.genre].filter(Boolean).map(keyOf))) add(counts.names, name);
     if (shown(other, 'editeur')) add(counts.editeurs, keyOf(other.meta.editeur));
     if (shown(other, 'annee')) add(counts.annees, yearKey(other));
   }

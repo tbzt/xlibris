@@ -3,7 +3,7 @@
 // par titre (SRU) répond sans en-tête CORS : non utilisée. Licence Ouverte, source et date à garder (provenance).
 // Rôle : relayer la BnF quand elle ne connaît pas un livre ou ne répond pas.
 
-import { genreFromForms } from '../genre.js';
+import { genreFromForms, stylesFromForms } from '../genre.js';
 import { parseCode } from '../isbn.js';
 import { candidate, fetchFrom, languageFrom, yearFrom } from './common.js';
 import { authors, categoryOfRecord, fieldsOf, first, pages, price, rangeFromParent, seriesOf, valueOf } from './unimarc.js';
@@ -51,6 +51,7 @@ export function recordToFields(record, isbn13) {
       annee: shared ? null : yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
       pages: shared ? null : pages(first(record, '215', 'a')),
       genre: genreFromForms(fieldsOf(record, '608').map((subs) => valueOf(subs, 'a'))), // S54
+      styles: stylesFromForms(fieldsOf(record, '608').map((subs) => valueOf(subs, 'a'))), // S118
       langue: languageFrom(first(record, '101', 'a')),
       titreOriginal: first(record, '454', 't'),
       prixInitial: price(valueOf(mine, 'd'), name),

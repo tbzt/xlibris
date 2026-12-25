@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S117 « Trancher un désaccord »** (version 1.98.0). S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
+- **Dernière session : S118 « Un genre et des styles »** (version 1.99.0). S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -428,6 +428,17 @@ Demandé par l'utilisateur : accéder à son compte, aux réglages et aux troph�
   - Fichiers : ceux-là, `js/piles.js`, `js/ui/` (trust-view, upkeep, record, scan), `css/` (shelf, cabinet, rayonnage), `sw.js`, `js/version.js`, BRIEF.
   - Tests : 5 nouveaux (`tests/s117.test.mjs`), 591 en tout. Vérifié (Chrome du volet, vraie application, faux magasin et fausses sources, retirés) : un champ, cinq champs, tout prendre puis corriger, saisie vide ou fausse, enregistrement, « Annuler », redessin de la fiche, ajout au Scanner ; 320 et 375 px, ordinateur ; Cabinet, Classique nuit, Rayonnage.
   - **Non vérifié** : vrai compte, vraies réponses des sources, vrai téléphone, lecteur d'écran.
+- [x] **S118 — Un genre et des styles** (2026-12-25, version 1.99.0). Demandé par l'utilisateur (« il peut souvent y avoir plusieurs genres ») ; choix : « Un seul genre et des styles, lance S118 ».
+  - `meta.styles` (S22, disques) vaut aussi pour livres, BD, comics, mangas, jeux de rôle et livres-jeux (`hasStyles`, `js/media.js`). Le genre reste unique : il décide du rayon, du tri et de l'île.
+  - Sources : le genre le plus précis est retenu, les autres deviennent des styles, chacun attribué à sa source ; « Roman » et « Documentaire », trop larges, n'en deviennent pas. Philibert (« Lovecraftien / Horreur Cosmique » : genre Horreur, deux styles), Sudoc (zone 608), Inventaire (identifiants Wikidata, libellés relevés le jour même). Compléter une fiche ne change pas son genre : celui des sources, s'il diffère, est proposé en style.
+  - Saisie : case « Styles » et propositions à toucher (les vôtres d'abord, puis une courte liste par catégorie) ; « Ajouter aussi ces styles aux n autres volumes » de la série ou de la gamme ; action « Styles » sur une sélection.
+  - Entretien : styles que partagent tous les volumes à styles de la série ou de la gamme, proposés aux autres, marqués déduits, refusables ; jamais d'après l'auteur. Un volume ajouté les reçoit comme il reçoit le genre (S54).
+  - Collection : filtre « Style » ; styles de la fiche à toucher. Dériver : « Même style » pour les livres et les jeux, et avant « Même éditeur », pour les disques aussi.
+  - Archipel : un jeu de rôle reste dans l'île de sa gamme même avec un genre (il la quittait depuis S102) ; les styles ne créent que des liens, sauf un style porté par plus de six îles.
+  - Limites : films, jeux de société et jeux vidéo n'ont pas de styles ; les disques gardent un seul genre Discogs ; aucune recherche n'est lancée pour les seuls styles ; les fiches existantes ne changent pas d'elles-mêmes.
+  - Fichiers : `js/` (genre, media, merge, completion, deduce, proposals, piles, item-edit, bulk, search, drift, version), `js/sources/` (sudoc, inventaire, productpage), `js/ui/` (record, record-edit, bulk-bar, collection, archipelago-view), `css/` (shelf, cabinet), `sw.js`, BRIEF.
+  - Tests : 7 nouveaux (`tests/s118.test.mjs`) ; completion, s34, s93 et s102 adaptés à la règle ; 598 en tout. Vérifié (Chrome du volet, vraie application, faux magasin retiré) : saisie et extension à la gamme, fiche, filtre, sélection, proposition de l'Entretien, archipel ; 320 et 375 px, ordinateur ; Cabinet, Classique nuit, Rayonnage.
+  - **Non vérifié** : vrai compte, vraies réponses des sources depuis l'application, vrai téléphone, lecteur d'écran.
 
 ### Le ressenti, suite (inscrit le 2026-12-24, d'après `docs/proposition-ressenti-2.md`)
 

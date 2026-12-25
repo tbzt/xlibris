@@ -8,6 +8,7 @@
 // dans la fiche technique ; âge, durée et joueurs dans un bandeau à part (« product-top-features »).
 // Une seule page, choisie par l'utilisateur : pas de recherche ni de parcours du site.
 
+import { genreFromLabels } from '../genre.js';
 import { bestCover } from '../cover-url.js';
 import { philibertTopFeatures } from '../games.js';
 import { parseCode } from '../isbn.js';
@@ -149,7 +150,8 @@ export function pageToFields(html, url) {
       gamme: named?.gamme ?? gamme,
       annee: yearFrom(property(product, 'Année de sortie') ?? row('annee de sortie') ?? row('date de sortie') ?? product.datePublished ?? product.releaseDate),
       pages: Number(product.numberOfPages) || Number(String(row('nombre de pages') ?? '').match(/\d+/)?.[0]) || null,
-      genre: row('genre') ?? row('theme'),
+      // S118 : plusieurs genres → un genre et des styles ; un jeu de société garde le sien tel quel.
+      ...(boardGame ? { genre: row('genre') ?? row('theme') } : genreFromLabels(rows.genre ?? rows.theme)),
       systeme: row('systeme de jeu'),
       mecanismes: rows.mecanisme ?? null,
       joueursMin: play.joueursMin ?? null,

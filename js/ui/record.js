@@ -142,7 +142,7 @@ function notice(item, onBrowse) {
       'Titre original': meta.titreOriginal, // S50
       Univers: univers?.valeur && el('span', {}, names(univers.valeur, byText, onBrowse), univers.deduit ? ' (déduit)' : ''),
       Genre: names(meta.genre, byFilter('genre'), onBrowse),
-      Styles: names(meta.styles, byText, onBrowse),
+      Styles: names(meta.styles, byFilter('style'), onBrowse),
       'Système de jeu': meta.systeme, // S34
       Joueurs: playersText(meta), // S35 : jeux
       Durée: durationText(meta),

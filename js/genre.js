@@ -11,6 +11,7 @@
 
 // Une bande dessinée (805) ou un jeu (793) ne reçoit pas de genre : son type le dit déjà.
 import { isMusicType } from './catalog.js';
+import { hasStyles } from './media.js';
 import { normalize } from './search.js';
 const CLASSIFICATION = {
   800: 'Critique littéraire', 801: 'Poésie', 802: 'Théâtre', 803: 'Roman', 804: 'Essai', 809: 'Jeunesse', 920: 'Biographie',
@@ -86,6 +87,38 @@ const FORMS = [
   [/^romans?\b(?! graphique)/, 'Roman'],
 ];
 
+// Styles nommés par ces mêmes formes (S118), en plus du genre.
+const FORM_STYLES = [
+  [/dystopi/, 'Dystopie'], [/uchroni/, 'Uchronie'], [/anticipation/, 'Anticipation'], [/space opera/, 'Space opera'], [/cyberpunk/, 'Cyberpunk'], [/steampunk/, 'Steampunk'],
+  [/post-?apocalypti/, 'Post-apocalyptique'], [/gothique/, 'Gothique'], [/espionnage/, 'Espionnage'], [/historique/, 'Historique'],
+  [/\bshonen\b/, 'Shônen'], [/\bshojo\b/, 'Shôjo'], [/\bseinen\b/, 'Seinen'], [/\bjosei\b/, 'Josei'],
+];
+
+const TOO_BROAD = ['roman', 'documentaire']; // ne nuance rien
+const styleKey = (value) => normalize(String(value ?? '')).replace(/\s+/g, ' ').trim();
+/** Styles sans doublon (casse et accents), sans le genre déjà posé ni les formes trop larges ; null s'il n'en reste pas. */
+export function cleanStyles(values, genre = null) {
+  const seen = new Set([styleKey(genre), '', ...TOO_BROAD]);
+  const kept = values.filter((value) => { const key = styleKey(value); return !seen.has(key) && seen.add(key); });
+  return kept.length ? kept : null;
+}
+
+/** Styles d'après des formes en toutes lettres : tout ce qu'elles nomment, sauf le genre retenu. */
+export function stylesFromForms(forms = []) {
+  const texts = forms.map((form) => normalize(form ?? '').trim());
+  return cleanStyles([...FORMS, ...FORM_STYLES].filter(([pattern]) => texts.some((text) => pattern.test(text))).map(([, name]) => name), genreFromForms(forms));
+}
+
+/**
+ * Genres écrits par une boutique (S118) : « Lovecraftien / Horreur Cosmique » → genre Horreur, et les deux styles tels quels.
+ * Sans genre reconnu, le premier nom est le genre.
+ */
+export function genreFromLabels(labels = []) {
+  const names = labels.flatMap((label) => String(label ?? '').split(/\s*[/;,]\s*/)).map((name) => name.trim()).filter(Boolean);
+  const genre = genreFromForms(names) ?? names[0] ?? null;
+  return { genre, styles: cleanStyles(names, genre) };
+}
+
 /** Genre d'après des formes en toutes lettres, ou null (« Bandes dessinées », « Mangas » : le type le dit déjà). */
 export function genreFromForms(forms = []) {
   const texts = forms.map((form) => normalize(form ?? '').trim());
@@ -104,6 +137,17 @@ const WIKIDATA_GENRES = {
 export function genreFromWikidata(ids = []) {
   const known = ids.map((id) => WIKIDATA_GENRES[String(id).replace('wd:', '')]).filter(Boolean);
   return Object.values(WIKIDATA_GENRES).find((genre) => known.includes(genre)) ?? null;
+}
+
+// Les plus fins de ces identifiants disent aussi un style (libellés français relevés sur Wikidata le 2026-12-25).
+const WIKIDATA_STYLES = {
+  Q944250: 'Anticipation', Q2630193: 'Planet opera', Q15062348: 'Dystopie', Q197949: 'Post-apocalyptique', Q1080374: 'Science fantasy', Q192782: 'Gothique',
+  Q622291: 'Thriller politique', Q1093312: 'Historique', Q192239: 'Historique', Q223945: 'Apprentissage', Q858330: 'Romance', Q4184: 'Autobiographie',
+};
+/** Styles d'une œuvre Wikidata : ses autres genres, et les plus fins (S118). */
+export function stylesFromWikidata(ids = []) {
+  const known = ids.map((id) => String(id).replace('wd:', ''));
+  return cleanStyles([...known.map((id) => WIKIDATA_GENRES[id]), ...known.map((id) => WIKIDATA_STYLES[id])].filter(Boolean), genreFromWikidata(ids));
 }
 
 /** Le plus précis des genres donnés par plusieurs sources : « Roman » cède la place à « Policier », rien d'autre ne se remplace. */
@@ -128,4 +172,29 @@ export function genreSuggestions(items, type) {
     seen.add(key);
     return true;
   });
+}
+
+// Styles proposés (S118), en plus de ceux déjà utilisés ; la saisie reste libre.
+const STYLES = {
+  livre: ['Historique', 'Aventure', 'Enquête', 'Espionnage', 'Dystopie', 'Space opera', 'Cyberpunk', 'Post-apocalyptique', 'Urban fantasy', 'Gothique', 'Romance', 'Apprentissage'],
+  jdr: ['Lovecraftien', 'Médiéval-fantastique', 'Enquête', 'Occulte', 'Historique', 'Cyberpunk', 'Space opera', 'Post-apocalyptique', 'Steampunk', 'Urban fantasy', 'Super-héros', 'Aventure'],
+  comics: ['Super-héros', 'Aventure', 'Historique', 'Enquête', 'Dystopie', 'Space opera', 'Post-apocalyptique', 'Humour'],
+  manga: ['Shônen', 'Seinen', 'Shôjo', 'Josei', 'Aventure', 'Historique', 'Sport', 'Humour'],
+  bd: ['Aventure', 'Historique', 'Enquête', 'Humour', 'Dystopie', 'Space opera', 'Western', 'Romance'],
+};
+/** Styles à proposer pour une catégorie : ceux de ses volumes, du plus porté au moins porté, puis la liste ci-dessus. [] sans styles. */
+export function styleSuggestions(items, type) {
+  if (!hasStyles(type)) return [];
+  const same = (other) => (isMusicType(type) ? isMusicType(other) : other === type);
+  const counts = new Map();
+  for (const { type: other, meta } of items) {
+    if (!same(other)) continue;
+    for (const style of meta?.styles ?? []) {
+      const entry = counts.get(styleKey(style)) ?? { style, n: 0 };
+      entry.n += 1;
+      counts.set(styleKey(style), entry);
+    }
+  }
+  const used = [...counts.values()].sort((a, b) => b.n - a.n || a.style.localeCompare(b.style, 'fr')).map(({ style }) => style);
+  return cleanStyles([...used, ...(isMusicType(type) ? [] : STYLES[type] ?? STYLES.livre)]) ?? [];
 }

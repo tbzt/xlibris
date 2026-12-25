@@ -6,11 +6,14 @@ import { applyEdit, parseTags } from './item-edit.js';
 import { markBought, setReadingStatus } from './reading.js';
 import { borrow, closeBorrow, giveBackBorrowed, isAtHome } from './borrow.js';
 import { isAwaited, placeOrder, receiveOrder } from './orders.js';
+import { hasStyles } from './media.js';
 import { normalize } from './search.js';
 
 /** Libellés des actions (journal, bandeau « Annuler »). */
 export const BULK_ACTIONS = {
   genre: 'Genre',
+  styleAdd: 'Style ajouté',
+  styleRemove: 'Style retiré',
   tagAdd: 'Étiquette ajoutée',
   tagRemove: 'Étiquette retirée',
   place: 'Emplacement',
@@ -90,6 +93,17 @@ function applyOne(item, action, value, date, several) {
       const genre = String(value ?? '').replace(/\s+/g, ' ').trim();
       return (item.meta.genre ?? '') === genre ? item : applyEdit(item, { genre }, date);
     }
+    case 'styleAdd': { // S118 : pas de styles pour un film ou un jeu, laissé tel quel
+      const current = item.meta.styles ?? [];
+      const known = new Set(current.map(normalize));
+      const added = hasStyles(item.type) ? parseTags(value).filter((style) => !known.has(normalize(style))) : [];
+      return added.length ? applyEdit(item, { styles: [...current, ...added].join(', ') }, date) : item;
+    }
+    case 'styleRemove': {
+      const current = item.meta.styles ?? [];
+      const kept = current.filter((style) => normalize(style) !== normalize(String(value ?? '').trim()));
+      return kept.length === current.length ? item : applyEdit(item, { styles: kept.join(', ') }, date);
+    }
     case 'place': {
       const place = String(value ?? '').replace(/\s+/g, ' ').trim();
       return (item.manuel?.emplacement ?? '') === place ? item : applyEdit(item, { emplacement: place }, date);
@@ -136,6 +150,7 @@ function applyOne(item, action, value, date, several) {
  */
 export function applyBulk(items, action, value, date) {
   if (action === 'tagAdd' && !parseTags(value).length) throw new Error('Indiquez au moins une étiquette.');
+  if (action === 'styleAdd' && !parseTags(value).length) throw new Error('Indiquez au moins un style.');
   if (action === 'tagRemove' && !String(value ?? '').trim()) throw new Error('Choisissez l\'étiquette à retirer.');
   const changed = [];
   let unchanged = 0;

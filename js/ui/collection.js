@@ -13,7 +13,7 @@ import { foldAll, rayonKey, shelfKey, toggleFold } from '../folding.js';
 import { syncFolds } from './fold-view.js';
 import { RAYON_LABELS, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownTags, searchExamples, searchItems, stateView, suggestQuery } from '../search.js';
+import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownStyles, knownTags, searchExamples, searchItems, stateView, suggestQuery } from '../search.js';
 import { NEXT_LABELS, candidatesFor, openActivities, suggestFor } from '../next-read.js';
 import { alternatives as otherExpeditions, describe as describeExpedition, replace as replaceExpedition, settle as settleExpeditions, stateOf as expeditionState } from '../expeditions.js';
 import { kindsHere } from './trophy-watch.js';
@@ -59,6 +59,7 @@ const FILTERS = [
   { name: 'etiquette', label: 'Étiquette', options: {}, initial: '', dynamic: (items) => knownTags(items) },
   { name: 'emplacement', label: 'Emplacement', options: {}, initial: '', dynamic: (items) => [...knownPlaces(items), NO_PLACE] },
   { name: 'genre', label: 'Genre', options: {}, initial: '', dynamic: (items) => [...knownGenres(items), NO_GENRE] },
+  { name: 'style', label: 'Style', options: {}, initial: '', dynamic: (items) => knownStyles(items) }, // S118
   { name: 'editeur', label: 'Éditeur ou label', options: {}, initial: '', dynamic: (items) => knownPublishers(items) },
   { name: 'edition', label: 'Édition', options: {}, initial: '', dynamic: (items) => knownEditions(items) }, // 2026-12-21
 ];

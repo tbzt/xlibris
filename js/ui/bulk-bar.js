@@ -7,7 +7,8 @@ import { createLayer } from './back-stack.js';
 import { BULK_ACTIONS, applyBulk, sharedValue, statusWordsFor, tagCoverage } from '../bulk.js';
 import { isAtHome } from '../borrow.js';
 import { CATEGORIES, RAYON_LABELS, isMusicType } from '../catalog.js';
-import { genreSuggestions } from '../genre.js';
+import { genreSuggestions, styleSuggestions } from '../genre.js';
+import { hasStyles } from '../media.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { knownPlaces, knownTags } from '../search.js';
 import { addToAnthology, newAnthology, removeFromAnthology } from '../anthology.js';
@@ -26,6 +27,7 @@ const ACTIONS = [
   ['statut', 'Statut'],
   ['etiquettes', 'Étiquettes'],
   ['genre', 'Genre'],
+  ['styles', 'Styles'], // S118
   ['type', 'Catégorie'],
   ['place', 'Emplacement'],
   ['possession', 'Possession'],
@@ -139,7 +141,7 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
     status.textContent = '';
     const before = changed.map(({ before: item }) => item);
     const after = changed.map(({ after: item }) => item);
-    const named = ['genre', 'place', 'tagAdd', 'tagRemove'].includes(action) && value.trim() ? ` « ${value.trim()} »` : '';
+    const named = ['genre', 'place', 'tagAdd', 'tagRemove', 'styleAdd', 'styleRemove'].includes(action) && value.trim() ? ` « ${value.trim()} »` : '';
     const undated = action === 'statut' ? after.filter(({ lecture }) => ['lu', 'abandonne'].includes(lecture.statut) && !lecture.fin).length
       : action === 'possession' && value === 'possede' ? after.filter(({ manuel }) => !manuel?.dateAchat).length
         : action === 'possession' && value === 'attendu' ? after.filter(({ commande }) => !commande?.commandeLe).length : 0;
@@ -218,6 +220,23 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
             ...genres.map((genre) => option(genre, { pressed: shared === genre, onclick: () => run('genre', genre) })),
             selected.some((item) => item.meta.genre) ? option('Retirer le genre', { className: 'quiet', onclick: () => run('genre', '') }) : ''),
           freeEntry('Autre genre', 'Autre genre…', 'Appliquer', (value) => run('genre', value)),
+        ];
+      }
+      case 'styles': {
+        const fit = selected.filter(({ type }) => hasStyles(type));
+        if (!fit.length) return [el('p', { className: 'note' }, 'Les styles valent pour les livres, les bandes dessinées, les jeux de rôle et les disques.')];
+        const known = [...new Set(fit.map(({ type }) => type))].flatMap((type) => styleSuggestions(all, type).slice(0, SUGGESTIONS));
+        const styles = tagCoverage(fit.map(({ meta }) => ({ etiquettes: meta.styles })), [...new Set(known)]);
+        const others = selected.length - fit.length;
+        return [
+          el('div', { className: 'bulk-options' }, ...styles.map(({ tag, count: carried }) => {
+            const every = carried === fit.length;
+            const button = option(tag, { pressed: every ? true : carried ? 'mixed' : false, onclick: () => run(every ? 'styleRemove' : 'styleAdd', tag, { close: false }) });
+            if (carried && !every) button.append(el('small', {}, ` ${carried}/${fit.length}`));
+            return button;
+          })),
+          freeEntry('Autre style', 'Autre style…', 'Ajouter', (value) => run('styleAdd', value, { close: false })),
+          el('p', { className: 'note' }, `Toucher un style l'ajoute à tous ; coché, le toucher le retire de tous.${others ? ` ${plural(others, 'volume')} sans styles (film, jeu) : laissé${others > 1 ? 's' : ''} tel${others > 1 ? 's' : ''} quel${others > 1 ? 's' : ''}.` : ''}`),
         ];
       }
       case 'type': {

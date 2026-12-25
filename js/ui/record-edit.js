@@ -1,11 +1,12 @@
 // Formulaire de modification d'une fiche : champs, couverture (photo ou adresse), suppression.
 
 import { localDay } from '../day.js';
-import { MEDIA_FIELDS, editionLabel, endWord, fieldFits, genreHint, printedPriceHint } from '../media.js';
+import { MEDIA_FIELDS, editionLabel, endWord, fieldFits, genreHint, hasStyles, printedPriceHint, styleHint } from '../media.js';
 import { leatherFromCover } from '../cover-color.js';
 import { rangeText } from '../games.js';
-import { PAGE_FIELDS, applyEdit, knownUniverses, pageFormPlan, seriesKey, seriesSiblings, withPageProvenance, withUniverse } from '../item-edit.js';
-import { genreSuggestions } from '../genre.js';
+import { applyBulk } from '../bulk.js';
+import { PAGE_FIELDS, applyEdit, knownUniverses, pageFormPlan, parseTags, seriesKey, seriesSiblings, withPageProvenance, withUniverse } from '../item-edit.js';
+import { genreSuggestions, styleSuggestions } from '../genre.js';
 import { knownPlaces, knownTags } from '../search.js';
 import { photoToDataUrl } from '../photo.js';
 import { ACTIVITY_LABELS, CATEGORIES, RAYON_LABELS, SUPPORTS_BY_RAYON, activityOfType, isMusicType, peopleLabel, publisherLabel, rayonOfType, resolveKind, statusChoicesFor, statusLabelsFor } from '../catalog.js';
@@ -80,16 +81,33 @@ function borrowFields(prefix, item) {
     el('datalist', { id: `${prefix}-lenders` }, ...knownLenders(getItems()).map((value) => el('option', { value }))));
 }
 
-/** Genre (S22) : saisie libre, genres déjà utilisés et propositions en liste ; styles pour la musique. */
-function genreField(prefix, item) {
-  const music = isMusicType(item.type);
+/** Genre (S22) : saisie libre, genres déjà utilisés et propositions en liste ; styles, à saisir ou à toucher (S118). */
+function genreField(prefix, item, toSeries) {
   const listId = `${prefix}-genres`;
   return el('div', { className: 'edit-grid' },
     textField(prefix, 'genre', 'Genre', item.meta.genre, {
       list: listId, hint: genreHint(item.type),
     }),
     el('datalist', { id: listId }, ...genreSuggestions(getItems(), item.type).map((value) => el('option', { value }))),
-    music ? textField(prefix, 'styles', 'Styles', item.meta.styles?.join(', '), { hint: 'Séparés par des virgules (Disco, Synth-pop…).' }) : '');
+    textField(prefix, 'styles', 'Styles', item.meta.styles?.join(', '), { hint: styleHint(item.type) }),
+    el('div', { className: 'style-picks', role: 'group', 'aria-label': 'Styles proposés' }), toSeries);
+}
+
+/** Styles proposés, à toucher : remplis d'après la catégorie, cochés d'après la case. */
+function fillStylePicks(form, type) {
+  const input = form.elements.styles;
+  const box = form.querySelector('.style-picks');
+  const key = (style) => style.toLocaleLowerCase('fr');
+  const chosen = () => parseTags(input.value);
+  const show = () => { for (const button of box.children) button.setAttribute('aria-pressed', String(chosen().some((style) => key(style) === key(button.textContent)))); };
+  box.replaceChildren(...styleSuggestions(getItems(), type).slice(0, 12).map((style) => el('button', { type: 'button', onclick: () => {
+    const kept = chosen().filter((other) => key(other) !== key(style));
+    input.value = (kept.length === chosen().length ? [...kept, style] : kept).join(', ');
+    show();
+  } }, style)));
+  box.hidden = !box.children.length;
+  input.oninput = show;
+  show();
 }
 
 function selectField(prefix, name, label, labels, value, { empty } = {}) {
@@ -343,6 +361,10 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   const siblings = seriesSiblings(getItems(), item);
   const seriesName = (meta.serie || meta.gamme || '').trim();
   const applyToSeries = el('input', { type: 'checkbox', id: `${prefix}-univers-serie`, name: 'universSerie' });
+  // S118 : des styles saisis une fois pour toute la série ou la gamme.
+  const stylesToSeries = el('input', { type: 'checkbox', id: `${prefix}-styles-serie`, name: 'stylesSerie' });
+  const stylesField = siblings.length && hasStyles(item.type) ? el('div', { className: 'check' }, stylesToSeries, el('label', { htmlFor: stylesToSeries.id },
+    siblings.length === 1 ? `Ajouter aussi ces styles à l'autre volume de « ${seriesName} »` : `Ajouter aussi ces styles aux ${siblings.length} autres volumes de « ${seriesName} »`)) : '';
   const universeInput = el('input', { id: `${prefix}-univers`, name: 'univers', value: item.univers?.valeur ?? '', autocomplete: 'off',
     placeholder: 'Disque-monde, Star Wars, Marvel…' });
   universeInput.setAttribute('list', universeList.id); // propriété en lecture seule : attribut
@@ -430,7 +452,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
           textField(prefix, 'fin', `${capitalize(endWord(item.type, item.lecture?.statut))} le`, item.lecture?.fin, { type: 'date', max: today() }),
         ])),
       universeField,
-      genreField(prefix, item),
+      genreField(prefix, item, stylesField),
       supportsField(prefix, item),
       borrowFields(prefix, item)),
     group('couverture', 'Couverture',
@@ -496,6 +518,9 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     labelField('edition', editionLabel(type));
     hintField('prixInitial', printedPriceHint(type));
     hintField('genre', genreHint(type));
+    hintField('styles', styleHint(type));
+    if (hasStyles(type)) fillStylePicks(form, type);
+    else form.querySelector('.style-picks').hidden = true;
     if (!form.elements.statut) return;
     labelField('fin', `${capitalize(endWord(type, form.elements.statut.value))} le`);
     const choices = statusChoicesFor({ type, lecture: { statut: form.elements.statut.value } });
@@ -542,7 +567,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(form);
-    const values = Object.fromEntries([...data.entries()].filter(([name]) => !['supports', 'universSerie', 'mainLien', 'mainNom', 'mainDate'].includes(name)));
+    const values = Object.fromEntries([...data.entries()].filter(([name]) => !['supports', 'universSerie', 'stylesSerie', 'mainLien', 'mainNom', 'mainDate'].includes(name)));
     values.supports = data.getAll('supports');
     if (!values.supports.length) {
       status.textContent = 'Cochez au moins un support.';
@@ -574,6 +599,9 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
           const updated = withUniverse(sibling, next.univers?.valeur);
           if (updated !== sibling) saveItem(updated);
         }
+      }
+      if (stylesToSeries.checked && seriesKey(next) && next.meta.styles?.length) {
+        for (const { after } of applyBulk(seriesSiblings(getItems(), next), 'styleAdd', next.meta.styles.join(', '), date).changed) saveItem(after);
       }
       onDone(next);
     } catch (error) {

@@ -66,8 +66,8 @@ test('Modifier : la page remplit les champs vides, propose les autres, et garde 
 test('JdR : système, genre, pages, prix et description (Philibert), type d\'ouvrage et matériel (GRoG)', () => {
   const malleus = readFileSync(new URL('../docs/samples/page-philibert-jdr-systeme.html', import.meta.url), 'utf8');
   const { meta, notes } = pageToFields(malleus, 'https://www.philibertnet.com/fr/appel-de-cthulhu/188309-x.html');
-  assert.deepEqual({ gamme: meta.gamme, titre: meta.titre, sousTitre: meta.sousTitre, systeme: meta.systeme, genre: meta.genre, pages: meta.pages },
-    { gamme: 'L\'Appel de Cthulhu', titre: 'L\'Appel de Cthulhu', sousTitre: 'Malleus Monstrorum : Monstres du Mythe', systeme: 'Basic Role Playing', genre: 'Lovecraftien / Horreur Cosmique', pages: 208 });
+  assert.deepEqual({ gamme: meta.gamme, titre: meta.titre, sousTitre: meta.sousTitre, systeme: meta.systeme, genre: meta.genre, styles: meta.styles, pages: meta.pages },
+    { gamme: 'L\'Appel de Cthulhu', titre: 'L\'Appel de Cthulhu', sousTitre: 'Malleus Monstrorum : Monstres du Mythe', systeme: 'Basic Role Playing', genre: 'Horreur', styles: ['Lovecraftien', 'Horreur Cosmique'], pages: 208 });
   assert.deepEqual(meta.prixInitial, { montant: 49.99, devise: 'EUR', source: 'philibert' });
   assert.ok(notes.startsWith('Découvrez Monstres du Mythe, le bestiaire de L’Appel de Cthulhu\n\n'));
   assert.equal(meta.annee, null); // Philibert ne donne pas de date de sortie

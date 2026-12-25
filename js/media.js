@@ -24,7 +24,9 @@ const isBook = (type) => rayonOfType(type) === 'livres' || type === 'livrejeu';
 const isMusic = (type) => rayonOfType(type) === 'musique';
 const isScreen = (type) => rayonOfType(type) === 'films';
 const isGame = (type) => ['jeu', 'jeuvideo'].includes(type);
-const printed = (type) => isBook(type) || type === 'jdr';
+export const printed = (type) => isBook(type) || type === 'jdr';
+/** Styles en plus du genre : disques (S22), et tout ce qui se lit (S118). */
+export const hasStyles = (type) => isMusic(type) || printed(type);
 
 // Champ du formulaire → médias où il a un sens ; un champ absent d'ici vaut pour tous.
 const FIELD_MEDIA = {
@@ -39,6 +41,7 @@ const FIELD_MEDIA = {
   ageMin: isGame,
   mecanismes: isGame,
   collection: printed,
+  styles: hasStyles,
   pages: printed,
   isbn: printed,
   pdf: printed,
@@ -51,6 +54,9 @@ export const MEDIA_FIELDS = Object.keys(FIELD_MEDIA);
 
 /** Ce champ a-t-il un sens pour cette catégorie ? L'interface montre quand même un champ rempli. */
 export const fieldFits = (name, type) => FIELD_MEDIA[name]?.(type) ?? true;
+
+/** Aide du champ Styles (S118). */
+export const styleHint = (type) => `Autant que vous voulez, séparés par des virgules (${isMusic(type) ? 'Disco, Synth-pop…' : type === 'jdr' ? 'Lovecraftien, Enquête…' : 'Historique, Dystopie…'}).`;
 
 /** Aide du champ Genre. */
 export function genreHint(type) {

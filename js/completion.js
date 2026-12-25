@@ -3,7 +3,9 @@
 // chaque champ ajouté porte sa provenance ; l'utilisateur valide avant tout enregistrement.
 
 import { isMusicType } from './catalog.js';
+import { cleanStyles } from './genre.js';
 import { parseCode } from './isbn.js';
+import { printed } from './media.js';
 import { consistentPicks, defaultPicks, mergeCandidates } from './merge.js';
 import { normalize } from './search.js';
 
@@ -42,7 +44,7 @@ export const codeOf = ({ ids }) => ids?.isbn || ids?.ean || null;
 
 /** Champs vides d'un volume, parmi ceux qu'une source peut fournir. Une photo de couverture tient lieu de couverture. */
 export function missingFields(item) {
-  const fields = isMusicType(item.type) ? MUSIC_FIELDS : [...BOOK_FIELDS, ...(item.type === 'jdr' ? ['gamme'] : [])]; // S50 : gamme lue à la BnF
+  const fields = isMusicType(item.type) ? MUSIC_FIELDS : [...BOOK_FIELDS, ...(printed(item.type) ? ['styles'] : []), ...(item.type === 'jdr' ? ['gamme'] : [])]; // S50 : gamme lue à la BnF
   return fields.filter((field) => isEmpty(item.meta?.[field]) && !(field === 'couvertureUrl' && item.manuel?.photoCouverture));
 }
 
@@ -116,6 +118,13 @@ export function completionFor(item, groups, date, { only = null } = {}) {
   const theirs = named(merged.meta);
   if (mine.size && theirs.size && ![...theirs].some((word) => mine.has(word))) return { status: 'mismatch', titre: merged.meta.titre };
 
+  // S118 : la fiche garde son genre ; celui des sources, s'il en diffère, devient un style.
+  if (printed(item.type) && item.meta.genre) {
+    const giver = merged.sources.find(({ champs }) => champs.includes('genre'));
+    const styles = cleanStyles([merged.meta.genre, ...(merged.meta.styles ?? [])], item.meta.genre);
+    if (styles && giver && !giver.champs.includes('styles') && cleanStyles([merged.meta.genre], item.meta.genre)) giver.champs.push('styles');
+    merged.meta.styles = styles;
+  }
   const fields = {};
   for (const field of missingFields(item)) if ((!only || only.includes(field)) && !isEmpty(merged.meta[field])) fields[field] = merged.meta[field];
   if (!Object.keys(fields).length) return { status: 'none' };

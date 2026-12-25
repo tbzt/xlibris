@@ -3,9 +3,10 @@
 
 import { applyBulk } from './bulk.js';
 import { CATEGORY_LABELS, isMusicType, rayonOf } from './catalog.js';
-import { deduceGenre, genreIndex, withDeducedGenre } from './deduce.js';
+import { deduceGenre, deduceStyles, genreIndex, styleIndex, withDeducedGenre, withDeducedStyles } from './deduce.js';
 import { harmonize } from './diagnosis.js';
 import { markManual } from './item-edit.js';
+import { normalize } from './search.js';
 import { isLeft, isRefused } from './upkeep.js';
 import { withVolume } from './volume.js';
 
@@ -20,6 +21,13 @@ export function localProposals(items, refusals, date) {
     raison: `comme ${found.nombre > 1 ? `vos ${found.nombre} autres volumes` : 'votre autre volume'} ${found.raison}`,
     text: `genre : ${found.genre}, comme ${found.nombre > 1 ? `vos ${found.nombre} autres volumes` : 'votre autre volume'} ${found.raison}`,
     apply: (current) => withDeducedGenre(current, found, date),
+  }));
+  // S118 : les styles que partagent les autres volumes de la série ou de la gamme.
+  const styled = styleIndex(items);
+  const styles = items.map((item) => ({ item, found: deduceStyles(item, items, styled) })).filter(({ found }) => found).map(({ item, found }) => ({
+    item, kind: 'styles', cle: `styles:${item.id}:${found.styles.map(normalize).sort().join(',')}`, champs: ['styles'],
+    text: `styles : ${found.styles.join(', ')}, comme ${found.nombre > 1 ? `${found.nombre} autres volumes` : 'un autre volume'} ${found.raison}`,
+    apply: (current) => withDeducedStyles(current, found, date),
   }));
   const volumes = items.filter(({ type, meta }) => !isMusicType(type) && rayonOf({ type }) !== 'films' && withVolume(meta) !== meta).map((item) => {
     const meta = withVolume(item.meta);
@@ -46,5 +54,5 @@ export function localProposals(items, refusals, date) {
       return { ...current, meta: { ...current.meta, [champ]: valeur, ...(alsoTitle ? { titre: valeur } : {}) }, sources: markManual(current.sources ?? [], alsoTitle ? [champ, 'titre'] : [champ], date) };
     },
   }));
-  return [...[...volumes, ...uniform].filter(({ cle }) => !isLeft(refusals, cle)), ...genres];
+  return [...[...volumes, ...uniform, ...styles].filter(({ cle }) => !isLeft(refusals, cle)), ...genres];
 }

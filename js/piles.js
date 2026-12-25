@@ -72,6 +72,7 @@ export function buildPiles(items, upkeep, today, absents = new Set()) {
     }
     for (const proposal of mine) {
       if (proposal.kind === 'genre' && finding?.fields.genre) continue; // un seul genre à la fois : celui de la source
+      if (proposal.kind === 'styles' && finding?.fields.styles) continue;
       cardOf(item).lignes.push({ cle: proposal.cle, sorte: 'local', texte: proposal.text, proposal, sur: !proposal.unsure });
     }
   }

@@ -3,7 +3,7 @@
 // Notices souvent maigres (titre et couverture), d'où sa place en fin de priorité ; mais elle connaît des JdR français
 // récents ou épuisés que les catalogues ignorent, et c'est la source qui donne le plus de couvertures.
 
-import { genreFromWikidata } from '../genre.js';
+import { genreFromWikidata, stylesFromWikidata } from '../genre.js';
 import { parseCode } from '../isbn.js';
 import { normalize } from '../search.js';
 import { candidate, fetchFrom, yearFrom } from './common.js';
@@ -52,6 +52,7 @@ export function editionToFields(response, isbn13) {
       tome: serie ? all(work, 'P1545')[0] : null,
       annee: yearFrom(all(edition, 'P577')[0]),
       genre: work ? genreFromWikidata(all(work, 'P136')) : null, // S54
+      styles: work ? stylesFromWikidata(all(work, 'P136')) : null, // S118
       pages: all(edition, 'P1104')[0],
       langue: LANGUAGES[all(edition, 'P407')[0]?.replace('wd:', '')] ?? null,
       couvertureUrl: image ? `${SERVICE}/img/entities/500x500/${image}` : null, // côté maximal ; proportions gardées

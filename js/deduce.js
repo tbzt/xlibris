@@ -1,6 +1,8 @@
 // Genre déduit des autres volumes de la bibliothèque (S54). Fonctions pures. Une valeur déduite est marquée comme telle dans
 // la provenance (« deduit: true », CLAUDE.md) et se corrige comme une autre.
 
+import { cleanStyles } from './genre.js';
+import { printed } from './media.js';
 import { normalize } from './search.js';
 
 export const DEDUCED_SOURCE = 'vos-volumes';
@@ -52,10 +54,41 @@ export function deduceGenre(item, items, index = genreIndex(items)) {
   return genre ? { genre, nombre: books.length, sure: false, raison: `de ${author}` } : null;
 }
 
-/** Pose le genre déduit ; la provenance le dit déduit. */
-export function withDeducedGenre(item, { genre }, date) {
+/** Pose des valeurs déduites ; la provenance les dit déduites, à côté de celles qui l'étaient déjà. */
+function withDeduced(item, fields, date) {
   const sources = (item.sources ?? []).filter(({ nom }) => nom !== DEDUCED_SOURCE);
-  return { ...item, meta: { ...item.meta, genre }, sources: [...sources, { nom: DEDUCED_SOURCE, date, champs: ['genre'], deduit: true }] };
+  const before = item.sources?.find(({ nom }) => nom === DEDUCED_SOURCE)?.champs ?? [];
+  return { ...item, meta: { ...item.meta, ...fields }, sources: [...sources, { nom: DEDUCED_SOURCE, date, champs: [...new Set([...before, ...Object.keys(fields)])], deduit: true }] };
+}
+export const withDeducedGenre = (item, { genre }, date) => withDeduced(item, { genre }, date);
+export const withDeducedStyles = (item, { styles }, date) => withDeduced(item, { styles }, date);
+
+/** Volumes qui ont des styles, par catégorie et par série ou gamme (S118). */
+export function styleIndex(items) {
+  const index = new Map();
+  for (const item of items) {
+    if (!printed(item.type) || !item.meta.styles?.length) continue;
+    for (const field of ['serie', 'gamme']) {
+      const name = key(item.meta[field]);
+      if (!name) continue;
+      const entry = `${item.type}|${field}|${name}`;
+      if (!index.has(entry)) index.set(entry, []);
+      index.get(entry).push(item);
+    }
+  }
+  return index;
+}
+
+/** Styles probables d'un volume qui n'en a pas : ceux que portent tous les volumes à styles de sa série, sinon de sa gamme. Jamais d'après l'auteur. */
+export function deduceStyles(item, items, index = styleIndex(items)) {
+  if (!printed(item.type) || item.meta.styles?.length) return null;
+  for (const [field, label] of [['serie', 'de la série'], ['gamme', 'de la gamme']]) {
+    const family = key(item.meta[field]) ? (index.get(`${item.type}|${field}|${key(item.meta[field])}`) ?? []).filter(({ id }) => id !== item.id) : [];
+    if (!family.length) continue;
+    const shared = cleanStyles(family[0].meta.styles.filter((style) => family.every(({ meta }) => meta.styles.some((other) => key(other) === key(style)))), item.meta.genre);
+    if (shared) return { styles: shared, nombre: family.length, raison: `${label} « ${item.meta[field].trim()} »` };
+  }
+  return null;
 }
 
 /**
@@ -70,5 +103,7 @@ export function inFamily(item, items, date) {
     if (known && known !== next.meta[field]) next = { ...next, meta: { ...next.meta, [field]: known } };
   }
   const deduced = deduceGenre(next, items);
-  return deduced?.sure ? withDeducedGenre(next, deduced, date) : next;
+  if (deduced?.sure) next = withDeducedGenre(next, deduced, date);
+  const styles = deduceStyles(next, items); // S118
+  return styles ? withDeducedStyles(next, styles, date) : next;
 }
