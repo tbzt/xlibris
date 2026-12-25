@@ -200,8 +200,8 @@ function emptyCollection() {
     el('p', { className: 'empty-title' }, 'Les rayonnages attendent leur premier volume.'),
     editable ? el('p', {}, el('a', { className: 'button primary', href: '#/scanner' }, 'Scanner un premier livre')) : '',
     editable ? el('p', { className: 'note' }, 'Code-barres, titre, ou PDF. Vous avez déjà une liste ? ',
-      el('a', { href: '#/reglages' }, 'Importer un tableur ou une sauvegarde'), '.') : el('p', { className: 'note' }, 'Cette bibliothèque est encore vide.'),
-    editable ? el('p', { className: 'note' }, 'Pour essayer sans rien saisir : ', el('a', { href: '#/reglages' }, 'jeu fictif'), ' (Réglages → Jeu fictif).') : '');
+      el('a', { href: '#/reglages?ouvrir=tableur' }, 'Importer un tableur'), ' ou ', el('a', { href: '#/reglages?ouvrir=sauvegarde' }, 'une sauvegarde'), '.') : el('p', { className: 'note' }, 'Cette bibliothèque est encore vide.'),
+    editable ? el('p', { className: 'note' }, 'Pour essayer sans rien saisir : ', el('a', { href: '#/reglages?ouvrir=fictif' }, 'jeu fictif'), '.') : '');
 }
 
 // Fiche demandée depuis un autre écran (S41, D21 : volume trouvé au Scanner) : ouverte au prochain affichage, une fois.
@@ -283,7 +283,7 @@ export function renderCollection(root) {
   const stopLibraryPicker = mountLibraryPicker(libraryPicker, 'library-select-collection');
   // S84 (revue n° 3, F1, F13) : la vignette d'ex-libris ouvre la page de garde, sommaire de la bibliothèque (Gammes,
   // Florilèges, Cercle, Inventaire, Récit, Vitrine) ; la ligne des raccourcis ne garde que des vues filtrées.
-  const bookplateLink = el('a', { className: 'shortcut-link bookplate-link', href: '#/ex-libris', title: 'Sommaire : gammes, florilèges, cercle, inventaire…' }); // S80
+  const bookplateLink = el('a', { className: 'shortcut-link bookplate-link', href: '#/ex-libris', title: 'Page de garde de cette bibliothèque' }); // S80 ; S115 : seulement hors de la vôtre, que l'onglet « Chez vous » ouvre
   const circleLink = el('a', { className: 'shortcut-link', href: '#/cercle' }); // S82
   const keepSearch = el('button', { type: 'button', className: 'keep-search', hidden: true, 'aria-controls': 'save-search' }); // S72
   const form = el('form', { id: 'collection-search', className: 'search', 'aria-label': 'Affichage et filtres' },
@@ -932,6 +932,7 @@ export function renderCollection(root) {
     const { recues } = getCircle();
     circleLink.hidden = !recues.length;
     circleLink.replaceChildren(...[recues.length && el('span', { className: 'alert-dot', 'aria-hidden': 'true' }), 'Cercle ', el('span', { className: 'shortcut-count' }, recues.length.toLocaleString('fr')), recues.length && el('span', { className: 'visually-hidden' }, ` ${recues.length > 1 ? 'invitations reçues' : 'invitation reçue'}`)].filter(Boolean));
+    bookplateLink.hidden = getLibrary()?.id === mainLibraryId(getUser()?.uid); // S115
     const plate = getExlibris();
     if (bookplateLink.dataset.key !== JSON.stringify(plate)) {
       bookplateLink.dataset.key = JSON.stringify(plate);

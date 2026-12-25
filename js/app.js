@@ -19,7 +19,9 @@ import { renderStats } from './ui/stats.js';
 import { renderShowcase } from './ui/showcase.js';
 import { renderChronicle } from './ui/chronicle.js';
 import { renderCircle } from './ui/circle.js';
-import { renderBookplate } from './ui/bookplate.js';
+import { renderBookplate, renderHome } from './ui/bookplate.js';
+import { mountHomeTab } from './ui/home-tab.js';
+import { renderLabels } from './ui/labels.js';
 import { renderAnthologies } from './ui/anthologies.js';
 import { renderRange } from './ui/range.js';
 import { renderSeriesAlbum } from './ui/series-album.js';
@@ -46,7 +48,9 @@ const routes = {
   '#/florileges': { title: 'Florilèges', render: withAccount(renderAnthologies) }, // S66 : « #/florileges?id=… »
   '#/recit': { title: 'Récit de l\'année', render: withAccount(renderChronicle) }, // S71 : « #/recit?annee=… »
   '#/cercle': { title: 'Cercle', render: withAccount(renderCircle) }, // S82 : « #/cercle?ami=… »
-  '#/ex-libris': { title: 'Ex-libris', render: withAccount(renderBookplate) }, // S80 : page de garde de la bibliothèque
+  '#/chez-vous': { title: 'Chez vous', render: renderHome }, // S115 : l'ex-libris de la barre
+  '#/ex-libris': { title: 'Ex-libris', render: withAccount(renderBookplate) }, // S80 : page de garde de la bibliothèque affichée
+  '#/etiquettes': { title: 'Étiquettes', render: withAccount(renderLabels) }, // S115
   '#/vitrine': { title: 'Vitrine', render: withAccount(renderShowcase) }, // S64
   '#/reglages': { title: 'Réglages', render: renderSettings },
   '#/sources': { title: 'Essai des sources', render: renderSourcesTest },
@@ -162,6 +166,7 @@ window.addEventListener('hashchange', () => navigate());
 window.addEventListener('online', showSync);
 window.addEventListener('offline', showSync);
 mountLibraryPicker(document.getElementById('library'));
+mountHomeTab(document.querySelector('nav a[href="#/chez-vous"]')); // S115
 mountInvitationsBanner(document.getElementById('invitations'));
 mountRequestsBanner(document.getElementById('requests')); // S78
 applyTheme();

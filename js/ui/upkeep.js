@@ -125,7 +125,7 @@ function searchSection({ compare, onAnswers }) {
 
   const node = el('section', { className: 'upkeep-card', 'aria-labelledby': 'upkeep-task' },
     el('h2', { id: 'upkeep-task', tabIndex: -1 }, 'Chercher dans les catalogues'), body, progress,
-    explain(`Une seule recherche par volume, d'après son ISBN ou son EAN, pour tout ce qui lui manque (${Object.values(FIELD_LABELS).join(', ')}). Rien n'est enregistré dans la fiche sans votre validation, et un champ déjà rempli n'est jamais remplacé. Un volume cherché n'est pas redemandé avant six mois, ou sept jours si une source était en panne.${currentKeys().discogs ? '' : ' Le genre des disques demande un jeton Discogs (Réglages → Avancé).'}`, false),
+    explain(`Une seule recherche par volume, d'après son ISBN ou son EAN, pour tout ce qui lui manque (${Object.values(FIELD_LABELS).join(', ')}). Rien n'est enregistré dans la fiche sans votre validation, et un champ déjà rempli n'est jamais remplacé. Un volume cherché n'est pas redemandé avant six mois, ou sept jours si une source était en panne.${currentKeys().discogs ? '' : ' Le genre des disques demande un jeton Discogs (Chez vous → Avancé).'}`, false),
     compare.node);
   refresh();
   return { node, refresh: () => { refresh(); compare.refresh(); } };

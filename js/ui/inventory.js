@@ -129,7 +129,7 @@ function quotesSection(items, editable) {
     moves.length ? el('div', {}, el('h3', {}, 'Plus fortes variations'),
       el('ul', { className: 'record-list' }, ...moves.map(({ item, trend }) => el('li', {},
         `${titleOf(item)} : ${money(trend.first.prix)} → ${money(trend.last.prix)} (${trend.ecart > 0 ? '+' : ''}${money(trend.ecart)}, depuis le ${formatDay(trend.first.date)})`)))) : '',
-    !keys.discogs ? el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans Réglages → Avancé pour relever les cotes.')
+    !keys.discogs ? el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans ', el('a', { href: '#/reglages?ouvrir=avance' }, 'Chez vous → Avancé'), ' pour relever les cotes.')
       : stale.length && editable ? el('div', { className: 'actions' }, start) : el('p', { className: 'note' }, `Toutes les cotes ont moins de ${STALE_DAYS} jours.`),
     progress,
     el('p', { className: 'note' }, 'Chaque relevé s\'ajoute à l\'historique du disque (fiche → Historique de la cote).'));

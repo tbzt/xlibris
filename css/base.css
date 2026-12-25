@@ -95,6 +95,14 @@ nav a { padding: .5rem 0; color: var(--muted); text-decoration: none; border-bot
 nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
 .nav-icon { display: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
+/* S115 : l'ex-libris dans la barre ; une silhouette tant que le compte n'est pas ouvert, dans tous les styles. */
+:root nav a[href="#/chez-vous"] { display: flex; align-items: center; justify-content: center; gap: .5rem; }
+:root nav a[href="#/chez-vous"] .nav-icon { display: block; color: inherit; flex: none; width: 1.375rem; height: 1.375rem; }
+:root nav a[href="#/chez-vous"] .nav-icon[hidden] { display: none; }
+.exlibris.mark { width: 1.25rem; height: 1.5rem; outline: 1px solid color-mix(in srgb, currentColor 45%, transparent); }
+@media (max-width: 40rem) { :root nav a[href="#/chez-vous"] { flex-direction: column; gap: .125rem; } }
+@media (min-width: 40.01rem) { nav a[href="#/chez-vous"] { margin-left: auto; } }
+
 /* Téléphone (S20) : onglets en bas, à portée du pouce, Scanner au centre. */
 @media (max-width: 40rem) {
   body { padding-top: 1rem; padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
@@ -136,7 +144,7 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
   nav a[href="#/scanner"][aria-current="page"] .nav-icon { color: var(--bg); }
   nav a[href="#/scanner"]::before { display: none; }
   nav a[href="#/entretien"] { order: 3; }
-  nav a[href="#/reglages"] { order: 4; }
+  nav a[href="#/chez-vous"] { order: 4; }
 }
 
 /* Choix du thème (Réglages) : pastille de couleur devant le nom. */
@@ -299,7 +307,7 @@ p > button.link, .loan-reminder button.link { font-weight: inherit; text-decorat
 .library-row > .actions .note { margin: 0; }
 
 /* Réglages (S40, D13) : groupes repliables, titre et flèche, filet dessous. */
-details.settings-group { margin: 0; border-bottom: 1px solid var(--rule); }
+details.settings-group { scroll-margin-top: calc(var(--head, 0px) + 1rem); margin: 0; border-bottom: 1px solid var(--rule); }
 details.settings-group > summary {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; width: auto;
   padding: .875rem 0; color: var(--ink); font-size: var(--t-m); list-style: none;
@@ -349,8 +357,6 @@ details.settings-group:first-of-type, section > details.settings-group { margin-
 .ex-word.ex-capitales { letter-spacing: .1em; }
 .ex-grasse { font-family: 'Piazzolla', serif; font-weight: 800; }
 .ex-cursive { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; }
-.exlibris-entry { display: flex; gap: 1rem; align-items: flex-start; padding: .5rem 0; }
-.exlibris-entry p { margin: 0; }
 /* Page de garde (S80) */
 .bookplate-page { display: grid; gap: 1.5rem; margin: 1rem 0 2rem; }
 .bookplate-page h1 { margin: 0 0 .5rem; overflow-wrap: anywhere; }
@@ -361,8 +367,10 @@ details.settings-group:first-of-type, section > details.settings-group { margin-
 .plate-contents li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; border-bottom: 1px solid var(--rule); }
 .plate-contents li a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }
 .plate-contents li .note { margin: 0; }
-.plate-figure { width: min(11rem, 50%); margin: 0 auto; box-shadow: var(--object); } /* S84 : téléphone, le sommaire en vue sous la vignette */
+.plate-figure { width: min(8.5rem, 40%); margin: 0 auto; box-shadow: var(--object); } /* S84 : téléphone, le sommaire en vue sous la vignette */
 .plate-side { min-width: 0; }
+.home-name { font: 500 var(--t-l, 1.25rem)/1.3 var(--serif); overflow-wrap: anywhere; }
+.plate-contents > p { margin: .25rem 0; overflow-wrap: anywhere; }
 .plate-labels { margin-top: 2rem; }
 .plate-labels select { min-height: 2.75rem; max-width: 100%; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: var(--r); }
 .is-editing .plate-figure { position: sticky; z-index: 2; top: 0; width: 100%; padding: .5rem 0; background: var(--bg); box-shadow: none; } /* l'aperçu reste en vue sans couvrir les choix */

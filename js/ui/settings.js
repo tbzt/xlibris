@@ -1,10 +1,8 @@
-// Écran Réglages : compte, apparence, clés API, sauvegarde, jeu fictif.
+// Écran Réglages (le compte est sur « Chez vous », S115) : apparence, clés API, sauvegarde, jeu fictif.
 
 import { APP_VERSION } from '../version.js';
-import { renderExlibrisEntry } from './exlibris.js';
 import { renderLibrariesSection } from './libraries-settings.js';
 import { renderSheetImport } from './sheet-import.js';
-import { showcaseLink } from './showcase.js';
 import { mountThemePicker } from './theme-picker.js';
 import { parseBackup } from '../backup.js';
 import { renderBackupPanel } from './backup-panel.js';
@@ -12,8 +10,7 @@ import { KEY_SERVICES, getKey, getRelay, setKey, setRelay } from '../keys.js';
 import { bookmarkletHref } from '../pageclip.js';
 import { countOf } from '../words.js';
 import {
-  canEditLibrary, deleteItems, getItems, getSettings, getStatus, getUser, putItems, setReadingSharing, signIn,
-  signOut,
+  canEditLibrary, deleteItems, getItems, getSettings, getStatus, putItems, setReadingSharing,
 } from '../store.js';
 
 const DEMO_PREFIX = 'demo-';
@@ -30,26 +27,20 @@ const keyField = ({ id, label, usage }) => `
 const template = `
   <h1>Réglages</h1>
 
-  <h2>Compte</h2>
-  <div id="account"></div>
-  <p id="account-status" role="status"></p>
+  <p><a href="#/chez-vous">Chez vous</a> <span class="note">: votre compte, votre ex-libris et le reste.</span></p>
 
-  <h2>Apparence</h2>
+  <h2 id="apparence" tabindex="-1">Apparence</h2>
   <div id="theme-choices"></div>
 
-  <section id="exlibris-section" aria-labelledby="exlibris-title" hidden>
-    <details class="settings-group"><summary><h2 id="exlibris-title">Mon ex-libris</h2></summary><div id="exlibris" class="exlibris-entry"></div></details>
-  </section>
-
-  <!-- S40 (revue design n° 3, D13) : Compte et Apparence ouverts ; le reste replié, titre et flèche seulement. -->
+  <!-- S40 (revue design n° 3, D13) : Apparence ouverte ; le reste replié, titre et flèche seulement. -->
   <section id="libraries-section" aria-labelledby="libraries-title" hidden>
-    <details class="settings-group"><summary><h2 id="libraries-title">Bibliothèques</h2></summary>
+    <details class="settings-group" id="bibliotheques"><summary><h2 id="libraries-title">Bibliothèques</h2></summary>
     <div id="libraries"></div>
     </details>
   </section>
 
   <section id="family-section" aria-labelledby="family-title" hidden>
-    <details class="settings-group"><summary><h2 id="family-title">Famille</h2></summary>
+    <details class="settings-group" id="famille"><summary><h2 id="family-title">Famille</h2></summary>
     <p class="note">Vos statuts de lecture restent personnels. Si vous les partagez, les membres de vos bibliothèques
       voient vos lectures terminées dans leur Bilan, et vous voyez les leurs s'ils font de même.
       Les réservations de cadeaux ne sont jamais visibles du destinataire.</p>
@@ -58,23 +49,20 @@ const template = `
       <label for="share-readings">Partager mes lectures avec les membres de mes bibliothèques</label>
     </div>
     <p id="family-status" role="status"></p>
-    <p><a href="#/cercle">Cercle d'amis</a> <span class="note">— montrer une partie de vos rayons à des amis, voir les leurs, s'emprunter des volumes.</span></p>
-    <p id="showcase-entry"></p>
-    <p><a href="#/florileges">Florilèges</a> <span class="note">— des volumes réunis à la main, à garder pour vous ou à montrer par un lien.</span></p>
     </details>
   </section>
 
-<details class="settings-group" id="backup-group"><summary><h2>Sauvegarde</h2></summary>
+<details class="settings-group" id="sauvegarde"><summary><h2>Sauvegarde</h2></summary>
   <div id="backup"></div>
   </details>
 
-<details class="settings-group"><summary><h2>Importer un tableur</h2></summary>
+<details class="settings-group" id="tableur"><summary><h2>Importer un tableur</h2></summary>
   <p class="note">Fichier CSV (exporté d'un tableur, de Goodreads, de Babelio…), lu sur cet appareil et jamais envoyé.
     Les volumes s'ajoutent à la bibliothèque affichée, après un aperçu.</p>
   <div id="sheet-import"></div>
   </details>
 
-<details class="settings-group"><summary><h2>Jeu fictif</h2></summary>
+<details class="settings-group" id="fictif"><summary><h2>Jeu fictif</h2></summary>
   <p class="note">Titres inventés, pour essayer l'application. Leur retrait ne touche pas au reste de la collection.</p>
   <div class="actions">
     <button type="button" id="demo-load">Charger</button>
@@ -83,7 +71,7 @@ const template = `
   <p id="data-status" role="status"></p>
   </details>
 
-  <details id="advanced" class="settings-group">
+  <details id="avance" class="settings-group">
     <summary><h2 id="advanced-title">Avancé</h2><span class="note">Clés des sources, relais de lecture, favori « Copier la fiche », outils</span></summary>
   <h3>Clés des sources</h3>
   <p class="note">Enregistrées dans ce navigateur uniquement, donc à saisir sur chaque appareil.
@@ -140,32 +128,8 @@ function removeDemo() {
   return `${countOf(demo.length, 'item fictif retiré', 'items fictifs retirés', { none: 'Aucun item fictif à retirer' })}.`;
 }
 
-function renderAccount(root, report) {
-  const user = getUser();
-  if (getStatus() === 'signed-out') {
-    root.innerHTML = '<p class="note">Non connecté.</p><div class="actions"><button type="button" class="primary">Se connecter avec Google</button></div>';
-    root.querySelector('button').onclick = () => report('#account-status', async () => {
-      await signIn();
-      return '';
-    });
-    return;
-  }
-  if (!user) {
-    root.innerHTML = '<p class="note">Vérification du compte…</p>';
-    return;
-  }
-  root.innerHTML = `
-    <p>Connecté : <span data-name></span></p>
-    <details class="note"><summary>Identifiant technique</summary><code data-uid></code></details>
-    <div class="actions"><button type="button">Se déconnecter</button></div>`;
-  root.querySelector('[data-name]').textContent = [user.displayName, user.email && `(${user.email})`].filter(Boolean).join(' ');
-  root.querySelector('[data-uid]').textContent = user.uid;
-  // L'écran se redessine à la déconnexion : pas de message à afficher ici.
-  root.querySelector('button').onclick = () => report('#account-status', async () => {
-    await signOut();
-    return '';
-  });
-}
+/** S115 : « #/reglages?ouvrir=… » ouvre le réglage nommé ; les identifiants sont ceux du gabarit. */
+const OPENABLE = ['apparence', 'bibliotheques', 'famille', 'sauvegarde', 'tableur', 'fictif', 'avance'];
 
 export function renderSettings(root) {
   root.innerHTML = template;
@@ -182,11 +146,9 @@ export function renderSettings(root) {
   }
 
   mountThemePicker(find('#theme-choices'));
-  renderAccount(find('#account'), report);
   const ready = getStatus() === 'ready';
   find('#libraries-section').hidden = !ready;
   find('#family-section').hidden = !ready;
-  if (ready) find('#showcase-entry').append(showcaseLink() || 'Vitrine publique de la wishlist : ajoutez d\'abord une envie à une de vos bibliothèques.'); // S64
   const share = find('#share-readings');
   share.checked = getSettings().partageLectures;
   share.addEventListener('change', () => report('#family-status', async () => {
@@ -198,19 +160,15 @@ export function renderSettings(root) {
       share.disabled = false;
     }
   }));
-  const detachLibraries = ready ? renderLibrariesSection(find('#libraries')) : () => {};
-  find('#exlibris-section').hidden = !ready; // S78
-  const detachProfile = ready ? renderExlibrisEntry(find('#exlibris')) : () => {};
-  const detach = () => {
-    detachLibraries();
-    detachProfile();
-  };
+  const detach = ready ? renderLibrariesSection(find('#libraries')) : null;
   renderBackupPanel(find('#backup'));
-  if (new URLSearchParams(location.hash.split('?')[1] ?? '').get('ouvrir') === 'sauvegarde') { // S74 : venu du rappel
-    find('#backup-group').open = true;
-    requestAnimationFrame(() => {
-      find('#backup-group').scrollIntoView();
-      find('#backup-group > summary').focus({ preventScroll: true });
+  const wanted = new URLSearchParams(location.hash.split('?')[1] ?? '').get('ouvrir');
+  if (OPENABLE.includes(wanted)) {
+    const target = find(`#${wanted}`);
+    if (target.matches('details')) target.open = true;
+    queueMicrotask(() => { // après le retour en haut de page de js/app.js
+      target.scrollIntoView();
+      (target.querySelector('summary') ?? target).focus({ preventScroll: true });
     });
   }
   for (const button of root.querySelectorAll('#demo-load, #demo-remove')) button.disabled = !ready;

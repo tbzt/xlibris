@@ -161,8 +161,8 @@ function familySection(family, year) {
         el('td', {}, String(lus)),
         el('td', {}, pages.toLocaleString('fr'))))))) : el('p', {}, `Aucune lecture terminée en ${year} parmi les membres qui partagent leurs lectures.`),
     el('p', { className: 'note' }, sharing
-      ? 'Vos lectures sont visibles des membres de vos bibliothèques (Réglages → Famille).'
-      : 'Vos lectures ne sont pas partagées : les autres membres ne les voient pas. Pour les partager : Réglages → Famille.'),
+      ? 'Vos lectures sont visibles des membres de vos bibliothèques (Chez vous → Famille).'
+      : 'Vos lectures ne sont pas partagées : les autres membres ne les voient pas. Pour les partager : Chez vous → Famille.'),
     borrowed.length ? el('div', {},
       el('h3', {}, 'On vous a prêté'),
       el('ul', { className: 'record-list' }, ...borrowed.map(({ library, item, pret }) => el('li', {},

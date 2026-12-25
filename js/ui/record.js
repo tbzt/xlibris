@@ -67,7 +67,7 @@ function scopeTag(kind) {
   const help = kind === 'commun'
     ? `Fiche commune : les membres de « ${getLibrary()?.nom ?? ''} » la voient et peuvent la modifier.`
     : (getSettings().partageLectures
-      ? 'À vous : vos lectures terminées sont visibles des membres (Réglages → Famille) ; note et avis restent à vous.'
+      ? 'À vous : vos lectures terminées sont visibles des membres (Chez vous → Famille) ; note et avis restent à vous.'
       : 'À vous seul : les autres membres ne le voient pas.');
   return el('span', { className: `scope-tag ${kind}`, title: help }, kind);
 }
@@ -1094,7 +1094,7 @@ function estimationBlock(item, rerender) {
     }
   }
   if (!keys.discogs) {
-    block.append(el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans Réglages → Avancé pour relever la cote.'));
+    block.append(el('p', { className: 'note' }, 'Saisissez un jeton Discogs dans ', el('a', { href: '#/reglages?ouvrir=avance' }, 'Chez vous → Avancé'), ' pour relever la cote.'));
     return block;
   }
   const button = el('button', { type: 'button' }, comparable ? 'Actualiser la cote' : 'Relever la cote Discogs');

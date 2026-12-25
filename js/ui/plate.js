@@ -27,6 +27,14 @@ export function exlibris(profile, className = '') {
   const design = cleanProfile(profile);
   return draw('0 0 40 52', `exlibris is-${design.papier} ${className}`.trim(), stampShapes(design, initials(design.nom)), design.couleur);
 }
+/** Le motif seul sur son papier (S115), pour les très petites tailles où cadre et initiales se brouillent. */
+export function mark(profile) {
+  const { motif, papier, couleur } = cleanProfile(profile);
+  return draw('0 0 30 36', `exlibris mark is-${papier}`, [
+    { tag: 'rect', attrs: { class: 'ex-ground', width: 30, height: 36 } },
+    { tag: 'path', attrs: { class: 'ex-line', d: MOTIFS[motif][1], transform: 'translate(3 6)', 'stroke-width': 2 } },
+  ], couleur);
+}
 /** Vignette entière, telle qu'on la collerait dans un livre. */
 export function bookplate(profile, className = '') {
   const design = cleanProfile(profile);

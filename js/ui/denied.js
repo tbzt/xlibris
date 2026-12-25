@@ -8,7 +8,7 @@ export function renderDenied(root) {
   root.replaceChildren(
     el('h1', {}, 'Accès non autorisé'),
     el('p', {}, `Le compte ${user?.email ?? ''} n'est pas (encore) autorisé à utiliser cette bibliothèque.`),
-    el('p', { className: 'note' }, 'Demandez à l\'administrateur de l\'ajouter aux comptes autorisés (Réglages → Bibliothèques), puis rechargez la page.'),
+    el('p', { className: 'note' }, 'Demandez à l\'administrateur de l\'ajouter aux comptes autorisés (Chez vous → Bibliothèques), puis rechargez la page.'),
     getSync().error ? el('p', { className: 'note' }, getSync().error) : '',
     el('div', { className: 'actions' }, el('button', { type: 'button', onclick: () => signOut() }, 'Se déconnecter')));
 }

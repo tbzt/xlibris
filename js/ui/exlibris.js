@@ -3,17 +3,9 @@
 import { FRAMES, LETTERINGS, MOTIF_FAMILIES, MOTIFS, ORNAMENTS, PAPERS, DEVICE_MAX } from '../exlibris.js';
 import { suggestExlibris } from '../exlibris-ideas.js';
 import { COLORS, PROFILE_NAME_MAX, cleanProfile } from '../profile.js';
-import { getExlibris, getItems, getProfile, saveExlibris, subscribe } from '../store.js';
+import { getExlibris, getItems, saveExlibris } from '../store.js';
 import { el } from './dom.js';
-import { bookplate, draw, exlibris } from './plate.js';
-
-/** Réglages : la vignette et le chemin de l'atelier. */
-export function renderExlibrisEntry(root) {
-  const render = () => root.replaceChildren(exlibris(getProfile()), el('p', {}, 'La marque collée dans vos livres. Elle ouvre votre bibliothèque et accompagne vos demandes d\'emprunt. ',
-    el('a', { href: '#/ex-libris' }, 'Voir et composer')));
-  render();
-  return subscribe(render);
-}
+import { bookplate, draw } from './plate.js';
 
 const face = (viewBox, shapes) => draw(viewBox, 'ex-face', shapes);
 const FACES = {
@@ -26,10 +18,10 @@ const FACES = {
 };
 
 /**
- * Atelier de la bibliothèque affichée. onChange(dessin) : aperçu ; onDone() : fermé, enregistré ou abandonné.
+ * Atelier d'un ex-libris : celui de la bibliothèque affichée, ou design avec son enregistrement save (S115 : le vôtre). onChange(dessin) : aperçu ; onDone() : fermé, enregistré ou abandonné.
  */
-export function exlibrisWorkshop({ onChange, onDone }) {
-  let design = getExlibris();
+export function exlibrisWorkshop({ design: initial = getExlibris(), save = saveExlibris, onChange, onDone }) {
+  let design = initial;
   const status = el('p', { className: 'note', role: 'status' });
   const name = el('input', { id: 'exlibris-nom', maxLength: PROFILE_NAME_MAX, autocomplete: 'off', value: design.nom });
   const device = el('input', { id: 'exlibris-devise', maxLength: DEVICE_MAX, autocomplete: 'off', value: design.devise });
@@ -45,7 +37,7 @@ export function exlibrisWorkshop({ onChange, onDone }) {
     return cleanProfile({
       nom: name.value, devise: device.value, couleur: Number(picked('couleur')),
       ...Object.fromEntries(['motif', 'cadre', 'ornement', 'lettrage', 'papier'].map((field) => [field, picked(field)])),
-    }, getExlibris().nom);
+    }, initial.nom);
   };
   /** Pose un dessin proposé ; le nom et la devise restent. */
   const adopt = (dessin) => {
@@ -78,7 +70,7 @@ export function exlibrisWorkshop({ onChange, onDone }) {
   form.addEventListener('input', changed);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const seen = await saveExlibris(read());
+    const seen = await save(read());
     onDone(true, seen ? 'Ex-libris enregistré.' : 'Ex-libris enregistré pour vous ; les autres membres ne le voient pas encore (règles Firebase à publier, ou appareil hors ligne).');
   });
   return form;

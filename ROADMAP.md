@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S114 « Un Entretien par volume »** (version 1.95.0). Suivante, sur plan accepté : S115 « Votre ex-libris comme porte d'entrée ». S32 attend la réponse de BoardGameGeek.
+- **Dernière session : S115 « Votre ex-libris comme porte d'entrée »** (version 1.96.0) ; « Repenser l'interface » est terminé. S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -403,7 +403,13 @@ Demandé par l'utilisateur : accéder à son compte, aux réglages et aux troph�
   - Déplacés : tomes manquants dans « Séries », volumes à estimer et cotes dans « Inventaire » (non imprimés). Un code illisible, ou peut-être d'un autre ouvrage, n'est plus envoyé aux sources.
   - Tests : 5 nouveaux (`tests/s114.test.mjs`), `tests/s76.test.mjs` retiré avec l'ordre des tâches qu'il décrivait ; 582 en tout. Vérifié (Chrome du volet, page d'essai avec les vrais écrans, faux magasin et fausses sources, retirée) : glissement, enregistrement, champ décoché, « Annuler », doublon (garder, supprimer), désaccord, code faux puis corrigé, recherche de dix volumes, validation en liste, consultation, 375 px sans débordement, Cabinet, Classique nuit, Rayonnage clair, ordinateur.
   - **Non vérifié** : Firestore réel et deux appareils, vraies sources, vrai téléphone, cotes Discogs dans leur nouvelle place, vraie collection (nombre de volumes par pile).
-- [ ] **S115 — Votre ex-libris comme porte d'entrée** : l'ex-libris remplace l'onglet « Réglages » et ouvre « Chez vous » (vous, vos proches, vos bibliothèques, réglages) ; toujours sa propre page, même dans la bibliothèque d'un autre.
+- [x] **S115 — Votre ex-libris comme porte d'entrée** (2026-12-25, version 1.96.0). **Tranché** par l'utilisateur (2026-12-25) : « Une ligne par réglage » (l'écran Réglages reste, ouvert au bon endroit), plutôt que tout déplier sur la page.
+  - La barre : l'ex-libris du compte remplace l'onglet « Réglages » et ouvre « Chez vous » (`#/chez-vous`) ; toujours le sien, même dans la bibliothèque d'un autre. Le motif seul, sans cadre ni initiales (`mark`, js/ui/plate.js), lisible à cette taille ; une silhouette tant que le compte n'est pas ouvert (`js/ui/home-tab.js`, nouveau).
+  - « Chez vous » (`js/ui/bookplate.js`) : ex-libris et atelier, puis Vous, Vos rayons (au nom de la bibliothèque affichée si c'en est une autre), Vos proches, Réglages, Compte. La page ne se redessine que si quelque chose a changé. Elle remplace la page de garde de la bibliothèque principale : `#/ex-libris` y mène ; une autre bibliothèque garde sa page de garde, et sa vignette dans la Collection.
+  - Étiquettes à imprimer : écran à part, `#/etiquettes` (`js/ui/labels.js`, nouveau).
+  - Réglages : compte et ex-libris partis sur « Chez vous », ainsi que les liens Cercle, Florilèges et Vitrine de « Famille » ; `?ouvrir=…` ouvre n'importe quel réglage. « Réglages → Avancé » devient « Chez vous → Avancé » dans les textes, en lien où c'est possible.
+  - Tests : `tests/s115.test.mjs` (3 : chaque écran a un chemin, la barre, les réglages nommés existent), 585 en tout. Vérifié (Chrome du volet, vraie page et faux magasin, retirés) : tous les liens de la page, chaque réglage ouvert à sa place, composer et enregistrer, bibliothèque d'un autre, seconde bibliothèque, non connecté, compte refusé, déconnexion ; 320 et 375 px sans débordement, ordinateur ; Cabinet couleur et nuit, Classique vélin et nuit, Rayonnage jour.
+  - **Non vérifié** : vrai compte et connexion Google depuis cette page, vrai téléphone, impression des étiquettes depuis leur nouvel écran.
 
 ### Le ressenti, suite (inscrit le 2026-12-24, d'après `docs/proposition-ressenti-2.md`)
 

@@ -205,7 +205,7 @@ export function openGraphFields(html, url) {
  * Fiche copiée par le favori « Copier la fiche » (S36, js/pageclip.js) : même lecture qu'une page reçue du relais,
  * pour tout site (analyse propre au GRoG, JSON-LD d'un livre ou d'un produit, sinon Open Graph).
  */
-const OLD_FAVORITE = 'Sans sa couverture : le GRoG ne la montre pas ailleurs que chez lui. Refaites le favori « Copier la fiche » (Réglages → Avancé), qui l\'emporte maintenant.';
+const OLD_FAVORITE = 'Sans sa couverture : le GRoG ne la montre pas ailleurs que chez lui. Refaites le favori « Copier la fiche » (Chez vous → Avancé), qui l\'emporte maintenant.';
 export function fromClip(text) {
   const { url, html, image } = parseClip(text);
   const source = SITES[new URL(url).hostname]?.source ?? name;
@@ -228,7 +228,7 @@ export const isKnownPage = (url) => {
 
 /** HTML d'une page lue par le relais ; erreur lisible sinon. reasons : messages propres à la page demandée, par code. */
 export async function relayPage(url, relay, label, reasons = {}) {
-  if (!relay) throw new Error('page : adresse du relais à indiquer dans Réglages → Avancé');
+  if (!relay) throw new Error('page : adresse du relais à indiquer dans Chez vous → Avancé');
   try {
     return await fetchFrom(label, `${relay}?url=${encodeURIComponent(url)}`, { as: 'text' });
   } catch (error) {

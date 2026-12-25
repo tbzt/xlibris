@@ -113,7 +113,7 @@ export function peopleList(status) {
   const names = new Map(getLibraries().map((library) => [library.id, library.nom]));
   return el('div', { className: 'reader-panel' },
     el('h3', {}, 'Personnes sans compte'),
-    el('p', { className: 'note' }, 'Leurs lectures ont leur propre Bilan. Elles sont gardées dans votre compte : un autre membre de la famille les voit si vous partagez vos lectures (Réglages → Famille), mais ne peut pas les modifier.'),
+    el('p', { className: 'note' }, 'Leurs lectures ont leur propre Bilan. Elles sont gardées dans votre compte : un autre membre de la famille les voit si vous partagez vos lectures (Chez vous → Famille), mais ne peut pas les modifier.'),
     el('ul', { className: 'record-list' }, ...personnes.map(({ id, nom }) => {
       const input = el('input', { id: `person-${id}`, value: nom, maxLength: 40, 'aria-label': `Prénom ${ofName(nom)}` });
       const where = Object.entries(parBibliotheque).filter(([, reader]) => reader === id).map(([library]) => names.get(library)).filter(Boolean);
