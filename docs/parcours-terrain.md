@@ -113,8 +113,8 @@ Gardez « Essai » pour les parcours 2 et 6. La supprimer ensuite est définitif
 | 1. Sauvegarde | 2026-12-25 | Bon : la sauvegarde se restaure bien (dit par l'utilisateur) |
 | 2. Deux appareils | 2026-12-25 | Bon : validé par l'utilisateur. En chemin : une couverture qui n'arrivait pas laissait un vide sur le mur (plaque titrée depuis 1.100.1). L'image venait d'inventaire.io, inaccessible depuis ce téléphone à cause d'un VPN, hors de l'application |
 | 3. Dix objets | 2026-12-25 | Bon : dix objets bien scannés (dit par l'utilisateur). Couvertures absentes sur le téléphone, inventaire.io y étant bloqué par un VPN : cause trouvée par l'utilisateur |
-| 4. Entretien | | |
-| 5. Désaccord | | |
-| 6. Styles | | |
+| 4. Entretien | 2026-12-25 | Deux volumes seulement dans « À valider » : dix ne pouvaient pas être traités. Relevé au passage : les styles des CD sont pauvres |
+| 5. Désaccord | 2026-12-25 | Bon : validé par l'utilisateur |
+| 6. Styles | 2026-12-25 | Bon : validé par l'utilisateur |
 | 7. Cercle | | |
 | 8. Sans réseau | | |
