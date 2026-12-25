@@ -102,6 +102,21 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
 .exlibris.mark { width: 1.25rem; height: 1.5rem; outline: 1px solid color-mix(in srgb, currentColor 45%, transparent); }
 @media (max-width: 40rem) { :root nav a[href="#/chez-vous"] { flex-direction: column; gap: .125rem; } }
 @media (min-width: 40.01rem) { nav a[href="#/chez-vous"] { margin-left: auto; } }
+/* Cabinet et Rayonnage n'ont que des mots dans la barre : l'ex-libris y est un aplat de toute la hauteur, comme Scanner, motif seul
+   (le mot reste lu à voix haute, et au survol). Classique a des icônes : la vignette en prend la hauteur. */
+@media (max-width: 40rem), (min-width: 64rem) {
+  :root:is([data-style="cabinet"], [data-style="rayonnage"]) nav a[href="#/chez-vous"]:has(> .mark) {
+    position: relative; min-width: 4rem;
+    & > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    & > .mark { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; padding: .25rem; background: var(--ex-ground); outline: 0; }
+    & > .mark .ex-ground { fill: none; }
+    &::before { z-index: 1; }
+    &:focus-visible > .mark { outline: 3px solid var(--ex-ink); outline-offset: -6px; }
+  }
+  :root[data-style="cabinet"] nav a[href="#/chez-vous"][aria-current="page"] > .mark { box-shadow: inset 0 5px var(--ex-ink); }
+}
+@media (min-width: 64rem) { :root[data-style="rayonnage"] nav a[href="#/chez-vous"][aria-current="page"] > .mark { box-shadow: inset 0 -5px var(--wood); } }
+@media (max-width: 40rem) { :root[data-style="classique"] .mark { width: 1.125rem; height: min(1.375rem, 8vw); } }
 
 /* Téléphone (S20) : onglets en bas, à portée du pouce, Scanner au centre. */
 @media (max-width: 40rem) {

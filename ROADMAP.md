@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière session : S115 « Votre ex-libris comme porte d'entrée »** (version 1.96.0) ; « Repenser l'interface » est terminé. S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
+- **Dernière session : S115 « Votre ex-libris comme porte d'entrée »** (version 1.96.1) ; « Repenser l'interface » est terminé. S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -406,6 +406,7 @@ Demandé par l'utilisateur : accéder à son compte, aux réglages et aux troph�
 - [x] **S115 — Votre ex-libris comme porte d'entrée** (2026-12-25, version 1.96.0). **Tranché** par l'utilisateur (2026-12-25) : « Une ligne par réglage » (l'écran Réglages reste, ouvert au bon endroit), plutôt que tout déplier sur la page.
   - La barre : l'ex-libris du compte remplace l'onglet « Réglages » et ouvre « Chez vous » (`#/chez-vous`) ; toujours le sien, même dans la bibliothèque d'un autre. Le motif seul, sans cadre ni initiales (`mark`, js/ui/plate.js), lisible à cette taille ; une silhouette tant que le compte n'est pas ouvert (`js/ui/home-tab.js`, nouveau).
   - « Chez vous » (`js/ui/bookplate.js`) : ex-libris et atelier, puis Vous, Vos rayons (au nom de la bibliothèque affichée si c'en est une autre), Vos proches, Réglages, Compte. La page ne se redessine que si quelque chose a changé. Elle remplace la page de garde de la bibliothèque principale : `#/ex-libris` y mène ; une autre bibliothèque garde sa page de garde, et sa vignette dans la Collection.
+  - Retouche 1.96.1, sur capture de l'utilisateur (« Le logo chez vous s'intègre mal ») : en Cabinet et en Rayonnage, l'onglet est un aplat de la couleur de l'ex-libris, sur toute la hauteur de la barre, motif seul ; le mot reste pour les lecteurs d'écran et au survol. En Classique, la vignette prend la taille des icônes.
   - Étiquettes à imprimer : écran à part, `#/etiquettes` (`js/ui/labels.js`, nouveau).
   - Réglages : compte et ex-libris partis sur « Chez vous », ainsi que les liens Cercle, Florilèges et Vitrine de « Famille » ; `?ouvrir=…` ouvre n'importe quel réglage. « Réglages → Avancé » devient « Chez vous → Avancé » dans les textes, en lien où c'est possible.
   - Tests : `tests/s115.test.mjs` (3 : chaque écran a un chemin, la barre, les réglages nommés existent), 585 en tout. Vérifié (Chrome du volet, vraie page et faux magasin, retirés) : tous les liens de la page, chaque réglage ouvert à sa place, composer et enregistrer, bibliothèque d'un autre, seconde bibliothèque, non connecté, compte refusé, déconnexion ; 320 et 375 px sans débordement, ordinateur ; Cabinet couleur et nuit, Classique vélin et nuit, Rayonnage jour.
