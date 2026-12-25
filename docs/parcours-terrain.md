@@ -110,7 +110,7 @@ Gardez « Essai » pour les parcours 2 et 6. La supprimer ensuite est définitif
 
 | Parcours | Date | Résultat |
 |---|---|---|
-| 1. Sauvegarde | | |
+| 1. Sauvegarde | 2026-12-25 | Bon : la sauvegarde se restaure bien (dit par l'utilisateur) |
 | 2. Deux appareils | | |
 | 3. Dix objets | | |
 | 4. Entretien | | |
