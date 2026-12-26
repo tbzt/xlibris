@@ -617,7 +617,9 @@ a.bookmarklet {
 .culture-canvas { position: relative; min-height: 20rem; margin: var(--s-3) 0; }
 .culture-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .culture-canvas line { stroke: var(--muted); opacity: .45; transition: opacity var(--fast); }
-.culture-canvas.has-choice line { opacity: .12; }
+.culture-canvas svg { pointer-events: none; }
+.culture-canvas .culture-touch, .culture-canvas.has-choice .culture-touch { stroke: transparent; opacity: 1; pointer-events: stroke; cursor: pointer; } /* S125 */
+.culture-canvas.has-choice line:not(.culture-touch) { opacity: .12; }
 .culture-canvas.has-choice line.is-near { stroke: var(--accent); opacity: 1; }
 .culture-canvas .culture-node {
   position: absolute; display: grid; justify-items: center; align-content: start; gap: .125rem; box-sizing: border-box; max-width: 7rem; min-width: 2.75rem; min-height: 2.75rem;
@@ -625,7 +627,7 @@ a.bookmarklet {
 }
 .culture-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; padding: 0 .125rem; background: color-mix(in srgb, var(--bg) 80%, transparent); }
 .culture-canvas.has-choice .culture-node:not(.is-near) { opacity: .4; }
-.culture-node[aria-pressed="true"] .culture-name { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: .2em; }
+.culture-node[aria-current="true"] .culture-name { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: .2em; }
 @media (hover: hover) { .culture-canvas .culture-node:hover { background: none; opacity: 1; } .culture-node:hover .culture-name { text-decoration: underline; } }
 /* Une forme par type, cernée du fond pour se détacher des traits. */
 .map-mark { flex: none; display: inline-block; box-sizing: border-box; width: var(--size, 14px); height: var(--size, 14px); box-shadow: 0 0 0 2px var(--bg); vertical-align: -.125em; }
@@ -638,6 +640,10 @@ a.bookmarklet {
 .culture-detail { min-height: 3rem; padding-left: .75rem; border-left: 2px solid var(--rule); }
 .culture-detail :is(h3, p) { margin: 0 0 .25rem; }
 .culture-detail button.link { min-height: 0; padding: 0; }
+.culture-near { margin: .5rem 0; padding: 0; list-style: none; }
+.culture-near li { display: flex; align-items: center; gap: .5rem; border-top: 1px solid var(--rule); }
+.culture-near button.link { min-height: 2.75rem; text-align: left; overflow-wrap: anywhere; }
+.culture-near .culture-shared { flex: none; margin-left: auto; font-size: var(--t-s); }
 .table-scroll { position: relative; overflow-x: auto; }
 @media (forced-colors: active) { .map-mark { forced-color-adjust: none; } }
 @media print { .culture { display: none; } }

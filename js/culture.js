@@ -41,10 +41,49 @@ function fullGraph(volumes) {
     }
     for (const key of new Set(pairs.map(([a, b]) => linkKey(a.id, b.id)))) {
       const [a, b] = key.split('\u0000');
-      links.set(key, { a, b, nombre: (links.get(key)?.nombre ?? 0) + 1 });
+      const link = links.get(key) ?? { a, b, nombre: 0, volumes: [] };
+      link.nombre += 1;
+      link.volumes.push(volume); // S125 : un trait dit lesquels
+      links.set(key, link);
     }
   }
   return { nodes, links };
+}
+
+/** Nom tel qu'il s'affiche : l'écriture la plus fréquente, et ses rayons dans l'ordre de l'application. */
+const plainNode = ({ id, type, noms, volumes, rayons }) => ({
+  id, type, nombre: volumes.length, rayons: Object.keys(RAYON_LABELS).filter((rayon) => rayons.has(rayon)), volumes,
+  nom: [...noms].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr'))[0][0],
+});
+
+/** Tous les noms, les plus présents d'abord, dessinés ou non (S125) : pour bridges(). */
+export const allNames = (volumes) => ({ nodes: [...fullGraph(volumes).nodes.values()].map(plainNode).sort((a, b) => b.nombre - a.nombre || a.id.localeCompare(b.id)) });
+
+/** Les deux noms qui se croisent le plus, un éditeur mis à part : { a, b, nombre } (noms affichés et id), ou null s'ils n'ont qu'un volume en commun. */
+export function strongestLink(volumes) {
+  const { nodes, links } = fullGraph(volumes);
+  const [best] = [...links.values()].filter(({ a, b, nombre }) => nombre > 1 && nodes.get(a).type !== 'editeur' && nodes.get(b).type !== 'editeur')
+    .sort((one, two) => two.nombre - one.nombre || linkKey(one.a, one.b).localeCompare(linkKey(two.a, two.b)));
+  return best ? { a: plainNode(nodes.get(best.a)), b: plainNode(nodes.get(best.b)), nombre: best.nombre } : null;
+}
+
+/**
+ * Carte d'un seul nom (S125) : lui au centre, puis ceux qui partagent le plus de volumes avec lui, limit noms au plus. Même forme que
+ * cultureGraph, et, dessinés ou non : proches, tous ses voisins [{ …nom, communs }], et liens, les traits qui l'y mènent. null si ce nom n'est sur aucun volume.
+ */
+export function focusGraph(volumes, id, limit = 24) {
+  const { nodes, links } = fullGraph(volumes);
+  if (!nodes.has(id)) return null;
+  const proches = [...links.values()].filter(({ a, b }) => a === id || b === id)
+    .map((link) => ({ ...plainNode(nodes.get(link.a === id ? link.b : link.a)), communs: link.nombre }))
+    .sort((a, b) => b.communs - a.communs || b.nombre - a.nombre || a.id.localeCompare(b.id));
+  const shown = [plainNode(nodes.get(id)), ...proches.slice(0, limit - 1)];
+  const chosen = new Set(shown.map((node) => node.id));
+  const kept = [...links.values()].filter(({ a, b }) => chosen.has(a) && chosen.has(b));
+  return {
+    nodes: shown.map((node) => ({ ...node, voisins: kept.filter(({ a, b }) => a === node.id || b === node.id).map(({ a, b }) => (a === node.id ? b : a)) })),
+    links: kept, liens: [...links.values()].filter(({ a, b }) => a === id || b === id), proches, masques: proches.length - (shown.length - 1),
+  };
 }
 
 /**
@@ -84,11 +123,7 @@ export function cultureGraph(volumes, limit = 24) {
   }
   const shown = ranked.filter(({ id }) => chosen.has(id));
   return {
-    nodes: shown.map(({ id, type, noms, volumes: members, rayons }) => ({
-      id, type, nombre: members.length, rayons: Object.keys(RAYON_LABELS).filter((rayon) => rayons.has(rayon)), volumes: members,
-      nom: [...noms].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr'))[0][0],
-      voisins: neighbours.get(id).filter((other) => chosen.has(other)),
-    })),
+    nodes: shown.map((node) => ({ ...plainNode(node), voisins: neighbours.get(node.id).filter((other) => chosen.has(other)) })),
     links: [...links.values()].filter(({ a, b }) => chosen.has(a) && chosen.has(b)),
     masques: ranked.length - shown.length,
   };

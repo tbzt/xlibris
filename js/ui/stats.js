@@ -208,7 +208,7 @@ function doubtfulBlock(items, year, state) {
 
 export function renderStats(root) {
   const doubt = { open: false, kept: new Set() };
-  const map = { mode: 'annee', choisi: null, enListe: false }; // carte culturelle (S67)
+  const map = { mode: 'annee', centre: null, chemin: [], lien: null, enListe: false }; // carte culturelle (S67, S125)
   const currentYear = new Date().getFullYear();
   const asked = new URLSearchParams(location.hash.split('?')[1] ?? ''); // S71 : retour du récit d'une année
   let year = Number(asked.get('annee')) || currentYear;

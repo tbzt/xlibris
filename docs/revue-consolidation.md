@@ -188,7 +188,7 @@ Rien d'autre ne mérite une session avant un retour de terrain.
 |---|---|---|---|
 | **S100–S104 Archipel** | Bonne pour se promener ; les gammes et les styles partagés l'ont rendu lisible | Beaucoup de commandes ; recoupe la carte culturelle | **Simplifier** les commandes sur téléphone |
 | **S96 Marées** | Années d'édition : bonne. Lectures : grandira avec le temps | Arrivées : presque tout a été catalogué le même mois, donc rien à montrer | **Abandonner Arrivées** |
-| **Carte culturelle (Bilan)** | Faible depuis l'Archipel et Dériver | Troisième façon de montrer les mêmes liens | **Abandonner**, après votre accord |
+| **Carte culturelle (Bilan)** | Faible depuis l'Archipel et Dériver | Troisième façon de montrer les mêmes liens | ~~Abandonner~~ **Gardée et améliorée** (S125, décision de l'utilisateur) : elle seule relie auteurs, univers et éditeurs |
 | **S105 Dévoiler, S109 En main** | Plaisir du geste, court, interruptible | Aucun | **Garder** |
 | **S106 Album** | Forte pour BD et mangas | Tomes manquants aussi en liste dans Séries | **Garder** ; dans Séries, montrer les séries avant les manques |
 | **S107 Trophées** | Modérée ; honnêtes, sans score | L'annonce interrompt (P7) | **Garder**, plus discrets |
@@ -198,7 +198,7 @@ Rien d'autre ne mérite une session avant un retour de terrain.
 | **S115–S116 Menu** | Forte : tout ce qui n'a pas d'onglet est trouvable | Deux entrées « Bibliothèques » | **Garder** ; renommer |
 | **S117 Arbitrage** | Forte pour les fiches contestées | Aucun : même tableau aux trois endroits | **Garder tel quel** |
 | **S118 Genre et styles** | Forte pour le jeu de rôle, incertaine pour les livres | Chevauche le genre | **Consolider** (session 1) |
-| **Relevé des trophées** (Essai des sources) | A servi à fixer les seuils | Plus d'usage | **Retirer** |
+| **Relevé des trophées** (Essai des sources) | A servi à fixer les seuils | Plus d'usage | ~~Retirer~~ **Gardé** (décision de l'utilisateur) |
 | **Jeu fictif** (Réglages) | Utile une fois | Au même niveau que Sauvegarde | **Ranger** dans Avancé |
 
 ---
