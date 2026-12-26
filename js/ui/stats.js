@@ -288,7 +288,7 @@ export function renderStats(root) {
       cultureMap(map, {
         annee: { label: `Lu en ${year}`, volumes: stats.titresLus.map((reading) => byKey.get(reading.id) ?? reading) },
         tout: { label: 'Toute la bibliothèque', volumes: items.filter(({ possession }) => possession === 'possede') },
-      }, { hrefOf: ({ id }) => (here.has(id) ? '#/' : null), onOpen: ({ id }) => queueRecordOpen(id), onSearch: queueCollectionSearch }),
+      }, { hrefOf: ({ id }) => (here.has(id) ? '#/' : null), onOpen: ({ id }) => queueRecordOpen(id), onSearch: queueCollectionSearch, onMap: (nom) => queueCollectionSearch(nom, 'archipel') }),
       el('section', { 'aria-labelledby': 'stats-collection' },
         el('h2', { id: 'stats-collection' }, `Collection ${year}${libraryName}`),
         el('p', { className: 'story-more' }, collectionStory(stats)),

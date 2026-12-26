@@ -219,10 +219,10 @@ export function queueCollectionPick(ids, possession = 'possede') {
   pickToStart = { ids, possession };
 }
 
-/** Nom cherché depuis un autre écran (S67, carte culturelle) : posé seul, sans les filtres laissés la dernière fois. */
+/** Nom cherché depuis un autre écran (S67, carte culturelle) : posé seul, sans les filtres laissés la dernière fois. vue : celle à prendre (S126), sinon la vue courante. */
 let searchToRun = null;
-export function queueCollectionSearch(text) {
-  searchToRun = text;
+export function queueCollectionSearch(text, vue = null) {
+  searchToRun = { text, vue };
 }
 
 /**
@@ -1526,7 +1526,8 @@ export function renderCollection(root) {
   const library = getLibrary()?.id ?? null;
   if (searchToRun) {
     kept = null;
-    queryInput.value = searchToRun;
+    queryInput.value = searchToRun.text;
+    if (searchToRun.vue && searchToRun.vue !== getSettings().vue) saveSettings({ ...getSettings(), vue: searchToRun.vue });
     searchToRun = null;
   }
   if (kept?.library === library) {

@@ -3,8 +3,9 @@
 //
 // Un lien ne dit qu'une chose : « ces deux noms sont sur les mêmes volumes ». Rien n'est supposé (ni influence, ni parenté).
 
-import { RAYON_LABELS, rayonOf } from './catalog.js';
+import { RAYON_LABELS, activityOfType, rayonOf } from './catalog.js';
 import { nameKey } from './ranges.js';
+import { timesRead } from './reading.js';
 
 export const NODE_TYPES = { auteur: 'Auteur ou artiste', ensemble: 'Série ou gamme', univers: 'Univers', editeur: 'Éditeur ou label' };
 const AUTHORS_PER_VOLUME = 3; // un collectif relierait tout le monde à tout le monde
@@ -58,6 +59,26 @@ const plainNode = ({ id, type, noms, volumes, rayons }) => ({
 
 /** Tous les noms, les plus présents d'abord, dessinés ou non (S125) : pour bridges(). */
 export const allNames = (volumes) => ({ nodes: [...fullGraph(volumes).nodes.values()].map(plainNode).sort((a, b) => b.nombre - a.nombre || a.id.localeCompare(b.id)) });
+
+/**
+ * Où en est la lecture de ces volumes (S126) : { lisibles, lus, enCours, aLire, sansStatut }, ou null si rien ne s'y lit (disques, films,
+ * jeux). Un volume déjà lu et repris compte parmi les lus ; un abandon n'est compté que dans lisibles.
+ */
+export function readShare(volumes) {
+  const books = volumes.filter(({ type }) => activityOfType(type) === 'lecture');
+  if (!books.length) return null;
+  const rest = books.filter((volume) => !timesRead(volume));
+  const having = (statut) => rest.filter(({ lecture }) => (lecture?.statut ?? null) === statut).length;
+  return { lisibles: books.length, lus: books.length - rest.length, enCours: having('en_cours'), aLire: having('pile'), sansStatut: having(null) };
+}
+
+/** Le nom, éditeurs à part, qui attend le plus : au moins trois volumes à lire, aucun lu ni en cours. { …nom, aLire } ou null. */
+export function mostAwaited({ nodes }) {
+  const [first] = nodes.filter(({ type }) => type !== 'editeur').map((node) => ({ node, share: readShare(node.volumes) }))
+    .filter(({ share }) => share && !share.lus && !share.enCours && share.aLire >= 3)
+    .sort((a, b) => b.share.aLire - a.share.aLire || a.node.id.localeCompare(b.node.id));
+  return first ? { ...first.node, aLire: first.share.aLire } : null;
+}
 
 /** Les deux noms qui se croisent le plus, un éditeur mis à part : { a, b, nombre } (noms affichés et id), ou null s'ils n'ont qu'un volume en commun. */
 export function strongestLink(volumes) {

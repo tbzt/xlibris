@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière version : 1.106.0** (la carte culturelle qu'on parcourt, S125). Dernière session de la revue : S119 « Un genre sûr » (1.100.0), première des trois de `docs/revue-consolidation.md` ; suivent « Le terrain » (huit parcours à faire par l'utilisateur, `docs/parcours-terrain.md`) et « Une seule langue » (S124). S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
+- **Dernière version : 1.107.0** (la carte culturelle : ce qui est lu, ce qui attend, S126). Dernière session de la revue : S119 « Un genre sûr » (1.100.0), première des trois de `docs/revue-consolidation.md` ; suivent « Le terrain » (huit parcours à faire par l'utilisateur, `docs/parcours-terrain.md`) et « Une seule langue » (S124). S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -428,11 +428,16 @@ Demandé par l'utilisateur : accéder à son compte, aux réglages et aux troph�
   - Fichiers : ceux-là, `js/piles.js`, `js/ui/` (trust-view, upkeep, record, scan), `css/` (shelf, cabinet, rayonnage), `sw.js`, `js/version.js`, BRIEF.
   - Tests : 5 nouveaux (`tests/s117.test.mjs`), 591 en tout. Vérifié (Chrome du volet, vraie application, faux magasin et fausses sources, retirés) : un champ, cinq champs, tout prendre puis corriger, saisie vide ou fausse, enregistrement, « Annuler », redessin de la fiche, ajout au Scanner ; 320 et 375 px, ordinateur ; Cabinet, Classique nuit, Rayonnage.
   - **Non vérifié** : vrai compte, vraies réponses des sources, vrai téléphone, lecteur d'écran.
+- [x] **S126 — La carte culturelle : lu, à lire, et l'Archipel** (2026-12-26, version 1.107.0), suite de S125 (« continue »).
+  - **Part lue** : sous chaque nom, une jauge, pour « Toute la bibliothèque » seulement (dans l'année, tout est lu). Elle ne compte que ce qui se lit : ni disques, ni films, ni jeux de société. Un livre repris reste lu. Le détail dit « 3 lus, 1 en cours et 4 à lire », et à part ceux qui n'ont pas de statut. La part est aussi dite dans le nom du bouton et dans la liste.
+  - **Ce qui attend** : après la phrase du début, le nom (hors éditeurs) dont trois volumes au moins sont « à lire » et aucun lu ni en cours. Un volume sans statut n'est jamais supposé non lu.
+  - **Archipel** : depuis un nom, « Voir … dans l'Archipel » ouvre la Collection sur cette vue, avec ce seul nom cherché ; les îles gardent leur place. La vue Archipel reste ensuite celle de la Collection, comme avec « Voir dans l'archipel » d'une fiche.
+  - Fichiers : `js/culture.js`, `js/ui/culture-map.js`, `js/ui/stats.js`, `js/ui/collection.js`, `css/base.css`, `sw.js`, `js/version.js`, `docs/verifications.md`. Tests : 2 nouveaux (`tests/s126.test.mjs`), 641 en tout. Règles Firestore inchangées.
+  - Vérifié (navigateur du volet, 240 volumes fictifs, faux magasin hors du dépôt) : Cabinet à 375 px, Classique à 1 280 px ; jauges, phrase, passage à l'Archipel. **Non vérifié** : votre collection, un téléphone, un lecteur d'écran, le style Rayonnage, la liste à l'œil.
 - [x] **S125 — La carte culturelle, qu'on parcourt** (2026-12-26, version 1.106.0), demandée par l'utilisateur (« Oui go »).
   - **Une phrase d'abord** : les noms qui passent d'un rayon à l'autre, cherchés parmi tous les noms et plus seulement ceux que la carte dessine ; à défaut, les deux noms qui se croisent le plus. Chaque nom de la phrase se touche.
   - **Un nom au centre** : le toucher redessine la carte autour de lui, avec ceux qui partagent le plus de volumes. Dessous, tous ses voisins, dessinés ou non, et le nombre de volumes en commun. « Revenir à … » et « Vue d'ensemble ».
   - **Un trait expliqué** : le toucher (22 px sensibles), ou toucher « n en commun », dit quels volumes relient les deux noms. Au clavier et au lecteur d'écran, par la liste : le dessin des traits leur reste caché.
-  - Pour plus tard, après essai : distinguer les noms lus de ceux qui attendent sur l'étagère ; un passage vers l'Archipel.
   - Fichiers : `js/culture.js`, `js/ui/culture-map.js`, `js/ui/stats.js`, `css/base.css`, `sw.js`, `js/version.js`, `docs/`. Tests : 4 nouveaux (`tests/s125.test.mjs`), 639 en tout. Règles Firestore inchangées.
   - Vérifié (navigateur du volet, vraie application, 240 volumes fictifs, faux magasin hors du dépôt) : 375 px en Cabinet et Classique, 1 280 px en Rayonnage ; phrase, trait, centre, retour. **Non vérifié** : votre collection, un téléphone, un lecteur d'écran.
 - [ ] **S124 — Une seule langue** (2026-12-26, version 1.105.0), session 3 de `docs/revue-consolidation.md` ; les retraits du § 8 restent à décider par l'utilisateur.

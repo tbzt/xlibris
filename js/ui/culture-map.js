@@ -2,11 +2,12 @@
 // doigt s'en servent comme du reste de l'application. La même carte existe en liste, plus bas.
 //
 // S125 : la carte commence par une phrase ; toucher un nom le met au centre, avec tous ceux qui partagent ses volumes ; toucher un
-// trait, ou « en commun » dans la liste, dit quels volumes le font.
+// trait, ou « en commun » dans la liste, dit quels volumes le font. S126 : une jauge sous le nom dit la part lue ; un nom s'ouvre dans l'Archipel.
 
-import { NODE_TYPES, allNames, bridges, cultureGraph, focusGraph, layoutGraph, strongestLink } from '../culture.js';
+import { NODE_TYPES, allNames, bridges, cultureGraph, focusGraph, layoutGraph, mostAwaited, readShare, strongestLink } from '../culture.js';
 import { RAYON_LABELS } from '../catalog.js';
-import { countOf } from '../words.js';
+import { isOnShelf } from '../finds.js';
+import { agree, countOf } from '../words.js';
 import { el } from './dom.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -23,12 +24,22 @@ const mark = (type, size = 14) => {
   return node;
 };
 
+/** Part lue, sous le nom : dite en toutes lettres dans l'étiquette du bouton et dans le détail. */
+const gauge = ({ lus, lisibles }) => {
+  const bar = el('span', { className: 'culture-gauge', 'aria-hidden': 'true' }, el('span', {}));
+  bar.firstChild.style.width = `${(100 * lus) / lisibles}%`;
+  return bar;
+};
+const readingWords = ({ lus, enCours, aLire, sansStatut }) => [
+  lus && `${lus.toLocaleString('fr')} ${agree(lus, 'lu')}`, enCours && `${enCours.toLocaleString('fr')} en cours`, aLire && `${aLire.toLocaleString('fr')} à lire`,
+  sansStatut && `${sansStatut.toLocaleString('fr')} sans statut de lecture`].filter(Boolean);
+
 /**
  * state : { mode: 'annee' | 'tout', centre: id, chemin: [id], lien: [id, id], enListe } gardé par le Bilan d'un dessin à l'autre.
  * sources : { annee: { label, volumes }, tout: { label, volumes } } ; hrefOf(volume) : adresse de sa fiche ou null ;
- * onOpen(volume), onSearch(nom) : appelés avant de quitter l'écran.
+ * onOpen(volume), onSearch(nom), onMap(nom) : appelés avant de quitter l'écran, le dernier pour l'Archipel.
  */
-export function cultureMap(state, sources, { onOpen, hrefOf, onSearch }) {
+export function cultureMap(state, sources, { onOpen, hrefOf, onSearch, onMap }) {
   const root = el('section', { 'aria-labelledby': 'stats-map', className: 'culture' });
   let observer = null;
 
@@ -58,15 +69,17 @@ export function cultureMap(state, sources, { onOpen, hrefOf, onSearch }) {
       return;
     }
 
+    const shares = new Map(state.mode === 'tout' ? graph.nodes.map(({ id, volumes: own }) => [id, readShare(own)]) : []); // l'année : tout est lu, rien à distinguer
+    const spoken = (id) => (shares.get(id) ? `, ${countOf(shares.get(id).lus, 'lu')} sur ${shares.get(id).lisibles.toLocaleString('fr')}` : '');
     const biggest = Math.max(...graph.nodes.map(({ nombre }) => nombre));
     const canvas = el('div', { className: 'culture-canvas' });
     const lines = document.createElementNS(SVG, 'svg');
     lines.setAttribute('aria-hidden', 'true');
     const buttons = new Map(graph.nodes.map((node) => [node.id, el('button', {
-      type: 'button', className: 'culture-node', title: `${node.nom} — ${NODE_TYPES[node.type]}, ${countOf(node.nombre, 'volume')}`,
-      'aria-label': `${node.nom}, ${NODE_TYPES[node.type].toLowerCase()}, ${countOf(node.nombre, 'volume')}`,
+      type: 'button', className: 'culture-node', title: `${node.nom} — ${NODE_TYPES[node.type]}, ${countOf(node.nombre, 'volume')}${spoken(node.id)}`,
+      'aria-label': `${node.nom}, ${NODE_TYPES[node.type].toLowerCase()}, ${countOf(node.nombre, 'volume')}${spoken(node.id)}`,
       onclick: () => goTo(node.id), ...(node.id === state.centre ? { 'aria-current': 'true' } : {}),
-    }, mark(node.type, 10 + 14 * Math.sqrt(node.nombre / biggest)), el('span', { className: 'culture-name' }, node.nom))]));
+    }, mark(node.type, 10 + 14 * Math.sqrt(node.nombre / biggest)), el('span', { className: 'culture-name' }, node.nom), shares.get(node.id) ? gauge(shares.get(node.id)) : '')]));
     canvas.append(lines, ...buttons.values());
     const strokes = graph.links.map((link) => {
       const line = document.createElementNS(SVG, 'line');
@@ -122,23 +135,30 @@ export function cultureMap(state, sources, { onOpen, hrefOf, onSearch }) {
         onclick: () => { showDetail(focusLinks.get(id)); detail.querySelector('button')?.focus({ preventScroll: true }); },
       }, `${communs.toLocaleString('fr')} en commun`));
       const near = focused.proches;
+      const words = shares.get(node.id) ? readingWords(shares.get(node.id)) : [];
       return [
         el('h3', {}, mark(node.type), ` ${node.nom}`),
         el('p', {}, `${NODE_TYPES[node.type]}, ${countOf(node.nombre, 'volume')}${node.rayons.length > 1 ? `, entre ${joined(node.rayons.map((rayon) => RAYON_LABELS[rayon]))}` : ''}.`),
+        words.length ? el('p', {}, `${joined(words)}.`) : '',
         titles(node.volumes),
         near.length ? el('ul', { className: 'culture-near' }, ...near.slice(0, NEAR_SHOWN).map(row)) : el('p', { className: 'note' }, 'Aucun autre nom sur ces volumes.'),
         near.length > NEAR_SHOWN ? el('details', {}, el('summary', {}, `Voir ${countOf(near.length - NEAR_SHOWN, 'autre nom', 'autres noms')}`), el('ul', { className: 'culture-near' }, ...near.slice(NEAR_SHOWN).map(row))) : '',
         el('p', {}, el('a', { href: '#/', onclick: () => onSearch(node.nom) }, `Chercher « ${node.nom} » dans la Collection`)),
+        node.volumes.some((volume) => isOnShelf(volume) && hrefOf(volume)) ? el('p', {}, el('a', { href: '#/', onclick: () => onMap(node.nom) }, `Voir « ${node.nom} » dans l'Archipel`)) : '',
       ].filter(Boolean);
     }
 
     /** Ce que la carte dit d'abord : les noms qui passent d'un rayon à l'autre, même non dessinés ; sinon, les deux qui se croisent le plus. */
     function opening() {
       const name = ({ id, nom }) => el('button', { type: 'button', className: 'link', onclick: () => goTo(id) }, nom);
-      const across = bridges(allNames(volumes));
-      if (across.length) return el('p', { className: 'story-more' }, ...across.flatMap((node, index) => [index ? ' ' : '', '«\u00a0', name(node), `\u00a0» relie ${joined(node.rayons)}.`]));
+      const names = allNames(volumes);
+      const waiting = state.mode === 'tout' ? mostAwaited(names) : null;
+      const wait = waiting ? [' Rien de lu encore de «\u00a0', name(waiting), `\u00a0» : ${countOf(waiting.aLire, 'volume')} à lire.`] : [];
+      const across = bridges(names);
+      if (across.length) return el('p', { className: 'story-more' }, ...across.flatMap((node, index) => [index ? ' ' : '', '«\u00a0', name(node), `\u00a0» relie ${joined(node.rayons)}.`]), ...wait);
       const pair = strongestLink(volumes);
-      return pair ? el('p', { className: 'story-more' }, '«\u00a0', name(pair.a), '\u00a0» et «\u00a0', name(pair.b), `\u00a0» se croisent le plus : ${countOf(pair.nombre, 'volume')} en commun.`) : '';
+      const crossing = pair ? ['«\u00a0', name(pair.a), '\u00a0» et «\u00a0', name(pair.b), `\u00a0» se croisent le plus : ${countOf(pair.nombre, 'volume')} en commun.`] : [];
+      return crossing.length || wait.length ? el('p', { className: 'story-more' }, ...crossing, ...wait) : '';
     }
     const before = state.chemin.at(-1);
     const beforeName = before ? allNames(volumes).nodes.find(({ id }) => id === before)?.nom : null;
@@ -151,12 +171,13 @@ export function cultureMap(state, sources, { onOpen, hrefOf, onSearch }) {
         el('caption', { className: 'visually-hidden' }, 'Noms de la carte, nombre de volumes et noms reliés'),
         el('thead', {}, el('tr', {}, ...['Nom', 'Volumes', 'Relié à'].map((label) => el('th', { scope: 'col' }, label)))),
         el('tbody', {}, ...graph.nodes.map((node) => el('tr', {},
-          el('th', { scope: 'row' }, node.nom, el('span', { className: 'note' }, ` ${NODE_TYPES[node.type].toLowerCase()}`)), el('td', {}, String(node.nombre)),
+          el('th', { scope: 'row' }, node.nom, el('span', { className: 'note' }, ` ${NODE_TYPES[node.type].toLowerCase()}`)), el('td', {}, `${node.nombre.toLocaleString('fr')}${shares.get(node.id) ? ` (${countOf(shares.get(node.id).lus, 'lu')})` : ''}`),
           el('td', {}, node.voisins.map((id) => byId.get(id).nom).join(', '))))))));
 
     root.replaceChildren(...head, focused ? path : opening(),
       canvas,
-      el('ul', { className: 'culture-legend' }, ...Object.entries(NODE_TYPES).filter(([type]) => graph.nodes.some((node) => node.type === type)).map(([type, label]) => el('li', {}, mark(type), label))),
+      el('ul', { className: 'culture-legend' }, ...Object.entries(NODE_TYPES).filter(([type]) => graph.nodes.some((node) => node.type === type)).map(([type, label]) => el('li', {}, mark(type), label)),
+        [...shares.values()].some(Boolean) ? el('li', {}, gauge({ lus: 1, lisibles: 2 }), 'Part lue') : ''),
       detail,
       el('p', { className: 'note' }, `Un trait : des volumes en commun ; plus il est épais, plus il y en a.${focused ? (graph.masques ? ` ${countOf(graph.masques, 'nom relié n\'est pas dessiné', 'noms reliés ne sont pas dessinés')} : ils sont dans la liste ci-dessus.` : '') : graph.masques ? ` Les noms les plus présents seulement : ${countOf(graph.masques, 'autre n\'est pas dessiné', 'autres ne sont pas dessinés')}.` : ''}`),
       table);
