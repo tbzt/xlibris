@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière version : 1.107.0** (la carte culturelle : ce qui est lu, ce qui attend, S126). Dernière session de la revue : S119 « Un genre sûr » (1.100.0), première des trois de `docs/revue-consolidation.md` ; suivent « Le terrain » (huit parcours à faire par l'utilisateur, `docs/parcours-terrain.md`) et « Une seule langue » (S124). S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
+- **Dernière version : 1.108.0** (l'Archipel sur téléphone, commandes resserrées, S127). Dernière session de la revue : S119 « Un genre sûr » (1.100.0), première des trois de `docs/revue-consolidation.md` ; suivent « Le terrain » (huit parcours à faire par l'utilisateur, `docs/parcours-terrain.md`) et « Une seule langue » (S124). S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
 - **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -428,6 +428,11 @@ Demandé par l'utilisateur : accéder à son compte, aux réglages et aux troph�
   - Fichiers : ceux-là, `js/piles.js`, `js/ui/` (trust-view, upkeep, record, scan), `css/` (shelf, cabinet, rayonnage), `sw.js`, `js/version.js`, BRIEF.
   - Tests : 5 nouveaux (`tests/s117.test.mjs`), 591 en tout. Vérifié (Chrome du volet, vraie application, faux magasin et fausses sources, retirés) : un champ, cinq champs, tout prendre puis corriger, saisie vide ou fausse, enregistrement, « Annuler », redessin de la fiche, ajout au Scanner ; 320 et 375 px, ordinateur ; Cabinet, Classique nuit, Rayonnage.
   - **Non vérifié** : vrai compte, vraies réponses des sources, vrai téléphone, lecteur d'écran.
+- [x] **S127 — L'Archipel sur téléphone** (2026-12-26, version 1.108.0), § 8 de `docs/revue-consolidation.md`. Rien n'est retiré.
+  - « Île… », − et +, « Toute la carte » tiennent sur une ligne ; les marées se replient sous un mot, qui dit celle en cours (« Marée : lectures ») et reste ouvert si on l'a ouvert. La carte remonte d'environ 90 px. Sur grand écran, rien ne change.
+  - Jeu fictif : rangé dans Réglages → Avancé (décision de l'utilisateur) ; le lien d'une collection vide y mène toujours.
+  - Fichiers : `js/ui/archipelago-view.js`, `js/ui/settings.js`, `css/shelf.css`, `sw.js`, `js/version.js`, `docs/`. 641 tests, aucun nouveau (affichage). Règles Firestore inchangées.
+  - Vérifié (navigateur du volet, 240 volumes fictifs) : 375 px dans les trois styles, 1 280 px en Rayonnage ; choix d'une marée, boutons de 44 px, aucun débordement. **Non vérifié** : un téléphone, un texte agrandi, le défilement d'une marée depuis le repli.
 - [x] **S126 — La carte culturelle : lu, à lire, et l'Archipel** (2026-12-26, version 1.107.0), suite de S125 (« continue »).
   - **Part lue** : sous chaque nom, une jauge, pour « Toute la bibliothèque » seulement (dans l'année, tout est lu). Elle ne compte que ce qui se lit : ni disques, ni films, ni jeux de société. Un livre repris reste lu. Le détail dit « 3 lus, 1 en cours et 4 à lire », et à part ceux qui n'ont pas de statut. La part est aussi dite dans le nom du bouton et dans la liste.
   - **Ce qui attend** : après la phrase du début, le nom (hors éditeurs) dont trois volumes au moins sont « à lire » et aucun lu ni en cours. Un volume sans statut n'est jamais supposé non lu.
@@ -445,7 +450,7 @@ Demandé par l'utilisateur : accéder à son compte, aux réglages et aux troph�
   - **Titres** (P8) : Séries, Cercle, Étiquettes, ex-libris et Trophées prennent la grande échelle des autres écrans, en Cabinet et en Rayonnage.
   - **Vocabulaire** (§ 4) : style « Bibliothèque » → « Rayonnage » ; menu « Vos rayons » → « Dans cette bibliothèque », et le réglage « Bibliothèques » → « Membres et partage » ; trophée « Cinq rayons » → « De tous les rayons » ; champ « Collection » → « Collection de l'éditeur ».
   - **Documents** (P6) : README, BRIEF et CLAUDE remis à jour d'après l'annexe B ; aucune contrainte changée.
-  - À décider (§ 8) : retirer la marée « Arrivées » ; ranger le jeu fictif dans Avancé ; simplifier l'Archipel sur téléphone ; réunir les deux propositions de « Et maintenant ? ». Décidé le 2026-12-26 par l'utilisateur : la carte culturelle et le relevé des trophées sont **gardés** (« On peut améliorer mais c'est intéressant »).
+  - À décider (§ 8) : réunir les deux propositions de « Et maintenant ? ». Décidé le 2026-12-26 par l'utilisateur : la carte culturelle et le relevé des trophées sont **gardés** (« On peut améliorer mais c'est intéressant ») ; la marée « Arrivées » aussi, « pour le futur » ; le jeu fictif passe dans Avancé (S127).
   - Fichiers : `js/ui/` (trophy-watch, home-menu, settings, denied, record, record-edit, sources-test), `js/` (style, trophies, completion, version), `css/` (cabinet, rayonnage, shelf), `index.html`, `sw.js`, README, BRIEF, CLAUDE, `docs/`. 635 tests, aucun nouveau (affichage et mots). Règles Firestore inchangées.
   - Vérifié (navigateur du volet, vraie application, faux magasin hors du dépôt) : douze écrans à 375 px en Cabinet, sans débordement ; l'annonce dans les trois styles et à 1 280 px, retenue pendant l'usage, montrée au changement d'écran ; le menu. **Non vérifié** : votre compte, un téléphone, un lecteur d'écran, l'annonce groupée de plusieurs paliers.
 - [x] **S123 — L'Entretien cherche tout seul** (2026-12-26, version 1.104.0), demandée par l'utilisateur (« plus rapide si possible et éviter un batch par 10. Quitte à ce que ça le fasse en fond »).

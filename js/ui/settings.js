@@ -60,17 +60,8 @@ const template = `
   <div id="sheet-import"></div>
   </details>
 
-<details class="settings-group" id="fictif"><summary><h2>Jeu fictif</h2></summary>
-  <p class="note">Titres inventés, pour essayer l'application. Leur retrait ne touche pas au reste de la collection.</p>
-  <div class="actions">
-    <button type="button" id="demo-load">Charger</button>
-    <button type="button" id="demo-remove">Retirer</button>
-  </div>
-  <p id="data-status" role="status"></p>
-  </details>
-
   <details id="avance" class="settings-group">
-    <summary><h2 id="advanced-title">Avancé</h2><span class="note">Clés des sources, relais de lecture, favori « Copier la fiche », outils</span></summary>
+    <summary><h2 id="advanced-title">Avancé</h2><span class="note">Clés des sources, relais de lecture, favori « Copier la fiche », jeu fictif, outils</span></summary>
   <h3>Clés des sources</h3>
   <p class="note">Enregistrées dans ce navigateur uniquement, donc à saisir sur chaque appareil.
     Elles ne figurent pas dans les sauvegardes. Videz un champ pour supprimer la clé.</p>
@@ -105,6 +96,14 @@ const template = `
     la barre d'adresse et choisissez le favori.</p>
   <div class="actions"><button type="button" id="clip-copy">Copier le code du favori</button></div>
   <p id="clip-status" role="status"></p>
+
+  <h3 id="fictif" tabindex="-1">Jeu fictif</h3>
+  <p class="note">Titres inventés, pour essayer l'application. Leur retrait ne touche pas au reste de la collection.</p>
+  <div class="actions">
+    <button type="button" id="demo-load">Charger</button>
+    <button type="button" id="demo-remove">Retirer</button>
+  </div>
+  <p id="data-status" role="status"></p>
 
   <h3>Outils</h3>
   <p><a href="#/sources">Essai des sources</a> <span class="note">— ce que renvoient les sources pour un ISBN, un code-barres (disque, film) ou un titre ; ce que vous saisissez à la main ; le relevé de votre carte.</span></p>
@@ -163,7 +162,8 @@ export function renderSettings(root) {
   const wanted = new URLSearchParams(location.hash.split('?')[1] ?? '').get('ouvrir');
   if (OPENABLE.includes(wanted)) {
     const target = find(`#${wanted}`);
-    if (target.matches('details')) target.open = true;
+    const group = target.closest('details'); // le jeu fictif est rangé dans Avancé (S127)
+    if (group) group.open = true;
     queueMicrotask(() => { // après le retour en haut de page de js/app.js
       target.scrollIntoView();
       (target.querySelector('summary') ?? target).focus({ preventScroll: true });

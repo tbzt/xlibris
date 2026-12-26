@@ -366,8 +366,12 @@ function applyTide(view) {
   tide.says.textContent = notes.join(' ');
 }
 
-function tideControls(view) {
+/** narrow (S127) : sur téléphone, les marées sont repliées sous un mot, qui dit celle en cours ; la carte remonte d'autant. */
+function tideControls(view, narrow) {
   const { ctx } = view;
+  const heading = el('summary', {});
+  const nameTide = () => { heading.textContent = ctx.isles.tide.mode ? `Marée : ${TIDES[ctx.isles.tide.mode].toLowerCase()}` : 'Marées'; };
+  nameTide();
   // S104 : des mots, comme « Rayon · Univers · Genre » ailleurs, plutôt qu'une liste déroulante
   const mode = el('div', { className: 'choices segmented isle-tide-modes', role: 'group', 'aria-label': 'Marée' },
     ...[['', 'Sans marée'], ...Object.entries(TIDES)].map(([value, label]) => el('button', {
@@ -376,6 +380,7 @@ function tideControls(view) {
         stopTide(view);
         ctx.isles.tide = { mode: value || null, year: null };
         for (const button of mode.children) button.setAttribute('aria-pressed', String(button.dataset.tide === value));
+        nameTide();
         applyTide(view);
       },
     }, label)));
@@ -415,7 +420,10 @@ function tideControls(view) {
   const year = el('output', { className: 'isle-tide-year' });
   const says = el('p', { className: 'note isle-tide-says' });
   view.tide = { mode, slider, play, year, says };
-  return el('div', { className: 'isle-tide' }, mode, el('div', { className: 'isle-tide-row' }, year, slider, play), says);
+  const controls = [mode, el('div', { className: 'isle-tide-row' }, year, slider, play), says];
+  if (!narrow) return el('div', { className: 'isle-tide' }, ...controls);
+  return el('details', { className: 'isle-tide', open: ctx.isles.tideOpen ?? Boolean(ctx.isles.tide.mode), ontoggle: ({ target }) => { ctx.isles.tideOpen = target.open; } },
+    heading, el('div', { className: 'isle-tide' }, ...controls));
 }
 
 // ——— Dessin ———
@@ -476,7 +484,7 @@ export function renderArchipelago(container, items, ctx) {
       glideTo(view, island.x + island.width / 2, island.y + island.height / 2);
       focusIsland(view, id);
     },
-  }, el('option', { value: '' }, 'Aller à une île'),
+  }, el('option', { value: '' }, width < 640 ? 'Île…' : 'Aller à une île'),
   ...[...map.islands].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(({ id, nom, cells }) => el('option', { value: id }, `${nom} (${cells.length})`)));
 
   view.trailCount = el('span', { className: 'note' });
@@ -514,7 +522,7 @@ export function renderArchipelago(container, items, ctx) {
       el('span', { className: 'isle-total' }, islandCount.toLocaleString('fr'), el('span', { className: 'visually-hidden' }, ` île${islandCount > 1 ? 's' : ''}`))),
     shore ? el('p', { className: 'note' }, `${countOf(shore.cells.length, 'livre')} sans genre, sur le rivage. `, el('a', { href: '#/inventaire' }, 'Compléter les genres')) : '',
     el('div', { className: 'isle-tools' }, compass, el('span', { className: 'choices segmented isle-zooms', role: 'group', 'aria-label': 'Zoom' }, ...view.zoomButtons, whole), view.trailTools),
-    tideControls(view),
+    tideControls(view, width < 640),
     ctx.isles.news?.text ? el('p', { className: 'note isle-news', role: 'status' }, ctx.isles.news.text) : '');
 
   const links = svg('svg', { class: 'isle-links', 'aria-hidden': 'true', width: map.width, height: map.height });

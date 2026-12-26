@@ -1368,6 +1368,14 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .isle-title h2 { margin: 0; font-family: var(--serif, inherit); font-size: 2rem; line-height: 1; }
 .isle-tide-modes, .isle-zooms { justify-self: start; }
 .isle-zooms button { flex: none; }
+@media (min-width: 20rem) and (max-width: 40rem) { /* S127 : île et zoom sur une ligne ; le chemin dessous */
+  .isle-head .isle-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; }
+  .isle-tools select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+  .isle-tools .isle-zooms { flex-wrap: nowrap; }
+  .isle-tools .isle-whole { padding-inline: .375rem; }
+  .isle-trail-tools { grid-column: 1 / -1; }
+}
+.isle-tide > summary { padding-block: .75rem; }
 .isle-total { font-family: var(--serif, inherit); font-size: var(--t-s); color: var(--muted); }
 .isle-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .isle-tools select { min-height: 2.75rem; max-width: 100%; padding: 0 .5rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
