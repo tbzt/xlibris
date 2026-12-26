@@ -2,7 +2,7 @@
 // notification de l'application : sans serveur, rien ne peut s'afficher quand elle est fermée.
 
 import {
-  confirmReturn, getAnswers, getInbox, getStatus, grantRequest, cancelRequest, markAnswerSeen, memberProfile, ownerOf, setRequestState, subscribe,
+  confirmReturn, getAccessInbox, getAnswers, getInbox, getStatus, grantRequest, cancelRequest, markAnswerSeen, memberProfile, ownerOf, setRequestState, subscribe,
 } from '../store.js';
 import { countOf } from '../words.js';
 import { el } from './dom.js';
@@ -67,12 +67,13 @@ export function mountRequestsBanner(root) {
     const ready = getStatus() === 'ready';
     const { nouvelles, rendues, plusTard } = ready ? getInbox() : { nouvelles: [], rendues: [], plusTard: [] };
     const replies = ready ? getAnswers() : [];
-    const key = JSON.stringify([all, later, status.textContent, ...[nouvelles, rendues, plusTard, replies].map((list) => list.map(({ bibliotheque, id, maj, de }) => [bibliotheque, id, maj, memberProfile(bibliotheque, de)]))]);
+    const access = ready ? getAccessInbox().nouvelles : []; // S128 : vide pour tout autre que l'administrateur
+    const key = JSON.stringify([access.map(({ id }) => id), all, later, status.textContent, ...[nouvelles, rendues, plusTard, replies].map((list) => list.map(({ bibliotheque, id, maj, de }) => [bibliotheque, id, maj, memberProfile(bibliotheque, de)]))]);
     if (key === shownKey) return;
     shownKey = key;
-    root.hidden = !(nouvelles.length + rendues.length + plusTard.length + replies.length) && !status.textContent;
+    root.hidden = !(access.length + nouvelles.length + rendues.length + plusTard.length + replies.length) && !status.textContent;
     const rows = [...replies.map((request) => [answered, request]), ...nouvelles.map((request) => [asked, request]), ...rendues.map((request) => [returned, request])];
-    root.replaceChildren(...(all ? rows : rows.slice(0, SHOWN)).map(([draw, request]) => draw(request)),
+    root.replaceChildren(access.length ? el('p', { className: 'invitation' }, access.length > 1 ? `${countOf(access.length, 'personne')} demandent l'accès. ` : `${access[0].nom} demande l'accès. `, el('a', { href: '#/acces' }, 'Répondre')) : '', ...(all ? rows : rows.slice(0, SHOWN)).map(([draw, request]) => draw(request)),
       rows.length > SHOWN && !all ? el('p', { className: 'note' }, el('button', { type: 'button', className: 'link', onclick: () => { all = true; render(); } }, `Voir ${countOf(rows.length - SHOWN, 'autre demande', 'autres demandes')}`)) : '',
       plusTard.length ? el('p', { className: 'note' }, el('button', { type: 'button', className: 'link', 'aria-expanded': String(later), onclick: () => { later = !later; render(); } },
         `${countOf(plusTard.length, 'demande remise', 'demandes remises')} à plus tard`)) : '',

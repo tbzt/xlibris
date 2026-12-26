@@ -11,7 +11,6 @@ import { el } from './dom.js';
 import { exlibris } from './plate.js';
 import { peopleList, readerPanel, readersKey } from './readers-settings.js';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const openPanels = new Set(); // panneaux de partage ouverts
 
 /** Exécute action ; affiche son message (ou son erreur) dans status. */
@@ -191,34 +190,8 @@ function legacySection() {
     el('div', { className: 'actions' }, check), result, status);
 }
 
-function allowedSection() {
-  const status = el('p', { role: 'status' });
-  const area = el('textarea', { id: 'allowed-emails', rows: 4, spellcheck: false, autocapitalize: 'off' });
-  const form = el('form', {},
-    el('div', { className: 'field' },
-      el('label', { htmlFor: 'allowed-emails' }, 'Courriels Google autorisés (un par ligne)'),
-      area),
-    el('div', { className: 'actions' }, el('button', { type: 'submit' }, 'Enregistrer la liste')));
-  run(status, async () => {
-    area.value = (await getAllowedEmails()).join('\n');
-    return '';
-  });
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    run(status, async () => {
-      const emails = [...new Set(area.value.split(/[\s,;]+/).map((value) => value.trim().toLowerCase()).filter(Boolean))];
-      const wrong = emails.filter((value) => !EMAIL.test(value));
-      if (wrong.length) throw new Error(`Courriel illisible : ${wrong.join(', ')}.`);
-      await saveAllowedEmails(emails);
-      area.value = emails.join('\n');
-      return `${countOf(emails.length, 'compte autorisé', 'comptes autorisés', { none: 'Aucun compte autorisé' })}, en plus du vôtre.`;
-    });
-  });
-  return el('div', {},
-    el('h3', {}, 'Comptes autorisés'),
-    el('p', { className: 'note' }, 'Seuls ces comptes peuvent se connecter et avoir leurs bibliothèques. Votre compte (administrateur) est toujours autorisé. Retirer un compte bloque son accès sans effacer ses données.'),
-    form, status);
-}
+/** S128 : les comptes autorisés et les demandes ont leur écran. */
+const allowedSection = () => el('p', {}, el('a', { href: '#/acces' }, 'Accès : demandes et comptes autorisés'));
 
 /** Section des Réglages ; retourne la fonction qui la détache du store. */
 export function renderLibrariesSection(root) {

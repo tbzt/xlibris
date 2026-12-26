@@ -8,6 +8,7 @@ rules_version = '2';
 // Version 7 (S79, 2026-12-23) : seul un membre peut quitter une bibliothèque (un autre compte autorisé pouvait y écrire un profil).
 // Version 8 (S82, 2026-12-23) : cercle d'amis — liens entre deux comptes, copie limitée d'une bibliothèque lue par les amis choisis,
 // demandes d'emprunt ouvertes à ces amis.
+// Version 9 (S128, 2026-12-26) : demandes d'accès — un compte Google vérifié mais pas encore autorisé en pose une, l'administrateur répond.
 // Essayées par tests/regles.test.mjs avant publication.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -31,6 +32,28 @@ service cloud.firestore {
       allow write: if isAdmin()
         && request.resource.data.keys().hasOnly(['emails', 'maj'])
         && request.resource.data.emails is list;
+    }
+
+    // Demande d'accès (S128) : demandesAcces/{compte}, une par compte Google vérifié, avec son propre courriel. Lue par lui et par
+    // l'administrateur. Lui seul répond ; un refus ne s'efface pas par celui qui l'a reçu.
+    match /demandesAcces/{uid} {
+      function wish() {
+        return request.resource.data;
+      }
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && wish().keys().hasOnly(['email', 'nom', 'mot', 'etat', 'cree'])
+        && wish().email == request.auth.token.email
+        && wish().nom is string && wish().nom.size() > 0 && wish().nom.size() <= 100
+        && wish().get('mot', '') is string && wish().get('mot', '').size() <= 300
+        && wish().cree is string && wish().cree.size() <= 40
+        && wish().etat == 'demande';
+      allow update: if isAdmin()
+        && wish().diff(resource.data).affectedKeys().hasOnly(['etat', 'maj'])
+        && wish().etat in ['acceptee', 'refusee'];
+      allow delete: if isAdmin()
+        || (request.auth != null && request.auth.uid == uid && resource.data.etat != 'refusee');
     }
 
     // Espace personnel : réglages, lectures personnelles, ancienne copie des volumes (avant S13).

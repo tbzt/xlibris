@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.108.0';
+const VERSION = '1.109.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -41,6 +41,7 @@ const APP_FILES = [
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
   'index.html',
+  'js/access.js',
   'js/app.js',
   'js/arrangement.js',
   'js/backup.js',
@@ -153,6 +154,7 @@ const APP_FILES = [
   'js/ui/queue-panel.js',
   'js/ui/collection.js',
   'js/ui/cover.js',
+  'js/ui/access.js',
   'js/ui/denied.js',
   'js/ui/dom.js',
   'js/ui/fold-view.js',

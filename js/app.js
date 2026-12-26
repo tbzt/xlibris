@@ -6,6 +6,7 @@ import { renderSettings } from './ui/settings.js';
 import { renderInventory } from './ui/inventory.js';
 import { renderMaintenance } from './ui/upkeep.js';
 import { renderCollection } from './ui/collection.js';
+import { renderAccess } from './ui/access.js';
 import { renderDenied } from './ui/denied.js';
 import { mountRequestsBanner } from './ui/requests-banner.js';
 import { mountInvitationsBanner } from './ui/invitations-banner.js';
@@ -48,6 +49,7 @@ const routes = {
   '#/florileges': { title: 'Florilèges', render: withAccount(renderAnthologies) }, // S66 : « #/florileges?id=… »
   '#/recit': { title: 'Récit de l\'année', render: withAccount(renderChronicle) }, // S71 : « #/recit?annee=… »
   '#/cercle': { title: 'Cercle', render: withAccount(renderCircle) }, // S82 : « #/cercle?ami=… »
+  '#/acces': { title: 'Accès', render: withAccount(renderAccess) }, // S128 : administrateur
   '#/chez-vous': { title: 'Votre ex-libris', render: withAccount(renderHome) }, // S115 ; ouvert depuis le menu (S116)
   '#/ex-libris': { title: 'Ex-libris', render: withAccount(renderBookplate) }, // S80 : page de garde de la bibliothèque affichée
   '#/etiquettes': { title: 'Étiquettes', render: withAccount(renderLabels) }, // S115
@@ -96,7 +98,7 @@ let hadPending = false;
 let sentTimer = 0;
 function showSync() {
   const sync = getSync();
-  const text = syncText(sync, { online: navigator.onLine, ready: getStatus() === 'ready' });
+  const text = getStatus() === 'denied' ? '' : syncText(sync, { online: navigator.onLine, ready: getStatus() === 'ready' }); // S128 : l'écran le dit mieux
   const pending = sync.pendingWrites || sync.pendingCount > 0;
   if (hadPending && !pending && !text && navigator.onLine) {
     clearTimeout(sentTimer);

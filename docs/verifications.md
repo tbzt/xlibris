@@ -4,11 +4,13 @@ Points que Claude ne peut pas vérifier seul : ils demandent un compte Google co
 ou le téléphone. Cocher au fur et à mesure ; signaler tout écart (message affiché, capture) pour correction.
 
 Règles en vigueur : **version 8** (`firestore.rules`), publiée par l'utilisateur le 2026-12-23 ; elle comprend toutes les précédentes. À republier seulement si une session change `firestore.rules`, ce que son compte rendu dit alors.
+**Version 9 à publier** (S128) : elle ajoute seulement les demandes d'accès.
 
 Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'abord, puis ceux déjà confirmés. Une session ajoute ses points dans le groupe de l'écran qu'elle touche le plus.
 
 ## Règles Firestore et synchronisation
 
+- [ ] **Règles version 9 et demandes d'accès** (S128, 1.109.0) : publier `firestore.rules` dans la console ; avec un second compte Google, se connecter → « Demander l'accès » ; sur le vôtre, bandeau puis menu → Accès → « Accepter » : l'autre écran s'ouvre-t-il seul ? Vos bibliothèques marchent toujours.
 - [ ] **Règles version 8** (S82, comprend la version 7) : publiées par l'utilisateur le 2026-12-23 ; reste à vérifier : bibliothèques, lectures, ex-libris et demandes marchent toujours avec les deux comptes.
 - [ ] **Savoir où en sont ses données** (S85, 1.68.0) : en mode avion, changer trois statuts → « Hors ligne : 3 modifications à envoyer » ; réseau revenu → « Tout est envoyé. » puis rien. Sauvegarder sur l'ordinateur → Réglages du téléphone : la même date. Avec le second compte : un volume prêté par vous, « Compris » touché → il reste dans « À rendre » chez lui, avec « Je l'ai rendu ».
 - [x] (2026-12-23, confirmé par l'utilisateur : « Règles publiées, ça marche ») **Règles version 6** (S78) : publier `firestore.rules` dans la console ; ouvrir ensuite l'application avec les deux comptes : bibliothèques, lectures, vitrine et cadeaux marchent toujours.

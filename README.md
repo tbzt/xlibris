@@ -34,7 +34,7 @@ Site : https://tbzt.github.io/xlibris/ — version 1.105.0.
 - **Ex-libris** : page de garde de chaque bibliothèque ; motif, cadre, ornement, lettrage, papier et devise, ou proposés d'après ses thèmes et ses couvertures ; étiquettes A4 à imprimer et à coller dans ses livres ; il signe les florilèges, le récit de l'année, l'inventaire imprimé et, sur accord, les vitrines.
 - **Famille** : wishlist cadeaux (« Je l'offre » : réservation vue des autres membres, jamais du destinataire), prêt relié au compte d'un membre, rappel des prêts de plus de trois mois, Bilan familial pour les membres qui partagent leurs lectures (Réglages → Famille).
 - **Installable** : « Installer l'application » dans Chrome (bureau et Android) ; démarrage hors ligne grâce au service worker `sw.js`.
-- **Comptes autorisés** : seuls l'administrateur et les courriels Google qu'il inscrit (Réglages) peuvent se connecter.
+- **Comptes autorisés** : seuls l'administrateur et les comptes Google qu'il accepte ont une bibliothèque. Un proche se connecte, demande l'accès, et l'administrateur répond (menu → Accès).
 - **Sauvegarde** : export et import JSON de la bibliothèque affichée (photos, listes de gammes et file du Scanner comprises), avec aperçu et retour en arrière, depuis les Réglages.
 
 ## Sources de données
@@ -58,7 +58,7 @@ Les clés se saisissent dans **Réglages** et restent dans le `localStorage` de 
 1. Forker le dépôt et activer GitHub Pages (branche `main`, racine).
 2. Créer un projet Firebase : Authentication (fournisseur Google, domaine `<compte>.github.io` autorisé) et Cloud Firestore.
 3. Remplacer la configuration web dans `js/firebase-config.js` (elle identifie le projet ; ce sont les règles qui protègent les données), et y mettre votre identifiant de compte Firebase dans `ADMIN_UID` (visible dans Réglages après une première connexion).
-4. Reporter ce même identifiant dans `firestore.rules` (fonction `isAdmin`), puis publier ces règles dans la console Firebase. Les autres comptes s'autorisent ensuite depuis les Réglages (liste stockée dans `config/acces`, jamais dans le dépôt).
+4. Reporter ce même identifiant dans `firestore.rules` (fonction `isAdmin`), puis publier ces règles dans la console Firebase. Les autres comptes demandent l'accès en se connectant, ou s'ajoutent depuis le menu → Accès (liste stockée dans `config/acces`, jamais dans le dépôt).
 5. Facultatif : clé Google Books (API Books activée dans le projet Google Cloud) et jeton personnel Discogs, saisis dans les Réglages.
 
 ## Développer

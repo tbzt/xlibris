@@ -709,7 +709,7 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .stars button.star { display: inline-flex; align-items: center; justify-content: center; }
 .stars .icon { width: 1.5rem; height: 1.5rem; }
 .stars button.star.on { color: var(--accent); } /* --gild n'atteint pas 3:1 sur Vélin */
-:is(.review-form, .play-form, .progress-form) textarea { box-sizing: border-box; width: 100%; padding: .5rem .75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
+:is(.review-form, .play-form, .progress-form, .access-form) textarea { box-sizing: border-box; width: 100%; padding: .5rem .75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
 
 /* Complétion des fiches, pages JdR à lire (S18). */
 .completion-cover { display: block; width: 4.5rem; height: auto; margin: .5rem 0; border: 1px solid var(--rule); }

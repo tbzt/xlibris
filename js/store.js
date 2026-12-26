@@ -39,6 +39,7 @@ import {
   INVITE_ROLES, canEdit, cleanLibraryName, defaultLibraryName, invitationId, mainLibraryId, newLibrary, normalizeEmail,
   overlayItems, pickActiveLibrary, readingKey, readingRecord, readingSnapshot, sortLibraries, splitItem,
 } from './libraries.js';
+import { accessInbox, newAccessRequest } from './access.js';
 import { newReservation, sharedReading, sharedReadingId } from './family.js';
 import { ME, cleanReaders, mergeReaders, readerKey, readerName, readerOf, renamedReader, withLibraryReader, withReader, withoutReader } from './readers.js';
 import { carryReading, compareVersions, unknownOf } from './keep.js';
@@ -115,6 +116,8 @@ const state = {
   mesCatalogues: null, // les miennes, par bibliothèque ; null tant qu'elles ne sont pas lues
   partages: {}, // ce que chacune de mes bibliothèques montre au cercle (users/{uid}/settings/cercle)
   cercleErreur: '',
+  monAcces: undefined, // S128 : ma demande d'accès ; undefined : pas lue, null : aucune, false : règles v9 absentes
+  acces: { demandes: null, comptes: null, erreur: '' }, // S128 : demandes et comptes autorisés, lus par l'administrateur seul
   profil: null, // users/{uid}/settings/profil : nom choisi et ex-libris (S78)
   archipel: undefined, // S111 : users/{uid}/settings/archipel, { [bibliothèque]: places des îles } ; undefined tant qu'il n'est pas lu
   entretien: undefined, // S110 : users/{uid}/settings/entretien, { refus: { idVolume: [genre] } } ; undefined tant qu'il n'est pas lu
@@ -506,10 +509,49 @@ async function ensureMainLibrary(user) {
     update({ legacyCopy: oldItems.size > 0 || oldPhotos.size > 0 });
   } catch (error) {
     console.warn('Bibliothèque principale / migration :', error);
-    update({ status: error.code === 'permission-denied' ? 'denied' : 'ready', error: describe(error) });
+    if (error.code === 'permission-denied') refuse(error, user);
+    else update({ status: 'ready', error: describe(error) });
   } finally {
     creatingMainLibrary = false;
   }
+}
+
+/**
+ * S128 : refusé par les règles, le compte suit sa propre demande d'accès. Acceptée, elle est effacée et tout se rouvre ; si le compte reste
+ * refusé malgré cela, il n'y a plus de demande, donc pas de boucle.
+ */
+let stopMyAccess = null;
+function refuse(error, user) {
+  update({ status: 'denied', error: describe(error) });
+  if (stopMyAccess) return;
+  const ref = doc(db, 'demandesAcces', user.uid);
+  stopMyAccess = onSnapshot(ref, { includeMetadataChanges: true }, async (snapshot) => {
+    if (snapshot.metadata.hasPendingWrites || (snapshot.metadata.fromCache && !snapshot.exists())) return; // seulement ce que le serveur a confirmé
+    const request = snapshot.data() ?? null;
+    if (request?.etat !== 'acceptee') {
+      update({ monAcces: request });
+      return;
+    }
+    if (snapshot.metadata.fromCache) return;
+    await deleteDoc(ref).catch(() => {});
+    if (state.user?.uid !== user.uid || state.status !== 'denied') return;
+    stopSync();
+    mainLibraryChecked = false;
+    readersLoaded = false;
+    update({ status: 'loading', error: null, monAcces: undefined });
+    stopSync = startSync(user);
+  }, () => update({ monAcces: false }));
+}
+
+/** S128 : demandes et comptes autorisés, pour l'administrateur seul. */
+function openAccess(uid) {
+  if (uid !== ADMIN_UID) return () => {};
+  const set = (values) => update({ acces: { ...state.acces, ...values } });
+  const stops = [
+    onSnapshot(collection(db, 'demandesAcces'), (snapshot) => set({ demandes: snapshot.docs.map((document) => ({ ...document.data(), id: document.id })), erreur: '' }), (error) => set({ erreur: describe(error) })),
+    onSnapshot(doc(db, 'config', 'acces'), (snapshot) => set({ comptes: snapshot.data()?.emails ?? [] }), () => set({ comptes: [] })),
+  ];
+  return () => { for (const stop of stops) stop(); };
 }
 
 function startSync(user) {
@@ -557,6 +599,7 @@ function startSync(user) {
   });
 
   const stopCircle = openCircle(user);
+  const stopAccess = openAccess(uid);
 
   const stopProfile = onSnapshot(doc(db, 'users', uid, 'settings', 'profil'), (snapshot) => update({ profil: snapshot.data() ?? null }), () => {});
   const stopUpkeep = onSnapshot(doc(db, 'users', uid, 'settings', 'entretien'), (snapshot) => update({ entretien: snapshot.data() ?? null }), () => {}); // S110
@@ -596,7 +639,7 @@ function startSync(user) {
     // Réponse du serveur (pas seulement la copie locale) : première ouverture ou migration inachevée.
     if (!snapshot.metadata.fromCache && !mainLibraryChecked) ensureMainLibrary(user);
     if (libraries.length) applyActiveLibrary();
-  }, (error) => update({ status: error.code === 'permission-denied' ? 'denied' : 'ready', error: describe(error) }));
+  }, (error) => (error.code === 'permission-denied' ? refuse(error, user) : update({ status: 'ready', error: describe(error) })));
 
   return () => {
     stopSettings();
@@ -620,6 +663,9 @@ function startSync(user) {
     stopUpkeep();
     stopPlaces();
     stopCircle();
+    stopAccess();
+    stopMyAccess?.();
+    stopMyAccess = null;
     closeRequests();
     openedLibraryId = null;
   };
@@ -633,7 +679,7 @@ onAuthStateChanged(auth, (user) => {
   readersLoaded = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), profil: null, trophees: undefined, expeditions: undefined, entretien: undefined, archipel: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
+    reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), monAcces: undefined, acces: { demandes: null, comptes: null, erreur: '' }, profil: null, trophees: undefined, expeditions: undefined, entretien: undefined, archipel: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -1039,6 +1085,40 @@ export async function getAllowedEmails() {
 
 export function saveAllowedEmails(emails) {
   return track(setDoc(doc(db, 'config', 'acces'), { emails, maj: now() }));
+}
+
+/** S128 : { demandes, comptes, erreur } ; null tant que ce n'est pas lu. */
+export const getAccess = () => state.acces;
+export const getAccessInbox = () => accessInbox(state.acces.demandes);
+export const getMyAccess = () => state.monAcces;
+
+/** Un compte pas encore autorisé demande l'accès. */
+export async function askForAccess(words) {
+  const { uid, email } = state.user;
+  await track(setDoc(doc(db, 'demandesAcces', uid), newAccessRequest(email, words, now())));
+}
+
+/** Répond à une demande ; acceptée, le courriel est autorisé dans la même écriture. */
+export function answerAccess({ id, email }, accepted) {
+  const batch = writeBatch(db);
+  if (accepted) batch.set(doc(db, 'config', 'acces'), { emails: arrayUnion(email), maj: now() }, { merge: true });
+  batch.update(doc(db, 'demandesAcces', id), { etat: accepted ? 'acceptee' : 'refusee', maj: now() });
+  return track(batch.commit());
+}
+export const dropAccessRequest = ({ id }) => track(deleteDoc(doc(db, 'demandesAcces', id)));
+
+export async function allowEmail(value) {
+  const email = normalizeEmail(value);
+  if ((state.acces.comptes ?? []).some((other) => normalizeEmail(other) === email)) throw new Error('Ce compte est déjà autorisé.');
+  await track(setDoc(doc(db, 'config', 'acces'), { emails: arrayUnion(email), maj: now() }, { merge: true }));
+}
+
+/** Retire un compte, et sa demande passée : il pourra redemander. Ses données restent. */
+export function forbidEmail(email) {
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'config', 'acces'), { emails: arrayRemove(email), maj: now() }, { merge: true });
+  for (const request of state.acces.demandes ?? []) if (request.email === email) batch.delete(doc(db, 'demandesAcces', request.id));
+  return track(batch.commit());
 }
 
 // --- Partage (S14) ---

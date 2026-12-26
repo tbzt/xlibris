@@ -7,7 +7,7 @@ import { ROLE_LABELS, mainLibraryId } from '../libraries.js';
 import { rangesOf } from '../ranges.js';
 import { seriesDocId } from '../series.js';
 import {
-  getAnthologies, getCircle, getItems, getLibraries, getLibrary, getProfile, getSettings, getShowcase, getStatus, getTrophies, getUser,
+  getAccessInbox, getAnthologies, getCircle, getItems, getLibraries, getLibrary, getProfile, getSettings, getShowcase, getStatus, getTrophies, getUser, isAdmin,
   ownsLibrary, selectLibrary, signOut, subscribe,
 } from '../store.js';
 import { cleanTrophies } from '../trophies.js';
@@ -123,7 +123,8 @@ function content() {
     section('you', 'Vous', [trophyLine(), yearLine()]),
     shelves(isMain ? 'Dans cette bibliothèque' : library?.nom ?? 'Dans cette bibliothèque', { labels: true, guard: !isMain }),
     section('circle', 'Vos proches', [circleLine(), ['#/reglages?ouvrir=famille', 'Famille', getSettings().partageLectures ? 'lectures partagées' : 'lectures non partagées'],
-      mine && ['#/vitrine', 'Vitrine', getShowcase() ? 'en ligne' : 'pas encore']]),
+      mine && ['#/vitrine', 'Vitrine', getShowcase() ? 'en ligne' : 'pas encore'],
+      isAdmin() && ['#/acces', 'Accès', getAccessInbox().nouvelles.length ? countOf(getAccessInbox().nouvelles.length, 'demande', 'demandes') : 'qui peut entrer']]),
     settings(true),
     account())];
 }

@@ -4,8 +4,8 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière version : 1.108.0** (l'Archipel sur téléphone, commandes resserrées, S127). Dernière session de la revue : S119 « Un genre sûr » (1.100.0), première des trois de `docs/revue-consolidation.md` ; suivent « Le terrain » (huit parcours à faire par l'utilisateur, `docs/parcours-terrain.md`) et « Une seule langue » (S124). S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
-- **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). `docs/verifications.md` dit la même chose.
+- **Dernière version : 1.109.0** (demandes d'accès, S128). Dernière session de la revue : S119 « Un genre sûr » (1.100.0), première des trois de `docs/revue-consolidation.md` ; suivent « Le terrain » (huit parcours à faire par l'utilisateur, `docs/parcours-terrain.md`) et « Une seule langue » (S124). S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
+- **Règles Firestore en vigueur : version 8**, publiée le 2026-12-23 (comprend les précédentes). **Version 9 à publier** (S128, demandes d'accès). `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
 
@@ -428,6 +428,13 @@ Demandé par l'utilisateur : accéder à son compte, aux réglages et aux troph�
   - Fichiers : ceux-là, `js/piles.js`, `js/ui/` (trust-view, upkeep, record, scan), `css/` (shelf, cabinet, rayonnage), `sw.js`, `js/version.js`, BRIEF.
   - Tests : 5 nouveaux (`tests/s117.test.mjs`), 591 en tout. Vérifié (Chrome du volet, vraie application, faux magasin et fausses sources, retirés) : un champ, cinq champs, tout prendre puis corriger, saisie vide ou fausse, enregistrement, « Annuler », redessin de la fiche, ajout au Scanner ; 320 et 375 px, ordinateur ; Cabinet, Classique nuit, Rayonnage.
   - **Non vérifié** : vrai compte, vraies réponses des sources, vrai téléphone, lecteur d'écran.
+- [x] **S128 — Demander l'accès** (2026-12-26, version 1.109.0), demandée par l'utilisateur : l'application reste limitée à l'entourage, mais sans ajout à la main obligatoire.
+  - Un compte Google pas encore autorisé remplit « Demander l'accès » (nom, un mot facultatif). Une fois acceptée, l'application s'ouvre d'elle-même, sans recharger. Refusée, la demande ne peut pas être refaite tant que l'administrateur ne l'a pas effacée.
+  - L'administrateur voit « … demande l'accès » en haut de chaque écran, et l'écran **Accès** (menu → Vos proches) : accepter, refuser, revenir sur un refus, ajouter ou retirer un compte. Il remplace la liste de courriels des Réglages. Pas de notification quand l'application est fermée : il faudrait un serveur.
+  - Règles **version 9** (`demandesAcces/{compte}`) : une demande par compte Google vérifié, avec son propre courriel ; lue par son auteur et l'administrateur seuls ; personne ne s'accepte. Tant qu'elles ne sont pas publiées, les deux écrans le disent et rien d'autre ne change.
+  - Mis de côté par l'utilisateur (« on garde ça pour le moment ») : inscription libre, avec suppression de compte, page de confidentialité, limites dans les règles et lectures réduites.
+  - Fichiers : `js/access.js`, `js/ui/access.js`, `js/ui/denied.js`, `js/store.js`, `js/app.js`, `js/ui/` (home-menu, requests-banner, libraries-settings, sign-in), `css/`, `firestore.rules`, `sw.js`, `js/version.js`, README, `docs/verifications.md`. Tests : 3 nouveaux (`tests/s128.test.mjs`, `tests/regles.test.mjs`), 644 en tout.
+  - Vérifié (navigateur du volet, 375 px, vrai `store.js`, Firebase simulé qui applique `firestore.rules`, deux comptes dans deux onglets) : demande, bandeau, refus, acceptation après refus, ouverture automatique, retrait, ajout ; côté demandeur, règles pas encore publiées. **Non vérifié** : le vrai Firebase, un vrai second compte, le message de l'administrateur quand les règles manquent.
 - [x] **S127 — L'Archipel sur téléphone** (2026-12-26, version 1.108.0), § 8 de `docs/revue-consolidation.md`. Rien n'est retiré.
   - « Île… », − et +, « Toute la carte » tiennent sur une ligne ; les marées se replient sous un mot, qui dit celle en cours (« Marée : lectures ») et reste ouvert si on l'a ouvert. La carte remonte d'environ 90 px. Sur grand écran, rien ne change.
   - Jeu fictif : rangé dans Réglages → Avancé (décision de l'utilisateur) ; le lien d'une collection vide y mène toujours.

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { newAccessRequest } from '../js/access.js';
 import { ADMIN_UID } from '../js/firebase-config.js';
 import { acceptedLink, buildCatalogue, catalogueId, linkId, newLink } from '../js/circle.js';
 import { newReservation, sharedReading, sharedReadingId } from '../js/family.js';
@@ -356,4 +357,27 @@ test('L\'outil refuse ce qu\'il ne comprend pas, au lieu de deviner', () => {
   assert.ok(rulesDatabase(rules('resource.data.x == 1 || true')).get(null, 'a/1'), '… sauf si l\'autre branche accorde');
   assert.throws(() => rulesDatabase(rules('id.replace("a", "b") == id')));
   assert.throws(() => rulesDatabase(rules('id.split(id) == id')).get(null, 'a/1'), /non couverte/);
+});
+
+test('Demande d\'accès : posée par un compte non autorisé pour lui-même, tranchée par l\'administrateur', () => {
+  const key = 'demandesAcces/unlisted';
+  const data = newAccessRequest(unlisted.email, { nom: 'Una', mot: 'Bonjour' }, day);
+  const db = start({ 'demandesAcces/autre': newAccessRequest('autre@exemple.test', { nom: 'Autre' }, day) });
+  assert.ok(db.get(unlisted, key), 'savoir qu\'on n\'a pas encore demandé');
+  for (const auth of [null, stranger, { ...unlisted, verified: false }]) assert.equal(db.write(auth, { key, data }), false);
+  for (const wrong of [{ email: owner.email }, { etat: 'acceptee' }, { nom: '' }, { mot: 'x'.repeat(301) }, { role: 'admin' }]) assert.equal(db.write(unlisted, { key, data: { ...data, ...wrong } }), false, JSON.stringify(wrong).slice(0, 40));
+  assert.ok(db.write(unlisted, { key, data }));
+  assert.ok(db.get(unlisted, key) && db.get(admin, key) && db.list(admin, 'demandesAcces'));
+  for (const auth of [owner, stranger, null]) assert.equal(db.get(auth, key), false, 'un membre ne lit pas les demandes');
+  assert.equal(db.list(unlisted, 'demandesAcces'), false);
+  assert.equal(db.write(unlisted, { key, data: { ...data, etat: 'acceptee' } }), false, 'personne ne s\'accepte');
+  assert.equal(db.write(owner, { key, data: { ...data, etat: 'acceptee' } }), false);
+  assert.equal(db.write(admin, { key, data: { ...data, email: owner.email, etat: 'acceptee' } }), false);
+  assert.ok(db.write(admin, { key, data: { ...data, etat: 'refusee', maj: day } }));
+  assert.equal(db.write(unlisted, { key, delete: true }), false, 'un refus ne s\'efface pas');
+  assert.ok(db.write(admin, { key, data: { ...data, etat: 'acceptee', maj: day } }));
+  assert.ok(db.write(unlisted, { key, delete: true }));
+  assert.equal(db.get(unlisted, 'libraries/unlisted'), false, 'demander n\'ouvre rien');
+  const open = start({ 'config/acces': { emails: [...listed, unlisted.email] } });
+  assert.ok(open.write(unlisted, { key: 'libraries/unlisted', data: newLibrary('unlisted', 'Chez moi', day) }));
 });
