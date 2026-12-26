@@ -423,7 +423,10 @@ function openLibrary(libraryId, attempt = 0) {
     if (state.libraryId !== libraryId) return;
     const changed = state.status !== 'ready' || snapshot.docChanges().length > 0;
     // S27 : un volume d'avant (cd, vinyle) est lu sous sa forme actuelle (album + support), réécrit à sa prochaine modification.
-    const rawItems = changed ? snapshot.docs.map((document) => migrateItem({ ...document.data(), id: document.id })) : state.rawItems;
+    // S123 : un volume inchangé reste le même objet ; une saisie en cours dans l'Entretien n'est pas perdue quand un autre volume change.
+    const touched = new Set(snapshot.docChanges().map(({ doc: document }) => document.id));
+    const known = new Map(state.rawItems.map((item) => [item.id, item]));
+    const rawItems = changed ? snapshot.docs.map((document) => (!touched.has(document.id) && known.get(document.id)) || migrateItem({ ...document.data(), id: document.id })) : state.rawItems;
     let { syncedAt } = state;
     if (!snapshot.metadata.fromCache) {
       syncedAt = now();
@@ -675,6 +678,23 @@ export function addItems(items) {
 /** Remplace l'item entier (un champ vidé disparaît) et date la modification. */
 export function saveItem(item) {
   commitInBatches(itemOperations(item, { ...item.dates, maj: now() }));
+}
+
+/**
+ * Écrit seulement ce qui change entre deux états d'une fiche, champ par champ (S123, recherche de fond) : le reste, peut-être modifié
+ * ailleurs au même moment, n'est pas écrasé, et la date de modification ne bouge pas. pairs : [[avant, après]].
+ */
+export function patchItems(pairs) {
+  const patches = pairs.map(([before, after]) => [itemRef(after.id), Object.fromEntries([...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((field) => before[field] !== after[field]).map((field) => [field, after[field] === undefined ? deleteField() : after[field]]))])
+    .filter(([, patch]) => Object.keys(patch).length);
+  for (let start = 0; start < patches.length; start += 50) {
+    const lot = patches.slice(start, start + 50);
+    const batch = writeBatch(db);
+    for (const [ref, patch] of lot) batch.update(ref, patch);
+    // Un volume supprimé ailleurs fait refuser tout le lot : les autres sont repris un par un.
+    batch.commit().catch(() => Promise.all(lot.map(([ref, patch]) => updateDoc(ref, patch).catch((error) => { if (error.code !== 'not-found') update({ error: describe(error) }); }))));
+  }
 }
 
 /** Lecture personnelle seule (statut, dates, états JdR) : possible aussi dans une bibliothèque en consultation. */

@@ -1,0 +1,351 @@
+{
+ "_note": "Relevé réel du 2026-12-26 : plusieurs ISBN en une seule requête (1984, deux éditions ; Contes de la bécasse).",
+ "inventaire": {
+  "url": "https://inventaire.io/api/entities/by-uris?uris=isbn:9782070463695|isbn:9782070368228|isbn:9782070371440&relatives=wdt:P629&attributes=claims&lang=fr",
+  "reponse": {
+   "entities": {
+    "inv:fc498b96cf319a9c5e1fa92091562ff1": {
+     "uri": "inv:fc498b96cf319a9c5e1fa92091562ff1",
+     "invId": "fc498b96cf319a9c5e1fa92091562ff1",
+     "_rev": "3-861e11cf8a0034915df8caf5ae238640",
+     "claims": {
+      "wdt:P31": [
+       "wd:Q3331189"
+      ],
+      "wdt:P212": [
+       "978-2-07-046369-5"
+      ],
+      "wdt:P957": [
+       "2-07-046369-9"
+      ],
+      "wdt:P407": [
+       "wd:Q150"
+      ],
+      "wdt:P1476": [
+       "1984"
+      ],
+      "invp:P2": [
+       "a2719726aeb388259c4bf33a829cdc35d35a9737"
+      ],
+      "wdt:P577": [
+       "2015"
+      ],
+      "wdt:P629": [
+       "wd:Q208460"
+      ],
+      "wdt:P648": [
+       "OL30677659M"
+      ],
+      "wdt:P1104": [
+       480
+      ],
+      "wdt:P268": [
+       "444267862"
+      ],
+      "wdt:P123": [
+       "wd:Q273819"
+      ]
+     }
+    },
+    "inv:1917e3d856a752b75e2757433111f837": {
+     "uri": "inv:1917e3d856a752b75e2757433111f837",
+     "invId": "1917e3d856a752b75e2757433111f837",
+     "_rev": "6-f20ea0e61d265a41fb17eb26f739796a",
+     "claims": {
+      "wdt:P31": [
+       "wd:Q3331189"
+      ],
+      "wdt:P212": [
+       "978-2-07-036822-8"
+      ],
+      "wdt:P957": [
+       "2-07-036822-X"
+      ],
+      "wdt:P407": [
+       "wd:Q150"
+      ],
+      "wdt:P1476": [
+       "1984"
+      ],
+      "wdt:P629": [
+       "wd:Q208460"
+      ],
+      "invp:P2": [
+       "2b71f318435b3514c086ac1d35495b240b8bda11"
+      ],
+      "wdt:P123": [
+       "wd:Q273819"
+      ],
+      "wdt:P1104": [
+       438
+      ],
+      "wdt:P195": [
+       "wd:Q3074992"
+      ],
+      "wdt:P577": [
+       "1972-11-16"
+      ],
+      "wdt:P2969": [
+       "832130"
+      ],
+      "wdt:P648": [
+       "OL8838059M"
+      ],
+      "wdt:P268": [
+       "37156630k"
+      ],
+      "wdt:P655": [
+       "wd:Q97010147"
+      ]
+     }
+    },
+    "inv:fc2cd6b1f533d5b278050d39b21bf0ac": {
+     "uri": "inv:fc2cd6b1f533d5b278050d39b21bf0ac",
+     "invId": "fc2cd6b1f533d5b278050d39b21bf0ac",
+     "_rev": "5-b9b4049902953ba58bd0e25870e86f71",
+     "claims": {
+      "wdt:P31": [
+       "wd:Q3331189"
+      ],
+      "wdt:P629": [
+       "wd:Q2995560"
+      ],
+      "wdt:P212": [
+       "978-2-07-037144-0"
+      ],
+      "wdt:P957": [
+       "2-07-037144-1"
+      ],
+      "invp:P2": [
+       "a051fe09fb83fc5a591928e54659fb57402c0d45"
+      ],
+      "wdt:P1476": [
+       "Contes de la bécasse"
+      ],
+      "wdt:P268": [
+       "346483654"
+      ],
+      "wdt:P407": [
+       "wd:Q150"
+      ],
+      "wdt:P123": [
+       "wd:Q273819"
+      ],
+      "wdt:P577": [
+       "1979"
+      ],
+      "wdt:P648": [
+       "OL8838176M"
+      ],
+      "wdt:P1104": [
+       214
+      ],
+      "wdt:P2969": [
+       "2646388"
+      ]
+     }
+    },
+    "wd:Q208460": {
+     "uri": "wd:Q208460",
+     "wdId": "Q208460",
+     "lastrevid": 2569319571,
+     "claims": {
+      "wdt:P31": [
+       "wd:Q7725634"
+      ],
+      "wdt:P136": [
+       "wd:Q944250",
+       "wd:Q2254211",
+       "wd:Q24925",
+       "wd:Q15062348"
+      ],
+      "wdt:P214": [
+       "311544287"
+      ],
+      "wdt:P227": [
+       "4099325-5"
+      ],
+      "wdt:P244": [
+       "n82094035"
+      ],
+      "wdt:P268": [
+       "119437788"
+      ],
+      "wdt:P269": [
+       "027384187"
+      ],
+      "wdt:P407": [
+       "wd:Q1860",
+       "wd:Q654101"
+      ],
+      "wdt:P577": [
+       "1949"
+      ],
+      "wdt:P648": [
+       "OL1168083W"
+      ],
+      "wdt:P921": [
+       "wd:Q334425",
+       "wd:Q8458",
+       "wd:Q277569",
+       "wd:Q128135"
+      ],
+      "wdt:P1085": [
+       "1472"
+      ],
+      "wdt:P1274": [
+       "15862"
+      ],
+      "wdt:P1889": [
+       "wd:Q208971",
+       "wd:Q2432"
+      ],
+      "wdt:P3631": [
+       "2961"
+      ],
+      "wdt:P5571": [
+       "17"
+      ],
+      "wdt:P6262": [
+       "orwell:Nineteen_Eighty-Four",
+       "classic-literature:1984",
+       "ingsoc:Nineteen_Eighty-Four",
+       "literature:Nineteen_Eighty-Four",
+       "lieblingsbuecher:1984",
+       "ksiazkopedia:Rok_1984",
+       "pt-br.livros:1984"
+      ],
+      "wdt:P7823": [
+       "664792af-5544-4bac-a6d0-534e02d340ba"
+      ],
+      "wdt:P7937": [
+       "wd:Q8261"
+      ],
+      "wdt:P8383": [
+       "153313"
+      ],
+      "wdt:P50": [
+       "wd:Q3335"
+      ],
+      "wdt:P674": [
+       "wd:Q11428966",
+       "wd:Q651130",
+       "wd:Q751417",
+       "wd:Q1284200",
+       "wd:Q645795",
+       "wd:Q55002149"
+      ],
+      "wdt:P840": [
+       "wd:Q84",
+       "wd:Q1291432"
+      ],
+      "wdt:P1476": [
+       "Nineteen Eighty-Four"
+      ],
+      "wdt:P155": [
+       "wd:Q1396889"
+      ],
+      "wdt:P138": [
+       "wd:Q2432"
+      ],
+      "wdt:P166": [
+       "wd:Q20899118",
+       "wd:Q40734",
+       "wd:Q4630676"
+      ],
+      "wdt:P18": [
+       "1984 first edition cover.jpg"
+      ]
+     }
+    },
+    "wd:Q2995560": {
+     "uri": "wd:Q2995560",
+     "wdId": "Q2995560",
+     "lastrevid": 2580079130,
+     "claims": {
+      "wdt:P31": [
+       "wd:Q7725634"
+      ],
+      "wdt:P268": [
+       "12376516m"
+      ],
+      "wdt:P407": [
+       "wd:Q150"
+      ],
+      "wdt:P648": [
+       "OL93824W"
+      ],
+      "wdt:P1085": [
+       "752068"
+      ],
+      "wdt:P7937": [
+       "wd:Q1279564"
+      ],
+      "wdt:P50": [
+       "wd:Q9327"
+      ],
+      "wdt:P1476": [
+       "Contes de la bécasse"
+      ],
+      "wdt:P155": [
+       "wd:Q3275889"
+      ],
+      "wdt:P156": [
+       "wd:Q2385639"
+      ],
+      "wdt:P2034": [
+       "11714"
+      ],
+      "wdt:P18": [
+       "Contesdelabécasse-i.jpg"
+      ]
+     }
+    }
+   },
+   "redirects": {
+    "isbn:9782070463695": "inv:fc498b96cf319a9c5e1fa92091562ff1",
+    "isbn:9782070368228": "inv:1917e3d856a752b75e2757433111f837",
+    "isbn:9782070371440": "inv:fc2cd6b1f533d5b278050d39b21bf0ac"
+   }
+  }
+ },
+ "sudoc_isbn2ppn": {
+  "url": "https://www.sudoc.fr/services/isbn2ppn/9782070463695,9782070368228,9782070371440&format=text/json",
+  "reponse": {
+   "sudoc": [
+    {
+     "query": {
+      "isbn": "9782070463695",
+      "result": {
+       "ppn": "18878859X"
+      }
+     }
+    },
+    {
+     "query": {
+      "isbn": "9782070368228",
+      "result": [
+       {
+        "ppn": "009689737"
+       },
+       {
+        "ppn": "179407260"
+       }
+      ]
+     }
+    },
+    {
+     "query": {
+      "isbn": "9782070371440",
+      "result": {
+       "ppn": "000372277"
+      },
+      "resultNoHolding": {
+       "ppn": "005084792"
+      }
+     }
+    }
+   ]
+  }
+ }
+}

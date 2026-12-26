@@ -7,7 +7,7 @@ import { ageText, durationText, playersText } from '../games.js';
 import { learnRatio, trueRatio } from '../cover-ratio.js';
 import { salleOf } from '../style.js';
 import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
-import { ACTIVITY_LABELS, activityOfType, categoryOf, categoryPath, peopleLabel, publisherLabel, statusChoicesFor, statusLabelsFor } from '../catalog.js';
+import { ACTIVITY_LABELS, activityOfType, categoryOf, categoryPath, formOf, peopleLabel, publisherLabel, statusChoicesFor, statusLabelsFor } from '../catalog.js';
 import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
 import { deducedStyles, disagreements, otherCovers, settleField, solidGenre, trustSummary } from '../evidence.js';
@@ -132,6 +132,8 @@ const byFilter = (name) => (nom) => ({ [name]: nom });
 function notice(item, onBrowse) {
   const { meta, univers, possession, lecture, jdr, ids, manuel, etiquettes, souhait, supports, commande } = item;
   const statuses = statusLabelsFor(item);
+  const form = formOf(item); // S122 : un livre seulement ; « Roman » n'est pas dit deux fois, comme forme et comme genre
+  const isForm = form && meta.genre?.trim().toLocaleLowerCase('fr') === form.label.toLocaleLowerCase('fr');
   const parts = {
     'L\'œuvre': {
       Catégorie: categoryPath(item), // S27 : rayon et catégorie (« Livres › Roman »)
@@ -141,7 +143,8 @@ function notice(item, onBrowse) {
       Gamme: names(meta.gamme, byText, onBrowse),
       'Titre original': meta.titreOriginal, // S50
       Univers: univers?.valeur && el('span', {}, names(univers.valeur, byText, onBrowse), univers.deduit ? ' (déduit)' : ''),
-      Genre: names(meta.genre, byFilter('genre'), onBrowse, meta.genre && !solidGenre(item) ? [meta.genre] : []), // S119
+      Forme: form && form.label !== 'Livre' && names(form.label, byFilter('type'), onBrowse, form.deduit ? [form.label] : []),
+      Genre: !isForm && names(meta.genre, byFilter('genre'), onBrowse, meta.genre && !solidGenre(item) ? [meta.genre] : []), // S119
       Styles: names(meta.styles, byFilter('style'), onBrowse, deducedStyles(item)),
       'Système de jeu': meta.systeme, // S34
       Joueurs: playersText(meta), // S35 : jeux
@@ -195,7 +198,7 @@ function notice(item, onBrowse) {
 // Noms des champs dans la provenance ; les identifiants techniques sont réunis sous « identifiant ».
 const PROVENANCE_LABELS = {
   ...FIELD_LABELS, titre: 'titre', sousTitre: 'sous-titre', edition: 'édition', prixInitial: 'prix', systeme: 'système', typeOuvrage: 'type d\'ouvrage',
-  titreOriginal: 'titre original', notes: 'notes', mecanismes: 'mécanismes', univers: 'univers', joueursMin: 'joueurs', joueursMax: 'joueurs', dureeMin: 'durée', dureeMax: 'durée', ageMin: 'âge',
+  forme: 'forme', titreOriginal: 'titre original', notes: 'notes', mecanismes: 'mécanismes', univers: 'univers', joueursMin: 'joueurs', joueursMax: 'joueurs', dureeMin: 'durée', dureeMax: 'durée', ageMin: 'âge',
 };
 const fieldNames = (champs = []) => [...new Set(champs.map((field) => PROVENANCE_LABELS[field] ?? 'identifiant'))].join(', ');
 

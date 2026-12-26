@@ -8,6 +8,7 @@ import { genreSpellings, harmonize } from './diagnosis.js';
 import { deducedStyles, solidGenre, solidStyles } from './evidence.js';
 import { spellingKey } from './genre.js';
 import { markManual } from './item-edit.js';
+import { genreInStyles, sharpen } from './precise.js';
 import { normalize } from './search.js';
 import { isLeft, isRefused } from './upkeep.js';
 import { withVolume } from './volume.js';
@@ -44,6 +45,21 @@ export function localProposals(items, refusals, date) {
     text: `genre : ${found.genre}${found.ancien ? ` au lieu de « ${found.ancien} » (déduit)` : ''}, ${asOthers(found)}`,
     apply: (current) => withDeducedGenre(current, found, date),
   }));
+  // S123 : « Roman », avec « Policier » parmi ses styles : le genre est déjà sur la fiche, il n'est qu'à la mauvaise place.
+  const taken = new Set(genres.map(({ item }) => item.id));
+  for (const item of items) {
+    const genre = taken.has(item.id) ? null : genreInStyles(item, solidStyles(item));
+    if (!genre || isRefused(refusals, item.id, genre)) continue;
+    const raison = `au lieu de « ${item.meta.genre.trim()} » : c'est déjà un de ses styles`;
+    genres.push({
+      item, kind: 'genre', cle: `genre:${item.id}:${genre}`, champs: ['genre'], genre, raison, text: `genre : ${genre}, ${raison}`,
+      apply: (current) => {
+        const giver = (current.sources ?? []).find(({ champs, deduit }) => !deduit && champs?.includes('styles'))?.nom;
+        const next = sharpen(current, genre);
+        return { ...next, sources: next.sources.map((source) => (source.nom === giver ? { ...source, champs: [...source.champs, 'genre'] } : source)) };
+      },
+    });
+  }
   // S118 : les styles que partagent les autres volumes de la série ou de la gamme.
   const styled = styleIndex(items);
   const styles = items.map((item) => ({ item, found: deduceStyles(item, items, styled) ?? outdatedStyles(item, styled) })).filter(({ found }) => found).map(({ item, found }) => ({

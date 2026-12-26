@@ -10,7 +10,7 @@
 // Le genre reste une saisie libre : ces listes ne sont que des propositions.
 
 // Une bande dessinée (805) ou un jeu (793) ne reçoit pas de genre : son type le dit déjà.
-import { isMusicType } from './catalog.js';
+import { formNamedBy, isMusicType } from './catalog.js';
 import { hasStyles } from './media.js';
 import { normalize } from './search.js';
 const CLASSIFICATION = {
@@ -124,6 +124,32 @@ export function genreFromForms(forms = []) {
   const texts = forms.map((form) => normalize(form ?? '').trim());
   return FORMS.find(([pattern]) => texts.some((text) => pattern.test(text)))?.[1] ?? null;
 }
+
+// Forme d'un livre (S122), à part de son genre : « Nouvelles de science-fiction » est un recueil de nouvelles. « Roman pour la
+// jeunesse » reste rangé avec la jeunesse, comme avant.
+const BOOK_FORMS_NAMED = [
+  [/jeunesse|pour enfants/, 'Jeunesse'], [/\bnouvelles\b/, 'Nouvelles'], [/poesie|poeme/, 'Poésie'], [/theatre/, 'Théâtre'],
+  [/biograph|memoires\b/, 'Documentaire'], [/\bessais?\b/, 'Essai'], [/^romans?\b(?! graphique)/, 'Roman'],
+];
+/** Forme d'après la zone 608 du Sudoc, ou null. */
+export function formFromForms(forms = []) {
+  const texts = forms.map((form) => normalize(form ?? '').trim());
+  return BOOK_FORMS_NAMED.find(([pattern]) => texts.some((text) => pattern.test(text)))?.[1] ?? null;
+}
+
+// « Forme de l'œuvre » de Wikidata (P7937, reprise par Inventaire), libellés vérifiés le 2026-12-26 (docs/samples/inventaire-forme.json).
+const WIKIDATA_FORMS = {
+  Q49084: 'Nouvelles', Q1279564: 'Nouvelles', Q482: 'Poésie', Q12106333: 'Poésie', Q5185279: 'Poésie', Q25379: 'Théâtre', Q35760: 'Essai',
+  Q36279: 'Documentaire', Q4184: 'Documentaire', Q8261: 'Roman', Q149537: 'Roman',
+};
+/** Forme d'après des identifiants Wikidata ; une œuvre dite aussi « roman » reste un roman (Chroniques martiennes). */
+export function formFromWikidata(ids = []) {
+  const known = ids.map((id) => WIKIDATA_FORMS[String(id).replace('wd:', '')]).filter(Boolean);
+  return known.includes('Roman') ? 'Roman' : known[0] ?? null;
+}
+
+/** Forme que dit une notice de la BnF : ses classes de livres sont des formes (« Romans », « Essais »), jamais des genres. */
+export const formFromBnf = (notice) => formNamedBy(genreFromBnf(notice));
 
 // Genres de Wikidata (P136, repris par Inventaire), libellés vérifiés le 2026-12-22.
 const WIKIDATA_GENRES = {

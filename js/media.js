@@ -41,6 +41,7 @@ const FIELD_MEDIA = {
   ageMin: isGame,
   mecanismes: isGame,
   collection: printed,
+  forme: (type) => type === 'livre', // S122
   styles: hasStyles,
   pages: printed,
   isbn: printed,
@@ -61,7 +62,7 @@ export const styleHint = (type) => `Autant que vous voulez, séparés par des vi
 /** Aide du champ Genre. */
 export function genreHint(type) {
   const examples = isMusic(type) ? 'Genre Discogs (Rock, Electronic…)' : isScreen(type) ? 'Comédie, policier, animation…'
-    : isGame(type) ? 'Stratégie, ambiance, coopératif…' : type === 'jdr' ? 'Fantastique, science-fiction, enquête…' : 'Roman, essai, poésie…';
+    : isGame(type) ? 'Stratégie, ambiance, coopératif…' : type === 'jdr' ? 'Fantastique, science-fiction, enquête…' : type === 'livre' ? 'Policier, science-fiction, horreur…' : 'Aventure, humour, historique…';
   return `${examples} ; sert au filtre et au rangement.`;
 }
 

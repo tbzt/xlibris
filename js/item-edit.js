@@ -2,14 +2,15 @@
 
 import { cloudService } from './pdf.js';
 import { parseRange, rangeText } from './games.js';
-import { COMPARED, deducedStyles } from './evidence.js';
+import { COMPARED, deducedStyles, isManual } from './evidence.js';
+import { formNamedBy } from './catalog.js';
 import { closeBorrow } from './borrow.js';
 import { validateItem } from './schema.js';
 import { normalize } from './search.js';
 
 export const MANUAL_SOURCE = 'manuel';
 
-const TEXT_FIELDS = ['titre', 'sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition', 'langue', 'couvertureUrl', 'genre', 'systeme', 'typeOuvrage', 'titreOriginal'];
+const TEXT_FIELDS = ['titre', 'sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition', 'langue', 'couvertureUrl', 'genre', 'forme', 'systeme', 'typeOuvrage', 'titreOriginal'];
 const NUMBER_FIELDS = ['annee', 'pages', 'ageMin'];
 const ID_FIELDS = ['isbn', 'ean'];
 
@@ -36,6 +37,10 @@ export function applyEdit(item, values, date) {
   const meta = { ...item.meta };
   for (const field of TEXT_FIELDS) if (field in values) meta[field] = values[field].trim();
   for (const field of NUMBER_FIELDS) if (field in values) meta[field] = parseNumber(values[field]);
+  // S122 : le genre saisi nomme une autre forme que celle d'une source (« Essai ») → la forme suit le genre, sauf si vous l'avez choisie.
+  const formFollows = Boolean(item.meta.forme) && !isManual(item, 'forme') && (meta.forme ?? '') === item.meta.forme
+    && (meta.genre ?? '') !== (item.meta.genre ?? '') && ![null, meta.forme].includes(formNamedBy(meta.genre));
+  if (formFollows) delete meta.forme;
   if ('auteurs' in values) meta.auteurs = parseNames(values.auteurs);
   if ('styles' in values) meta.styles = parseTags(values.styles); // musique (S22) : styles Discogs, corrigeables
   // S35, jeux : « 2 à 4 » joueurs, « 30 à 60 » minutes (ou « 1h »), mécanismes séparés par des virgules.
@@ -112,10 +117,11 @@ export function applyEdit(item, values, date) {
   }
 
   const changed = [
-    ...Object.keys({ ...item.meta, ...next.meta }).filter((field) => !sameValue(item.meta[field], next.meta[field])),
+    ...Object.keys({ ...item.meta, ...next.meta }).filter((field) => !sameValue(item.meta[field], next.meta[field]) && !(field === 'forme' && formFollows)),
     ...ID_FIELDS.filter((field) => !sameValue(item.ids?.[field], next.ids?.[field])),
   ];
   next.sources = markManual(stillDeduced(item, next.meta, changed), changed, date);
+  if (formFollows) next.sources = next.sources.map((source) => (source.champs?.includes('forme') ? { ...source, champs: source.champs.filter((field) => field !== 'forme') } : source));
   // S116 : une description reprise d'une source, puis retouchée, le dit.
   if (!sameValue(item.manuel?.notes, next.manuel?.notes) && item.sources?.some(({ champs }) => champs?.includes('notes'))) next.sources = markManual(next.sources, ['notes'], date);
   // S63 : titre ou code corrigé, le soupçon « autre ouvrage » tombe et la fiche peut être comparée de nouveau.

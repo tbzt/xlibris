@@ -3,7 +3,7 @@
 // par titre (SRU) répond sans en-tête CORS : non utilisée. Licence Ouverte, source et date à garder (provenance).
 // Rôle : relayer la BnF quand elle ne connaît pas un livre ou ne répond pas.
 
-import { genreFromForms, stylesFromForms } from '../genre.js';
+import { formFromForms, genreFromForms, stylesFromForms } from '../genre.js';
 import { parseCode } from '../isbn.js';
 import { candidate, fetchFrom, languageFrom, yearFrom } from './common.js';
 import { authors, categoryOfRecord, fieldsOf, first, pages, price, rangeFromParent, seriesOf, valueOf } from './unimarc.js';
@@ -16,7 +16,7 @@ const SERVICE = 'https://www.sudoc.fr';
 const MAX_RECORDS = 3;
 
 /** Réponse d'isbn2ppn → numéros de notices ; result est un objet pour une notice, une liste pour plusieurs. */
-export const ppnsFrom = (response) => [response?.sudoc?.query?.result ?? []].flat().map(({ ppn }) => ppn).filter(Boolean);
+export const ppnsFrom = (response) => [response?.sudoc ?? []].flat().flatMap(({ query }) => query?.result ?? []).map(({ ppn }) => ppn).filter(Boolean);
 
 const isbn13Of = (text) => parseCode(text ?? '')?.isbn13 ?? null;
 
@@ -51,6 +51,7 @@ export function recordToFields(record, isbn13) {
       annee: shared ? null : yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
       pages: shared ? null : pages(first(record, '215', 'a')),
       genre: genreFromForms(fieldsOf(record, '608').map((subs) => valueOf(subs, 'a'))), // S54
+      forme: formFromForms(fieldsOf(record, '608').map((subs) => valueOf(subs, 'a'))), // S122
       styles: stylesFromForms(fieldsOf(record, '608').map((subs) => valueOf(subs, 'a'))), // S118
       langue: languageFrom(first(record, '101', 'a')),
       titreOriginal: first(record, '454', 't'),
@@ -79,6 +80,23 @@ export async function lookupByCode(code) {
     return fields && { ...fields, ids: { ...fields.ids, ppn } };
   }));
   return records.filter(Boolean).map((fields) => candidate(name, 0.85, fields));
+}
+
+const GENRE_RECORDS = 5;
+/** Genres que disent les notices de ces ISBN (S123), un par notice ; cinq notices au plus. */
+export async function genresOfIsbns(isbns) {
+  let ppns;
+  try {
+    ppns = ppnsFrom(await fetchFrom(name, `${SERVICE}/services/isbn2ppn/${isbns.join(',')}&format=text/json`));
+  } catch (error) {
+    if (error.status === 404) return []; // aucun de ces ISBN n'est connu
+    throw error;
+  }
+  const genres = await Promise.all([...new Set(ppns)].slice(0, GENRE_RECORDS).map(async (ppn) => {
+    const document = new DOMParser().parseFromString(await fetchFrom(name, `${SERVICE}/${ppn}.xml`, { as: 'text' }), 'application/xml');
+    return genreFromForms(fieldsOf(document, '608').map((subs) => valueOf(subs, 'a')));
+  }));
+  return genres.filter(Boolean);
 }
 
 /** Pas de recherche par titre depuis un navigateur (voir en tête). */

@@ -89,7 +89,8 @@ export const rayonOf = (item) => rayonOfType(item.type);
 export const activityOfType = (type) => CATEGORIES[type]?.activite ?? (LEGACY[type] ? 'ecoute' : 'lecture');
 export const isMusicType = (type) => rayonOfType(type) === 'musique';
 
-// Livres (type « livre ») : la catégorie affichée vient du genre (Roman, Essai…), corrigeable dans Modifier.
+// Livres (type « livre ») : la catégorie affichée est la forme (Roman, Essai…), donnée par une source ou choisie dans Modifier
+// (meta.forme, S122), sinon déduite du genre.
 const BOOK_FORMS = [
   { label: 'Roman', plural: 'Romans', genres: ['roman', 'policier', 'thriller', 'science-fiction', 'fantasy', 'fantastique', 'horreur', // S119 : préciser le genre d'un roman ne le sort pas des Romans
     'western', 'romance', 'aventure', 'espionnage', 'roman policier', 'roman noir', 'roman historique', 'polar', 'sf', 'dystopie', 'uchronie', 'space opera', 'cyberpunk', 'steampunk', 'urban fantasy'] },
@@ -104,10 +105,27 @@ const BOOK_FORMS = [
 const OTHER_BOOKS = { label: 'Livre', plural: 'Autres livres' };
 const plain = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
+/** Formes qu'un livre peut avoir (meta.forme, S122). */
+export const BOOK_FORM_LABELS = BOOK_FORMS.map(({ label }) => label);
+
 /** Forme d'un livre d'après son genre : { label, plural }. */
 function bookForm(genre) {
   const key = plain(genre);
   return BOOK_FORMS.find(({ genres }) => genres.includes(key)) ?? OTHER_BOOKS;
+}
+
+/** Forme que ce genre nomme lui-même (« Essai », « Roman policier »), ou null : « Policier » n'en nomme aucune, il la laisse deviner. */
+export function formNamedBy(genre) {
+  const { label } = bookForm(genre);
+  return label === OTHER_BOOKS.label || (label === 'Roman' && !/^roman\b/.test(plain(genre))) ? null : label;
+}
+
+/** Forme d'un livre (S122) : { label, plural, deduit } ; deduit : lue dans le genre, jamais écrite dans la fiche. null pour un autre type. */
+export function formOf(item) {
+  if (item.type !== 'livre') return null;
+  const given = BOOK_FORMS.find(({ label }) => label === item.meta?.forme);
+  const { label, plural } = given ?? bookForm(item.meta?.genre);
+  return { label, plural, deduit: !given };
 }
 
 const ORDER = Object.keys(CATEGORIES);
@@ -115,14 +133,14 @@ const FORM_ORDER = [...BOOK_FORMS.map(({ label }) => label), OTHER_BOOKS.label];
 
 /**
  * Catégorie affichée d'un volume : { key, label, plural, rayon, rank } ; rank sert au tri (rayon, puis catégorie).
- * Un livre prend la forme de son genre (« Roman »), les autres leur catégorie.
+ * Un livre prend sa forme (« Roman »), les autres leur catégorie.
  */
 export function categoryOf(item) {
   const type = migrateItem(item).type;
   const category = CATEGORIES[type] ?? CATEGORIES.livre;
   const base = ORDER.indexOf(CATEGORIES[type] ? type : 'livre') * 100;
   if (type !== 'livre') return { key: type, label: category.label, plural: category.plural, rayon: category.rayon, rank: base };
-  const form = bookForm(item.meta?.genre);
+  const form = formOf(item);
   return { key: `livre:${form.label}`, label: form.label, plural: form.plural, rayon: 'livres', rank: base + FORM_ORDER.indexOf(form.label) };
 }
 

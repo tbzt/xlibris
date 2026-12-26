@@ -3,7 +3,7 @@
 // Notices souvent maigres (titre et couverture), d'où sa place en fin de priorité ; mais elle connaît des JdR français
 // récents ou épuisés que les catalogues ignorent, et c'est la source qui donne le plus de couvertures.
 
-import { genreFromWikidata, stylesFromWikidata } from '../genre.js';
+import { formFromWikidata, genreFromWikidata, stylesFromWikidata } from '../genre.js';
 import { parseCode } from '../isbn.js';
 import { normalize } from '../search.js';
 import { candidate, fetchFrom, yearFrom } from './common.js';
@@ -52,6 +52,7 @@ export function editionToFields(response, isbn13) {
       tome: serie ? all(work, 'P1545')[0] : null,
       annee: yearFrom(all(edition, 'P577')[0]),
       genre: work ? genreFromWikidata(all(work, 'P136')) : null, // S54
+      forme: work ? formFromWikidata(all(work, 'P7937')) : null, // S122
       styles: work ? stylesFromWikidata(all(work, 'P136')) : null, // S118
       pages: all(edition, 'P1104')[0],
       langue: LANGUAGES[all(edition, 'P407')[0]?.replace('wd:', '')] ?? null,
@@ -67,6 +68,16 @@ export async function lookupByCode(code) {
   const params = new URLSearchParams({ uris: `isbn:${parsed.isbn13}`, relatives: RELATIVES, attributes: 'labels|claims', lang: 'fr' });
   const fields = editionToFields(await fetchFrom(name, `${SERVICE}/api/entities/by-uris?${params}`), parsed.isbn13);
   return fields ? [candidate(name, 0.5, fields)] : [];
+}
+
+/** Genres des œuvres dont ces ISBN sont des éditions (S123), un par œuvre ; une seule requête. */
+export function workGenres({ entities = {} } = {}) {
+  const works = new Set(Object.values(entities).flatMap(({ claims }) => claims?.['wdt:P629'] ?? []));
+  return [...works].map((id) => genreFromWikidata(entities[id]?.claims?.['wdt:P136'] ?? [])).filter(Boolean);
+}
+export async function genresOfIsbns(isbns) {
+  const params = new URLSearchParams({ uris: isbns.map((isbn) => `isbn:${isbn}`).join('|'), relatives: 'wdt:P629', attributes: 'claims', lang: 'fr' });
+  return workGenres(await fetchFrom(name, `${SERVICE}/api/entities/by-uris?${params}`));
 }
 
 /** Recherche par titre non utilisée : elle ne rend que des œuvres sans auteur ni éditeur, indiscernables entre elles. */

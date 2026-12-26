@@ -17,14 +17,15 @@ const book = (id, meta = {}, extra = {}) => ({
 const isbn = (n) => ({ ids: { isbn: ean(`97822530330${String(n).padStart(1, '0')}`) } });
 const found = (id, n, champs) => withFinding(markSearched(book(id, {}, isbn(n)), 'tout', D), { fields: champs, sources: [{ nom: 'bnf', date: D, champs: Object.keys(champs) }] }, D);
 
+const SHARPENED = { recherches: { precis: D } }; // S123 : genre déjà cherché dans les autres éditions
 const library = () => [
   found('trouve', 1, { editeur: 'Gallimard', annee: 1990 }),
   book('cherche', {}, isbn(2)),
   book('vain', {}, { ...isbn(3), recherches: { tout: D } }),
-  book('g1', { ...FULL, auteurs: ['Leblanc'], genre: 'Policier' }), book('g2', { ...FULL, auteurs: ['Leblanc'], genre: 'Policier' }), book('g3', { ...FULL, auteurs: ['Leblanc'] }),
+  book('g1', { ...FULL, auteurs: ['Leblanc'], genre: 'Policier' }), book('g2', { ...FULL, auteurs: ['Leblanc'], genre: 'Policier' }), book('g3', { ...FULL, auteurs: ['Leblanc'] }, SHARPENED),
   book('faux', { ...FULL }, { ids: { isbn: '9782253033135' } }),
-  book('d1', { ...FULL, titre: 'Double' }), book('d2', { ...FULL, titre: 'Double' }),
-  book('conflit', { ...FULL }, { sources: [{ nom: 'bnf', date: D, champs: ['annee'] }], preuves: { annee: [{ source: 'bnf', valeur: 2000 }, { source: 'openlibrary', valeur: 1969 }] } }),
+  book('d1', { ...FULL, titre: 'Double' }, SHARPENED), book('d2', { ...FULL, titre: 'Double' }, SHARPENED),
+  book('conflit', { ...FULL }, { ...SHARPENED, sources: [{ nom: 'bnf', date: D, champs: ['annee'] }], preuves: { annee: [{ source: 'bnf', valeur: 2000 }, { source: 'openlibrary', valeur: 1969 }] } }),
   book('nu'),
 ];
 const names = ({ valider, chercher, remplir }) => ({ valider: valider.map(({ item }) => item.id), chercher: chercher.map(({ id }) => id), remplir: remplir.map(({ item }) => item.id) });

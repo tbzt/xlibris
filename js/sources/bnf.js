@@ -3,7 +3,7 @@
 // S31 : aussi les vidéos (DVD, Blu-ray), par code-barres EAN (zone 073) ou par titre (bnf-film-*.xml, bnf-serie-titre.xml).
 
 import { parseCode } from '../isbn.js';
-import { genreFromBnf } from '../genre.js';
+import { formFromBnf, genreFromBnf } from '../genre.js';
 import { nameKey } from '../ranges.js';
 import { relevance } from '../ranking.js';
 import { candidate, fetchFrom, imageAt, languageFrom, yearFrom } from './common.js';
@@ -111,6 +111,7 @@ export function recordToFields(record) {
       prixInitial: price(first(record, '010', 'd'), name),
       // S22 : roman, essai, poésie… (cadre de classement 686, sinon zone 105 ; voir js/genre.js)
       genre: genreFromBnf({ classification: fieldsOf(record, '686').map((subs) => valueOf(subs, 'a')), coded: rawCoded(record, '105') }),
+      forme: formFromBnf({ classification: fieldsOf(record, '686').map((subs) => valueOf(subs, 'a')), coded: rawCoded(record, '105') }), // S122
     },
     ids: {
       isbn: isbn?.isbn13 ?? null,
@@ -179,6 +180,13 @@ export async function search(text, keys, { doctypes = 'a' } = {}) {
       .slice(0, video && doctypes !== 'h' ? VIDEO_SHARE : SEARCH_LIMIT);
   }));
   return lots.flat().map(({ fields, score }) => candidate(name, Math.round(Math.min(1, score) * 60) / 100, fields));
+}
+
+const EDITIONS_LIMIT = 30;
+/** Notices des éditions d'un livre qui portent un ISBN (S123), sans leurs couvertures ; une seule requête. */
+export async function editionsOf(title, author) {
+  const cql = `bib.title all ${quoted(title)} and bib.author all ${quoted(author)} and bib.doctype any "a"`;
+  return parseResponse(await fetchFrom(name, query(cql, EDITIONS_LIMIT), { as: 'text' })).filter(({ ids }) => ids.isbn);
 }
 
 const RANGE_LIMIT = 200;

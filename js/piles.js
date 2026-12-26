@@ -4,7 +4,7 @@
 // remplir : à compléter à la main. Un volume est dans la première pile où il a quelque chose, et dans une seule ; les autres
 // exemplaires d'un doublon sont montrés sur la carte du premier et n'ont la leur qu'une fois le doublon tranché.
 
-import { applyCompletion, describeFields, findingOf, missingFields, styleRefusal, toSearch, withoutFinding } from './completion.js';
+import { applyCompletion, describeFields, findingOf, missingFields, styleRefusal, toSearch, toSharpen, withoutFinding } from './completion.js';
 import { isMusicType } from './catalog.js';
 import { diagnose, incomplete, markNormal } from './diagnosis.js';
 import { findDuplicates, markWanted } from './duplicates.js';
@@ -13,7 +13,7 @@ import { disagreements } from './evidence.js';
 import { parseCode } from './isbn.js';
 import { applyEdit } from './item-edit.js';
 import { localProposals } from './proposals.js';
-import { findingKey, isLeft, isPostponed, leaveAsIs, postpone, refuseGenre } from './upkeep.js';
+import { findingKey, isPostponed, leaveAsIs, postpone, refuseGenre, refusedFor } from './upkeep.js';
 
 export const PILES = ['valider', 'chercher', 'remplir'];
 
@@ -61,7 +61,7 @@ export function buildPiles(items, upkeep, today, absents = new Set()) {
   }
   const found = new Map();
   for (const item of here) {
-    const finding = findingOf(item, (field, value) => isLeft(upkeep, findingKey(item.id, field, value)));
+    const finding = findingOf(item, refusedFor(upkeep, item.id));
     const mine = proposals.get(item.id) ?? [];
     if (finding) {
       found.set(item.id, finding);
@@ -104,7 +104,9 @@ export function buildPiles(items, upkeep, today, absents = new Set()) {
     if (card.doublon || card.lignes.some(({ sorte }) => sorte !== 'autre')) piles.valider.push(card);
   }
   const answered = new Set(piles.valider.map(({ item }) => item.id));
-  piles.chercher = toSearch(here, today).filter(({ id }) => !answered.has(id) && !absents.has(id));
+  const byCode = toSearch(here, today);
+  const coded = new Set(byCode);
+  piles.chercher = [...byCode, ...toSharpen(here, today).filter((item) => !coded.has(item))].filter(({ id }) => !answered.has(id) && !absents.has(id));
   const searched = new Set(piles.chercher.map(({ id }) => id));
   piles.remplir = [...cards.values()].filter(({ item }) => !answered.has(item.id) && !searched.has(item.id));
   const weight = ({ lignes }) => ['trouve', 'local', 'desaccord'].findIndex((sorte) => lignes.some((ligne) => ligne.sorte === sorte)) >>> 0; // doublon seul : à la fin

@@ -51,7 +51,7 @@ const FIELD_LAST = { annee: ['sudoc'] };
 
 const META_FIELDS = [
   'titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition',
-  'annee', 'pages', 'langue', 'couvertureUrl', 'prixInitial', 'genre', 'styles', 'systeme', 'typeOuvrage', 'titreOriginal',
+  'annee', 'pages', 'langue', 'couvertureUrl', 'prixInitial', 'genre', 'forme', 'styles', 'systeme', 'typeOuvrage', 'titreOriginal',
   'joueursMin', 'joueursMax', 'dureeMin', 'dureeMax', 'ageMin', 'mecanismes', // S35 : jeux
 ];
 
@@ -137,12 +137,14 @@ export function mergeCandidates(picks, type, date) {
 
   for (const field of META_FIELDS) {
     if (field === 'styles') continue; // réunis plus bas
+    if (field === 'forme' && category !== 'livre') continue; // S122 : ailleurs, la catégorie la dit déjà
     const last = FIELD_LAST[field] ?? [];
     const fieldOrder = [...new Set([...(FIELD_PRIORITY[field] ?? []), ...order.filter((name) => !last.includes(name)), ...last])].filter((name) => picks[name]);
     // Un sous-titre qui répète le titre n'apprend rien (S51).
     const repeats = (value) => field === 'sousTitre' && meta.titre && normalize(value) === normalize(meta.titre);
     // Genre (S54) : le plus précis ; « Roman » (BnF) cède la place à « Policier » (Sudoc).
-    const precise = field === 'genre' ? mostPrecise(fieldOrder.map((name) => picks[name].fields.meta?.genre)) : null;
+    // Forme (S122) : de même, la BnF classe en romans des recueils de nouvelles que les autres reconnaissent.
+    const precise = ['genre', 'forme'].includes(field) ? mostPrecise(fieldOrder.map((name) => picks[name].fields.meta?.[field])) : null;
     // Tome (S54) : celui d'une autre série que la série retenue ne la numérote pas.
     const foreign = (name) => field === 'tome' && meta.serie && picks[name].fields.meta.serie && normalize(meta.serie) !== normalize(picks[name].fields.meta.serie)
       && !shareWord(significantWords(meta.serie), significantWords(picks[name].fields.meta.serie));
@@ -150,10 +152,18 @@ export function mergeCandidates(picks, type, date) {
     const titled = (value) => normalize(value ?? '') === normalize(meta.titre ?? '');
     const named = field === 'serie' && fieldOrder.some((name) => picks[name].fields.meta?.serie && !titled(picks[name].fields.meta.serie));
     const source = fieldOrder.find((name) => picks[name].fields.meta?.[field] !== undefined && !foreign(name) && !(named && titled(picks[name].fields.meta.serie)) && !repeats(picks[name].fields.meta[field])
-      && (!precise || picks[name].fields.meta.genre === precise));
+      && (!precise || picks[name].fields.meta[field] === precise));
     if (!source) continue;
     meta[field] = picks[source].fields.meta[field];
     given.get(source).push(field);
+  }
+  // S122 : « Roman » (BnF) ne contredit pas une autre forme reconnue par une autre source ; elle tient lieu de genre.
+  if (meta.genre === 'Roman' && meta.forme && meta.forme !== 'Roman') {
+    meta.genre = meta.forme;
+    for (const [source, champs] of given) {
+      if (champs.includes('genre')) champs.splice(champs.indexOf('genre'), 1);
+      if (champs.includes('forme')) given.get(source).push('genre');
+    }
   }
   // Styles d'un disque (S120) : ceux de la première source, complétés par les autres, qui donnent aussi leur genre s'il diffère.
   if (isMusicType(category)) {
@@ -169,11 +179,12 @@ export function mergeCandidates(picks, type, date) {
   }
   // Styles d'un volume qui se lit (S118) : ceux de toutes les sources, et les genres qui n'ont pas été retenus.
   if (!isMusicType(category)) {
-    const styles = printed(category) ? cleanStyles(order.flatMap((source) => [picks[source].fields.meta?.genre, ...(picks[source].fields.meta?.styles ?? [])]), meta.genre) : null;
+    // S122 : la forme retenue n'est pas aussi un style (« Nouvelles »).
+    const named = (source) => [picks[source].fields.meta?.genre, ...(picks[source].fields.meta?.styles ?? [])].filter((name) => !meta.forme || name !== meta.forme);
+    const styles = printed(category) ? cleanStyles(order.flatMap((source) => named(source)), meta.genre) : null;
     if (styles) meta.styles = styles;
     for (const source of styles ? order : []) {
-      const { genre, styles: named = [] } = picks[source].fields.meta ?? {};
-      if (cleanStyles([genre, ...(named ?? [])], meta.genre)) given.get(source).push('styles');
+      if (cleanStyles(named(source), meta.genre)) given.get(source).push('styles');
     }
   }
   for (const source of order) {
@@ -208,7 +219,7 @@ export function buildItem({ meta, ids, sources, notes, preuves }, { type: kind, 
 
 // Champs qui décrivent l'œuvre plutôt que l'édition : seuls repris d'une autre édition.
 // La langue en est exclue : l'autre édition peut être l'original ou une traduction.
-const WORK_FIELDS = ['titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'genre', 'styles', 'systeme', 'typeOuvrage', 'titreOriginal',
+const WORK_FIELDS = ['titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'genre', 'forme', 'styles', 'systeme', 'typeOuvrage', 'titreOriginal',
   'joueursMin', 'joueursMax', 'dureeMin', 'dureeMax', 'ageMin', 'mecanismes'];
 
 /**

@@ -3,11 +3,12 @@
 // chaque champ ajouté porte sa provenance ; l'utilisateur valide avant tout enregistrement.
 
 import { isMusicType } from './catalog.js';
-import { isManual } from './evidence.js';
+import { isManual, solidStyles } from './evidence.js';
 import { cleanStyles, musicStyles, spellingKey } from './genre.js';
 import { parseCode } from './isbn.js';
 import { printed } from './media.js';
 import { consistentPicks, defaultPicks, mergeCandidates } from './merge.js';
+import { canSharpen, genreInStyles, isPrecise, sharpen } from './precise.js';
 import { normalize } from './search.js';
 
 const BOOK_FIELDS = ['auteurs', 'editeur', 'annee', 'pages', 'couvertureUrl', 'collection', 'serie', 'tome', 'langue', 'genre'];
@@ -105,6 +106,15 @@ export function toSearch(items, today) {
     .map(({ item }) => item);
 }
 
+/**
+ * Livres dont le genre manque ou n'est qu'une forme (« Roman »), à chercher dans leurs autres éditions (S123). Une fois par six mois ;
+ * pas ceux qui ont déjà une réponse à valider, un code illisible, ni ceux dont les styles disent déjà le genre (proposals.js).
+ */
+export function toSharpen(items, today) {
+  return items.filter((item) => canSharpen(item) && (!codeOf(item) || parseCode(codeOf(item))) && item.meta.titre && item.meta.auteurs?.length && !item.trouve?.champs?.genre && !item.verifie?.incomplet
+    && !(item.soupcon && !item.verifie?.autre) && !searchedRecently(item, 'precis', today) && !genreInStyles(item, solidStyles(item)));
+}
+
 /** La réponse des sources, gardée sur la fiche jusqu'à ce qu'on la valide : trouve { date, champs, sources }. */
 export const withFinding = (item, { fields, sources }, date) => ({ ...item, trouve: { date, champs: fields, sources } });
 export function withoutFinding(item) {
@@ -117,7 +127,7 @@ export function withoutFinding(item) {
 export function findingOf(item, refused = () => false) {
   if (!item.trouve) return null;
   const missing = missingFields(item);
-  const fields = Object.fromEntries(Object.entries(item.trouve.champs ?? {}).filter(([field, value]) => missing.includes(field) && !refused(field, value)));
+  const fields = Object.fromEntries(Object.entries(item.trouve.champs ?? {}).filter(([field, value]) => (missing.includes(field) || (field === 'genre' && canSharpen(item) && isPrecise(value))) && !refused(field, value)));
   if (isMusicType(item.type)) {
     delete fields.styles;
     const styles = canGainStyles(item) ? newStyles(item, item.trouve.champs?.styles).filter((style) => !refused(...styleRefusal(style))) : [];
@@ -146,7 +156,9 @@ export function completionFor(item, groups, date, { only = null, enrich = false 
   if (mine.size && theirs.size && ![...theirs].some((word) => mine.has(word))) return { status: 'mismatch', titre: merged.meta.titre };
 
   // S118 : la fiche garde son genre ; celui des sources, s'il en diffère, devient un style.
-  if (printed(item.type) && item.meta.genre) {
+  // S123 : sauf s'il ne dit qu'une forme (« Roman ») ; un genre précis est alors proposé à sa place.
+  const sharper = Boolean(item.meta.genre) && canSharpen(item) && isPrecise(merged.meta.genre);
+  if (printed(item.type) && item.meta.genre && !sharper) {
     const giver = merged.sources.find(({ champs }) => champs.includes('genre'));
     const styles = cleanStyles([merged.meta.genre, ...(merged.meta.styles ?? [])], item.meta.genre);
     if (styles && giver && !giver.champs.includes('styles') && cleanStyles([merged.meta.genre], item.meta.genre)) giver.champs.push('styles');
@@ -154,6 +166,7 @@ export function completionFor(item, groups, date, { only = null, enrich = false 
   }
   const fields = {};
   for (const field of missingFields(item)) if ((!only || only.includes(field)) && !isEmpty(merged.meta[field])) fields[field] = merged.meta[field];
+  if (sharper && (!only || only.includes('genre'))) fields.genre = merged.meta.genre;
   if (isMusicType(item.type)) {
     delete fields.styles;
     const styles = (!only || only.includes('styles')) && (enrich ? canGainStyles(item) : isThin(item)) ? newStyles(item, merged.meta.styles) : [];
@@ -171,6 +184,7 @@ export function completionFor(item, groups, date, { only = null, enrich = false 
 export function applyCompletion(item, completion, chosen = Object.keys(completion.fields)) {
   const fields = Object.fromEntries(Object.entries(completion.fields).filter(([field]) => chosen.includes(field)));
   if (!Object.keys(fields).length) return item;
+  if (fields.genre && item.meta.genre) item = sharpen(item, fields.genre); // S123
   if (fields.styles && item.meta.styles?.length) fields.styles = musicStyles(item.meta.styles, fields.styles, item.meta.genre); // S120 : ajoutés, rien n'est retiré
   const sources = [...(item.sources ?? [])];
   for (const { nom, date, champs } of completion.sources) {
@@ -188,7 +202,31 @@ export function describeFields(fields, item = null) {
   return Object.entries(fields).map(([field, value]) => {
     if (field === 'couvertureUrl') return 'couverture';
     if (field === 'styles' && item?.meta.styles?.length) return `styles en plus : ${value.join(', ')}`;
+    if (field === 'genre' && item?.meta.genre) return `genre : ${value} au lieu de « ${item.meta.genre} »`; // S123
     if (field === 'pages') return `${value} pages`;
     return `${FIELD_LABELS[field]} : ${Array.isArray(value) ? value.join(', ') : value}`;
   }).join(' ; ');
+}
+
+/**
+ * Fiche après une recherche par son code (lookupReport) : la réponse à valider, un soupçon si les sources parlent d'un autre ouvrage,
+ * ou seulement la date. withSuspicion : js/diagnosis.js ; refused : valeurs déjà écartées.
+ */
+export function answerItem(item, { groups, pannes }, date, { withSuspicion, refused }) {
+  const completion = completionFor(item, groups, date);
+  const searched = markAnswered(item, pannes, date); // une source en panne avait peut-être la réponse : sept jours seulement
+  if (completion.status === 'mismatch') return withSuspicion(searched, completion.titre, date); // S63
+  const next = completion.status === 'found' ? withFinding(searched, completion, date) : searched;
+  return findingOf(next, refused) ? next : searched;
+}
+
+/** Fiche après la recherche de ses autres éditions (S123) : leur genre rejoint la réponse à valider. found : findGenre(), ou null. */
+export function genreAnswer(item, found, date) {
+  const searched = markSearched(item, 'precis', date);
+  if (!found || !canSharpen(item) || item.trouve?.champs?.genre) return searched;
+  const { champs = {}, sources = [] } = item.trouve ?? {};
+  const [first] = found.sources;
+  const given = sources.some(({ nom }) => nom === first) ? sources.map((entry) => (entry.nom === first ? { ...entry, champs: [...entry.champs, 'genre'] } : entry))
+    : [...sources, { nom: first, date, champs: ['genre'] }];
+  return withFinding(searched, { fields: { ...champs, genre: found.genre }, sources: given }, item.trouve?.date ?? date);
 }

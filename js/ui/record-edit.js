@@ -9,7 +9,7 @@ import { PAGE_FIELDS, applyEdit, knownUniverses, pageFormPlan, parseTags, series
 import { genreSuggestions, styleSuggestions } from '../genre.js';
 import { knownPlaces, knownTags } from '../search.js';
 import { photoToDataUrl } from '../photo.js';
-import { ACTIVITY_LABELS, CATEGORIES, RAYON_LABELS, SUPPORTS_BY_RAYON, activityOfType, isMusicType, peopleLabel, publisherLabel, rayonOfType, resolveKind, statusChoicesFor, statusLabelsFor } from '../catalog.js';
+import { ACTIVITY_LABELS, BOOK_FORM_LABELS, CATEGORIES, RAYON_LABELS, SUPPORTS_BY_RAYON, activityOfType, formOf, isMusicType, peopleLabel, publisherLabel, rayonOfType, resolveKind, statusChoicesFor, statusLabelsFor } from '../catalog.js';
 import { POSSESSION_LABELS, SUPPORT_LABELS, validateItem } from '../schema.js';
 import { deletePhoto, getItems, getLibrary, getPhoto, getUser, saveItem, savePhoto } from '../store.js';
 import { sharesLibrary } from '../family.js';
@@ -85,6 +85,7 @@ function borrowFields(prefix, item) {
 function genreField(prefix, item, toSeries) {
   const listId = `${prefix}-genres`;
   return el('div', { className: 'edit-grid' },
+    selectField(prefix, 'forme', 'Forme', Object.fromEntries(BOOK_FORM_LABELS.map((label) => [label, label])), item.meta.forme, { empty: 'D\'après le genre' }), // S122
     textField(prefix, 'genre', 'Genre', item.meta.genre, {
       list: listId, hint: genreHint(item.type),
     }),
@@ -527,6 +528,13 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     for (const option of form.elements.statut.options) option.hidden = option.disabled = Boolean(option.value && choices && !Object.hasOwn(choices, option.value));
   }
   fitFields();
+  // S122 : ce que donnerait le genre, écrit dans le choix « D'après le genre ».
+  const showForm = () => {
+    const { label } = formOf({ type: 'livre', meta: { genre: form.elements.genre.value } });
+    form.elements.forme.options[0].textContent = `D'après le genre (${label === 'Livre' ? 'inconnue' : label})`;
+  };
+  showForm();
+  form.elements.genre.addEventListener('input', showForm);
   form.elements.statut?.addEventListener('change', fitFields);
   form.elements.type.addEventListener('change', () => {
     const type = form.elements.type.value;

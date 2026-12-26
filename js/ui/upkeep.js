@@ -2,20 +2,19 @@
 // volume, avec tout ce qui le concerne. La répartition et ce qu'une carte change sont dans js/piles.js.
 
 import { localDay } from '../day.js';
-import { CATEGORY_LABELS, isMusicType, peopleLabel, publisherLabel } from '../catalog.js';
-import { FIELD_LABELS, codeOf, completionFor, findingOf, markAnswered, withFinding } from '../completion.js';
-import { ANOMALIES, unmarkNormal, withSuspicion } from '../diagnosis.js';
+import { CATEGORY_LABELS, peopleLabel, publisherLabel } from '../catalog.js';
+import { compareAll, getSearch, holdItem, onSearch, pauseSearch, pilesNow, searchNow } from '../background-search.js';
+import { FIELD_LABELS, codeOf } from '../completion.js';
+import { ANOMALIES, unmarkNormal } from '../diagnosis.js';
 import { markWanted, unmarkWanted } from '../duplicates.js';
-import { disagreements } from '../evidence.js';
 import { genreSuggestions } from '../genre.js';
-import { PILES, buildPiles, isSingleGenre, leaveCard, putOffRest, settleCard } from '../piles.js';
-import { compareToSources } from '../recheck.js';
+import { PILES, isSingleGenre, leaveCard, putOffRest, settleCard } from '../piles.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { seriesDocId } from '../series.js';
-import { SOURCE_LABELS, currentKeys, lookupGroups, lookupReport } from '../sources/index.js';
+import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
 import { canEditLibrary, getItems, getUpkeep, putItems, saveItem, saveUpkeep, subscribe } from '../store.js';
 import { salleOf } from '../style.js';
-import { LATER_DAYS, findingKey, isLeft, postpone, resume, setAside } from '../upkeep.js';
+import { LATER_DAYS, postpone, resume, setAside } from '../upkeep.js';
 import { agree, capitalize, countOf } from '../words.js';
 import { explain, lineButton } from './answers.js';
 import { choiceBoard } from './choice-board.js';
@@ -36,151 +35,76 @@ const PILE_TEXTS = {
   chercher: { nom: 'À chercher', vide: '' },
   remplir: { nom: 'À remplir à la main', vide: 'Aucune fiche à remplir à la main.' },
 };
-const BATCH = 10;
-const PAUSE_MS = 1100; // MusicBrainz demande au plus une requête par seconde
 const LIST_SHOWN = 30;
-const failed = new Set(); // aucune source n'a répondu pendant cette visite : on passe aux suivants
 // Gardés d'un écran à l'autre : on revient de la fiche ouverte là où l'on en était.
 const visit = { pile: null, current: {}, listOpen: false, asideOpen: false, picks: new Map() };
 
-let memo = null;
-/** Les piles du moment, calculées une fois tant que rien ne change. */
-function pilesNow() {
-  const key = [getItems(), getUpkeep(), today(), failed.size];
-  if (!memo || key.some((value, index) => value !== memo.key[index])) memo = { key, piles: buildPiles(getItems(), getUpkeep() ?? null, today(), failed) };
-  return memo.piles;
-}
-const waitingSearch = () => pilesNow().chercher;
-
 /**
- * Compléter les fiches (S113) : une seule recherche par volume, pour tout ce qui lui manque. Les réponses sont gardées sur la fiche
- * (trouve) jusqu'à ce qu'on les valide dans « À valider », d'une visite à l'autre ; un volume cherché, même complété en partie, attend six mois.
+ * À chercher (S113 ; en fond depuis S123, js/background-search.js) : la recherche avance seule tant que l'application est ouverte.
+ * Cet écran dit où elle en est, l'arrête ou la relance ; les réponses attendent dans « À valider ».
  */
-function searchSection({ compare, onAnswers }) {
-  const progress = el('p', { id: 'search-progress', className: 'note', role: 'status', tabIndex: -1 });
-  const body = el('div');
-  const start = el('button', { type: 'button', className: 'primary' });
-  let running = false;
-
-  start.addEventListener('click', async () => {
-    if (running) return;
-    running = true;
-    const batch = waitingSearch().slice(0, BATCH);
-    const seen = { found: 0, none: 0, down: 0, others: 0, errors: [] };
-    refresh();
-    progress.focus({ preventScroll: true }); // le bouton s'éteint
-    for (const [index, { id }] of batch.entries()) {
-      const item = getItems().find((other) => other.id === id);
-      if (!item) continue;
-      progress.textContent = `Recherche ${index + 1} sur ${batch.length} : ${titleOf(item)}…`;
-      try {
-        const { groups, pannes } = await lookupReport(codeOf(item));
-        // La fiche a pu changer pendant la recherche : on note sur sa version actuelle, si c'est toujours le même code.
-        const current = getItems().find((other) => other.id === id);
-        if (!current || codeOf(current) !== codeOf(item)) continue;
-        const completion = completionFor(current, groups, today());
-        // Une source en panne avait peut-être la réponse : sept jours seulement.
-        const searched = markAnswered(current, pannes, today());
-        if (completion.status === 'mismatch') {
-          seen.others += 1;
-          saveItem(withSuspicion(searched, completion.titre, today())); // S63
-          continue;
-        }
-        const next = completion.status === 'found' ? withFinding(searched, completion, today()) : searched;
-        if (completion.status === 'found' && findingOf(next, (field, value) => isLeft(getUpkeep(), findingKey(id, field, value)))) {
-          seen.found += 1;
-          saveItem(next);
-        } else {
-          seen[pannes.length ? 'down' : 'none'] += 1;
-          saveItem(searched);
-        }
-      } catch (error) {
-        failed.add(id);
-        seen.errors.push(`${titleOf(item)} : ${error.message}`);
-      } finally {
-        if (index < batch.length - 1) await new Promise((resolve) => { setTimeout(resolve, PAUSE_MS); });
-      }
-    }
-    running = false;
-    progress.replaceChildren([
-      `${countOf(seen.found, 'réponse à valider', 'réponses à valider', { none: 'Aucune réponse' })} sur ${batch.length}.`,
-      seen.none ? ` ${countOf(seen.none, 'volume', 'volumes')} sans rien de nouveau : pas ${agree(seen.none, 'redemandé', 'redemandés')} avant six mois.` : '',
-      seen.down ? ` ${countOf(seen.down, 'volume', 'volumes')} à redemander dans sept jours : une source était en panne.` : '',
-      seen.others ? ` ${countOf(seen.others, 'autre ouvrage', 'autres ouvrages')} selon les sources : voir « À remplir à la main ».` : '',
-    ].join(''), seen.found ? el('div', { className: 'actions' }, el('button', { type: 'button', className: 'primary', onclick: onAnswers }, 'Voir les réponses')) : '', seen.errors.length ? el('details', {}, el('summary', {}, `${countOf(seen.errors.length, 'recherche')} sans réponse`),
-      el('ul', { className: 'record-list' }, ...seen.errors.map((text) => el('li', {}, text)))) : '');
-    refresh();
+function searchSection({ onAnswers }) {
+  const heading = el('h2', { id: 'upkeep-task', tabIndex: -1 }, 'Chercher dans les catalogues');
+  const line = el('p', {}); // change à chaque volume : pas annoncé
+  const status = el('p', { id: 'search-progress', className: 'note', role: 'status' }); // seulement quand tout s'arrête
+  const main = el('button', { type: 'button' });
+  const answers = el('button', { type: 'button', onclick: onAnswers }, 'Voir les réponses');
+  const errors = el('details', {});
+  const compareButton = el('button', { type: 'button', onclick: () => compareAll(!getSearch().comparing) });
+  const compareLine = el('p', { className: 'note', role: 'status' });
+  main.addEventListener('click', () => {
+    const { attente } = getSearch();
+    if (!attente) pauseSearch(true);
+    else if (attente === 'pause') pauseSearch(false);
+    else searchNow();
   });
+
+  const WAITING = {
+    pause: 'La recherche est en pause sur cet appareil.',
+    horsLigne: 'La recherche demande une connexion ; elle reprendra d\'elle-même.',
+    mobile: 'La recherche attend le Wi-Fi, pour épargner vos données mobiles.',
+    ailleurs: 'La recherche avance dans un autre onglet.',
+    panne: 'Les catalogues ne répondent pas ; nouvel essai dans quelques minutes.',
+  };
+  const summary = ({ found, none, down, others }) => [
+    found ? `${countOf(found, 'réponse à valider', 'réponses à valider')}.` : '',
+    none ? `${countOf(none, 'volume')} sans rien de nouveau : pas ${agree(none, 'redemandé', 'redemandés')} avant six mois.` : '',
+    down ? `${countOf(down, 'volume')} à redemander plus tard : une source était en panne.` : '',
+    others ? `${countOf(others, 'autre ouvrage', 'autres ouvrages')} selon les sources : voir « À remplir à la main ».` : '',
+  ].filter(Boolean).join(' ');
 
   function refresh() {
-    const waiting = waitingSearch().length;
-    const count = Math.min(BATCH, waiting);
-    start.disabled = running;
-    start.textContent = waiting > count ? `Chercher pour ${count} volumes sur ${waiting.toLocaleString('fr')}` : `Chercher pour ${countOf(waiting, 'volume')}`;
-    body.replaceChildren(
-      waiting ? el('p', {}, 'Il y manque un champ que les sources connaissent peut-être. Les volumes trouvés passent dans « À valider ».') : el('p', {}, 'Rien à chercher pour le moment.'),
-      waiting && navigator.onLine ? el('div', { className: 'actions' }, start) : '',
-      waiting && !navigator.onLine ? el('p', { className: 'note' }, 'La recherche demande une connexion.') : '');
+    const search = getSearch();
+    const { running, attente, reste, faits, titre } = search;
+    const active = running && !attente;
+    const text = attente && reste ? `${WAITING[attente]} ${countOf(reste, 'volume')} à chercher.`
+      : active && reste ? `Recherche en cours : ${faits + 1} sur ${(faits + reste).toLocaleString('fr')}${titre ? `, « ${titre} »` : ''}…`
+        : reste ? 'La recherche commence dans quelques secondes.' : 'Rien à chercher pour le moment.';
+    line.textContent = unbreakable(text);
+    main.hidden = !reste || ['horsLigne', 'ailleurs'].includes(attente);
+    main.textContent = !attente ? 'Mettre en pause' : attente === 'pause' ? 'Reprendre' : 'Chercher maintenant';
+    main.classList.toggle('primary', Boolean(attente));
+    answers.hidden = !pilesNow().valider.length;
+    const done = active ? '' : summary(search);
+    if (status.textContent !== done) status.textContent = done;
+    errors.hidden = !search.errors.length;
+    if (search.errors.length) errors.replaceChildren(el('summary', {}, `${countOf(search.errors.length, 'recherche')} sans réponse`), el('ul', { className: 'record-list' }, ...search.errors.map((error) => el('li', {}, error))));
+    compareBox.hidden = !search.aComparer && !search.comparing && !search.comparees;
+    compareButton.hidden = !search.aComparer;
+    compareButton.textContent = search.comparing ? 'Arrêter la comparaison' : `Comparer ${countOf(search.aComparer, 'fiche')} aux sources`;
+    compareLine.textContent = search.comparees || search.comparing ? `${countOf(search.comparees, 'fiche comparée', 'fiches comparées', { none: 'Comparaison en cours' })}${search.conflits ? `, ${search.conflits.toLocaleString('fr')} avec un désaccord` : ''}${search.comparing ? '…' : '.'}` : '';
   }
 
-  const node = el('section', { className: 'upkeep-card', 'aria-labelledby': 'upkeep-task' },
-    el('h2', { id: 'upkeep-task', tabIndex: -1 }, 'Chercher dans les catalogues'), body, progress,
-    explain(`Une seule recherche par volume, d'après son ISBN ou son EAN, pour tout ce qui lui manque (${Object.values(FIELD_LABELS).join(', ')}). Rien n'est enregistré dans la fiche sans votre validation, et un champ déjà rempli n'est jamais remplacé ; un disque qui n'a qu'un style peut en recevoir d'autres. Un volume cherché n'est pas redemandé avant six mois, ou sept jours si une source était en panne.${currentKeys().discogs ? '' : ' Sans jeton Discogs (Menu → Avancé), le genre et les styles des disques ne viennent que de MusicBrainz, souvent incomplet.'}`, false),
-    compare.node);
+  const compareBox = el('details', { className: 'why' }, el('summary', {}, 'Comparer aussi les fiches déjà remplies'),
+    el('p', { className: 'note' }, 'Quand deux catalogues se contredisent (année, éditeur, titre…), la fiche garde la valeur du plus fiable et le désaccord vient dans « À valider ». Rien ne presse. La comparaison avance aussi en fond.'),
+    el('div', { className: 'actions' }, compareButton), compareLine);
+  const node = el('section', { className: 'upkeep-card', 'aria-labelledby': 'upkeep-task' }, heading, line,
+    el('p', { className: 'note' }, 'Elle avance seule tant que l\'application est ouverte, même sur un autre écran.'),
+    el('div', { className: 'actions' }, main, answers), status, errors,
+    explain(`Une seule recherche par volume, d'après son ISBN ou son EAN, pour tout ce qui lui manque (${Object.values(FIELD_LABELS).join(', ')}). Un livre dont le genre manque, ou n'est que « Roman », est aussi cherché dans ses autres éditions. Rien n'est enregistré dans la fiche sans votre validation, et un champ déjà rempli n'est jamais remplacé sans vous le dire ; un disque qui n'a qu'un style peut en recevoir d'autres. Un volume cherché n'est pas redemandé avant six mois, ou sept jours si une source était en panne. La recherche s'arrête quand le Scanner est ouvert.${currentKeys().discogs ? '' : ' Sans jeton Discogs (Menu → Avancé), le genre et les styles des disques ne viennent que de MusicBrainz, souvent incomplet.'}`, false),
+    compareBox);
   refresh();
-  return { node, refresh: () => { refresh(); compare.refresh(); } };
-}
-
-/** Bouton « Comparer 10 fiches aux sources » : note accords et désaccords des fiches jamais contrôlées, sans rien changer. */
-function compareBatch() {
-  const status = el('p', { className: 'note', role: 'status' });
-  const button = el('button', { type: 'button' });
-  const waiting = () => getItems().filter((item) => !item.controle && codeOf(item) && !tried.has(item.id) && !isMusicType(item.type));
-  const tried = new Set(); // ISBN inconnus des sources pendant cette visite
-  const label = () => {
-    const count = waiting().length;
-    button.hidden = !count;
-    button.textContent = `Comparer ${count > BATCH ? `${BATCH} fiches sur ${count.toLocaleString('fr')}` : plural(count, 'fiche')} aux sources`;
-  };
-  button.addEventListener('click', async () => {
-    button.disabled = true;
-    const batch = waiting().slice(0, BATCH);
-    const seen = { conflits: 0, autres: [] };
-    let done = 0;
-    for (const [index, { id }] of batch.entries()) {
-      const item = getItems().find((other) => other.id === id);
-      if (!item) continue;
-      status.textContent = `Comparaison ${index + 1} sur ${batch.length} : ${titleOf(item)}…`;
-      tried.add(id);
-      try {
-        const outcome = compareToSources(item, await lookupGroups(codeOf(item)), today());
-        if (outcome.status === 'mismatch') seen.autres.push(titleOf(item));
-        // La fiche a pu changer pendant la recherche : on note sur sa version actuelle.
-        const current = getItems().find((other) => other.id === id);
-        // Inconnue des sources : notée comme contrôlée, pour ne pas les redemander à chaque visite.
-        if (outcome.status === 'none' && current === item) saveItem({ ...item, controle: today() });
-        if (outcome.item && current === item) {
-          saveItem(outcome.item);
-          if (outcome.status === 'found') done += 1;
-          if (disagreements(outcome.item).length) seen.conflits += 1;
-        }
-      } catch {
-        tried.delete(id); // panne : à refaire
-      }
-      if (index < batch.length - 1) await new Promise((resolve) => { setTimeout(resolve, PAUSE_MS); });
-    }
-    button.disabled = false;
-    label();
-    status.textContent = `${plural(done, 'fiche')} comparée${done > 1 ? 's' : ''}, ${countOf(seen.conflits, 'avec un désaccord', 'avec un désaccord', { none: 'aucune avec un désaccord' })}.${seen.autres.length
-      ? ` ${countOf(seen.autres.length, 'autre ouvrage', 'autres ouvrages')} selon les sources : voir « À remplir à la main ».` : ''}`;
-  });
-  label();
-  return {
-    refresh: label,
-    node: el('details', { className: 'why' }, el('summary', {}, 'Comparer aussi les fiches déjà remplies'),
-      el('p', { className: 'note' }, 'Quand deux catalogues se contredisent (année, éditeur, titre…), la fiche garde la valeur du plus fiable et le désaccord vient dans « À valider ». Rien ne presse.'),
-      el('div', { className: 'actions' }, button), status),
-  };
+  return { node, refresh };
 }
 
 /** Un groupe de doublons : ses fiches, et les deux réponses possibles. */
@@ -377,7 +301,7 @@ export function renderMaintenance(root) {
   const place = el('div');
   const list = el('details', { className: 'upkeep-all', open: visit.listOpen, ontoggle: () => { if (visit.listOpen !== list.open) { visit.listOpen = list.open; render(); } } });
   const aside = el('div');
-  const search = editable ? searchSection({ compare: compareBatch(), onAnswers: () => { visit.pile = 'valider'; visit.current.valider = null; render(); focusCard(); } }) : null;
+  const search = editable ? searchSection({ onAnswers: () => { visit.pile = 'valider'; visit.current.valider = null; render(); focusCard(); } }) : null;
 
   const focusCard = () => {
     const heading = root.querySelector('#upkeep-task, .upkeep-done');
@@ -481,6 +405,7 @@ export function renderMaintenance(root) {
         place.replaceChildren(cardNode(card, act));
       }
     }
+    holdItem(shownCard?.item.id ?? null);
     const rows = pile === 'chercher' ? cards.map((item) => ({ item, lignes: [], problemes: [], doublon: null })) : cards;
     list.hidden = !rows.length;
     list.replaceChildren(el('summary', {}, `Toute la pile (${rows.length.toLocaleString('fr')})`), visit.listOpen ? listNode(pile, rows, editable && pile !== 'chercher', act) : '');
@@ -492,8 +417,10 @@ export function renderMaintenance(root) {
   root.replaceChildren(el('h1', {}, 'Entretien'), tabs, place, list, aside,
     el('p', { className: 'note' }, 'Ailleurs : ', el('a', { href: '#/serie' }, 'tomes manquants'), ', ', el('a', { href: '#/gamme' }, 'gammes'), ', ', el('a', { href: '#/inventaire' }, 'cotes et volumes à estimer'), '.'));
   render();
-  return subscribe(() => {
+  const stopSearch = search ? onSearch(search.refresh) : () => {};
+  const stopStore = subscribe(() => {
     // Pas de redessin pendant une confirmation de suppression.
     if (!root.querySelector('[data-confirm]')) render();
   });
+  return () => { stopSearch(); stopStore(); holdItem(null); };
 }

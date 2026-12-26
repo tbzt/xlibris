@@ -60,7 +60,7 @@ function sourceSection({ source, candidates, error, ms }) {
 /** Champs saisis à la main dans la bibliothèque affichée (S50) : ce que les sources donnent mal, ou pas du tout. */
 function manualSection() {
   const rows = manualFields(getItems());
-  const label = (champ) => FIELD_LABELS[champ] ?? { couvertureUrl: 'Couverture', genre: 'Genre', styles: 'Styles', systeme: 'Système de jeu', typeOuvrage: 'Type d\'ouvrage' }[champ] ?? champ;
+  const label = (champ) => FIELD_LABELS[champ] ?? { couvertureUrl: 'Couverture', genre: 'Genre', forme: 'Forme', styles: 'Styles', systeme: 'Système de jeu', typeOuvrage: 'Type d\'ouvrage' }[champ] ?? champ;
   return el('section', { 'aria-labelledby': 'manual-fields' },
     el('h2', { id: 'manual-fields' }, 'Ce que vous saisissez à la main'),
     el('p', { className: 'note' }, rows.length

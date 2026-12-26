@@ -72,6 +72,9 @@ export function leaveAsIs(upkeep, key, { id = '', texte = '' }, today) {
 }
 export const isLeft = (upkeep, key) => Boolean(upkeep?.laisses && Object.hasOwn(upkeep.laisses, key));
 
+/** Valeur déjà écartée pour ce volume, qu'elle vienne d'une source ou, pour un genre, de vos autres volumes (S123). */
+export const refusedFor = (upkeep, itemId) => (field, value) => isLeft(upkeep, findingKey(itemId, field, value)) || (field === 'genre' && isRefused(upkeep, itemId, value));
+
 /** Une valeur trouvée par une source et refusée : clé courte, propre au volume, au champ et à la valeur (une autre sera proposée). */
 export function findingKey(itemId, field, value) {
   let hash = 5381;

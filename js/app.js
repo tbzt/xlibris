@@ -26,6 +26,7 @@ import { renderRange } from './ui/range.js';
 import { renderSeriesAlbum } from './ui/series-album.js';
 import { renderTrophies } from './ui/trophies.js';
 import { watchTrophies } from './ui/trophy-watch.js';
+import { watchSearch } from './background-search.js';
 import { applyTheme } from './ui/theme-picker.js';
 import { forgetLayers, mayLeave, setLeaveGuard } from './ui/back-stack.js';
 
@@ -129,6 +130,7 @@ subscribe(() => {
   dismissSplash();
 });
 
+watchSearch(); // S123 : ce qui manque aux fiches se cherche en fond
 watchTrophies(); // S107 : un palier gagné s'annonce après le geste
 
 // S74 : ouvert par « Partager » depuis une autre application ; l'adresse reçue quitte aussitôt celle de la page.

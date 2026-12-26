@@ -53,6 +53,7 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
     joueursMin, joueursMax, dureeMin, dureeMax, ageMin, // S35, jeux : nombres ; durée en minutes ; une borne peut manquer
     mecanismes: [],                             // S35, jeux : « Cartes », « Combinaison » (Philibert)
     genre,                                      // S22 : « Roman », « Poésie », « Electronic »… (BnF 686/105, Discogs), corrigeable
+    forme,                                      // S122, livres seulement, facultatif : « Roman », « Nouvelles », « Essai »… (BnF 686/105, Sudoc 608, Inventaire P7937) ; décide de la catégorie affichée ; absente, elle se lit dans le genre
     styles: [],                                 // S22, musique : styles Discogs, complétés par MusicBrainz (S120) ; S118 : tout ce qui se lit, en plus du genre unique ; S119 : ceux qui sont déduits sont listés dans sources[].styles
   },
   univers: { valeur, deduit: true },           // déduit par Claude, corrigeable
@@ -70,8 +71,8 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
   pdf: { lien, service },
   sources: [{ nom, date, champs: [], accord: [] }], // accord (S53) : champs donnés par une autre source et confirmés par celle-ci
   preuves: { champ: [{ source, valeur }] },    // S53, facultatif : désaccords entre sources (valeur retenue d'abord), autres couvertures
-  recherches: { tout, panne, champs, genre, serie }, // S113, facultatif : date de la recherche (tout) ou d'une panne ; les trois derniers : avant S113
-  trouve: { date, champs, sources },           // S113, facultatif : réponse des sources à valider dans l'Entretien
+  recherches: { tout, panne, precis, champs, genre, serie }, // S113, facultatif : date de la recherche (tout), d'une panne, ou des autres éditions pour le genre (precis, S123) ; les trois derniers : avant S113
+  trouve: { date, champs, sources },           // S113, facultatif : réponse des sources à valider dans l'Entretien ; trouvée en fond tant que l'application est ouverte (S123, js/background-search.js)
   controle: 'AAAA-MM-JJ',                      // S53, facultatif : fiche comparée aux sources
   dates: { ajout, maj }
 }
