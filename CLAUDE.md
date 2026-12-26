@@ -1,6 +1,6 @@
 # CLAUDE.md — Bibliothèque (cabinet de bibliophile)
 
-Application web personnelle de gestion d'une bibliothèque physique et numérique : jeux de rôle (papier et PDF), BD, comics, livres, CD et vinyles. Wishlist, statuts de lecture, estimation indicative de la valeur, trois rangements visuels.
+Application web personnelle de gestion d'une bibliothèque physique et numérique : jeux de rôle (papier et PDF), BD, comics, livres, CD et vinyles. Wishlist, statuts de lecture, estimation indicative de la valeur, quatre vues, trois styles visuels.
 
 Lire `BRIEF.md` avant toute session, puis la session courante dans `ROADMAP.md`.
 
@@ -15,7 +15,7 @@ Lire `BRIEF.md` avant toute session, puis la session courante dans `ROADMAP.md`.
   - pdf.js (Mozilla) ;
   - un polyfill de lecture de code-barres (zxing-wasm ou équivalent), chargé **uniquement** si `BarcodeDetector` est absent.
   Toute autre dépendance doit être proposée et justifiée avant ajout.
-- **Clés et jetons** (Google Books, Discogs, RPGGeek, Comic Vine ; pas d'API Claude depuis le 2026-12-19) : saisis dans l'écran Réglages, stockés dans `localStorage` de l'appareil, **jamais** écrits dans Firestore, dans le dépôt ou dans les journaux. Chaque utilisateur fournit ses propres clés.
+- **Clés et jetons** (Google Books, Discogs ; pas d'API Claude depuis le 2026-12-19) : saisis dans l'écran Réglages, stockés dans `localStorage` de l'appareil, **jamais** écrits dans Firestore, dans le dépôt ou dans les journaux. Chaque utilisateur fournit ses propres clés.
 - **PDF** : jamais stockés par l'application. La fiche conserve un lien vers le service cloud de l'utilisateur.
 - Compatible Chrome/Chromium desktop (Ubuntu) et Chrome Android. Firefox : tout sauf le scan natif (polyfill).
 
@@ -25,7 +25,7 @@ Lire `BRIEF.md` avant toute session, puis la session courante dans `ROADMAP.md`.
 - Un module = une responsabilité. Les adaptateurs de sources respectent l'interface commune décrite dans `BRIEF.md` § 4.
 - Pas d'état global implicite : l'état applicatif passe par `js/store.js`.
 - CSS : variables de thème sur `:root[data-theme="…"]`, aucune couleur codée en dur hors des fichiers de thème.
-- Accessibilité : vrais `<button>`, `<a>`, `<input>` + `<label>` ; `aria-label` sur les boutons-icônes ; contrastes AA dans les trois thèmes.
+- Accessibilité : vrais `<button>`, `<a>`, `<input>` + `<label>` ; `aria-label` sur les boutons-icônes ; contrastes AA dans toutes les ambiances.
 
 ## Garde-fous anti-fabrication
 

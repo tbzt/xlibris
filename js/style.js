@@ -5,7 +5,7 @@
 import { isMusicType, rayonOfType } from './catalog.js';
 import { familyOf } from './spine.js';
 
-export const STYLE_LABELS = { classique: 'Classique', rayonnage: 'Bibliothèque', cabinet: 'Cabinet' };
+export const STYLE_LABELS = { classique: 'Classique', rayonnage: 'Rayonnage', cabinet: 'Cabinet' };
 
 /** Ambiances d'un style : réglage qui les retient, et leurs noms. Le premier choix est celui de départ. */
 export const AMBIANCES = {

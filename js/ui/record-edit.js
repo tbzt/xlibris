@@ -430,7 +430,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         textField(prefix, 'duree', 'Durée (min)', rangeText(meta.dureeMin, meta.dureeMax), { placeholder: '30 à 60, ou 1h' }),
         textField(prefix, 'ageMin', 'Âge minimum', meta.ageMin, { inputMode: 'numeric', placeholder: '10' }),
         textField(prefix, 'mecanismes', 'Mécanismes', meta.mecanismes?.join(', '), { placeholder: 'Cartes, placement…' }),
-        textField(prefix, 'collection', 'Collection', meta.collection),
+        textField(prefix, 'collection', 'Collection de l\'éditeur', meta.collection),
         textField(prefix, 'edition', editionLabel(item.type), meta.edition),
         textField(prefix, 'editeur', publisherLabel(item), meta.editeur),
         textField(prefix, 'annee', 'Année', meta.annee, { inputMode: 'numeric' }),

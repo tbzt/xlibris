@@ -2,7 +2,7 @@
 
 ## 1. Objet et usages
 
-Outil personnel, mono-utilisateur, synchronisé entre téléphone et ordinateur. Quatre usages :
+Outil personnel et familial (plusieurs bibliothèques par compte, membres, cercle d'amis), synchronisé entre téléphone et ordinateur. Quatre usages :
 
 1. **Recenser** la bibliothèque et la visualiser comme des étagères bien rangées.
 2. **Éviter les doublons** : vérifier en boutique, sur téléphone, éventuellement hors ligne, si un titre est déjà possédé ou en wishlist.
@@ -124,13 +124,11 @@ export async function search(query, keys)      // → Candidate[]
 | Type | Sources (ordre indicatif) | Clé |
 |---|---|---|
 | Livres FR, BD FR, JdR FR | BnF (SRU, et ses couvertures), Sudoc, Open Library, Google Books, Inventaire (S51) | aucune (sauf Google Books) |
-| JdR anglophones | RPGGeek XML API2 | jeton (enregistrement d'application) |
-| Comics | Comic Vine | clé gratuite |
 | CD / vinyles | Discogs (recherche par `barcode`), MusicBrainz + Cover Art Archive | jeton Discogs |
 | Films, séries (DVD, Blu-ray) | BnF (S31 : EAN en zone 073, titre avec le type de document « h ») | aucune |
 | Jeux de société | BoardGameGeek XML API2 (S32, en attente) | jeton (application enregistrée) |
 
-Licence RPGGeek : usage non commercial uniquement.
+RPGGeek et Comic Vine, prévus au départ, sont abandonnés (S12).
 
 Ajouts de S17 (2026-12-20), hors interface commune :
 - **Fiche copiée** (`js/pageclip.js`, S36) : favori « Copier la fiche » (bookmarklet, Menu → Avancé) qui copie l'adresse et le HTML de la page affichée dans le presse-papiers ; collé dans le Scanner ou dans « Modifier », il est lu comme une page du relais (GRoG, Philibert, Black Book), sinon par le JSON-LD d'un livre ou d'un produit, sinon par les balises Open Graph. Pour les sites qui ne répondent pas au relais et les ouvrages épuisés ; rien n'est envoyé, la page n'est pas redemandée au site.
@@ -139,7 +137,7 @@ Ajouts de S17 (2026-12-20), hors interface commune :
 - **Pages produit** (`js/sources/productpage.js`) : adresse collée dans le Scanner, lue par le relais de l'utilisateur (`worker/`, exception de `CLAUDE.md`) ; données schema.org de Black Book Éditions et de Philibert (plus sa « Fiche technique » : création, éditeur, langue, ISBN ; gamme et catégorie Jeu de rôle d'après le fil d'Ariane, S34), fiches d'ouvrage du GRoG (`js/sources/grog.js`, usage non commercial). Dans « Modifier », la page remplit les champs vides et propose les autres valeurs ; la provenance garde le site (S34). Pour un JdR : genre, système de jeu, pages et prix (Philibert), type d'ouvrage et année (GRoG) ; la description (et le matériel du GRoG) devient la note de la fiche, ajoutée après une note existante.
 - **Éditeur probable** (`js/publisher.js`) : quand aucune source ne connaît un ISBN francophone, l'éditeur le plus fréquent de la collection au même préfixe (tranches officielles de l'Agence ISBN), signalé comme déduit.
 
-## 5. Estimation et déductions par Claude
+## 5. Estimation et déductions
 
 > **Décision du 2026-12-19 : pas d'API Claude.** Univers saisi à la main (suggestions, application à la série) ; estimation des livres, BD, comics et JdR par annonces relevées à la main, chacune sourcée (adresse, prix, date). Musique : Discogs, inchangé. Le reste de cette section est conservé pour mémoire.
 
@@ -155,7 +153,7 @@ Référence : maquette téléphone sur le canevas « Bibliothèque — cabinet d
 
 **Typographie** : Cormorant Garamond (titres, dos, chiffres de cote, en petites capitales ou italique) ; Inter (interface).
 
-**Styles** (`data-style`, S68) : Classique (cette section), Bibliothèque (`css/rayonnage.css` : meuble peint, « Sur la table », Literata et Source Sans 3) et Cabinet (`css/cabinet.css` : une salle de couleur par famille d'objets, Piazzolla et Instrument Sans). Chaque style a ses ambiances (`js/style.js`). Dans les deux nouveaux : angles droits ou presque, ni dorure ni ombre portée, couvertures jamais rognées et à la taille relative de leur format ; au Cabinet, le jaune ne sert qu'à signaler et la couleur désigne toujours une famille d'objets.
+**Styles** (`data-style`, S68) : Classique (cette section), Rayonnage (`css/rayonnage.css`, appelé « Bibliothèque » avant S124 : meuble peint, « Sur la table », Literata et Source Sans 3) et Cabinet (`css/cabinet.css` : une salle de couleur par famille d'objets, Piazzolla et Instrument Sans). Chaque style a ses ambiances (`js/style.js`). Dans les deux nouveaux : angles droits ou presque, ni dorure ni ombre portée, couvertures jamais rognées et à la taille relative de leur format ; au Cabinet, le jaune ne sert qu'à signaler et la couleur désigne toujours une famille d'objets.
 
 **Thèmes du Classique** (`data-theme`), transition animée ~0,4 s :
 
@@ -175,17 +173,20 @@ Référence : maquette téléphone sur le canevas « Bibliothèque — cabinet d
 - filet doré en tête, titre vertical en petites capitales, numéro de tome en pied ;
 - statut lisible sans texte : signet qui dépasse = en cours ; filet d'une autre couleur = pile à lire.
 
-**Vues** : étagère (par défaut), mur de couvertures (séries empilées avec compteur), liste dense triable.
+**Vues** : étagère (par défaut), mur de couvertures (séries empilées avec compteur), liste dense triable, archipel (S100 : une île par genre ou gamme).
+**Titres** (S124) : un écran, un titre à la grande échelle, où qu'il soit dans la page ; exceptions voulues : la fiche, l'album et le récit.
+**Annonces** (S124) : rien ne se pose sur un bouton. L'annonce d'un trophée prend sa place sous l'en-tête, à un changement d'écran ou après quelques secondes sans geste.
+**Vocabulaire** (S124) : *ouvrage*, l'œuvre ; *volume*, l'exemplaire ; *notice*, ce que dit une source ; *fiche*, la page d'un volume ; *rayon*, Livres, BD, Musique… ; *collection de l'éditeur*, à ne pas confondre avec l'écran Collection.
 **Menu** (S116 ; « Chez vous » en S115) : en haut à gauche, l'ex-libris du compte et le nom de la bibliothèque affichée ; un volet pour changer de bibliothèque et atteindre tout ce qui n'a pas d'onglet (trophées, récit, gammes, séries, florilèges, inventaire, étiquettes, cercle, famille, vitrine, réglages, compte). Un nouvel écran sans onglet y prend sa ligne.
 
 **Ressenti** (S39) : sur téléphone, onglets en bas avec icônes, Scanner en pastille centrale ; survols réservés à la souris, toucher marqué (bouton enfoncé, couverture resserrée, dos qui sort) ; en-tête de rayon collé en haut ; au mur, la couverture touchée devient celle de la fiche, qui monte du bas (téléphone) ou glisse de la droite (ordinateur) ; tablettes à 3:1 au moins du fond dans les trois thèmes. S40 : barre d'accès aux rayons ; fiche en feuille qu'on tire vers le bas pour la fermer (téléphone) ; légende du mur sans titre en double ; Scanner, Bilan, Entretien et Réglages resserrés sur téléphone. S41 : « Modifier » en groupes repliables (Ouvrage d'abord) avec « Enregistrer » collé en bas ; résultat du Scanner resserré, catégorie en pastilles ; volumes trouvés en Vérifier qui ouvrent leur fiche. S42 : fiche en feuille à deux crans (mi-hauteur, plein écran) ; « Ma note » nommée, Détails sans répétition ; Inventaire en cartes sur téléphone, sans colonnes vides ; pluriels accordés. S43 : Liste en lignes à deux niveaux sur téléphone (tri par « Trier par ») ; tablettes continues par défaut sur téléphone ; intitulés d'« Affichage » ; totaux qui disent ce qu'ils comptent ; une seule marque de repli. S44 : le bouton Retour ferme la fiche ; la Collection se retrouve telle qu'on l'avait laissée ; une recherche dit ce que « Chez moi » écarte et propose une orthographe proche, sans jamais l'appliquer d'office. S45 : Retour ferme d'abord ce qui est ouvert (menu, sélection, panneaux, caméra, fiche), un élément par geste ; glisser la fiche à gauche ou à droite passe au volume voisin (boutons ‹ › et flèches aussi) ; une saisie en cours n'est pas quittée sans confirmation ; l'onglet de l'écran affiché ramène en haut. S50 (Scanner) : un code hors ISBN ne préjuge pas de l'objet, sa catégorie vient d'une source ou se choisit ; un code gardé n'est retiré de la rafale que par l'ajout ; les résultats d'une recherche montrent couverture, gamme et édition, classés à la même échelle quelle que soit la source. S51 : de plusieurs notices pour un même code, celle que les autres sources confirment est retenue ; le choix de l'utilisateur l'emporte toujours. S53 : ce que les sources confirment ou contredisent est gardé (`js/evidence.js`) et dit en mots dans la fiche (« Sources »), jamais en pourcentage ; un désaccord se tranche champ par champ, ou d'un coup en suivant une source (S117, `js/choices.js`), et devient une saisie, sans bloquer l'ajout ; les autres couvertures trouvées sont proposées ; une notice se remplace sans toucher aux données personnelles (`js/recheck.js`). S54 : le genre le plus précis l'emporte (« Roman » cède à « Policier ») ; à l'ajout, un volume prend le genre de sa série ou de sa gamme, marqué déduit ; un tome resté dans le titre rejoint Série et Tome.
-**Rangements** : Type · Univers · Teinte.
+**Rangements** : Type · Genre · Univers · Teinte.
 **Interactions** : toucher un dos le fait sortir du rang (≈ 14 px, ressort doux) et ouvre la fiche ; appui maintenu = menu rapide (S23 : statut, PDF, fiche) et début d'une sélection multiple (S28 : le volume est coché, toucher d'autres volumes les ajoute) ; clic droit ou touche Menu : menu rapide seul ; recherche unique + filtres repliés. Serre-livres au nom de la série entre deux suites de volumes (S23). Étagères repliables (S37 ; mur et rayons, S38) : au mur comme sur l'étagère, l'en-tête d'un rayon (Livres, Musique…) le replie entier, le titre d'une catégorie (la plaque en tablettes continues) la replie seule ; mouvement de hauteur animé, sans redessin ; « Tout replier » (les rayons), « Tout déplier » (tout) ; état gardé dans les réglages du compte (`etageresRepliees`, par rangement) ; une recherche ou un filtre déplie tout. En sélection (S28 : appui maintenu, Ctrl+clic, ou bouton « Sélectionner »), toucher coche le volume, l'appui maintenu coche une plage, Maj+clic aussi ; plus rien de coché referme le mode ; une barre en bas applique une action à la sélection (genre, étiquettes, emplacement, catégorie, statut, possession, suppression), annulable.
 
 ## 7. Points ouverts (à trancher en session de prototypage)
 
 1. Ambiguïté (plusieurs pressages / notices) : décision automatique avec indice de confiance, ou choix en un geste.
-2. CORS : la BnF et RPGGeek acceptent-elles les appels depuis le navigateur ? Sinon, relais Cloudflare Worker (seule exception admise à « aucun backend »).
+2. CORS : tranché. La BnF accepte les appels depuis le navigateur ; le relais Cloudflare Worker sert aux pages qui les refusent (exception de `CLAUDE.md`).
 3. Coût unitaire d'une estimation Claude et politique de réactualisation. — Sans objet depuis le 2026-12-19 (pas d'API Claude).
 
 ## 8. Hors périmètre

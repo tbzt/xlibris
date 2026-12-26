@@ -47,7 +47,7 @@ function circleLine() {
 
 const SETTINGS = [
   ['apparence', 'Apparence', 'style, ambiance'],
-  ['bibliotheques', 'Bibliothèques', 'membres, partage'],
+  ['bibliotheques', 'Membres et partage', 'créer, renommer, inviter'],
   ['sauvegarde', 'Sauvegarde'],
   ['tableur', 'Importer un tableur'],
   ['avance', 'Avancé', 'clés des sources, relais, outils'],
@@ -121,7 +121,7 @@ function content() {
   return [head(true), el('div', { className: 'menu-body' },
     libraries(),
     section('you', 'Vous', [trophyLine(), yearLine()]),
-    shelves(isMain ? 'Vos rayons' : library?.nom ?? 'Vos rayons', { labels: true, guard: !isMain }),
+    shelves(isMain ? 'Dans cette bibliothèque' : library?.nom ?? 'Dans cette bibliothèque', { labels: true, guard: !isMain }),
     section('circle', 'Vos proches', [circleLine(), ['#/reglages?ouvrir=famille', 'Famille', getSettings().partageLectures ? 'lectures partagées' : 'lectures non partagées'],
       mine && ['#/vitrine', 'Vitrine', getShowcase() ? 'en ligne' : 'pas encore']]),
     settings(true),

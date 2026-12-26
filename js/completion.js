@@ -17,7 +17,7 @@ const ESSENTIAL = ['auteurs', 'editeur', 'annee', 'couvertureUrl'];
 
 export const FIELD_LABELS = {
   auteurs: 'auteur(s)', editeur: 'éditeur', annee: 'année', pages: 'pages', couvertureUrl: 'couverture',
-  collection: 'collection', serie: 'série', gamme: 'gamme', tome: 'tome', langue: 'langue', genre: 'genre', styles: 'styles',
+  collection: 'collection de l\'éditeur', serie: 'série', gamme: 'gamme', tome: 'tome', langue: 'langue', genre: 'genre', styles: 'styles',
 };
 
 /** Genres à trouver (S22) : livres (BnF, zone 105) et disques (Discogs) ; les autres types n'ont pas de source de genre. */

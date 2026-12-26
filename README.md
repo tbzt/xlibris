@@ -1,8 +1,8 @@
 # Bibliothèque
 
-Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, comics, jeux de rôle (papier et PDF), CD et vinyles. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et trois rangements visuels (étagère, mur de couvertures, liste).
+Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, mangas, comics, jeux de rôle (papier et PDF), CD et vinyles, films, jeux de société. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et quatre vues (étagère, mur de couvertures, liste, archipel).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.68.0.
+Site : https://tbzt.github.io/xlibris/ — version 1.105.0.
 
 ## Fonctions
 
@@ -10,16 +10,22 @@ Site : https://tbzt.github.io/xlibris/ — version 1.68.0.
 - **File** : tout objet scanné, photographié ou noté y reste jusqu'à son ajout, même sans réseau et sur tous vos appareils ; les sûrs s'ajoutent ensemble, les autres disent ce qu'il reste à trancher ou à identifier.
 - **Vérifier** en boutique : « déjà possédé / en wishlist / absent », depuis la copie locale, hors ligne compris.
 - **Fiches** : modification (champs corrigés notés « manuel » dans la provenance), couverture (sources, photo, adresse), prêts et historique, univers (suggestions, application à toute une série), lien vers le PDF dans votre cloud.
-- **Confiance** : chaque fiche dit ce que plusieurs sources confirment, ce sur quoi elles se contredisent et ce que vous avez corrigé ; désaccord tranché, couverture ou notice changée d'un geste.
+- **Confiance** : chaque fiche dit ce que plusieurs sources confirment, ce sur quoi elles se contredisent et ce que vous avez corrigé ; un désaccord se tranche champ par champ, chaque valeur avec ses sources ; couverture ou notice changée d'un geste. Ce que l'application déduit est marqué « (déduit) ».
+- **Genre, styles, forme** : un seul genre par volume, autant de styles qu'on veut ; pour un livre, la forme (roman, nouvelles, essai…) à part, qui décide de son rayon.
 - **Lecture** : statut en un geste (à lire, en cours, lu, abandonné) avec dates, états des JdR, signets sur les dos, raccourcis, écran **Bilan** par année.
 - **Valeur** : disques, cote Discogs (prix le plus bas demandé, lien et date ; historique des relevés, évolution, actualisation groupée dans l'Inventaire) ; autres types, annonces relevées à la main (adresse, prix, date) et fourchette. Aucune estimation sans annonce sourcée.
-- **Vues** : étagère (dos générés), mur de couvertures (séries empilées), liste triable ; rangement par type, univers ou teinte ; trois thèmes (Vélin, Acajou, Nuit).
-- **Entretien** : une chose à faire à la fois, la plus utile d'abord ; toutes les rubriques restent dessous.
+- **Vues** : étagère (dos générés), mur de couvertures (séries empilées), liste triable, **archipel** (une île par genre ou par gamme, reliées par ce que les volumes partagent) ; rangement par type, genre, univers ou teinte.
+- **Styles** : Classique, Rayonnage et Cabinet, huit ambiances en tout, claires et sombres.
+- **Redécouvrir** : « Et maintenant ? » propose des expéditions tirées de vos fiches ; Dériver passe d'un volume à un autre en disant pourquoi.
+- **Séries et gammes** : l'album d'une série montre un emplacement par tome, présent ou manquant ; les listes de gammes de jeu de rôle se comparent à votre collection.
+- **Trophées** : des paliers calculés d'après vos fiches, sans score ni date inventée.
+- **Menu** (en haut à gauche) : changer de bibliothèque, et tout ce qui n'a pas d'onglet.
+- **Entretien** : trois piles (à valider, à chercher, à remplir à la main), une carte par volume. Ce qui manque se cherche en fond tant que l'application est ouverte ; rien n'entre dans une fiche sans votre accord, et un refus est retenu.
 - **Où j'en suis** : page ou pourcentage d'un livre en cours, passages notés ; facultatif, sans rappel.
-- **Bibliothèques** : plusieurs par compte (par exemple celle d'un enfant), choisies en haut de l'écran ; statuts de lecture et états JdR personnels ; Bilan sur toutes les bibliothèques.
+- **Bibliothèques** : plusieurs par compte (par exemple celle d'un enfant), choisies dans le menu ; statuts de lecture et états JdR personnels ; Bilan sur toutes les bibliothèques.
 - **Partage** : invitation par courriel Google, comme lecteur (consultation, statuts de lecture personnels) ou éditeur ; en boutique, Vérifier consulte toutes les bibliothèques accessibles.
 - **Rangement et avis** : emplacement, étiquettes, note (étoiles) et avis personnels, filtres correspondants.
-- **Inventaire** : liste imprimable (ou PDF) des volumes possédés avec prix payés et estimations, fiches à compléter (sources relancées par ISBN, validation champ par champ), tomes manquants des séries (ajout en wishlist), doublons.
+- **Inventaire** : liste imprimable (ou PDF) des volumes possédés avec prix payés et estimations ; volumes à estimer et cotes des disques.
 - **En poche** : « Partager » une page ou un titre vers l'application (Android, application installée) ; couvertures déjà vues gardées pour le mode avion ; rappel de sauvegarde mensuel.
 - **Bilan** : l'année en phrases et en étagère (un mois par étiquette), achats, auteurs, univers et éditeurs les plus lus, dépenses par mois, collection d'année en année ; **récit de l'année**, mois par mois (lectures, avis, parties de jeu de rôle, écoutes, achats), à imprimer ou à garder en PDF.
 - **Import d'un tableur** : CSV (tableur, Goodreads, Babelio), colonnes associées, aperçu avant ajout, depuis les Réglages.
@@ -42,6 +48,8 @@ Site : https://tbzt.github.io/xlibris/ — version 1.68.0.
 | Google Books | livres, couvertures | clé de l'utilisateur |
 | MusicBrainz, Cover Art Archive | CD, vinyles, pochettes | aucune |
 | Discogs | CD, vinyles, cote | jeton personnel de l'utilisateur |
+| Wikidata | jeux de société, univers, liens (GRoG, Bédéthèque) | aucune |
+| Philibert, Black Book, GRoG, Ulule, Game On Tabletop | page dont vous collez l'adresse, ou fiche copiée par un favori | relais de lecture facultatif (`worker/`), à déployer soi-même |
 
 Les clés se saisissent dans **Réglages** et restent dans le `localStorage` de l'appareil : jamais dans Firestore, le dépôt ou les journaux. À saisir sur chaque appareil. Aucun service payant n'est utilisé (décision du 2026-12-19 : pas d'API Claude).
 

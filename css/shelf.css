@@ -1060,13 +1060,10 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .trophy-gauge p { font-size: var(--t-s); color: var(--muted); font-variant-numeric: tabular-nums; }
 .is-unveiling .trophy.is-veiled { opacity: 0; transform: scale(.92); }
 @media (prefers-reduced-motion: reduce) { .trophy { transition: none; } }
-.trophy-note {
-  position: fixed; z-index: 6; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
-  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; width: max-content; max-width: calc(100vw - 2rem);
-  padding: .5rem 1rem; background: var(--ink); color: var(--bg); border-radius: var(--r-float); box-shadow: var(--float);
-}
-.trophy-note a { color: var(--bg); font-weight: 600; }
-@media (max-width: 40rem) { .trophy-note { bottom: calc(4.25rem + env(safe-area-inset-bottom)); } }
+.trophy-note { display: flex; align-items: center; gap: 0 1rem; margin: .75rem 0 0; padding: 0 1rem; background: var(--ink); color: var(--bg); border-radius: var(--r); } /* S124 : sous l'en-tête, dans la page, jamais sur un bouton */
+.trophy-note[hidden] { display: none; }
+.trophy-note > span { flex: 1 1 0; min-width: 0; padding: .5rem 0; }
+.trophy-note :is(a, button) { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--bg); font-weight: 600; }
 @media print { .trophy-note { display: none; } }
 
 /* L'album d'une série (S106) : un emplacement par tome, une silhouette numérotée pour un absent. */

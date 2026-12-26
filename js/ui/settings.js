@@ -32,7 +32,7 @@ const template = `
 
   <!-- S40 (revue design n° 3, D13) : Apparence ouverte ; le reste replié, titre et flèche seulement. -->
   <section id="libraries-section" aria-labelledby="libraries-title" hidden>
-    <details class="settings-group" id="bibliotheques"><summary><h2 id="libraries-title">Bibliothèques</h2></summary>
+    <details class="settings-group" id="bibliotheques"><summary><h2 id="libraries-title">Membres et partage</h2></summary>
     <div id="libraries"></div>
     </details>
   </section>

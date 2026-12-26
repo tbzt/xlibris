@@ -15,7 +15,7 @@ import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../so
 import { el } from './dom.js';
 
 const FIELD_LABELS = {
-  titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteur(s)', editeur: 'Éditeur', collection: 'Collection',
+  titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteur(s)', editeur: 'Éditeur', collection: 'Collection de l\'éditeur',
   serie: 'Série', tome: 'Tome', gamme: 'Gamme', titreOriginal: 'Titre original', annee: 'Année', pages: 'Pages', langue: 'Langue', prixInitial: 'Prix d\'origine',
   edition: 'Édition', ean: 'EAN', mbid: 'MusicBrainz', isbn: 'ISBN', bnfArk: 'Notice BnF', olid: 'Open Library', googleId: 'Google Books',
 };

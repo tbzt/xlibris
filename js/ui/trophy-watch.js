@@ -1,6 +1,7 @@
 // Le guet des trophées (S107, docs/proposition-ressenti-2.md § 2.3) : après chaque geste, les valeurs se recalculent d'après les
-// fiches ; un palier nouveau s'enregistre et s'annonce, par surprise, une annonce à la fois, dans une zone role="status",
-// jamais par-dessus la caméra ni le bandeau « Annuler ». Annuler le geste juste après retire le palier qu'il avait donné.
+// fiches ; un palier nouveau s'enregistre et s'annonce, par surprise, dans une zone role="status" sous l'en-tête (S124) : dans la page,
+// jamais posée sur un bouton. Elle attend un changement d'écran, ou quelques secondes sans geste en haut de page ; plusieurs paliers
+// font une seule annonce, qui reste jusqu'à l'écran suivant. Annuler le geste juste après retire le palier qu'il avait donné.
 //
 // Première fois (aucun document) : les paliers déjà acquis s'enregistrent sans date et sans alertes en série ; une seule ligne
 // invite à la vitrine, où ils se découvrent (js/ui/trophies.js).
@@ -15,11 +16,12 @@ import { el } from './dom.js';
 
 const SETTLE = 1500; // ms sans changement avant de compter : la collection a fini d'arriver
 const UNDO_WINDOW = 12000; // ms : un palier tout juste gagné se retire si le geste est annulé
-const SHOWN = 6000; // ms d'affichage d'une annonce
+const CALM = 3000; // ms sans geste : l'annonce pousse la page, elle ne le fait pas sous le doigt
 const RETRY = 1000;
 
 let timer = 0;
 let pump = 0;
+let lastGesture = 0;
 const queue = []; // [{ id, niveau, text, link }]
 const recent = new Map(); // id → { before, niveau, at }
 
@@ -77,30 +79,45 @@ function check() {
 function announce(entry) {
   queue.push(entry);
   if (!pump) pump = setInterval(show, RETRY);
-  show();
 }
 
-/** Rien par-dessus la caméra du Scanner ni le bandeau « Annuler » : on attend. */
-const busy = () => Boolean(document.querySelector('.undo-bar, .trophy-note'))
+/** Caméra ouverte, bandeau « Annuler », menu ou fiche ouverte : on attend. */
+const busy = () => Boolean(document.querySelector('.undo-bar, dialog[open], .record:not([hidden])'))
   || [...document.querySelectorAll('video')].some((video) => !video.hidden && video.srcObject);
+/** L'écran vient de changer, ou l'on est en haut de page sans rien toucher. */
+const calm = () => window.scrollY < 8 && Date.now() - lastGesture > CALM;
 
-function show() {
+function show({ arriving = false } = {}) {
   if (!queue.length) {
     clearInterval(pump);
     pump = 0;
     return;
   }
-  if (busy()) return;
-  const { text, link } = queue.shift();
-  const note = el('div', { className: 'trophy-note', role: 'status' },
-    el('span', {}, text), el('a', { href: '#/trophees', onclick: () => note.remove() }, link));
-  document.body.append(note);
+  const note = document.getElementById('trophy-note');
+  if (location.hash === '#/trophees') queue.length = 0; // la vitrine les montre déjà
+  if (!queue.length || busy() || !note.hidden || !(arriving || calm())) return;
+  const [{ text, link }, ...others] = queue.splice(0);
+  note.hidden = false; // avant le texte, pour qu'il soit annoncé
+  note.replaceChildren(
+    el('span', {}, others.length ? `${others.length + 1} nouveaux trophées.` : text),
+    el('a', { href: '#/trophees' }, others.length ? 'Les voir' : link),
+    el('button', { type: 'button', className: 'link', 'aria-label': 'Fermer l\'annonce', onclick: hide }, 'Fermer'));
   navigator.vibrate?.(40);
-  setTimeout(() => note.remove(), SHOWN);
+}
+function hide() {
+  const note = document.getElementById('trophy-note');
+  note.hidden = true;
+  note.replaceChildren();
 }
 
 /** Lancé une fois par l'application. */
 export function watchTrophies() {
+  const gesture = () => { lastGesture = Date.now(); };
+  for (const type of ['pointerdown', 'keydown', 'wheel', 'touchmove']) window.addEventListener(type, gesture, { passive: true, capture: true });
+  window.addEventListener('hashchange', () => {
+    hide(); // elle a été vue sur l'écran qu'on quitte
+    setTimeout(() => show({ arriving: true })); // après le dessin du nouvel écran
+  });
   timer = setTimeout(check, SETTLE); // même sans changement à venir
   subscribe(() => {
     clearTimeout(timer);

@@ -154,7 +154,7 @@ function notice(item, onBrowse) {
     },
     'Cette édition': {
       [publisherLabel(item)]: names(meta.editeur, byFilter('editeur'), onBrowse),
-      Collection: meta.collection,
+      'Collection de l\'éditeur': meta.collection,
       [editionLabel(item.type)]: meta.edition,
       'Type d\'ouvrage': meta.typeOuvrage,
       Année: meta.annee,

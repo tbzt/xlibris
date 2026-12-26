@@ -19,7 +19,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const TROPHIES = [
   { id: 'catalogue', famille: 'Collectionner', nom: 'Catalogue', compte: 'volumes possédés ou empruntés', kind: 'collection' },
   { id: 'integrale', famille: 'Collectionner', nom: 'Intégrale', compte: 'séries complètes', seul: 'série complète', kind: 'collection' },
-  { id: 'rayons', famille: 'Collectionner', nom: 'Cinq rayons', compte: 'sortes d\'objets', kind: 'collection' },
+  { id: 'rayons', famille: 'Collectionner', nom: 'De tous les rayons', compte: 'sortes d\'objets', kind: 'collection' },
   { id: 'siecle', famille: 'Collectionner', nom: 'Le siècle', compte: 'décennies d\'édition', kind: 'collection' },
   { id: 'explorateur', famille: 'Découvrir', nom: 'Explorateur', compte: 'genres présents', kind: 'collection' },
   { id: 'rencontres', famille: 'Découvrir', nom: 'Rencontres', compte: 'auteurs différents', kind: 'collection' },
