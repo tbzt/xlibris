@@ -3,7 +3,7 @@
 
 import { localDay } from '../day.js';
 import { CATEGORY_LABELS, peopleLabel, publisherLabel } from '../catalog.js';
-import { compareAll, getSearch, holdItem, onSearch, pauseSearch, pilesNow, searchNow } from '../background-search.js';
+import { compareAll, getSearch, holdItem, onSearch, pauseSearch, pilesNow, reviseAll, searchNow } from '../background-search.js';
 import { FIELD_LABELS, codeOf } from '../completion.js';
 import { ANOMALIES, unmarkNormal } from '../diagnosis.js';
 import { markWanted, unmarkWanted } from '../duplicates.js';
@@ -12,6 +12,7 @@ import { PILES, isSingleGenre, leaveCard, putOffRest, settleCard } from '../pile
 import { detailsOf, headOf } from '../notice.js';
 import { markOf, questionOf } from '../question.js';
 import { POSSESSION_LABELS } from '../schema.js';
+import { canRevise, toCopyAgain } from '../reprise.js';
 import { seriesDocId } from '../series.js';
 import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
 import { canEditLibrary, getItems, getUpkeep, putItems, saveItem, saveUpkeep, subscribe } from '../store.js';
@@ -96,11 +97,46 @@ function searchSection({ onAnswers }) {
     if (status.textContent !== done) status.textContent = done;
     errors.hidden = !search.errors.length;
     if (search.errors.length) errors.replaceChildren(el('summary', {}, `${countOf(search.errors.length, 'recherche')} sans réponse`), el('ul', { className: 'record-list' }, ...search.errors.map((error) => el('li', {}, error))));
-    compareBox.hidden = !search.aComparer && !search.comparing && !search.comparees;
+    drawReprise(search.reprise);
+    compareBox.hidden = Boolean(search.reprise) || !search.aComparer && !search.comparing && !search.comparees;
     compareButton.hidden = !search.aComparer;
     compareButton.textContent = search.comparing ? 'Arrêter la comparaison' : `Comparer ${countOf(search.aComparer, 'fiche')} aux sources`;
     compareLine.textContent = search.comparees || search.comparing ? `${countOf(search.comparees, 'fiche comparée', 'fiches comparées', { none: 'Comparaison en cours' })}${search.conflits ? `, ${search.conflits.toLocaleString('fr')} avec un désaccord` : ''}${search.comparing ? '…' : '.'}` : '';
   }
+
+  // S152 : « Tout reprendre ».
+  const redoLine = el('p', { role: 'status' });
+  const redoBar = el('progress', { 'aria-label': 'Fiches reprises' });
+  const redoStart = el('button', { type: 'button', onclick: () => reviseAll() });
+  const redoStop = el('button', { type: 'button', className: 'link', onclick: () => reviseAll(false) }, 'Arrêter la reprise');
+  const redoGrog = el('details', { className: 'why' });
+  function drawReprise(reprise) {
+    const items = getItems();
+    const over = reprise && reprise.faites >= reprise.total;
+    redoBar.hidden = !reprise || over;
+    if (reprise) Object.assign(redoBar, { max: Math.max(1, reprise.total), value: reprise.faites });
+    // La barre suit chaque fiche ; la phrase, annoncée, ne change qu'aux étapes.
+    const text = !reprise ? '' : over ? `Reprise terminée : ${countOf(reprise.total, 'fiche')}, depuis le ${formatDay(reprise.depuis)}. Un volume ajouté ensuite est repris tout seul.`
+      : `Reprise commencée le ${formatDay(reprise.depuis)}. Fermer l'application ne perd rien : elle continue à la prochaine ouverture.${reprise.enVain ? ` Des fiches seront redemandées : ${reprise.absentes.length ? `sans réponse de ${reprise.absentes.map(sourceName).join(', ')}` : 'aucune source n\'a répondu'}.` : ''}`;
+    if (redoLine.textContent !== text) redoLine.textContent = text;
+    redoLine.hidden = !text;
+    const count = items.filter(canRevise).length;
+    redoStart.hidden = !count || (reprise && (!over || reprise.depuis >= today()));
+    redoStart.textContent = over ? 'Reprendre à nouveau' : `Tout reprendre : ${countOf(count, 'fiche')}`;
+    redoStop.hidden = !reprise || over;
+    const old = toCopyAgain(items);
+    redoGrog.hidden = !old.length;
+    if (old.length && redoGrog.dataset.count !== String(old.length)) {
+      redoGrog.dataset.count = String(old.length);
+      redoGrog.replaceChildren(el('summary', {}, `${countOf(old.length, 'fiche')} du GRoG à recopier`),
+        el('p', { className: 'note' }, 'Traducteurs, illustrateurs et cartographes y étaient écrits, l\'application ne les lisait pas. Le GRoG ne se consulte pas en série : ouvrez la page, touchez le favori « Copier la fiche », puis collez dans « Modifier ».'),
+        el('ul', { className: 'aside-list' }, ...old.map((item) => el('li', {}, el('a', { href: '#/', onclick: () => queueRecordOpen(item.id) }, titleOf(item)),
+          el('a', { href: item.ids.pageUrl, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Page du GRoG : ${titleOf(item)}` }, 'Page du GRoG')))));
+    }
+  }
+  const redoBox = el('section', { className: 'reprise', 'aria-labelledby': 'reprise-title' }, el('h3', { id: 'reprise-title' }, 'Tout reprendre'),
+    el('p', { className: 'note' }, 'Redemande chaque fiche à ses catalogues, et son univers à Wikidata. Traducteurs, illustrateurs et préfaciers s\'ajoutent aux fiches ; champs vides, univers et désaccords attendent dans « À valider ». Rien de ce que vous avez rempli n\'est remplacé.'),
+    redoLine, redoBar, el('div', { className: 'actions' }, redoStart, redoStop), redoGrog);
 
   const compareBox = el('details', { className: 'why' }, el('summary', {}, 'Comparer aussi les fiches déjà remplies'),
     el('p', { className: 'note' }, 'Quand deux catalogues se contredisent (année, éditeur, titre…), la fiche garde la valeur du plus fiable et le désaccord vient dans « À valider ». Les traducteurs, illustrateurs et préfaciers que nomme la BnF rejoignent la fiche et l\'Index. Rien ne presse. La comparaison avance aussi en fond.'),
@@ -108,8 +144,8 @@ function searchSection({ onAnswers }) {
   const node = el('section', { className: 'upkeep-card', 'aria-labelledby': 'upkeep-task' }, heading, line,
     el('p', { className: 'note' }, 'Elle avance seule tant que l\'application est ouverte, même sur un autre écran.'),
     el('div', { className: 'actions' }, main, answers), status, errors,
-    explain(`Une seule recherche par volume, d'après son ISBN ou son EAN, pour tout ce qui lui manque (${Object.values(FIELD_LABELS).join(', ')}). Un livre dont le genre manque, ou n'est que « Roman », est aussi cherché dans ses autres éditions. Rien n'est enregistré dans la fiche sans votre validation, et un champ déjà rempli n'est jamais remplacé sans vous le dire ; un disque qui n'a qu'un style peut en recevoir d'autres. Un volume cherché n'est pas redemandé avant six mois, ou sept jours si une source était en panne. La recherche s'arrête quand Ajouter est ouvert.${currentKeys().discogs ? '' : ' Sans jeton Discogs (Menu → Avancé), le genre et les styles des disques ne viennent que de MusicBrainz, souvent incomplet.'}`, false),
-    compareBox);
+    explain(`Une seule recherche par volume, d'après son ISBN ou son EAN, pour tout ce qui lui manque (${Object.entries(FIELD_LABELS).filter(([field]) => field !== 'univers').map(([, label]) => label).join(', ')}). Un livre dont le genre manque, ou n'est que « Roman », est aussi cherché dans ses autres éditions. Rien n'est enregistré dans la fiche sans votre validation, et un champ déjà rempli n'est jamais remplacé sans vous le dire ; un disque qui n'a qu'un style peut en recevoir d'autres. Un volume cherché n'est pas redemandé avant six mois, ou sept jours si une source était en panne. La recherche s'arrête quand Ajouter est ouvert.${currentKeys().discogs ? '' : ' Sans jeton Discogs (Menu → Avancé), le genre et les styles des disques ne viennent que de MusicBrainz, souvent incomplet.'}`, false),
+    redoBox, compareBox);
   refresh();
   return { node, refresh };
 }

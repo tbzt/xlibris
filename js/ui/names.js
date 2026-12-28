@@ -14,6 +14,8 @@ import { capitalize, countOf, longestWord } from '../words.js';
 import { queueCollectionSearch, queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
+import { factsBlock } from './facts.js';
+import { personFacts, universeFacts } from '../sources/wikidatafacts.js';
 import { rangeHref } from './range.js';
 import { seriesHref } from './series-album.js';
 import { offerUndo } from './undo.js';
@@ -74,6 +76,13 @@ const asName = ({ entry, communs, roles }) => ({ href: nameHref(entry.kind, entr
 
 function renderPage(root, kind, key, token) {
   let only = null; // catégorie choisie sur la bande
+  let facts = null; // S152 : { cle, node }, gardé d'un dessin à l'autre
+  function factsOf({ autorite, nom, volumes }) {
+    const works = kind === 'univers' ? volumes.map(({ item }) => item.ids?.wikidata).filter(Boolean) : [];
+    const cle = JSON.stringify([autorite, nom, works]);
+    if (facts?.cle !== cle) facts = { cle, node: kind === 'personne' ? factsBlock(personFacts(autorite)) : kind === 'univers' ? factsBlock(universeFacts(nom, works)) : '' };
+    return facts.node;
+  }
   function draw() {
     const items = getItems();
     const page = namePage(items, kind, key, token);
@@ -119,6 +128,7 @@ function renderPage(root, kind, key, token) {
     title.style.setProperty('--long', String(longestWord(nom)));
     root.replaceChildren(el('div', { className: 'range-page name-page' }, back, title,
       el('p', { className: 'name-line' }, [capitalize(kind === 'personne' ? rolesText(roles.map(({ role }) => role)) : { editeur: 'éditeur ou label', collection: 'collection d\'éditeur', univers: 'univers' }[kind]), countOf(volumes.length, 'volume'), span].filter(Boolean).join(' · ')),
+      factsOf(page),
       salles.length > 1 ? el('div', { className: 'name-salles', role: 'group', 'aria-label': 'Montrer une catégorie' }, ...salles.map((salle) => {
         const button = el('button', { type: 'button', 'data-salle': salleOf(salle.type), 'aria-pressed': String(only === salle.nom), onclick: () => { only = only === salle.nom ? null : salle.nom; draw(); root.querySelector('.name-salles [aria-pressed="true"]')?.focus(); } }, salle.nom, el('span', {}, salle.nombre.toLocaleString('fr')));
         button.style.setProperty('--share', String(salle.nombre));

@@ -11,6 +11,9 @@ La BnF répond en XML (UNIMARC) : ses échantillons gardent ce format.
 | `wikidata-search.json` | (2026-12-20) `w/api.php?action=wbsearchentities&search=Le Trône de fer&language=fr&limit=10` : libellés et alias, champ `match` |
 | `wikidata-sparql.rq` / `wikidata-sparql.json` | requête SPARQL limitée aux 10 entités ci-dessus : 2 jeux de rôle (GRoG P14656, RPGGeek P7226, univers P1434, inspiré de P144) |
 | `wikidata-search-bd.json` / `wikidata-sparql-bd.json` | même chaîne pour « Blacksad » : série BD Gest' P8619 |
+| `wikidata-gamme.json` / `wikidata-roman.json` | (2026-12-28, S152) requête unique de `searchQuery` (service `mwapi`) pour « L'Appel de Cthulhu » et « Le Seigneur des anneaux » |
+| `wikidata-personne.json` / `wikidata-univers.json` | (2026-12-28, S152) `personQuery` par numéro BnF (Ursula K. Le Guin) ; `universeQuery` pour « Mythe de Cthulhu » |
+| `wikidata-univers-nom.json` | (2026-12-28, S152) `universeNameQuery` pour « Mythe de Cthulhu », sans œuvre identifiée |
 | `page-blackbook.html` | (2026-12-20) blocs JSON-LD d'une page produit de la boutique Black Book Éditions (*Blockbusters*), descriptions retirées |
 | `page-philibert.html` | blocs JSON-LD d'une page produit Philibert (jeu de société, faute de page JdR relevée), descriptions retirées |
 | `page-philibert-gamme.html`, `page-philibert-gamme-p1.html` | (2026-12-22, S55) pages de gamme `/fr/943-appel-de-cthulhu` (29 articles, une page) et `/fr/9653-chroniques-oubliees` (48 articles par page, suite en `?p=2`) : liste `view_item_list` et liens des articles ; descriptions et images retirées |

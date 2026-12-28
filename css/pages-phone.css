@@ -96,6 +96,7 @@
     & .series-shelves .series-strip :is(img, .plate) { height: var(--tome); box-shadow: var(--object); }
     & .series-shelves .series-strip > .is-empty { height: var(--tome); border-bottom: 1px dashed var(--muted); }
     & .album-band { text-align: center; }
+    & .album-band .name-facts { margin-inline: auto; }
     & .album-line { font: italic 500 1.125rem/1.4 var(--serif); }
     & .album-line::after { content: ""; display: block; width: 5rem; margin: 1rem auto 0; border-top: 3px double var(--ink); }
     & .album-slots { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 1.5rem 1rem; }

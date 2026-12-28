@@ -1,0 +1,65 @@
+{
+ "head": {
+  "vars": [
+   "item",
+   "nom",
+   "description",
+   "auteur",
+   "article"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q621596"
+    },
+    "nom": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "mythe de Cthulhu"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "univers de fiction issu de l'œuvre de l'écrivain américain Howard Phillips Lovecraft"
+    },
+    "auteur": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "H. P. Lovecraft"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/Mythe_de_Cthulhu"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q621596"
+    },
+    "nom": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "mythe de Cthulhu"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "univers de fiction issu de l'œuvre de l'écrivain américain Howard Phillips Lovecraft"
+    },
+    "auteur": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "H. P. Lovecraft"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/Mythe_de_Cthulhu"
+    }
+   }
+  ]
+ }
+}

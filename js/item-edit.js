@@ -44,7 +44,7 @@ export function applyEdit(item, values, date) {
   if (formFollows) delete meta.forme;
   if ('auteurs' in values) meta.auteurs = parseNames(values.auteurs);
   if ('autres' in values && values.autres.trim() !== othersText(item)) { // S131 : traducteur, préfacier… ; les rôles principaux suivent la liste des auteurs
-    const main = contributionsOf({ ...item, meta }).filter(({ role }) => ROLES[role]?.principal);
+    const main = contributionsOf({ ...item, meta }).filter(({ nom, role }) => ROLES[role]?.principal && meta.auteurs?.includes(nom));
     const known = new Map(contributionsOf(item).filter(({ autorite }) => autorite).map(({ nom, autorite }) => [nom, autorite])); // le même nom garde son numéro
     meta.contributions = [...main, ...parseOthers(values.autres).map((entry) => (known.has(entry.nom) ? { ...entry, autorite: known.get(entry.nom) } : entry))];
   }
@@ -262,20 +262,21 @@ export function withDeducedUniverse(item, valeur, { source, id }, date) {
 
 /** Champs du formulaire Modifier qu'une page (GRoG, Philibert, Black Book) peut remplir, avec leur libellé. */
 export const PAGE_FIELDS = {
-  titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteurs', gamme: 'Gamme', edition: 'Édition', editeur: 'Éditeur',
+  titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteurs', autres: 'Autres contributeurs', gamme: 'Gamme', edition: 'Édition', editeur: 'Éditeur',
   annee: 'Année', pages: 'Pages', langue: 'Langue', isbn: 'ISBN', ean: 'EAN',
   // S34 : ce qui sert pour un JdR — genre, système, type d'ouvrage, prix, description (gardée en note).
   genre: 'Genre', styles: 'Styles', systeme: 'Système de jeu', typeOuvrage: 'Type d\'ouvrage', titreOriginal: 'Titre original', prixInitial: 'Prix d\'origine', notes: 'Notes',
   joueurs: 'Joueurs', duree: 'Durée (min)', ageMin: 'Âge minimum', mecanismes: 'Mécanismes', // S35 : jeux
 };
 // Champs du formulaire qui regroupent deux champs de la fiche (provenance : les deux).
-const FORM_PAIRS = { joueurs: ['joueursMin', 'joueursMax'], duree: ['dureeMin', 'dureeMax'] };
+const FORM_PAIRS = { autres: ['contributions'], joueurs: ['joueursMin', 'joueursMax'], duree: ['dureeMin', 'dureeMax'] };
 
 /** Valeur d'un champ de page dans des champs de source ({ meta, ids, notes }) ou dans une fiche ({ meta, ids, manuel }). */
 function fieldValue(record, name) {
   if (name === 'isbn' || name === 'ean') return record.ids?.[name];
   if (name === 'notes') return record.notes ?? record.manuel?.notes;
   if (name === 'prixInitial') return record.meta?.prixInitial?.montant;
+  if (name === 'autres') return othersText(record); // S152 : traducteurs, illustrateurs…
   if (name in FORM_PAIRS) return rangeText(...FORM_PAIRS[name].map((field) => record.meta?.[field]));
   return record.meta?.[name];
 }
@@ -304,6 +305,12 @@ export function pageFormPlan(fields, current) {
   for (const [name, value] of Object.entries(pageFormValues(fields))) {
     if (current(name) === undefined) continue; // champ absent du formulaire (gamme d'un disque…)
     const shown = formText(current(name));
+    if (name === 'autres' && shown) { // S152 : ceux de la page s'ajoutent, aucun n'est retiré
+      const had = shown.split(';').map((part) => part.trim().toLocaleLowerCase('fr'));
+      const more = value.split(' ; ').filter((part) => !had.includes(part.toLocaleLowerCase('fr')));
+      if (more.length) differ.push([name, shown, [shown, ...more].join(' ; ')]);
+      continue;
+    }
     if (!shown) fill.push([name, value]);
     else if (!sameText(shown, value)) differ.push([name, shown, value]);
   }

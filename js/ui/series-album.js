@@ -18,6 +18,8 @@ import { explain, leave, lineButton, putOff } from './answers.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
+import { factsBlock } from './facts.js';
+import { findForItem } from '../sources/wikidata.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 
 const GLUE = 520; // ms : le tome arrivé se pose
@@ -150,6 +152,8 @@ export function renderSeriesAlbum(root) {
   /** Format des silhouettes : celui du premier tome de la série, pour qu'un absent ait la taille des autres. */
   const shape = (album) => { const first = album.slots.find(({ item }) => item)?.item; return first ? coverRatio(first) : '2 / 3'; };
 
+  let facts = null; // S152 : ce que Wikidata dit de la série, demandé une fois par visite
+
   function render() {
     const items = getItems();
     const album = seriesAlbum(items, id, getSeriesTotals().get(id));
@@ -159,6 +163,8 @@ export function renderSeriesAlbum(root) {
         el('h1', {}, 'Série introuvable'), el('p', {}, 'Aucun volume de la bibliothèque affichée ne porte cette série.')));
       return;
     }
+    const known = [...album.slots.map(({ item }) => item), ...album.horsNumero].filter(Boolean);
+    facts ??= factsBlock(findForItem({ type: album.type, meta: { serie: album.nom, auteurs: known[0]?.meta.auteurs } }));
     const colorOf = createColorLookup(items);
     const slots = album.slots.map((entry) => slot(album, entry, colorOf));
     const at = album.slots.findIndex(({ n, item }) => n === offered && !item);
@@ -168,6 +174,7 @@ export function renderSeriesAlbum(root) {
       el('section', { className: 'album-band', 'data-salle': salleOf(album.type), 'aria-labelledby': 'album-title' },
         el('h1', { id: 'album-title', tabIndex: -1 }, album.nom),
         el('p', { className: 'album-line' }, albumLine(album)),
+        facts,
         album.slots.length ? el('ol', { className: 'album-slots', 'aria-label': 'Tomes', style: `--ratio: ${shape(album)}` }, ...slots) : '',
         album.horsNumero.length ? el('div', { className: 'album-extra' },
           el('h2', {}, 'Hors numéros'),

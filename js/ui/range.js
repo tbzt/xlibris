@@ -18,6 +18,8 @@ import { capitalize, countOf } from '../words.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
+import { factsBlock } from './facts.js';
+import { findForItem } from '../sources/wikidata.js';
 import { createSheet } from './sheet.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { formatDay } from './view-helpers.js';
@@ -63,6 +65,8 @@ export function renderRange(root) {
   let busy = false;
   // S69 : la gamme accrochée par année, couvertures et vides ; S151 : au Rayonnage aussi, sur téléphone, où les années sont des tablettes
   const hung = () => getSettings().style === 'cabinet' || (getSettings().style === 'rayonnage' && phoneScreen.matches);
+  // S152 : ce que Wikidata dit du jeu ; demandé une fois par visite.
+  const about = factsBlock(findForItem({ type: 'jdr', meta: { gamme: name } }));
   let view = getSettings().style === 'cabinet' ? 'chronologie' : 'manques'; // (S62)
   const open = new Set(); // rubriques et lignes dépliées, gardées d'un dessin à l'autre
 
@@ -399,6 +403,7 @@ export function renderRange(root) {
       el('p', { className: 'range-back' }, el('a', { href: '#/gamme' }, icon('previous'), 'Toutes les gammes')),
       el('h1', { tabIndex: -1 }, name),
       el('p', {}, `${[countOf(count('possede'), 'volume possédé', 'volumes possédés', { none: 'Aucun volume possédé' }), count('wishlist') && `${count('wishlist')} en wishlist`, count('attendu') && countOf(count('attendu'), 'attendu')].filter(Boolean).join(', ')}. ${rangeSentence(name)}`),
+      about,
       connue || chezMoi.length > 1 ? views() : '',
       view === 'chronologie' ? (hung() ? hanging(comparison, editable) : timeline(comparison, range, editable)) : chezMoi.length ? el('section', { 'aria-labelledby': 'range-owned' }, el('h2', { id: 'range-owned' }, 'Dans votre bibliothèque'), owned(chezMoi)) : '',
       connue && view === 'manques' ? missing(comparison, range, editable) : '',

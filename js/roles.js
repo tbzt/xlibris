@@ -23,10 +23,12 @@ export const ROLES = {
   postfacier: { code: '075', mot: 'auteur de la postface', titre: 'Postfaces' },
   annotateur: { code: '340', mot: 'éditeur scientifique', titre: 'Textes établis' },
   directeur: { code: '651', mot: 'directeur de publication', titre: 'Direction' },
+  cartographe: { mot: 'cartographe', titre: 'Plans et cartes' }, // S152 : nommé par le GRoG
   photographe: { code: '600', mot: 'photographe', titre: 'Photographies' },
   compositeur: { code: '230', mot: 'compositeur', titre: 'Musique' },
 };
 const BY_CODE = Object.fromEntries(Object.entries(ROLES).filter(([role, { code }]) => code && role !== 'dessinateur').map(([role, { code }]) => [code, role]));
+const DRAWING = ['illustrateur', 'dessinateur'];
 const DRAWN = ['bd', 'manga', 'comics'];
 
 /** Rôle d'un code UNIMARC pour cette catégorie de volume ; null s'il ne dit rien d'utile ici (éditeur commercial, acteur…). */
@@ -42,11 +44,18 @@ const usualRole = (type) => (isMusicType(type) ? 'artiste' : rayonOfType(type) =
 /**
  * Contributions d'un volume, sans doublon. La liste des auteurs l'emporte, elle se corrige à la main : un nom principal qu'elle n'a plus
  * est oublié, un nom qu'elle ajoute a le rôle habituel de la catégorie.
+ * S152 : un illustrateur que la notice cite à côté des auteurs (BnF, zone 702) n'est pas dans leur liste ; il était enregistré, et jamais montré.
+ * Il l'est, sauf si vous avez corrigé la liste des auteurs. aCote : nommé exprès à part, par vous ou par une page.
  */
-export function contributionsOf({ type, meta = {} }) {
+export function contributionsOf({ type, meta = {}, sources = [] }) {
   const shown = (meta.auteurs ?? []).map(clean).filter(Boolean);
-  const given = (meta.contributions ?? []).filter(isContribution).map(({ nom, role, autorite }) => ({ nom: clean(nom), role, ...(autorite ? { autorite } : {}) }))
-    .filter(({ nom, role }) => !ROLES[role]?.principal || shown.includes(nom));
+  const letters = (nom) => plain(nom).replace(/[^\p{L}\p{N}]+/gu, '');
+  const listed = new Set(shown.map(letters));
+  const corrected = (sources ?? []).some(({ nom, champs }) => nom === 'manuel' && champs?.includes('auteurs'));
+  const beside = ({ nom, role, aCote }) => !listed.has(letters(nom)) && (aCote || (DRAWING.includes(role) && !corrected));
+  const given = (meta.contributions ?? []).filter(isContribution).map((entry) => ({ ...entry, nom: clean(entry.nom) }))
+    .filter((entry) => !ROLES[entry.role]?.principal || shown.includes(entry.nom) || beside(entry))
+    .map(({ nom, role, autorite }) => ({ nom, role, ...(autorite ? { autorite } : {}) }));
   const named = new Set(given.map(({ nom }) => nom));
   const all = [...given, ...shown.filter((nom) => !named.has(nom)).map((nom) => ({ nom, role: usualRole(type) }))];
   return all.filter(({ nom, role }, index) => all.findIndex((other) => other.nom === nom && other.role === role) === index);
@@ -67,6 +76,6 @@ export function parseOthers(text) {
     const [, nom, word] = part.match(/^(.+?)\s*\(([^()]+)\)$/) ?? [];
     const role = word && Object.keys(ROLES).find((key) => [plain(ROLES[key].mot), key].includes(plain(word)));
     if (!role) throw new Error(`« ${part} » : écrivez le rôle entre parenthèses, par exemple « Jean Bonnefoy (traducteur) ».`);
-    return { nom, role };
+    return { nom, role, ...(ROLES[role].principal ? { aCote: true } : {}) };
   });
 }

@@ -2,27 +2,26 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { exactMatches, namesFor, sparqlFor, withoutEdition, worksFromSparql } from '../js/sources/wikidata.js';
+import { exactItems, namesFor, searchQuery, withoutEdition, worksFromSparql } from '../js/sources/wikidata.js';
 
 const sample = async (file) => JSON.parse(await readFile(new URL(`../docs/samples/${file}`, import.meta.url), 'utf8'));
 
-test('Wikidata : recherche, seuls les libellés ou alias exacts (casse et accents ignorés)', async () => {
-  const ids = exactMatches(await sample('wikidata-search.json'), 'le trone de FER');
-  assert.ok(ids.includes('Q677281') && ids.includes('Q21233639') && ids.includes('Q400488')); // alias « Le Trône de Fer »
-  assert.ok(!ids.includes('Q431927')); // « Le Trône de Fer, l'intégrale - 3 »
-  assert.ok(!ids.includes('Q124453945')); // « … : le jeu de cartes »
-  assert.deepEqual(exactMatches({ search: [] }, 'x'), []);
+test('Wikidata : recherche, seuls les libellés ou alias exacts (casse et accents ignorés), le plus pertinent d\'abord', async () => {
+  const row = (id, match, rang) => ({ item: { value: `http://www.wikidata.org/entity/${id}` }, match: { value: match }, rang: { value: String(rang) } });
+  const response = { results: { bindings: [row('Q3', 'Le Trône de fer', 4), row('Q1', 'Le Trône de Fer, l\'intégrale - 3', 0), row('Q2', 'Le Trône de Fer', 1), row('Q2', 'Le Trône de Fer', 1)] } };
+  assert.deepEqual(exactItems(response, 'le trone de FER'), ['Q2', 'Q3']);
+  assert.deepEqual(exactItems({}, 'x'), []);
+  assert.deepEqual(exactItems(await sample('wikidata-gamme.json'), 'L\'appel de Cthulhu'), ['Q1027121', 'Q1141815']);
 });
 
-test('Wikidata : requête SPARQL limitée aux entités trouvées', () => {
-  const query = sparqlFor(['Q1', 'Q2']);
-  assert.match(query, /VALUES \?item \{ wd:Q1 wd:Q2 \}/);
-  assert.match(query, /P14656/);
+test('Wikidata : le nom cherché ne sort pas de ses guillemets', () => {
+  assert.ok(searchQuery('Dit "le \\ Rouge"').includes('mwapi:search "Dit \\"le \\\\ Rouge\\"" ;'));
+  assert.match(searchQuery('x'), /P14656/);
 });
 
 test('Wikidata : jeux de rôle, liens GRoG et RPGGeek, univers dans l\'ordre de précision', async () => {
   const response = await sample('wikidata-sparql.json');
-  const order = exactMatches(await sample('wikidata-search.json'), 'Le Trône de fer');
+  const order = ['Q677281', 'Q21233639', 'Q400488'] /* l'ordre de la recherche */;
   const works = worksFromSparql(response, 'jdr', order);
   assert.equal(works.length, 2);
   assert.equal(works[0].wikidata, 'Q677281'); // classé avant Q21233639 par la recherche

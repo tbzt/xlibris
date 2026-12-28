@@ -1,0 +1,523 @@
+{
+ "head": {
+  "vars": [
+   "item",
+   "rang",
+   "match",
+   "label",
+   "grog",
+   "rpggeek",
+   "bdgest",
+   "univers",
+   "franchise",
+   "basedOn",
+   "description",
+   "parution",
+   "creation",
+   "auteur",
+   "article"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1027121"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/L%27Appel_de_Cthulhu_(jeu_de_r%C3%B4le)"
+    },
+    "auteur": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Sandy Petersen"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "jeu de rôle sur table d'horreur"
+    },
+    "univers": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "mythe de Cthulhu"
+    },
+    "label": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "match": {
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "rang": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "0"
+    },
+    "rpggeek": {
+     "type": "literal",
+     "value": "rpgfamily/814"
+    },
+    "parution": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1981-01-01T00:00:00Z"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1027121"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/L%27Appel_de_Cthulhu_(jeu_de_r%C3%B4le)"
+    },
+    "auteur": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "Sandy Petersen"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "jeu de rôle sur table d'horreur"
+    },
+    "univers": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "mythe de Cthulhu"
+    },
+    "label": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "match": {
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "rang": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "0"
+    },
+    "rpggeek": {
+     "type": "literal",
+     "value": "rpgfamily/814"
+    },
+    "parution": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1981-01-01T00:00:00Z"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1027121"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/L%27Appel_de_Cthulhu_(jeu_de_r%C3%B4le)"
+    },
+    "auteur": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Sandy Petersen"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "jeu de rôle sur table d'horreur"
+    },
+    "univers": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "mythe de Cthulhu"
+    },
+    "label": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "match": {
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "rang": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "0"
+    },
+    "rpggeek": {
+     "type": "literal",
+     "value": "rpgfamily/814"
+    },
+    "parution": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1981-01-01T00:00:00Z"
+    },
+    "grog": {
+     "type": "literal",
+     "value": "jeux/appel-de-cthulhu"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1027121"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/L%27Appel_de_Cthulhu_(jeu_de_r%C3%B4le)"
+    },
+    "auteur": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "Sandy Petersen"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "jeu de rôle sur table d'horreur"
+    },
+    "univers": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "mythe de Cthulhu"
+    },
+    "label": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "match": {
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "rang": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "0"
+    },
+    "rpggeek": {
+     "type": "literal",
+     "value": "rpgfamily/814"
+    },
+    "parution": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1981-01-01T00:00:00Z"
+    },
+    "grog": {
+     "type": "literal",
+     "value": "jeux/appel-de-cthulhu"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1027121"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/L%27Appel_de_Cthulhu_(jeu_de_r%C3%B4le)"
+    },
+    "auteur": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Sandy Petersen"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "jeu de rôle sur table d'horreur"
+    },
+    "univers": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "mythe de Cthulhu"
+    },
+    "label": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "match": {
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "rang": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "0"
+    },
+    "rpggeek": {
+     "type": "literal",
+     "value": "rpgfamily/814"
+    },
+    "parution": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1981-01-01T00:00:00Z"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1027121"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/L%27Appel_de_Cthulhu_(jeu_de_r%C3%B4le)"
+    },
+    "auteur": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "Sandy Petersen"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "jeu de rôle sur table d'horreur"
+    },
+    "univers": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "mythe de Cthulhu"
+    },
+    "label": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "match": {
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "rang": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "0"
+    },
+    "rpggeek": {
+     "type": "literal",
+     "value": "rpgfamily/814"
+    },
+    "parution": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1981-01-01T00:00:00Z"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1027121"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/L%27Appel_de_Cthulhu_(jeu_de_r%C3%B4le)"
+    },
+    "auteur": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Sandy Petersen"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "jeu de rôle sur table d'horreur"
+    },
+    "univers": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "mythe de Cthulhu"
+    },
+    "label": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "match": {
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "rang": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "0"
+    },
+    "rpggeek": {
+     "type": "literal",
+     "value": "rpgfamily/814"
+    },
+    "parution": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1981-01-01T00:00:00Z"
+    },
+    "grog": {
+     "type": "literal",
+     "value": "jeux/appel-de-cthulhu"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1027121"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/L%27Appel_de_Cthulhu_(jeu_de_r%C3%B4le)"
+    },
+    "auteur": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "Sandy Petersen"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "jeu de rôle sur table d'horreur"
+    },
+    "univers": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "mythe de Cthulhu"
+    },
+    "label": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "match": {
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "rang": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "0"
+    },
+    "rpggeek": {
+     "type": "literal",
+     "value": "rpgfamily/814"
+    },
+    "parution": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1981-01-01T00:00:00Z"
+    },
+    "grog": {
+     "type": "literal",
+     "value": "jeux/appel-de-cthulhu"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1141815"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/L%27Appel_de_Cthulhu"
+    },
+    "auteur": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "H. P. Lovecraft"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "nouvelle de H. P. Lovecraft"
+    },
+    "univers": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "mythe de Cthulhu"
+    },
+    "label": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "match": {
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "rang": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "1"
+    },
+    "parution": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1928-02-01T00:00:00Z"
+    },
+    "creation": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1926-01-01T00:00:00Z"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q1141815"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/L%27Appel_de_Cthulhu"
+    },
+    "auteur": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "H. P. Lovecraft"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "nouvelle de H. P. Lovecraft"
+    },
+    "univers": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "mythe de Cthulhu"
+    },
+    "label": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "match": {
+     "type": "literal",
+     "value": "L'Appel de Cthulhu"
+    },
+    "rang": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "1"
+    },
+    "parution": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1928-02-01T00:00:00Z"
+    },
+    "creation": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1926-01-01T00:00:00Z"
+    }
+   }
+  ]
+ }
+}

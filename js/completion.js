@@ -17,7 +17,7 @@ const ESSENTIAL = ['auteurs', 'editeur', 'annee', 'couvertureUrl'];
 
 export const FIELD_LABELS = {
   auteurs: 'auteur(s)', editeur: 'éditeur', annee: 'année', pages: 'pages', couvertureUrl: 'couverture',
-  collection: 'collection de l\'éditeur', serie: 'série', gamme: 'gamme', tome: 'tome', langue: 'langue', genre: 'genre', styles: 'styles',
+  collection: 'collection de l\'éditeur', serie: 'série', gamme: 'gamme', tome: 'tome', langue: 'langue', genre: 'genre', styles: 'styles', univers: 'univers',
 };
 
 /** Genres à trouver (S22) : livres (BnF, zone 105) et disques (Discogs) ; les autres types n'ont pas de source de genre. */
@@ -116,7 +116,7 @@ export function toSharpen(items, today) {
 }
 
 /** La réponse des sources, gardée sur la fiche jusqu'à ce qu'on la valide : trouve { date, champs, sources }. */
-export const withFinding = (item, { fields, sources }, date) => ({ ...item, trouve: { date, champs: fields, sources } });
+export const withFinding = (item, { fields, sources, oeuvre = item.trouve?.oeuvre }, date) => ({ ...item, trouve: { date, champs: fields, sources, ...(oeuvre ? { oeuvre } : {}) } }); // oeuvre : identifiant Wikidata, avec un univers (S152)
 export function withoutFinding(item) {
   if (!item.trouve) return item;
   const { trouve, ...rest } = item;
@@ -127,7 +127,7 @@ export function withoutFinding(item) {
 export function findingOf(item, refused = () => false) {
   if (!item.trouve) return null;
   const missing = missingFields(item);
-  const fields = Object.fromEntries(Object.entries(item.trouve.champs ?? {}).filter(([field, value]) => (missing.includes(field) || (field === 'genre' && canSharpen(item) && isPrecise(value))) && !refused(field, value)));
+  const fields = Object.fromEntries(Object.entries(item.trouve.champs ?? {}).filter(([field, value]) => (missing.includes(field) || (field === 'univers' && !item.univers) || (field === 'genre' && canSharpen(item) && isPrecise(value))) && !refused(field, value)));
   if (isMusicType(item.type)) {
     delete fields.styles;
     const styles = canGainStyles(item) ? newStyles(item, item.trouve.champs?.styles).filter((style) => !refused(...styleRefusal(style))) : [];
@@ -194,7 +194,9 @@ export function applyCompletion(item, completion, chosen = Object.keys(completio
     if (index >= 0) sources[index] = { ...sources[index], date, champs: [...new Set([...(sources[index].champs ?? []), ...added])] };
     else sources.push({ nom, date, champs: added });
   }
-  return { ...item, meta: { ...item.meta, ...fields }, sources };
+  const { univers, ...rest } = fields; // S152 : hors de meta, et toujours déduit
+  const world = univers ? { univers: { valeur: univers, deduit: true }, ...(item.trouve?.oeuvre ? { ids: { ...item.ids, wikidata: item.trouve.oeuvre } } : {}) } : {};
+  return { ...item, ...world, meta: { ...item.meta, ...rest }, sources };
 }
 
 /** « éditeur : Dargaud ; 48 pages ; couverture » : résumé lisible d'un complément. item : ses styles s'ajoutent à ceux qu'il a. */

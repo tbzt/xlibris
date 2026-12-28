@@ -33,7 +33,7 @@ const shiftDay = (day, n) => new Date(Date.parse(day) + n * 86400000).toISOStrin
 /**
  * Mémoire de l'Entretien (Firestore, sauvegarde), formes inconnues écartées :
  * { refus: { idVolume: [genre normalisé] }, laisses: { clé: { id, le, texte } }, plusTard: { clé: jour du retour } }.
- * laisses et plusTard sont absents quand ils sont vides.
+ * reprise (S152) : { idBibliothèque: jour où « Tout reprendre » a été lancé }. laisses, plusTard et reprise sont absents quand ils sont vides.
  */
 export function cleanUpkeep(raw) {
   const refus = {};
@@ -46,7 +46,8 @@ export function cleanUpkeep(raw) {
     .filter(([key, value]) => isKey(key) && typeof value?.id === 'string' && DAY.test(value.le) && typeof value.texte === 'string').slice(0, MAX_REFUSALS)
     .map(([key, { id, le, texte }]) => [key, { id, le, texte: texte.slice(0, 200) }]));
   const plusTard = Object.fromEntries(Object.entries(raw?.plusTard ?? {}).filter(([key, day]) => isKey(key) && DAY.test(day)).slice(0, MAX_REFUSALS));
-  return { refus, ...(Object.keys(laisses).length ? { laisses } : {}), ...(Object.keys(plusTard).length ? { plusTard } : {}) };
+  const reprise = Object.fromEntries(Object.entries(raw?.reprise ?? {}).filter(([key, day]) => isKey(key) && DAY.test(day)).slice(0, 50));
+  return { refus, ...(Object.keys(reprise).length ? { reprise } : {}), ...(Object.keys(laisses).length ? { laisses } : {}), ...(Object.keys(plusTard).length ? { plusTard } : {}) };
 }
 
 /** Le genre est-il refusé pour ce volume ? */
@@ -110,6 +111,12 @@ export function resume(upkeep, { sorte, cle, item }) {
   return cleanUpkeep(clean);
 }
 
+/** S152 : lance la reprise d'une bibliothèque, ou l'arrête (day null). */
+export function withReprise(upkeep, libraryId, day) {
+  const { [libraryId]: _, ...others } = upkeep?.reprise ?? {};
+  return cleanUpkeep({ ...upkeep, reprise: day ? { ...others, [libraryId]: day } : others });
+}
+
 /** Deux mémoires réunies (restauration) : aucun choix ne se perd ; ici l'emporte, et le délai le plus long. */
 export function mergeUpkeep(here, other) {
   let merged = cleanUpkeep(here);
@@ -126,7 +133,7 @@ export function mergeUpkeep(here, other) {
  */
 export function upkeepPatch(before, after, remove) {
   const patch = {};
-  for (const section of ['refus', 'laisses', 'plusTard']) {
+  for (const section of ['refus', 'laisses', 'plusTard', 'reprise']) {
     const old = before?.[section] ?? {};
     const next = after?.[section] ?? {};
     for (const key of new Set([...Object.keys(old), ...Object.keys(next)])) {

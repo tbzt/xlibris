@@ -4,6 +4,7 @@
 import { withSuspicion, withoutSuspicion } from './diagnosis.js';
 import { evidence, MANUAL } from './evidence.js';
 import { consistentPicks, defaultPicks, detectedKind, mergeCandidates } from './merge.js';
+import { mayBeSame, personKey } from './names.js';
 import { normalize } from './search.js';
 import { SHEET_SOURCE } from './spreadsheet.js';
 import { printed } from './media.js';
@@ -18,9 +19,10 @@ const OWN = [MANUAL, SHEET_SOURCE];
  * Compare une fiche aux réponses des sources (groups) ; pannes : sources qui n'ont pas répondu. Retour : { status: 'none', item } (aucune
  * notice : seule la date du contrôle est notée) ;
  * { status: 'mismatch', titre, item } (les sources parlent d'un autre ouvrage : seul le soupçon est noté, S63) ;
+ * reprise (S152) : les rôles et les numéros d'autorité que la fiche n'a pas s'ajoutent à ceux qu'elle a.
  * { status: 'found', item } — même fiche, avec accords, désaccords et date du contrôle.
  */
-export function compareToSources(item, groups, date, { pannes = [] } = {}) {
+export function compareToSources(item, groups, date, { pannes = [], reprise = false } = {}) {
   const first = defaultPicks(groups);
   if (!Object.keys(first).length) return { status: 'none', item: { ...rolesAsked(item, date, pannes), controle: date } };
   const { picks } = consistentPicks(first, detectedKind(first) ?? item.type);
@@ -32,7 +34,7 @@ export function compareToSources(item, groups, date, { pannes = [] } = {}) {
     const { titre } = Object.values(picks)[0].fields.meta;
     return { status: 'mismatch', titre, item: withSuspicion(rolesAsked(item, date, pannes), titre, date) };
   }
-  item = withRoles(item, same, date, pannes);
+  item = reprise ? withMoreRoles(item, same, date, pannes) : withRoles(item, same, date, pannes);
   const { sources, preuves } = evidence(same, item, date);
   const next = { ...withoutSuspicion(item), sources, controle: date };
   if (Object.keys(preuves).length) next.preuves = preuves;
@@ -56,9 +58,52 @@ function withRoles(item, picks, date, pannes) {
   const sized = told.hauteur && !item.meta.hauteur && ids?.isbn && ids.isbn === item.ids?.isbn;
   const credit = { nom: giver, date, champs: [] };
   return {
-    ...asked, meta: { ...item.meta, contributions: told.contributions, ...(sized ? { hauteur: told.hauteur } : {}) },
+    ...asked, meta: { ...item.meta, contributions: told.contributions.map((entry) => ({ ...entry, nom: asListed(entry.nom, item.meta.auteurs) })), ...(sized ? { hauteur: told.hauteur } : {}) },
     sources: [...(item.sources ?? []), ...(known ? [] : [credit])].map((entry) => (entry.nom === giver ? { ...entry, champs: [...(entry.champs ?? []), 'contributions', ...(sized ? ['hauteur'] : [])] } : entry)),
   };
+}
+/**
+ * Le nom comme la fiche l'écrit (S152) : « John Ronald Reuel Tolkien » (BnF) est le « J. R. R. Tolkien » de vos auteurs. Sur le même volume, une
+ * abréviation qui ne convient qu'à un seul d'entre eux suffit ; sinon la notice garde son écriture.
+ */
+function asListed(nom, auteurs = []) {
+  const key = personKey(nom);
+  const same = auteurs.find((name) => personKey(name) === key);
+  if (same) return same;
+  const near = auteurs.filter((name) => mayBeSame(personKey(name), key));
+  return near.length === 1 ? near[0] : nom;
+}
+
+/**
+ * S152 : ce que la BnF puis le Sudoc savent de plus. Un nom déjà là, au même rôle, reçoit seulement son numéro ; un nom nouveau s'ajoute, écrit
+ * comme dans vos auteurs. Des contributeurs saisis à la main restent les vôtres : ils ne reçoivent que des numéros.
+ */
+function withMoreRoles(item, picks, date, pannes) {
+  const own = isOwnField(item, 'contributions');
+  let next = item;
+  for (const giver of ['bnf', 'sudoc']) {
+    const told = picks[giver]?.fields.meta?.contributions;
+    if (!told?.length) continue;
+    if (!next.meta.contributions && !own) { next = withRoles(next, { [giver]: picks[giver] }, date, pannes); continue; }
+    const had = next.meta.contributions ?? [];
+    const list = had.map((entry) => (own ? { ...entry } : { ...entry, nom: asListed(entry.nom, next.meta.auteurs) }));
+    for (const { nom: given, role, autorite } of told) {
+      const nom = asListed(given, next.meta.auteurs);
+      const same = list.find((entry) => entry.role === role && personKey(entry.nom) === personKey(nom));
+      if (same) {
+        const clash = Object.entries(autorite ?? {}).some(([scheme, number]) => same.autorite?.[scheme] && same.autorite[scheme] !== number);
+        if (autorite && !clash) same.autorite = { ...autorite, ...same.autorite };
+      } else if (!own) {
+        list.push({ nom, role, ...(autorite ? { autorite } : {}) });
+      }
+    }
+    if (JSON.stringify(list) === JSON.stringify(had)) continue;
+    const grown = list.length > had.length;
+    const entries = next.sources ?? [];
+    const credit = (entry) => (entry.nom === giver && grown ? { ...entry, champs: [...new Set([...(entry.champs ?? []), 'contributions'])] } : entry);
+    next = { ...next, meta: { ...next.meta, contributions: list }, sources: (grown && !entries.some(({ nom }) => nom === giver) ? [...entries, { nom: giver, date, champs: [] }] : entries).map(credit) };
+  }
+  return rolesAsked(next, date, pannes);
 }
 const isOwnField = (item, field) => (item.sources ?? []).some(({ nom, champs }) => OWN.includes(nom) && champs?.includes(field));
 

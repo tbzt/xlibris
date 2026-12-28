@@ -1,0 +1,289 @@
+{
+ "head": {
+  "vars": [
+   "item",
+   "nom",
+   "description",
+   "naissance",
+   "naissanceP",
+   "mort",
+   "mortP",
+   "pays",
+   "article"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q181659"
+    },
+    "nom": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Ursula K. Le Guin"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "autrice américaine de science-fiction et de fantasy"
+    },
+    "naissance": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1929-10-21T00:00:00Z"
+    },
+    "naissanceP": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "mort": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2018-01-22T00:00:00Z"
+    },
+    "mortP": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "pays": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "États-Unis"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/Ursula_K._Le_Guin"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q181659"
+    },
+    "nom": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Ursula K. Le Guin"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "autrice américaine de science-fiction et de fantasy"
+    },
+    "naissance": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1929-10-21T00:00:00Z"
+    },
+    "naissanceP": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "mort": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2018-01-22T00:00:00Z"
+    },
+    "mortP": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "pays": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "États-Unis"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/Ursula_K._Le_Guin"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q181659"
+    },
+    "nom": {
+     "xml:lang": "mul",
+     "type": "literal",
+     "value": "Ursula K. Le Guin"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "autrice américaine de science-fiction et de fantasy"
+    },
+    "naissance": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1929-10-21T00:00:00Z"
+    },
+    "naissanceP": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "mort": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2018-01-22T00:00:00Z"
+    },
+    "mortP": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "pays": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "États-Unis"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/Ursula_K._Le_Guin"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q181659"
+    },
+    "nom": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "Ursula K. Le Guin"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "autrice américaine de science-fiction et de fantasy"
+    },
+    "naissance": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1929-10-21T00:00:00Z"
+    },
+    "naissanceP": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "mort": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2018-01-22T00:00:00Z"
+    },
+    "mortP": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "pays": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "États-Unis"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/Ursula_K._Le_Guin"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q181659"
+    },
+    "nom": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "Ursula K. Le Guin"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "autrice américaine de science-fiction et de fantasy"
+    },
+    "naissance": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1929-10-21T00:00:00Z"
+    },
+    "naissanceP": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "mort": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2018-01-22T00:00:00Z"
+    },
+    "mortP": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "pays": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "États-Unis"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/Ursula_K._Le_Guin"
+    }
+   },
+   {
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q181659"
+    },
+    "nom": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "Ursula K. Le Guin"
+    },
+    "description": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "autrice américaine de science-fiction et de fantasy"
+    },
+    "naissance": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "1929-10-21T00:00:00Z"
+    },
+    "naissanceP": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "mort": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2018-01-22T00:00:00Z"
+    },
+    "mortP": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+     "type": "literal",
+     "value": "11"
+    },
+    "pays": {
+     "xml:lang": "fr",
+     "type": "literal",
+     "value": "États-Unis"
+    },
+    "article": {
+     "type": "uri",
+     "value": "https://fr.wikipedia.org/wiki/Ursula_K._Le_Guin"
+    }
+   }
+  ]
+ }
+}

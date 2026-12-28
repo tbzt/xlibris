@@ -138,6 +138,7 @@ export function pageToFields(html, url) {
   const boardGame = site.source === 'philibert' && normalize(path[0] ?? '') === 'jeux de societe'; // S35
   const play = site.source === 'philibert' ? philibertTopFeatures(topFeatures(html)) : {};
   const named = roleplaying ? rangeAndTitle(decode(product.name).trim(), path.at(-1)) : null;
+  const creators = [product.author].flat().map(text).filter(Boolean).concat(rows.creation ?? []).filter((v, i, all) => all.indexOf(v) === i);
   const code = parseCode(String(product.isbn ?? product.gtin13 ?? product.gtin ?? row('isbn') ?? row('ean') ?? ''));
 
   return {
@@ -145,7 +146,9 @@ export function pageToFields(html, url) {
     meta: {
       titre: named?.titre ?? titleWithoutRange(decode(product.name).trim(), gamme),
       sousTitre: named?.sousTitre ?? null,
-      auteurs: [product.author].flat().map(text).filter(Boolean).concat(rows.creation ?? []).filter((v, i, all) => all.indexOf(v) === i),
+      auteurs: creators,
+      // S152 : la ligne « Illustrations » de Philibert.
+      contributions: rows.illustrations ? [...creators.map((nom) => ({ nom, role: boardGame ? 'concepteur' : 'auteur' })), ...rows.illustrations.map((nom) => ({ nom, role: 'illustrateur' }))] : null,
       editeur: row('editeur') ?? editeur,
       gamme: named?.gamme ?? gamme,
       annee: yearFrom(property(product, 'Année de sortie') ?? row('annee de sortie') ?? row('date de sortie') ?? product.datePublished ?? product.releaseDate),

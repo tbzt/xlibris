@@ -1656,3 +1656,13 @@ button.twin-isle[aria-pressed="true"] { border-color: var(--accent); box-shadow:
   }
 }
 .record[tabindex="-1"]:focus { outline: none; }
+
+/* S152 : faits de Wikidata sous le titre d'une page ; « Tout reprendre » dans la Collation. */
+.name-facts { max-width: 60ch; margin: 0 0 var(--s-4); }
+.name-facts > p { margin: 0 0 .25rem; }
+/* La page d'une série pose son titre sur un aplat : les liens de source prennent la couleur du texte, pas le gris du fond clair. */
+.name-facts .note, .name-facts a { color: inherit; }
+.reprise { margin-top: var(--s-4); padding-top: var(--s-3); border-top: 1px solid var(--rule); }
+.reprise h3 { margin: 0 0 .5rem; }
+.reprise progress { display: block; width: 100%; height: .75rem; margin: .75rem 0; accent-color: var(--accent); }
+.reprise progress[hidden] { display: none; }

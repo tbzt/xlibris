@@ -13,11 +13,14 @@ import { withSuspicion } from './diagnosis.js';
 import { disagreements } from './evidence.js';
 import { buildPiles } from './piles.js';
 import { compareToSources, lacksRoles } from './recheck.js';
+import { repriseProgress, reviseItem, toRevise, universeAsWritten, wantsUniverse } from './reprise.js';
 import { findGenre } from './sources/editions.js';
 import { lookupReport } from './sources/index.js';
+import { findForItem, rangeNamesFor } from './sources/wikidata.js';
+import { parseCode } from './isbn.js';
 import { RENEW_MS } from './lease.js';
-import { canEditLibrary, claimSearch, getItems, getLibrary, getStatus, getSync, getUpkeep, patchItems, releaseSearch, subscribe } from './store.js';
-import { refusedFor } from './upkeep.js';
+import { canEditLibrary, claimSearch, getItems, getLibrary, getStatus, getSync, getUpkeep, patchItems, releaseSearch, saveUpkeep, subscribe } from './store.js';
+import { refusedFor, withReprise } from './upkeep.js';
 
 const WORKERS = 3;
 const WAKE_MS = 4000; // sans changement avant de reprendre : la bibliothèque a fini d'arriver, un ajout a fini de s'écrire
@@ -37,6 +40,8 @@ const state = { running: false, elsewhere: false, comparing: false, allowMobile:
 const failed = new Set(); // aucune source n'a répondu pendant cette visite : on passe aux suivants
 const tried = new Set(); // déjà cherchés pendant cette visite, sous ce code
 const compared = new Set();
+const revised = new Set(); // S152 : repris pendant cette visite, ou essayés sans réponse (revisedInVain)
+const revisedInVain = new Map(); // id → sources qui manquaient
 const listeners = new Set();
 let results = []; // réponses pas encore écrites : [{ id, code, apply }]
 let inHand = null; // fiche affichée dans l'Entretien : ce qu'on y coche ou tape ne doit pas être redessiné
@@ -84,14 +89,31 @@ const isCutOff = () => !navigator.onLine || document.visibilityState !== 'visibl
 const mayRun = () => isReady() && [null, 'ailleurs', 'appareil'].includes(hold()) && !isCutOff() && screenName() !== 'scanner';
 
 const keyOf = (item) => `${item.id}|${codeOf(item)}`;
-const waiting = () => pilesNow().chercher.filter((item) => !tried.has(keyOf(item)));
+/** « Tout reprendre » (S152) : jour où la reprise de cette bibliothèque a été lancée, ou null ; fiches qui l'attendent encore. */
+const repriseDay = () => getUpkeep()?.reprise?.[getLibrary()?.id] ?? null;
+const toRedo = () => toRevise(getItems(), repriseDay()).filter(({ id }) => !revised.has(id));
+/** Une fiche à reprendre n'est pas aussi cherchée : les mêmes sources seraient interrogées deux fois. */
+function waiting() {
+  const redo = new Set(toRedo().map(({ id }) => id));
+  return pilesNow().chercher.filter((item) => !redo.has(item.id) && !tried.has(keyOf(item)));
+}
 /** Fiches jamais comparées aux sources ; un disque ne se compare pas. */
 const toCompare = () => getItems().filter((item) => (!item.controle || lacksRoles(item)) && codeOf(item) && !compared.has(item.id) && !isMusicType(item.type));
 
+/** Les réponses pas encore écrites comptent : la barre suit chaque fiche, l'écriture vient par lots. */
+function repriseState() {
+  const depuis = repriseDay();
+  if (!depuis) return null;
+  const { total, faites } = repriseProgress(getItems(), depuis);
+  const ready = results.filter(({ id, kind }) => kind === 'revise' && !revisedInVain.has(id)).length;
+  return { depuis, enVain: revisedInVain.size, absentes: [...new Set([...revisedInVain.values()].flat())], total, faites: Math.min(total, faites + ready) };
+}
+
 /** Où en est la recherche, pour l'Entretien. */
 export const getSearch = () => ({
-  ...state, attente: hold(), reste: waiting().length + [...state.current.values()].filter(({ compare }) => !compare).length,
+  ...state, attente: hold(), reste: waiting().length + toRedo().length + [...state.current.values()].filter(({ kind }) => kind !== 'compare').length,
   titre: [...state.current.values()][0]?.item.meta.titre ?? null, aComparer: toCompare().length,
+  reprise: repriseState(),
 });
 
 const refused = (id) => refusedFor(getUpkeep(), id);
@@ -124,6 +146,8 @@ function retry() {
   misses = 0;
   for (const id of failed) for (const key of tried) if (key.startsWith(`${id}|`)) tried.delete(key);
   failed.clear();
+  for (const id of revisedInVain.keys()) revised.delete(id);
+  revisedInVain.clear();
   notify();
   wake();
 }
@@ -205,6 +229,27 @@ async function compare(item) {
   return apply;
 }
 
+/** S152 : la fiche entière, redemandée à ses sources, et son univers à Wikidata. */
+async function revise(item) {
+  const date = today();
+  const [asked, found] = await Promise.allSettled([
+    parseCode(codeOf(item)) ? lookupReport(codeOf(item)) : null,
+    wantsUniverse(item) ? findForItem(item, rangeNamesFor(item)) : null,
+  ]);
+  if (asked.status === 'rejected') throw asked.reason;
+  const report = asked.value;
+  const pannes = [...(report?.pannes ?? []), ...(found.status === 'rejected' ? ['wikidata'] : [])];
+  if (pannes.length && isCutOff()) throw new Error('connexion perdue');
+  const work = found.value?.monde ? { wikidata: found.value.wikidata, univers: universeAsWritten(found.value.monde, getItems()) } : null;
+  noteOutages(pannes);
+  const apply = (current) => reviseItem(current, { report, work, pannes }, date, { refused: refused(current.id) });
+  const next = apply(item);
+  if (!next.recherches?.reprise || next.recherches.reprise < date) revisedInVain.set(item.id, pannes); // une source nécessaire manquait
+  if (next.soupcon && !item.soupcon) state.others += 1;
+  else if (findingOf(next, refused(item.id))) state.found += 1;
+  return apply;
+}
+
 function nextJob() {
   // Un disque à la fois : MusicBrainz et Discogs comptent les requêtes à la minute.
   const music = [...state.current.values()].some(({ item }) => isMusicType(item.type));
@@ -212,13 +257,19 @@ function nextJob() {
   const item = left.find(({ type }) => !music || !isMusicType(type));
   if (item) {
     tried.add(keyOf(item));
-    return { item, compare: false };
+    return { item, kind: 'search' };
   }
-  if (left.length || !state.comparing) return null; // il ne reste que des disques, et l'un d'eux est en cours
+  const redo = toRedo();
+  const again = redo.find(({ type }) => !music || !isMusicType(type));
+  if (again) {
+    revised.add(again.id);
+    return { item: again, kind: 'revise' };
+  }
+  if (left.length || redo.length || !state.comparing) return null; // il ne reste que des disques, et l'un d'eux est en cours
   const [other] = toCompare();
   if (!other) return null;
   compared.add(other.id);
-  return { item: other, compare: true };
+  return { item: other, kind: 'compare' };
 }
 
 let leaseLost = false; // un autre appareil a repris la recherche (celui-ci dormait)
@@ -231,15 +282,16 @@ async function worker(rank) {
     notify();
     const { item } = job;
     try {
-      const apply = await (job.compare ? compare(item) : search(item));
+      const apply = await { search, revise, compare }[job.kind](item);
       misses = 0;
       if (Date.now() >= restUntil) restMs = REST_MS;
-      if (getLibrary()?.id === openLibrary) keep({ id: item.id, code: codeOf(item), apply });
+      if (getLibrary()?.id === openLibrary) keep({ id: item.id, code: codeOf(item), apply, kind: job.kind });
     } catch (error) {
       if (isCutOff()) { // à reprendre tel quel au retour
-        (job.compare ? compared : tried).delete(job.compare ? item.id : keyOf(item));
+        ({ search: tried, revise: revised, compare: compared })[job.kind].delete(job.kind === 'search' ? keyOf(item) : item.id);
       } else {
-        if (!job.compare) failed.add(item.id);
+        if (job.kind === 'search') failed.add(item.id);
+        if (job.kind === 'revise') revisedInVain.set(item.id, []);
         state.errors.push(`${item.meta.titre} : ${error.message}`);
         misses += 1;
         if (misses >= BREAKDOWN) rest();
@@ -258,9 +310,9 @@ async function run() {
     if (openLibrary) state.comparing = false; // demandée pour l'autre ; à la première recherche, la demande vient d'être faite ici
     openLibrary = getLibrary()?.id;
     results = [];
-    for (const memory of [failed, tried, compared]) memory.clear();
+    for (const memory of [failed, tried, compared, revised, revisedInVain]) memory.clear();
   }
-  if (!waiting().length && !state.comparing) return;
+  if (!waiting().length && !toRedo().length && !state.comparing) return;
   state.running = true;
   Object.assign(state, newCount());
   notify();
@@ -316,6 +368,15 @@ export function searchNow() {
   if (restUntil) retry(); // les volumes restés sans réponse sont repris aussi
   wake(0);
   notify();
+}
+/** S152 : reprend toute la bibliothèque, ou s'arrête là ; ce qui est déjà repris le reste. */
+export function reviseAll(on = true) {
+  revised.clear();
+  revisedInVain.clear();
+  saveUpkeep(withReprise(getUpkeep(), getLibrary().id, on ? today() : null));
+  if (on && isPaused()) pauseSearch(false);
+  if (on) searchNow();
+  else notify();
 }
 /** Compare aussi les fiches jamais contrôlées, à la suite ; à la demande seulement. */
 export function compareAll(on = true) {

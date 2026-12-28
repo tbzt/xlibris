@@ -49,8 +49,10 @@ export const frontArticle = (title) => title.replace(/^(.*?)\s*\((L'|L’|La|Le|
 /** Surnoms entre apostrophes retirés : « Julien 'Kherdan' Arnaud » → « Julien Arnaud ». */
 const withoutNickname = (name) => name.replace(/\s+['‘’][^'‘’]+['‘’](?=\s)/g, '').replace(/\s+/g, ' ').trim();
 
-// Contributeurs retenus comme auteurs ; illustrateurs, maquettistes, cartographes sont écartés.
+// Contributeurs retenus comme auteurs. S152 : traducteurs, illustrateurs et cartographes, jusque-là laissés, vont dans les contributions ;
+// maquettistes et graphistes restent écartés.
 const AUTHOR_ROLES = /cr[ée]ation|r[ée]daction|auteur|conception|[ée]criture|sc[ée]nario/;
+const OTHER_ROLES = [[/^traduction/, 'traducteur'], [/^illustration/, 'illustrateur'], [/^plans et cartes|^cartographie/, 'cartographe']];
 
 /**
  * Nombre de pages, seulement pour un ouvrage unique (« Livre à couverture rigide de 160 pages. ») ; un coffret
@@ -70,10 +72,12 @@ export function grogPageToFields(html, url) {
   const row = (label) => rows[label]?.map(plain).find(Boolean) ?? null;
   const code = parseCode(meta['book:isbn']?.[0] ?? row('ean/isbn') ?? '');
   const material = html.match(/<h3>Matériel<\/h3>\s*<div[^>]*>([\s\S]*?)<\/div>/)?.[1];
-  const authors = Object.entries(rows)
-    .filter(([label]) => AUTHOR_ROLES.test(label))
+  const namesIn = (role) => [...new Set(Object.entries(rows)
+    .filter(([label]) => role.test(label))
     .flatMap(([, items]) => items.flatMap((item) => [...item.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map(([, name]) => withoutNickname(plain(name)))))
-    .filter(Boolean);
+    .filter(Boolean))];
+  const authors = namesIn(AUTHOR_ROLES);
+  const others = OTHER_ROLES.flatMap(([label, role]) => namesIn(label).map((nom) => ({ nom, role })));
 
   // S34 : description (bloc « Description », même forme que « Matériel » ; texte retiré des échantillons, balisage vu)
   // et matériel, gardés en note ; type d'ouvrage (Livre de base, Supplément, Scénario…), ligne régulière des fiches.
@@ -87,7 +91,8 @@ export function grogPageToFields(html, url) {
     notes,
     meta: {
       titre: frontArticle(meta['og:title'][0].trim()),
-      auteurs: [...new Set(authors)],
+      auteurs: authors,
+      contributions: others.length ? [...authors.map((nom) => ({ nom, role: 'auteur' })), ...others] : null,
       editeur: row('editeur'),
       gamme: row('gamme') && frontArticle(row('gamme')), // « Trône de Fer (Le) » → « Le Trône de Fer » (1.20.2)
       edition: row('sous-gamme'),
