@@ -19,7 +19,8 @@ import { createShowcasePanel } from './showcase.js';
 import { offerUndo } from './undo.js';
 
 const wideScreen = window.matchMedia('(min-width: 64rem)');
-const FACES = 5; // couvertures montrées dans la liste, sur grand écran (S148)
+const phoneScreen = window.matchMedia('(max-width: 40rem)');
+const faceCount = () => (wideScreen.matches ? 5 : phoneScreen.matches ? 3 : 1); // couvertures montrées dans la liste (S148, S149)
 const now = () => new Date().toISOString();
 const hrefOf = (id) => `#/florileges?id=${encodeURIComponent(id)}`;
 const askedId = () => new URLSearchParams(location.hash.split('?')[1] ?? '').get('id');
@@ -52,7 +53,7 @@ function renderIndex(root) {
     list.replaceChildren(all.length ? el('ul', { className: 'anthology-index' }, ...all.map((anthology) => {
       const cover = anthologyCover(anthology, items);
       const volumes = anthologyItems(anthology, items);
-      const faces = cover ? [cover, ...volumes.filter(({ id }) => id !== cover.id)].slice(0, wideScreen.matches ? FACES : 1) : [];
+      const faces = cover ? [cover, ...volumes.filter(({ id }) => id !== cover.id)].slice(0, faceCount()) : [];
       return el('li', cover ? { 'data-salle': salleOf(cover.type) } : {}, el('a', { href: hrefOf(anthology.id) }, faces.length ? el('span', { className: 'anthology-faces' }, ...faces.map((item) => faceOf(item, colorOf))) : '',
         el('div', {}, el('h2', {}, anthology.titre), el('p', { className: 'note' }, `${countOf(volumes.length, 'volume', 'volumes', { none: 'Vide' })}${getShowcase(anthologyShowcaseKey(anthology.id)) ? ' · en ligne' : ''}`))));
     })) : '');
@@ -63,9 +64,10 @@ function renderIndex(root) {
     ...shown());
   const recompose = () => { compose(); render(); };
   recompose();
-  wideScreen.addEventListener('change', recompose);
+  const screens = [wideScreen, phoneScreen];
+  for (const screen of screens) screen.addEventListener('change', recompose);
   const stop = subscribe(render);
-  return () => { wideScreen.removeEventListener('change', recompose); stop(); };
+  return () => { for (const screen of screens) screen.removeEventListener('change', recompose); stop(); };
 }
 
 export function renderAnthologies(root) {

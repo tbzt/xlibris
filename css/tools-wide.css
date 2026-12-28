@@ -1,6 +1,5 @@
 /* Ajouter, Colophon, Séries et Florilèges sur grand écran (S148) : chaque écran occupe la largeur, dans la langue de son style.
    Rayonnage : le meuble d'un bord à l'autre ; Classique : la double page ; Cabinet : les aplats des salles. Aucune couleur ici (css/themes.css). */
-.anthology-faces > :nth-child(n + 2) { display: none; }
 [data-style="cabinet"] .series-shelves .series-strip > li:not(.is-empty) { border: 0; }
 
 @media (min-width: 64rem) {
@@ -19,7 +18,6 @@
   .album-total input { box-sizing: border-box; min-height: 2.75rem; padding: 0 .5rem; }
 
   .anthology-faces { display: flex; align-items: flex-end; }
-  .anthology-faces > :nth-child(n + 2) { display: flex; }
   .anthology-index .anthology-faces > .strip-cover { flex: none; width: auto; height: var(--face, 9rem); aspect-ratio: var(--ratio); }
   .anthology-new input { min-width: 0; }
   #view[data-screen="florileges"]:has(> .anthology-about) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(24rem, 34rem); gap: 0 4rem; align-content: start; }

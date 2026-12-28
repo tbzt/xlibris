@@ -17,10 +17,8 @@ test('la feuille est chargée après celles qu\'elle complète, et gardée hors 
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b(?!\w*")/i); // couleurs : variables de thème seulement
 });
 
-test('hors du grand écran, un florilège ne montre que sa couverture', () => {
-  const [before] = css.split('@media (min-width: 64rem)');
-  assert.match(before, /\.anthology-faces > :nth-child\(n \+ 2\) \{ display: none; \}/);
-  assert.match(anthologies, /wideScreen\.matches \? FACES : 1/);
+test('un florilège montre plus de couvertures quand l\'écran s\'y prête', () => {
+  assert.match(anthologies, /wideScreen\.matches \? 5 : phoneScreen\.matches \? 3 : 1/); // trois sur téléphone depuis S149
 });
 
 test('le viseur ouvre « Ajouter » dans les trois styles dès qu\'une caméra existe', () => {
@@ -37,8 +35,8 @@ test('le meuble de douze cases et la table des lectures n\'existent qu\'en grand
 
 test('changer de largeur recompose, quitter l\'écran cesse d\'écouter', () => {
   for (const code of [stats, anthologies]) {
-    assert.match(code, /wideScreen\.addEventListener\('change'/);
-    assert.match(code, /wideScreen\.removeEventListener\('change'/);
+    assert.match(code, /creen\.addEventListener\('change'/);
+    assert.match(code, /creen\.removeEventListener\('change'/);
   }
 });
 

@@ -1,0 +1,178 @@
+/* Colophon, Séries, Florilèges, Récit de l'année, Gammes et Trophées sur téléphone (S149) : l'objet va d'un bord à l'autre, dans la langue
+   de son style, comme la fiche en page (S140). Aucune couleur ici (css/themes.css). Grand écran : css/tools-wide.css. */
+@media (max-width: 40rem) {
+  /* ═════ Commun ═════ */ /* 27vw : quatre tomes de bande dessinée tiennent sur une rangée */
+  :root[data-style="rayonnage"] { --edge: 1.25rem; }
+  :root[data-style="cabinet"] { --edge: var(--gut, 1.25rem); }
+
+  /* Colophon : ses deux vues sont le titre, comme les deux modes d'Ajouter (S147) */
+  :root[data-style] #view[data-screen="bilan"] {
+    & > h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    & > .colophon-tabs.segmented { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0 1.5rem; margin: .75rem 0 1rem; padding: 0; background: none; border: 0; }
+    & > .colophon-tabs button { flex: none; min-height: 2.75rem; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 0; box-shadow: none; font: 600 1.625rem/1.1 var(--serif); }
+    & > .colophon-tabs button[aria-pressed="true"] { color: var(--ink); background: none; box-shadow: inset 0 -3px var(--accent); }
+  }
+  :root[data-style="classique"] #view[data-screen="bilan"] > .colophon-tabs button { font: italic 500 1.75rem/1.1 var(--serif); }
+  :root[data-style="cabinet"] #view[data-screen="bilan"] {
+    & > .colophon-tabs button { font: 850 2.125rem/1 var(--serif); letter-spacing: -.03em; }
+    & > .colophon-tabs button[aria-pressed="true"] { box-shadow: inset 0 -5px var(--ink); }
+  }
+
+  /* Séries : une série longue passe à la ligne, jamais coupée */
+  .series-shelves .series-strip { flex-wrap: wrap; overflow: visible; }
+  .series-shelves .series-strip > .is-empty { box-sizing: border-box; }
+  .album-total input { box-sizing: border-box; min-height: 2.75rem; padding: 0 .5rem; }
+
+  /* Florilèges : trois couvertures, plus basses si elles sont larges */
+  .anthology-faces { display: flex; align-items: flex-end; gap: .5rem; max-width: 100%; }
+  .anthology-index .anthology-faces > .strip-cover { flex: 0 1 auto; box-sizing: border-box; min-width: 0; width: calc(9.5rem * var(--ratio)); height: auto; aspect-ratio: var(--ratio); }
+  .anthology-sheet .anthology-list > li { grid-template-columns: 6rem minmax(0, 1fr); }
+
+  /* ═════ Rayonnage ═════ */
+  :root[data-style="rayonnage"] {
+    & #view[data-screen="bilan"] .year-lead > .story { margin-top: .5rem; font: 700 1.75rem/1.15 var(--serif); }
+    & :is(#view[data-screen="bilan"], .anthology-sheet) .shelf { margin-inline: calc(-1 * var(--edge)); }
+    & :is(#view[data-screen="bilan"], .anthology-sheet) .shelf ul { padding-inline: var(--edge); }
+
+    & .series-shelves {
+      --tome: min(8rem, 27vw); --plank-h: 10px; margin: 1rem calc(-1 * var(--edge)); background: var(--case); color: var(--case-ink);
+      --muted: var(--case-soft); --accent: var(--case-ink); --bg: var(--case); --ink: var(--case-ink); --rule: var(--plank-top);
+    }
+    & .series-shelves > .is-long { --tome: min(4.5rem, 17vw); }
+    & .series-shelves > li { padding: 0 0 1rem; border: 0; }
+    & .series-shelves > li > a { display: flex; flex-direction: column; color: inherit; }
+    & .series-shelves .series-strip {
+      order: -1; gap: calc(1rem + var(--plank-h)) .375rem; width: auto; margin: 0; padding: 1rem var(--edge) var(--plank-h); border: 0; /* une tablette sous chaque rangée */
+      background: repeating-linear-gradient(to bottom, var(--niche-shade), transparent 16px, transparent calc(var(--tome) + 1rem + var(--plank-h))), repeating-linear-gradient(to bottom, var(--niche) 0 calc(var(--tome) + 1rem), var(--plank-top) calc(var(--tome) + 1rem) calc(var(--tome) + 1rem + var(--plank-h)));
+    }
+    & .series-shelves .is-complete .series-strip { column-gap: 0; }
+    & .series-shelves .series-strip :is(img, .plate), & .series-shelves .series-strip > .is-empty { height: var(--tome); }
+    & .series-shelves .series-name { align-self: flex-start; box-sizing: border-box; max-width: calc(100% - 2 * var(--edge)); margin: calc(-1 * var(--plank-h)) var(--edge) 0; padding: .1875rem .625rem .3125rem; font: 600 1.125rem/1.2 var(--serif); color: var(--niche); background: var(--tag); }
+    & .series-shelves > li > :is(.note, .actions) { margin: .375rem var(--edge) 0; }
+
+    & .album-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; align-items: end; margin: 0 calc(-1 * var(--edge)); padding: 0 .5rem; background: var(--case); }
+    & .album-slot { display: flex; flex-direction: column; justify-content: flex-end; align-self: stretch; padding-top: 1.25rem; background: linear-gradient(to bottom, var(--niche-shade), transparent 16px) var(--niche); }
+    & .album-slot > :is(a, .album-silhouette) { width: auto; margin: 0 .5rem; }
+    & .album-slot :is(img, .plate) { border-radius: 0; }
+    & .album-slot > .album-silhouette { --muted: var(--case-soft); --ink: var(--case-ink); }
+    & .album-number { margin: 0; padding: 0 .5rem; min-height: 1.75rem; font-size: 1rem; line-height: 1.75rem; color: var(--case-ink); background: var(--plank-top); }
+    & .album-slot.is-empty::after { content: ""; min-height: 1.75rem; background: var(--plank-top); }
+    & .album-slot .status-word { left: .5rem; top: 1.25rem; }
+    & .album-offer-row { padding: .75rem; }
+    & .album-offer { background: var(--card); }
+
+    & .anthology-index { gap: 2rem; margin: 1.25rem calc(-1 * var(--edge)); padding: 1.5rem var(--edge) 1.75rem; background: var(--wood); border-bottom: 10px solid var(--wood-edge); }
+    & .anthology-index a { flex-direction: column; align-items: stretch; gap: .625rem; color: var(--ink); }
+    & .anthology-index a > div { padding: .625rem .875rem .75rem; background: var(--card); }
+    & .anthology-index h2 { font: 700 1.375rem/1.15 var(--serif); }
+    & .anthology-sheet .anthology-list > li { margin-bottom: .75rem; padding: .875rem; background: var(--card); border: 0; }
+
+    /* Récit de l'année : le mois est une étiquette sur le chant */
+    & .chronicle > section[data-salle] { margin: 2rem 0 0; border: 0; }
+    & .chronicle > section[data-salle] > header { margin: 0 calc(-1 * var(--edge)) 1rem; padding: .625rem var(--edge); align-items: center; background: var(--niche); border-bottom: 8px solid var(--plank-top); --muted: var(--case-soft); }
+    & .chronicle > section[data-salle] > header h2 { padding: .125rem .625rem .25rem; font: 700 1.375rem/1.2 var(--serif); color: var(--niche); background: var(--tag); }
+    & .chronicle > section[data-salle] > header .note { color: var(--case-soft); }
+    & .chronicle-cover { flex-basis: 6rem; }
+
+    & #view[data-screen="gamme"] > .range-index > li { margin-bottom: .75rem; padding: .75rem 1rem; background: var(--card); border: 0; border-top: 8px solid var(--plank-top); }
+    & #view[data-screen="gamme"] > .range-index a { font: 700 1.25rem/1.2 var(--serif); }
+  }
+
+  /* ═════ Classique ═════ */
+  :root[data-style="classique"] {
+    & #view[data-screen="bilan"] .year-lead { margin: 1.5rem 0 2rem; text-align: center; }
+    & .year-lead > .story { max-width: 20ch; margin: 0 auto 1rem; font: 500 2rem/1.15 var(--serif); text-wrap: balance; }
+    & .year-lead > .story-more { max-width: 30ch; margin-inline: auto; font: italic 500 1.125rem/1.4 var(--serif); }
+    & .year-lead > .story-more::after { content: ""; display: block; width: 5rem; margin: 1.25rem auto 0; border-top: 3px double var(--ink); }
+    & .year-lead .doubtful { width: fit-content; max-width: 100%; margin-inline: auto; text-align: left; }
+
+    & #view:is([data-screen="serie"], [data-screen="florileges"], [data-screen="gamme"]) h1 { font: 500 2.5rem/1.05 var(--serif); }
+    & .series-shelves { --tome: min(8.5rem, 25vw); }
+    & .series-shelves > .is-long { --tome: min(4.5rem, 17vw); }
+    & .series-shelves > li { padding: 1.25rem 0 1.5rem; }
+    & .series-shelves .series-name { font: italic 500 1.625rem/1.1 var(--serif); }
+    & .series-shelves .series-strip { gap: .875rem .625rem; margin: .875rem 0 .625rem; border: 0; }
+    & .series-shelves .is-complete .series-strip { column-gap: 0; }
+    & .series-shelves .series-strip :is(img, .plate) { height: var(--tome); box-shadow: var(--object); }
+    & .series-shelves .series-strip > .is-empty { height: var(--tome); border-bottom: 1px dashed var(--muted); }
+    & .album-band { text-align: center; }
+    & .album-line { font: italic 500 1.125rem/1.4 var(--serif); }
+    & .album-line::after { content: ""; display: block; width: 5rem; margin: 1rem auto 0; border-top: 3px double var(--ink); }
+    & .album-slots { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 1.5rem 1rem; }
+    & .album-slot { width: calc((100% - 2rem) / 3); }
+    & .album-slot :is(img, .plate) { box-shadow: var(--object); }
+    & .album-number { margin-top: .5rem; font: 500 1.125rem/1 var(--serif); }
+    & .album-slot.is-empty { padding-bottom: 1.625rem; }
+    & .album-offer-row { flex: 0 0 100%; }
+    & .album-total { justify-content: center; }
+
+    & #view[data-screen="florileges"] > .anthology-about { font: italic 500 1.125rem/1.4 var(--serif); }
+    & .anthology-index { gap: 0; margin: 1.5rem 0; }
+    & .anthology-index > li { padding: 1.5rem 0 1.75rem; text-align: center; border-top: 3px double var(--ink); }
+    & .anthology-index a { flex-direction: column-reverse; align-items: center; gap: 1rem; }
+    & .anthology-index h2 { font: 500 1.875rem/1.05 var(--serif); font-variant: normal; letter-spacing: 0; text-wrap: balance; }
+    & .anthology-index h2 + .note { margin-top: .375rem; font: italic 500 1rem/1.3 var(--serif); }
+    & .anthology-faces { justify-content: center; }
+    & .anthology-faces .strip-cover { box-shadow: var(--object); }
+    & .anthology-head { text-align: center; }
+    & .anthology-head :is(.range-back, .anthology-form) { text-align: left; }
+    & .anthology-head h1 { margin: 1.25rem 0 1rem; text-wrap: balance; }
+    & .anthology-head .anthology-intro { max-width: 30ch; margin: 0 auto 1.5rem; font: italic 500 1.1875rem/1.45 var(--serif); }
+    & .anthology-head .actions { justify-content: center; }
+    & .anthology-sheet .anthology-list h3 { font: italic 500 1.375rem/1.15 var(--serif); }
+    & .anthology-word { font: 500 1.125rem/1.4 var(--serif); }
+
+    & .chronicle > h1 { text-align: center; }
+    & .chronicle-year { font-size: 5.5rem; font-variant-numeric: oldstyle-nums; }
+    & .chronicle-whose { font: italic 500 1.375rem/1.2 var(--serif); }
+    & .chronicle > :is(.story, .story-more) { margin-inline: auto; text-align: center; }
+    & .chronicle > section[data-salle] { margin: 2.25rem 0 0; border-top: 3px double var(--ink); }
+    & .chronicle > section[data-salle] > header { flex-direction: column; align-items: center; }
+    & .chronicle > section[data-salle] > header h2 { font: 500 2.25rem/1.1 var(--serif); font-variant: normal; letter-spacing: 0; }
+    & .chronicle > section[data-salle] > header .note { font: italic 500 1rem/1.3 var(--serif); }
+    & .chronicle-text h3 { font: italic 500 1.25rem/1.15 var(--serif); }
+    & .chronicle-cover { flex-basis: 5.5rem; }
+    & .chronicle-cover > :is(img, .plate) { box-shadow: var(--object); }
+
+    & #view[data-screen="gamme"] > .range-index > li { padding: 1rem 0 1.125rem; }
+    & #view[data-screen="gamme"] > .range-index a { font: italic 500 1.625rem/1.1 var(--serif); text-decoration: none; }
+  }
+
+  /* ═════ Cabinet ═════ */
+  :root[data-style="cabinet"] {
+    & .year-band :is(img, .plate) { height: 6.5rem; }
+    & .year-band { padding-block: 1.25rem; }
+
+    & .series-shelves { --tome: min(8.5rem, 27vw); display: grid; gap: 5px; margin: 1rem calc(-1 * var(--gut)); }
+    & .series-shelves > .is-long { --tome: min(4.5rem, 17vw); }
+    & .series-shelves > li { --ink: var(--room-ink); --muted: var(--room-soft); --accent: var(--room-ink); --bg: var(--room); --rule: var(--room-soft); min-width: 0; padding: 1.375rem var(--gut) 1.25rem; border: 0; color: var(--room-ink); background: var(--room); }
+    & .series-shelves > li > a { color: inherit; }
+    & .series-shelves .series-name { font-size: min(2.5rem, 11vw); line-height: .95; overflow-wrap: anywhere; }
+    & .series-shelves .series-strip { gap: .5rem; width: auto; margin: 1.125rem 0 .75rem; padding: 0; }
+    & .series-shelves .is-complete .series-strip { gap: 0; }
+    & .series-shelves .series-strip :is(img, .plate), & .series-shelves .series-strip > .is-empty { height: var(--tome); }
+    & .series-shelves .series-strip > .is-empty { border-bottom: 2px solid var(--room-soft); }
+    & .series-shelves > li > .note { margin: 0; color: var(--room-ink); }
+
+    & .anthology-index { grid-template-columns: minmax(0, 1fr); gap: 5px; margin: 1.25rem calc(-1 * var(--gut)); }
+    & .anthology-index > li { --muted: var(--room-soft); color: var(--room-ink); background: var(--room); }
+    & .anthology-index a { flex-direction: column-reverse; align-items: stretch; gap: 1.25rem; padding: 1.375rem var(--gut) 1.5rem; color: inherit; }
+    & .anthology-index h2 { font: 850 min(2.75rem, 12vw)/.92 var(--serif); letter-spacing: -.03em; word-spacing: .08em; overflow-wrap: anywhere; }
+    & .anthology-index h2 + .note { margin-top: .5rem; font: 700 1rem/1.2 var(--sans); color: var(--room-ink); }
+    & .anthology-sheet > .anthology-head {
+      margin: 0 calc(-1 * var(--gut)) 1rem; padding: .25rem var(--gut) .25rem; color: var(--room-ink); background: var(--room);
+      --bg: var(--room); --ink: var(--room-ink); --muted: var(--room-soft); --accent: var(--room-ink); --rule: var(--room-soft); --card: var(--room);
+    }
+    & .anthology-head h1 { margin: .75rem 0 1rem; font: 850 min(3.25rem, 14vw)/.9 var(--serif); overflow-wrap: anywhere; }
+    & .anthology-head .shelf .shelf-tag { color: inherit; background: none; }
+    & .anthology-sheet .anthology-list { counter-reset: place; }
+    & .anthology-sheet .anthology-list > li { counter-increment: place; border-top: 2px solid var(--ink); }
+    & .anthology-sheet .anthology-list > li:first-child { border-top: 0; }
+    & .anthology-sheet .anthology-list h3 { font: 800 1.375rem/1.05 var(--serif); }
+    & .anthology-sheet .anthology-list h3::before { content: counter(place) " " / ""; color: var(--muted); }
+
+    & .trophies-page > h1 { margin-bottom: 1rem; }
+    & .trophy-family { padding-top: 1.25rem; }
+    & .chronicle-cover { flex-basis: 6rem; }
+  }
+}

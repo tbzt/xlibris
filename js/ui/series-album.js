@@ -35,6 +35,7 @@ const seriesKeyOf = (entry) => `serie:${seriesDocId(entry.modele)}`;
 
 const WANTED = { toutes: 'Toutes', trous: 'À compléter', completes: 'Complètes' };
 let wanted = 'toutes'; // gardé pendant la visite
+const LONG = 8; // au-delà, sur téléphone, les tomes sont plus petits (S149)
 const STRIP = 40; // places montrées sur l'étagère d'une série ; l'album montre tout
 
 /** Ce qui manque à une série, et de quoi répondre, sur sa propre ligne. */
@@ -63,7 +64,7 @@ function renderIndex(root) {
     face.style.setProperty('--ratio', coverRatio(item));
     return el('li', { 'data-state': item.possession }, face);
   };
-  const row = ({ id, nom, type, album }) => el('li', { 'data-salle': salleOf(type), className: album.complete ? 'is-complete' : '' },
+  const row = ({ id, nom, type, album }) => el('li', { 'data-salle': salleOf(type), className: [album.complete && 'is-complete', album.slots.length + album.horsNumero.length > LONG && 'is-long'].filter(Boolean).join(' ') },
     el('a', { href: seriesHref(id) }, el('span', { className: 'series-name' }, nom),
       el('ul', { className: 'series-strip', 'aria-hidden': 'true' }, ...[...album.slots, ...album.horsNumero.map((item) => ({ item }))].slice(0, STRIP).map(place))),
     el('p', { className: 'note' }, albumLine(album)), editable && holes.has(id) ? missingActions(holes.get(id)) : '');
