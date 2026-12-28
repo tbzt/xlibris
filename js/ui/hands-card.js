@@ -2,6 +2,7 @@
 // de dates (S90). Sans ex-libris composé : ni vignette ni bouton, rien n'est réclamé (règle de S81). Emprunté : pas de
 // vignette collée, un timbre sec presque invisible — le livre n'est pas à soi.
 
+import { arrivalText } from '../arrival.js';
 import { localDay } from '../day.js';
 import { RETURN_NOTE_MAX, affix, handText, handsOf, hasHands, unaffix, withReturnNote } from '../hands.js';
 import { canEditLibrary, getLibrary, getSignature, getUser, memberProfile, saveItem } from '../store.js';
@@ -69,6 +70,7 @@ export function handsCard(item, rerender) {
   const lineNode = (line) => {
     if (line.kind === 'mention') return el('li', {}, handText(line), line.date ? `, le ${formatDay(line.date)}` : '');
     if (line.kind === 'achat') return el('li', {}, `Acheté le ${formatDay(line.date)}`);
+    if (line.kind === 'arrivee') return el('li', {}, `Arrivé ${arrivalText(line.date)}`);
     if (line.kind === 'catalogue') return el('li', {}, `Au catalogue depuis le ${formatDay(line.date)}`);
     if (line.kind === 'emprunt') return el('li', {}, `Emprunté à ${line.lieu}${span(line.depuis, line.rendu)}`);
     const { who, profile } = borrower(line, library);

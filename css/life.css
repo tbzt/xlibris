@@ -1,0 +1,77 @@
+/* Le Récit (S144) : la liste à droite du tronc, le dessin dessous. Les mesures --trunk et --text viennent de js/ui/tree-drawing.js. */
+
+.colophon-tabs { margin-bottom: 1rem; }
+.life-tools { min-height: 2.75rem; }
+.life-tree { position: relative; isolation: isolate; --above: 1.25rem; }
+.life-tree > svg { position: absolute; inset: 0 auto auto 0; z-index: -1; overflow: visible; pointer-events: none; }
+.life-tree :is(ol, ul) { margin: 0; padding: 0; list-style: none; }
+.life-tree .note { margin: .125rem 0 0; }
+.life-head { padding: .5rem 0 2rem var(--text); }
+.life-title { margin: 0; font: 600 var(--t-l)/1.25 var(--serif); font-variant-numeric: lining-nums; text-wrap: balance; overflow-wrap: anywhere; }
+.life-title button { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; word-spacing: inherit; text-align: start; text-wrap: inherit; box-shadow: none; }
+.life-title button:hover { text-decoration: underline; text-underline-offset: .2em; }
+.life-year { position: relative; min-height: 6.5rem; padding: 1.5rem 0 2.5rem; }
+.life-when { position: absolute; inset: .875rem auto auto 0; width: calc(var(--trunk) - 11rem); }
+.life-when :is(h2, p) { margin: 0; }
+.life-when h2 { font: 600 2.5rem/1 var(--serif); font-variant-numeric: lining-nums; }
+.life-when button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; box-shadow: none; }
+.life-when button:hover { text-decoration: underline; text-underline-offset: .15em; }
+.life-when p { font-size: var(--t-s); }
+.life-facts, .life-more { margin-left: var(--text) !important; }
+.life-head .life-facts { margin: 1rem 0 0 !important; }
+.life-facts > .life-fact { padding-block: .75rem 1.25rem; max-width: 40rem; }
+.life-fact.is-big > .life-title { font-size: clamp(1.5rem, 3vw, 2.125rem); line-height: 1.1; }
+.life-tree blockquote { margin: .375rem 0 0; padding: 0; border: 0; max-width: 34ch; font: italic 500 var(--t-l)/1.35 var(--serif); white-space: pre-line; overflow-wrap: anywhere; }
+.life-covers { display: flex; align-items: flex-end; gap: .5rem; margin-top: .75rem; }
+.life-covers :is(img, .plate) { width: auto; height: 6.5rem; aspect-ratio: var(--ratio, .7); object-fit: cover; }
+.life-more { margin-top: 1rem; padding-top: .5rem; border-top: 1px solid var(--rule); max-width: 40rem; }
+.life-more .life-fact { padding-block: .5rem; }
+.life-more .life-title, .life-root .life-title, .life-head .life-fact .life-title { font-size: var(--t-name); line-height: 1.3; }
+.life-panel { margin-top: .75rem; padding: .875rem; max-width: 34rem; color: var(--ink); background: var(--card); border: 1px solid var(--rule); }
+.life-panel textarea, .life-tell :is(input, textarea) { width: 100%; }
+.life-panel textarea { min-height: 4.5rem; }
+.life-panel label { display: block; font-weight: 600; }
+.life-panel .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .625rem; }
+
+.life-undated { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1.5rem; margin-top: .75rem; }
+.life-ground h2 { margin: 0; font: 600 var(--t-name)/1.3 var(--serif); font-variant-numeric: lining-nums; }
+.life-undated ul { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.life-undated li::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-right: .4em; background: var(--room-line); }
+.life-roots { margin-block: 2rem 1rem; }
+.life-roots ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1.25rem 2.5rem; margin-top: .75rem; padding-left: 1rem; }
+.life-tell { margin-top: 1.5rem; max-width: 34rem; }
+.life-tell form { display: grid; gap: .875rem; margin-top: 1rem; }
+.life-tell form > button { justify-self: start; }
+.life-found { display: grid; }
+.life-found button { text-align: start; border-width: 0 0 1px; background: none; border-radius: 0; }
+.life-alone, .life-gone { margin-top: 2rem; }
+.life-tree [data-salle="livres"] { --room-line: var(--vie-livres); }
+.life-tree [data-salle="bd"] { --room-line: var(--vie-bd); }
+.life-tree [data-salle="jdr"] { --room-line: var(--vie-jdr); }
+.life-tree [data-salle="musique"] { --room-line: var(--vie-musique); }
+.life-tree [data-salle="films"] { --room-line: var(--vie-films); }
+.life-tree [data-salle="jeux"] { --room-line: var(--vie-jeux); }
+
+/* Étroit : l'année passe au-dessus de ses faits, à droite du tronc. */
+.life-tree.is-small .life-when { position: static; width: auto; margin-left: var(--text); }
+.life-tree.is-small .life-when h2 { font-size: 1.875rem; }
+.life-tree.is-small .life-fact.is-big > .life-title { font-size: 1.375rem; }
+.life-tree.is-small .life-covers :is(img, .plate) { height: 5rem; }
+.life-tree.is-small .life-panel { margin-left: calc(20px - var(--text)); position: relative; }
+
+.departure-form { flex: 1 1 100%; }
+.bulk-gone { margin-top: .75rem; }
+.arrival-choice { margin-block: .5rem; }
+
+[data-style="cabinet"] {
+  & #view[data-screen="bilan"] > .colophon-tabs { margin-top: .25rem; }
+  & .life-title { font-weight: 750; letter-spacing: -.01em; }
+  & .life-when h2 { font-weight: 850; font-size: 3.25rem; letter-spacing: -.04em; }
+  & .life-tree.is-small .life-when h2 { font-size: 2.25rem; }
+  & .life-fact.is-big > .life-title { font-weight: 850; letter-spacing: -.025em; }
+  & .life-panel { border: 2px solid var(--ink); }
+}
+[data-style="classique"] .life-when h2 { font-weight: 500; font-style: italic; }
+[data-style="rayonnage"] .life-panel { border-radius: var(--r); }
+
+@media print { .life-tools, .colophon-tabs, .life-tell { display: none; } }

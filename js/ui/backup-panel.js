@@ -120,7 +120,8 @@ export function renderBackupPanel(root) {
       const file = backup.file.filter(({ code }) => !queued.has(code));
       const florileges = Object.fromEntries(Object.entries(backup.florileges).filter(([id]) => mode === 'replace' || !Object.hasOwn(before.florileges, id)));
       const series = Object.fromEntries(Object.entries(backup.series ?? {}).filter(([id]) => mode === 'replace' || !Object.hasOwn(before.series, id))); // S106
-      await restoreBackup({ florileges, series, items: backup.items, photos: backup.photos, removed: plan.retires, gammes, file, lecteur: backup.lecteur ?? undefined, personnes: backup.personnes, autresLectures: backup.autresLectures });
+      const [departs, phrases] = ['departs', 'phrases'].map((name) => Object.fromEntries(Object.entries(backup[name] ?? {}).filter(([id]) => mode === 'replace' || !Object.hasOwn(before[name], id)))); // S142, S143
+      await restoreBackup({ departs, phrases, florileges, series, items: backup.items, photos: backup.photos, removed: plan.retires, gammes, file, lecteur: backup.lecteur ?? undefined, personnes: backup.personnes, autresLectures: backup.autresLectures });
       if (backup.expeditions?.liste.length && (mode === 'replace' || !getExpeditions()?.[library.id]?.liste?.length)) saveExpeditions(library.id, backup.expeditions); // S108
       if (backup.archipel && (mode === 'replace' || !getIslandPlaces()?.[library.id])) saveIslandPlaces(library.id, backup.archipel); // S111
       if (backup.entretien) saveUpkeep(mergeUpkeep(getUpkeep(), backup.entretien)); // S110, S113 : aucun choix ne se perd
@@ -143,6 +144,10 @@ export function renderBackupPanel(root) {
           florilegesRemoved: Object.keys(florileges).filter((id) => !before.florileges[id]),
           series: Object.fromEntries(Object.keys(series).filter((id) => before.series[id]).map((id) => [id, before.series[id]])),
           seriesRemoved: Object.keys(series).filter((id) => !before.series[id]),
+          ...Object.fromEntries([['departs', departs], ['phrases', phrases]].flatMap(([name, given]) => [
+            [name, Object.fromEntries(Object.keys(given).filter((id) => before[name][id]).map((id) => [id, before[name][id]]))],
+            [`${name}Removed`, Object.keys(given).filter((id) => !before[name][id])],
+          ])),
           fileRemoved: file.map(({ code }) => code),
           lecteur: before.lecteur,
           autresLectures: before.autresLectures.filter(({ item }) => touched.has(item)),
@@ -209,7 +214,7 @@ export function renderBackupPanel(root) {
   }
 
   root.replaceChildren(
-    el('p', { className: 'note' }, 'Un fichier par bibliothèque : volumes, photos de couverture, vos lectures, vos listes de gammes, vos florilèges, le nombre de tomes de vos séries finies et la file du Scanner. Les clés des sources n\'y sont pas. Les commandes, prix et avis y figurent : gardez-le pour vous.'),
+    el('p', { className: 'note' }, 'Un fichier par bibliothèque : volumes, photos de couverture, vos lectures, vos listes de gammes, vos florilèges, le nombre de tomes de vos séries finies les volumes partis, vos phrases du Récit et la file d\'attente d\'Ajouter. Les clés des sources n\'y sont pas. Les commandes, prix et avis y figurent : gardez-le pour vous.'),
     last,
     el('div', { className: 'actions' }, exportButton, allButton, importButton, input),
     status, preview);

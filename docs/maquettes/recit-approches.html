@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<!-- Maquette du Récit (docs/brief-recit.md, § 10) : deux approches d'une même bibliothèque INVENTÉE, vue en décembre 2034.
+     ?v=a : la bibliothèque se construit ; ?v=b : la vie avec elle ;
+     ?v=c : le dessin de B, avec le volume de A le long du tronc (retenue le 2026-12-28) ; ?v=d : C au premier jour,
+     le 28 décembre 2026, avec trois faits. Mêmes faits dans A, B et C ; aucun code de l'application. -->
+<html lang="fr" data-theme="cabinet" data-style="cabinet">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquettes du Récit : trois approches</title>
+<link rel="stylesheet" href="../../css/fonts.css">
+<link rel="stylesheet" href="../../css/themes.css">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.4 'Instrument Sans', sans-serif; }
+.switch { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 10px 26px; background: var(--card); font-size: 15px; }
+.switch a { color: inherit; padding: 6px 0; }
+.switch a[aria-current] { font-weight: 700; text-decoration: none; box-shadow: inset 0 -3px var(--ink); }
+.bar { display: flex; align-items: center; gap: 34px; height: 56px; padding: 0 26px; background: var(--chrome); color: var(--chrome-ink); font-weight: 600; font-size: 15px; }
+.bar b { font: 700 20px 'Piazzolla', serif; }
+.tabs { display: flex; align-items: center; gap: 40px; padding: 28px 36px 0; font-size: 15px; }
+.tabs div { display: flex; border: 2px solid var(--ink); font-weight: 600; }
+.tabs span { padding: 9px 20px; }
+.tabs span:first-child { background: var(--ink); color: var(--bg); }
+.tabs u { text-underline-offset: 3px; }
+#stage { position: relative; max-width: 1280px; margin: 0 auto; overflow: hidden; }
+#stage svg { position: absolute; inset: 0; }
+ol { list-style: none; margin: 0; padding: 0; }
+.fact { position: absolute; }
+.fact h2, .fact h3 { margin: 0; font-family: 'Piazzolla', serif; text-wrap: balance; }
+.fact h3 { font-weight: 700; font-size: 21px; line-height: 1.2; }
+.fact h2 { font-weight: 900; font-size: 45px; line-height: 1; letter-spacing: -.025em; word-spacing: .1em; }
+.fact p { margin: 4px 0 0; color: var(--muted); }
+.fact blockquote { margin: 8px 0 0; font: 500 21px/1.3 'Piazzolla', serif; color: var(--ink); }
+button { min-height: 44px; padding: 8px 18px; border: 2px solid var(--ink); background: none; color: var(--ink); font: 600 15px 'Instrument Sans', sans-serif; }
+.covers { display: flex; gap: 10px; margin-top: 16px; }
+.cover { width: 92px; height: 130px; padding: 9px; font: 700 14px/1.1 'Piazzolla', serif; }
+.year { position: absolute; font: 900 82px/1 'Piazzolla', serif; letter-spacing: -.05em; }
+.year small { display: block; margin-top: 2px; font: 400 17px/1.2 'Instrument Sans', sans-serif; letter-spacing: 0; color: var(--muted); }
+@media (max-width: 700px) {
+  .year small { display: inline; margin-left: 10px; font-size: 15px; }
+  .switch { padding: 8px 16px; }
+  .bar { padding: 0 20px; } .bar span { display: none; }
+  .tabs { padding: 16px 20px 0; gap: 24px; } .tabs span { padding: 9px 14px; }
+  .fact h2 { font-size: 27px; } .fact h3 { font-size: 18px; } .fact p { font-size: 15px; } .fact blockquote { font-size: 18px; }
+  .cover { width: 66px; height: 94px; padding: 6px; font-size: 11px; }
+  .year { font-size: 38px; }
+}
+</style>
+</head>
+<body>
+<nav class="switch" aria-label="Maquettes"><a href="?v=a" data-v="a">A. La bibliothèque se construit</a><a href="?v=b" data-v="b">B. La vie avec elle</a><a href="?v=c" data-v="c">C. B, avec le volume</a><a href="?v=d" data-v="d">C au premier jour</a></nav>
+<div class="bar"><b>Bibliothèque</b><span>Collection</span><span>Scanner</span><span>Bilan</span><span>Entretien</span></div>
+<div class="tabs"><div><span>Récit</span><span>Chiffres</span></div><u>Dérouler depuis le début</u></div>
+<main id="stage"></main>
+<script>
+const asked = new URLSearchParams(location.search).get('v');
+const V = ['a', 'b', 'd'].includes(asked) ? asked : 'c';
+document.querySelector(`[data-v="${V}"]`).setAttribute('aria-current', 'page');
+const A = V === 'a', D = V === 'd', C = V === 'c' || D;
+const ROOMS = ['livres', 'bd', 'jdr', 'musique', 'jeux'];
+const col = (room) => `var(--${room})`;
+const START = 2026.97, NOW = D ? 2026.99 : 2034.99;
+// Volumes par salle ; les paliers serrés sont l'arrivée de juin 2032 et le départ de février 2033.
+const COUNTS = {
+  livres: [[START, 170], [2028, 184], [2029, 198], [2030, 216], [2031, 232], [2032, 248], [2032.43, 257], [2032.47, 289], [2033, 298], [2033.1, 299], [2033.14, 273], [2034, 290], [NOW, 306]],
+  bd: [[START, 110], [2028, 118], [2029, 134], [2030, 154], [2031, 168], [2032, 184], [2033, 194], [2034, 206], [NOW, 222]],
+  jdr: [[START, 88], [2028, 96], [2029, 106], [2030, 122], [2031, 130], [2032, 136], [2033, 142], [2034, 146], [NOW, 152]],
+  musique: [[START, 0], [2030.28, 0], [2031, 22], [2032, 40], [2033, 56], [2034, 64], [NOW, 72]],
+  jeux: [[START, 12], [2028, 14], [2029, 17], [2030, 20], [2031, 23], [2032, 26], [2033, 28], [2034, 29], [NOW, 30]],
+};
+const lerp = (points, x) => {
+  if (x <= points[0][0]) return points[0][1];
+  for (let i = 1; i < points.length; i += 1) if (x <= points[i][0]) {
+    const [[a, p], [b, q]] = [points[i - 1], points[i]];
+    return p + (q - p) * (x - a) / (b - a);
+  }
+  return points.at(-1)[1];
+};
+const cites = [['Samaris', '#CDB88C', '#241A10'], ['La Tour', '#6B826B', '#F7F3EA'], ['Brüsel', '#1C3F7C', '#F0F4FB']];
+// big : A, B ou les deux ; pas de félicitations, un fait et une durée ; entre guillemets, ce que l'utilisateur a écrit.
+const FACTS = D ? [
+  { t: NOW, big: 'ab', titre: 'Aujourd\'hui, deux fils ouverts', note: 'Le 28 décembre 2026.', head: true },
+  { t: 2026.982, room: 'jdr', open: true, titre: 'L\'Écran du Gardien, en route', note: 'commandé le 24 décembre' },
+  { t: 2026.976, room: 'livres', open: true, titre: 'Le Nom de la rose, en cours', note: 'depuis le 22 décembre' },
+  { t: START, titre: 'Le catalogue s\'ouvre', note: 'le 19 décembre' },
+] : [
+  { t: NOW, big: 'ab', titre: A ? 'Aujourd\'hui, 782 volumes' : 'Aujourd\'hui, trois fils ouverts', note: A ? 'Trois fils ouverts.' : '782 volumes sur les étagères.', head: true },
+  { t: 2034.95, room: 'livres', open: true, titre: 'Les Dépossédés, en cours', note: 'depuis le 12 décembre' },
+  { t: 2034.8, room: 'jdr', open: true, titre: 'Les Masques de Nyarlathotep, en route', note: 'commandé en octobre' },
+  { t: 2034.2, room: 'livres', big: 'b', titre: 'Malpertuis, enfin lu', note: 'Il était là depuis au moins sept ans.', mot: 'Il fallait un hiver.', covers: [['Malpertuis', '#4A2C44', '#F7E9DC']] },
+  { t: 2033.12, room: 'livres', big: 'a', titre: 'Vingt-six livres s\'en vont', note: 'Donnés à la médiathèque.', mot: 'Il fallait de la place pour les disques.' },
+  { t: 2032.7, room: 'livres', big: 'b', titre: 'Les Misérables, en huit mois', note: 'De janvier à septembre.', mot: 'Dans le train de 7 h 12.', covers: [['Les Misérables', '#2B4A57', '#F7F3EA']] },
+  { t: 2032.45, room: 'livres', big: 'a', titre: 'Trente-deux livres de Paul', note: 'Offerts quand il a déménagé.', mot: 'Presque tous annotés de sa main.' },
+  { t: 2031.8, room: 'bd', big: 'a', titre: 'Les Cités obscures, au complet', note: 'Six tomes, réunis en presque quatre ans.', covers: cites },
+  { t: 2030.28, room: 'musique', big: 'a', titre: 'Une salle s\'ouvre : Musique', note: 'Kind of Blue, premier disque.', covers: [['Kind of Blue', '#16324A', '#F7F3EA']] },
+  { t: 2029.7, room: 'livres', titre: 'Le 500e volume', note: 'Terremer, en septembre' },
+  { t: 2029.45, room: 'jdr', big: 'b', titre: 'Les Montagnes hallucinées, quatorze parties', note: 'Menées à quatre, en deux ans.', mot: 'Personne n\'est revenu du glacier.', covers: [['Les Montagnes hallucinées', '#14483A', '#EEF6EF']] },
+  { t: 2028.45, trophy: true, titre: 'Lecteur, premier palier', note: 'vingt-cinquième lecture terminée' },
+  { t: 2028.05, room: 'bd', start: true, titre: 'Les Murailles de Samaris', note: 'premier tome d\'une série' },
+  { t: 2027.37, room: 'jdr', start: true, titre: 'Première partie des Montagnes hallucinées', note: 'en mai' },
+  { t: 2027.2, room: 'bd', open: true, titre: 'Arzach part chez Julien', note: 'il y est toujours' },
+  { t: START, titre: 'Le catalogue s\'ouvre', note: '380 volumes étaient déjà là' },
+];
+const ROOTS = D ? [] : [
+  { room: 'livres', at: 0.45, titre: 'Vers 2008, La Horde du Contrevent', note: 'Offert par Hélène.', mot: 'Le livre par lequel tout a commencé.' },
+  { room: 'jdr', at: 0.5, titre: 'Vers 2012, L\'Appel de Cthulhu', note: 'Acheté d\'occasion.', mot: 'À deux, avec Julien.' },
+];
+const stage = document.querySelector('#stage');
+if (D) document.querySelector('.tabs u').remove(); // rien à dérouler avec trois faits
+const esc = (text) => text.replaceAll('\'', '’').replaceAll(' :', '\u00a0:');
+const html = ({ titre, note, mot, covers }, big) => `<${big ? 'h2' : 'h3'}>${esc(titre)}</${big ? 'h2' : 'h3'}><p>${esc(note)}</p>`
+  + (mot ? `<blockquote>«\u00a0${esc(mot)}\u00a0»</blockquote>` : '')
+  + (covers && big ? `<div class="covers">${covers.map(([name, back, ink]) => `<div class="cover" style="background:${back};color:${ink}">${name}</div>`).join('')}</div>` : '');
+
+function draw() {
+  const W = stage.clientWidth, small = W < 700;
+  const g = small ? { trunk: A ? 62 : 28, wide: 84 / 782, text: A ? 136 : 108, lanes: [46, 62, 78], thick: 6, bar: 8, gap: 34 }
+    : { trunk: A ? 440 : 380, wide: 250 / 782, text: A ? 690 : 620, lanes: [434, 488, 542], thick: 11, bar: 14, gap: 58 };
+  if (C) Object.assign(g, small ? { trunk: 66, wide: 54 / 782, text: 142, lanes: [82, 97, 112], bar: 6, thick: 5, pearl: 126 } : { trunk: 400, wide: 158 / 782, text: 640, lanes: [454, 508, 562], pearl: 608 });
+  const textWidth = W - g.text - (small ? 14 : 60);
+  stage.innerHTML = '<ol></ol>';
+  const list = stage.firstChild;
+  const place = (content, x, y, width) => {
+    const node = document.createElement('li');
+    node.className = 'fact';
+    node.style.cssText = `left:${x}px;top:${y}px;width:${width}px`;
+    node.innerHTML = content;
+    list.append(node);
+    return node.offsetHeight;
+  };
+  let y = small ? 26 : 50, last = null;
+  const anchors = [];
+  for (const fact of FACTS) {
+    const big = fact.big?.includes(A ? 'a' : 'b');
+    const year = Math.floor(fact.t);
+    if (!fact.head && year !== last) {
+      if (last) y += small ? 14 : 20;
+      const label = document.createElement('div');
+      label.className = 'year';
+      label.textContent = year;
+      if (C) {
+        const count = ROOMS.reduce((sum, room) => sum + lerp(COUNTS[room], year === 2026 ? START : Math.min(year + 1, NOW)), 0);
+        label.insertAdjacentHTML('beforeend', `<small>${Math.round(count)} volumes</small>`);
+      }
+      label.style.cssText = small ? `left:${g.text}px;top:${y}px` : `left:36px;top:${y - 24}px`;
+      stage.append(label);
+      if (small) y += 42;
+      last = year;
+    }
+    fact.y = y + (big ? (small ? 14 : 23) : (small ? 11 : 13));
+    anchors.push([fact.t, fact.y]);
+    y += place(html(fact, big), g.text, y, textWidth) + g.gap;
+  }
+  const up = anchors.toReversed(); // du plus ancien au plus récent
+  const Y = (t) => lerp(up, t);
+  const base = Y(START), top = Y(NOW) - (small ? 14 : 24);
+  const out = [];
+  const path = (d, attrs) => out.push(`<path d="${d}" ${attrs}/>`);
+
+  // Le sol : un dos par volume d'avant le catalogue, sans date, par salle.
+  const ground = y + (small ? 90 : 150), pad = small ? 14 : 36, rows = small ? 4 : 2, rowH = small ? 26 : 44;
+  const total = ROOMS.reduce((sum, room) => sum + COUNTS[room][0][1], 0);
+  const seg = {};
+  let x = pad;
+  for (const room of ROOMS) {
+    const count = COUNTS[room][0][1], width = (count / total) * (W - 2 * pad);
+    seg[room] = [x, x + width];
+    const perRow = Math.ceil(count / rows), step = width / perRow;
+    for (let i = 0; i < count; i += 1) {
+      const row = i % rows, h = rowH * (0.72 + 0.26 * (((i * 7919) % 97) / 97));
+      out.push(`<rect x="${(x + Math.floor(i / rows) * step).toFixed(1)}" y="${(ground + (row + 1) * rowH + row * 5 - h).toFixed(1)}" width="${(step * 0.76).toFixed(1)}" height="${h.toFixed(1)}" fill="${col(room)}"/>`);
+    }
+    x += width;
+  }
+  for (let row = 0; row < rows; row += 1) out.push(`<rect x="${pad}" y="${ground + (row + 1) * rowH + row * 5}" width="${W - 2 * pad}" height="3" fill="var(--ink)"/>`);
+  const floor = ground + rows * (rowH + 5);
+
+  // Bords des bandes de chaque salle, à une date.
+  const edges = (t) => {
+    const sizes = ROOMS.map((room) => lerp(COUNTS[room], t) * g.wide);
+    const sum = sizes.reduce((a, b) => a + b, 0);
+    let left = C ? g.trunk - g.bar / 2 - sum : g.trunk - sum / 2; // C : contre le tronc, vers la gauche
+    return Object.fromEntries(ROOMS.map((room, i) => { const from = left; left += sizes[i]; return [room, [from, left]]; }));
+  };
+  const mid = (room, t) => { const [a, b] = edges(t)[room]; return (a + b) / 2; };
+  const line = `fill="none" stroke-width="${g.thick}"`;
+
+  if (A || C) {
+    const times = [...new Set([...Array.from({ length: 161 }, (_, i) => START + (NOW - START) * i / 160), ...Object.values(COUNTS).flat().map(([t]) => t).filter((t) => t <= NOW)])].sort((a, b) => a - b);
+    for (const room of ROOMS) {
+      const [l, r] = seg[room], [bl, br] = edges(START)[room], h = (ground - base) / 2;
+      if (br > bl) path(`M${bl} ${base}C${bl} ${base + h} ${l} ${ground - h} ${l} ${ground}H${r}C${r} ${ground - h} ${br} ${base + h} ${br} ${base}Z`, `fill="${col(room)}"`);
+      const at = times.map((t) => [edges(t)[room], t === NOW ? top : Y(t)]);
+      path(`M${at.map(([[a], v]) => `${a.toFixed(1)} ${v.toFixed(1)}`).join('L')}L${at.toReversed().map(([[, b], v]) => `${b.toFixed(1)} ${v.toFixed(1)}`).join('L')}Z`, `fill="${col(room)}"`);
+    }
+  }
+  if (A) {
+    // Arrivée et départ en nombre, épais comme ce qu'ils apportent ou emportent.
+    const inY = Y(2032.45), outY = Y(2033.12), reach = small ? 26 : 86, drop = small ? 46 : 74;
+    const inX = edges(2032.43).livres[0] + 3, outX = edges(2033.1).livres[0] + 3;
+    path(`M${inX - reach} ${inY + drop}C${inX - reach} ${inY + 10} ${inX - reach / 2} ${inY} ${inX} ${inY}`, `fill="none" stroke="${col('livres')}" stroke-width="${32 * g.wide}"`);
+    path(`M${outX} ${outY}C${outX - reach / 2} ${outY} ${outX - reach} ${outY - 10} ${outX - reach} ${outY - drop}`, `fill="none" stroke="${col('livres')}" stroke-width="${26 * g.wide}"`);
+    // La série, tome après tome, dans sa bande.
+    const tomes = [2028.05, 2028.6, 2029.3, 2030.2, 2031, 2031.8];
+    path(`M${Array.from({ length: 40 }, (_, i) => 2028.05 + 3.75 * i / 39).map((t) => `${mid('bd', t).toFixed(1)} ${Y(t).toFixed(1)}`).join('L')}`, 'fill="none" stroke="var(--bd-ink)" stroke-width="2"');
+    for (const t of tomes) out.push(`<circle cx="${mid('bd', t)}" cy="${Y(t)}" r="${small ? 3.5 : 6}" fill="var(--bd-ink)"/>`);
+    // Le prêt, et la commande qui n'a pas encore rejoint le tronc.
+    const lane = g.trunk + (small ? 57 : 168), a0 = Y(2027.2), edge = edges(2027.2).bd[1];
+    path(`M${edge} ${a0}H${lane - 20}Q${lane} ${a0} ${lane} ${a0 - 20}V${top}`, `${line} stroke="${col('bd')}" stroke-dasharray="${small ? '7 6' : '17 11'}"`);
+    for (const fact of FACTS) {
+      if (fact.head || !fact.room && !fact.trophy) continue;
+      const band = fact.room ? mid(fact.room, Math.min(fact.t + 0.02, NOW)) : g.trunk;
+      const right = Object.values(edges(fact.t)).at(-1)[1];
+      if (!small) path(`M${fact.open && fact.room === 'bd' ? lane + 14 : right + 6} ${fact.y}H${g.text - 14}`, 'stroke="var(--ink)" stroke-width="1.5" fill="none"');
+      if (fact.trophy) out.push(`<circle cx="${band}" cy="${fact.y}" r="${small ? 8 : 15}" fill="var(--signal)" stroke="var(--ink)" stroke-width="2"/>`);
+      else if (!(fact.room === 'bd' && !fact.open)) out.push(`<circle cx="${band}" cy="${fact.y}" r="${small ? 4 : 7}" fill="${fact.open ? col(fact.room) : 'var(--bg)'}" stroke="var(--bg)" stroke-width="${small ? 2 : 3}"/>`);
+    }
+  } else {
+    const [T, B] = [g.trunk, g.bar];
+    if (!C) for (const room of ROOMS.filter((name) => COUNTS[name][0][1])) {
+      const cx = (seg[room][0] + seg[room][1]) / 2, h = (ground - base) / 2;
+      path(`M${T} ${base + 10}C${T} ${base + h + 20} ${cx} ${ground - h} ${cx} ${ground}`, `${line} stroke="${col(room)}"`);
+    }
+    out.push(`<rect x="${T - B / 2}" y="${top}" width="${B}" height="${base - top + 14}" fill="var(--ink)"/>`);
+    // Un trait par volume arrivé.
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    if (!C) for (const room of ROOMS) COUNTS[room].slice(1).forEach(([t1, n1], i) => {
+      const [t0, n0] = COUNTS[room][i];
+      for (let k = 0; k < n1 - n0; k += 1) {
+        const v = Y(t0 + (t1 - t0) * random()), len = (small ? 5 : 11) + (small ? 7 : 20) * random();
+        path(`M${T - B / 2} ${v.toFixed(1)}h-${len.toFixed(1)}`, 'stroke="var(--muted)" stroke-width="1.3"');
+      }
+    });
+    const loop = (from, to, lane, room, dash = '', end = true) => {
+      const X = g.lanes[lane], [a, b] = [Y(from), end ? Y(to) : top], c = Math.min(small ? 26 : 46, (a - b) / 2);
+      path(`M${T} ${a}C${X - 10} ${a} ${X} ${a - c / 3} ${X} ${a - c}${end ? `V${b + c}C${X} ${b + c / 3} ${X - 10} ${b} ${T} ${b}` : `V${b}`}`, `${line} stroke="${col(room)}" ${dash}`);
+    };
+    const dashed = `stroke-dasharray="${small ? '7 6' : '17 11'}"`;
+    if (D) {
+      loop(2026.982, NOW, 0, 'jdr', dashed, false);
+      loop(2026.976, NOW, 1, 'livres', dashed, false);
+    } else {
+    loop(START, 2034.2, 2, 'livres');
+    loop(2027.2, NOW, 1, 'bd', dashed, false);
+    loop(2028.05, 2031.8, 0, 'bd');
+    loop(2032.03, 2032.7, 0, 'livres');
+    loop(2034.8, NOW, 0, 'jdr', dashed, false);
+    loop(2034.95, NOW, 2, 'livres', dashed, false);
+    // La campagne : une perle par partie, ni pleine ni ouverte.
+    const lane = g.pearl ?? (small ? 92 : 588);
+    for (let i = 0; i < 14; i += 1) {
+      const v = Y(2027.37) + (Y(2029.45) - Y(2027.37)) * i / 13;
+      out.push(`<circle cx="${lane}" cy="${v}" r="${small ? 4 : 8}" fill="${col('jdr')}"/>`);
+    }
+    for (const t of [2027.37, 2029.45]) path(`M${T} ${Y(t)}H${lane}`, `fill="none" stroke="${col('jdr')}" stroke-width="${small ? 2 : 3}"`);
+    out.push(`<circle cx="${T}" cy="${Y(2032.03)}" r="${small ? 5 : 11}" fill="var(--bg)" stroke="${col('livres')}" stroke-width="${small ? 3 : 5}"/>`);
+    }
+    for (const fact of FACTS) {
+      if (fact.head) continue;
+      const hollow = fact.open || fact.start || fact.t === START;
+      const color = fact.room ? col(fact.room) : fact.trophy ? 'var(--signal)' : col('livres');
+      out.push(`<circle cx="${T}" cy="${fact.y}" r="${fact.trophy ? (small ? 9 : 20) : small ? 6 : hollow ? 11 : 15}" fill="${hollow ? 'var(--bg)' : color}" stroke="${fact.trophy ? 'var(--ink)' : hollow ? color : 'var(--bg)'}" stroke-width="${hollow && !small ? 5 : 3}"/>`);
+    }
+  }
+  // Les racines dites par l'utilisateur, chacune reliée à sa place dans le sol.
+  let bottom = floor;
+  if (D) { // le sol se lit, et le geste est là sans rien réclamer
+    const NAMES = { livres: 'Livres', bd: 'Bandes dessinées', jdr: 'Jeux de rôle', jeux: 'Jeux' };
+    if (!small) for (const [room, name] of Object.entries(NAMES)) {
+      const [l, r] = seg[room], last = room === 'jeux';
+      place(`<p><b style="color:var(--ink)">${COUNTS[room][0][1]}</b> ${name}</p>`, last ? r - 120 : l, floor + 4, last ? 120 : r - l);
+      if (last) list.lastChild.style.textAlign = 'right';
+    }
+    const ty = floor + (small ? 14 : 58);
+    bottom = ty + place(`<h3>380 volumes, arrivés sans date</h3><p>${small ? '170 livres, 110 bandes dessinées, 88 jeux de rôle, 12\u00a0jeux.' : 'Un dos pour chacun.'}</p><p style="margin-top:14px"><button type="button">Raconter les débuts</button></p>`, pad, ty, small ? W - 2 * pad : 460);
+  }
+  ROOTS.forEach((root, i) => {
+    const [l, r] = seg[root.room], cx = l + (r - l) * root.at;
+    const flip = !small && cx > W - 400, tx = small ? 36 : flip ? cx - 354 : cx + 14, ty = small ? (i ? bottom + 24 : floor + 34) : floor + 46;
+    path(`M${cx} ${ground - 6}V${floor}${small ? `V${floor + 12}H${20 + i * 6}V${ty + 11}H${tx - 6}` : `V${ty + 90}`}`, 'fill="none" stroke="var(--signal)" stroke-width="4"');
+    const h = place(html(root), tx, ty, small ? W - 56 : flip ? 340 : 440);
+    if (flip) list.lastChild.style.textAlign = 'right';
+    bottom = Math.max(bottom, ty + h);
+  });
+  const H = bottom + 60;
+  stage.style.height = `${H}px`;
+  stage.insertAdjacentHTML('afterbegin', `<svg width="${W}" height="${H}" aria-hidden="true">${out.join('')}</svg>`);
+}
+document.fonts.ready.then(async () => {
+  await Promise.all(['900 45px Piazzolla', '700 21px Piazzolla', '500 21px Piazzolla', '400 17px "Instrument Sans"'].map((font) => document.fonts.load(font)));
+  draw();
+  addEventListener('resize', draw);
+  document.body.dataset.ready = '1';
+});
+</script>
+</body>
+</html>

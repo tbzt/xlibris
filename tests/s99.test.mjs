@@ -24,7 +24,7 @@ test('Arrivées : ce qui doit sa date à la saisie est compté, et le mois de la
   assert.deepEqual(catalogueBurst(items), { month: '2026-12', count: 12 });
   assert.equal(monthText('2026-12'), 'décembre 2026');
   assert.deepEqual(tideNotes(items, 'arrivees', 2026), [
-    '12 d\'entre eux sont datés de leur entrée au catalogue, faute de date d\'achat.',
+    '12 d\'entre eux sont datés de leur entrée au catalogue, faute de date d\'arrivée.',
     '12 volumes sont entrés au catalogue en décembre 2026 : c\'est la date de leur saisie, pas forcément celle de leur arrivée.',
   ]);
   assert.deepEqual(tideNotes(items, 'arrivees', 2021), [

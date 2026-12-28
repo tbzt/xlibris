@@ -1,6 +1,7 @@
 // Fiche d'un item, en notice (S47) : cartouche ; mon exemplaire (statut, note, actions) ; la série ou la gamme ;
 // l'estimation ; les sources ; la notice complète, repliée.
 
+import { arrivalText } from '../arrival.js';
 import { localDay } from '../day.js';
 import { editionLabel, endWord, factsText } from '../media.js';
 import { ageText, durationText, playersText } from '../games.js';
@@ -221,6 +222,7 @@ function notice(item, onBrowse) {
       Emplacement: names(manuel?.emplacement, byFilter('emplacement'), onBrowse),
       'Prix payé': manuel?.prixPaye != null && `${manuel.prixPaye.toLocaleString('fr')} €`,
       'Acheté le': manuel?.dateAchat && formatDay(manuel.dateAchat),
+      Arrivé: !manuel?.dateAchat && !commande?.recu && manuel?.arrivee && arrivalText(manuel.arrivee), // S141
       Étiquettes: names(etiquettes, byFilter('etiquette'), onBrowse),
     },
   };
@@ -493,7 +495,7 @@ function loanBlock(item, rerender) {
     const error = el('p', { className: 'note', role: 'status' });
     const form = el('form', { className: 'loan-form' },
       el('div', { className: 'field' }, el('label', { htmlFor: 'loan-to' }, 'Prêté à'), who, memberList,
-        members.length ? el('p', { className: 'note' }, 'Un membre de vos bibliothèques choisi dans la liste verra ce prêt dans son Bilan.') : ''),
+        members.length ? el('p', { className: 'note' }, 'Un membre de vos bibliothèques choisi dans la liste verra ce prêt dans son Colophon.') : ''),
       el('div', { className: 'field' }, el('label', { htmlFor: 'loan-since' }, 'Depuis le'), since),
       el('div', { className: 'actions' },
         el('button', { className: 'primary' }, 'Enregistrer le prêt'),
@@ -705,7 +707,7 @@ function readingBlock(item, rerender) {
   // S60 : relire (revoir, rejouer) sans passer par « En cours » ; la date d'avant est gardée.
   const again = done && fin !== today()
     ? [' · ', el('button', { type: 'button', className: 'link', onclick: () => save(repeatReading(item, today()), `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui.`) }, `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui`)] : [];
-  const undated = activityOfType(item.type) === 'lecture' ? 'Sans date, hors du Bilan annuel.' : 'Sans date.';
+  const undated = activityOfType(item.type) === 'lecture' ? 'Sans date, hors des Chiffres d\'une année.' : 'Sans date.';
   const reader = getLibraryReader();
   const block = el('div', { className: 'record-reading' },
     // « Lu », « En cours » se comprennent seuls ; nommé quand d'autres choix les entourent.

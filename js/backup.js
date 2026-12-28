@@ -2,7 +2,9 @@
 
 import { localDay } from './day.js';
 import { isAnthology } from './anthology.js';
+import { isDeparture } from './departures.js';
 import { cleanEntry } from './expeditions.js';
+import { isPhrase } from './phrases.js';
 import { cleanUpkeep } from './upkeep.js';
 import { cleanPlaces } from './places.js';
 import { cleanTrophies } from './trophies.js';
@@ -26,9 +28,9 @@ const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.lengt
  * les lectures des autres dans cette bibliothèque (S61).
  * Les items portent les statuts de lecture de la personne qui exporte ; à l'import, ils deviennent ceux de qui importe.
  */
-export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {}, trophees = null, expeditions = null, entretien = null, archipel = null } = {}) {
+export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {}, departs = {}, phrases = {}, trophees = null, expeditions = null, entretien = null, archipel = null } = {}) {
   return JSON.stringify(
-    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file, personnes, lecteur, autresLectures, florileges, series, ...(trophees ? { trophees } : {}), ...(expeditions ? { expeditions } : {}), ...(entretien ? { entretien } : {}), ...(archipel ? { archipel } : {}) },
+    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file, personnes, lecteur, autresLectures, florileges, series, departs, phrases, ...(trophees ? { trophees } : {}), ...(expeditions ? { expeditions } : {}), ...(entretien ? { entretien } : {}), ...(archipel ? { archipel } : {}) },
     null,
     2,
   );
@@ -36,6 +38,8 @@ export function createBackup(items, settings, photos = {}, library = null, { gam
 
 /** S106 : total d'une série finie, tel que l'enregistre js/series.js (declareTotal). */
 const isSeriesTotal = (value) => isObject(value) && Number.isInteger(value.total) && value.total >= 1 && value.total <= 300 && typeof value.date === 'string' && Object.keys(value).every((key) => ['total', 'date'].includes(key));
+
+const validOf = (values, isValid) => Object.fromEntries(Object.entries(isObject(values) ? values : {}).filter(([id, value]) => isDocumentId(id) && isValid(value)));
 
 const nameOf = (item, index) => (typeof item?.meta?.titre === 'string' && item.meta.titre.trim() ? `« ${item.meta.titre} »` : `Volume n° ${index + 1}`);
 
@@ -133,6 +137,8 @@ export function parseBackup(text) {
     file: (Array.isArray(data.file) ? data.file : []).filter(isEntry),
     florileges: Object.fromEntries(Object.entries(isObject(data.florileges) ? data.florileges : {}).filter(([id, anthology]) => isDocumentId(id) && isAnthology(anthology))),
     series: Object.fromEntries(Object.entries(isObject(data.series) ? data.series : {}).filter(([id, total]) => isDocumentId(id) && isSeriesTotal(total))), // S106
+    departs: validOf(data.departs, isDeparture), // S143
+    phrases: validOf(data.phrases, isPhrase), // S142
     trophees: isObject(data.trophees) ? cleanTrophies(data.trophees) : null, // S107
     expeditions: isObject(data.expeditions) ? cleanEntry(data.expeditions) : null, // S108
     entretien: isObject(data.entretien) ? cleanUpkeep(data.entretien) : null, // S110

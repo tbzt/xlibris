@@ -2,6 +2,7 @@
 // sort qu'ajouté ou retiré. Triée en clair : sûrs (ajout groupé), à confirmer, à identifier, en attente du réseau.
 // La file est dans le compte (users/{uid}/rafale) : retrouvée hors ligne et sur les autres appareils.
 
+import { arrivedOn, entryArrival } from '../arrival.js';
 import { localDay } from '../day.js';
 import { entryToItem, newEntry, newObject, resolveEntry, toResolve } from '../burst.js';
 import { ADD_CHOICES, CATEGORY_LABELS, kindLabel } from '../catalog.js';
@@ -15,12 +16,13 @@ import { triage } from '../triage.js';
 import { inFamily } from '../deduce.js';
 import { placeText } from '../finds.js';
 import { disagreements } from '../evidence.js';
+import { isArriving } from './arrival-choice.js';
 import { el, icon } from './dom.js';
 import { disagreementText } from './trust-view.js';
 import { queueCollectionPick, queueRecordOpen } from './collection.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { cutShelving, shelveAdded } from './shelve-scene.js';
-import { plural } from './view-helpers.js';
+import { formatDay, plural } from './view-helpers.js';
 
 const PAUSE_MS = 1100; // MusicBrainz : une requête par seconde au plus
 
@@ -89,13 +91,13 @@ export function enqueueCode(code) {
   // Le code d'un magazine vaut pour tous ses numéros ; il n'empêche pas d'en garder un autre (S50).
   if (!isPeriodical(entry.code) && findByCode(getItems(), entry.code).length) return { ok: false, text: `${entry.code} : déjà dans la bibliothèque.`, code: entry.code };
   if (entryOf(entry.code)) return { ok: false, text: `${entry.code} : déjà dans la file.`, code: entry.code };
-  putBurstEntry({ ...entry, defaut: getSettings().ajoutType });
+  putBurstEntry({ ...entry, defaut: getSettings().ajoutType, ...(isArriving() ? { arrive: true } : {}) });
   return { ok: true, text: `${entry.code} gardé${navigator.onLine ? '' : ' (hors ligne : cherché au retour du réseau)'}.`, code: entry.code };
 }
 
 /** Garde un objet sans code-barres (photo, titre) ; retourne l'entrée. */
 export function keepObject({ photo = null, titre = '' }) {
-  const entry = { ...newObject({ photo, titre }, getLibrary()?.id ?? '', now(), crypto.randomUUID()), defaut: getSettings().ajoutType };
+  const entry = { ...newObject({ photo, titre }, getLibrary()?.id ?? '', now(), crypto.randomUUID()), defaut: getSettings().ajoutType, ...(isArriving() ? { arrive: true } : {}) };
   putBurstEntry(entry);
   return entry;
 }
@@ -170,6 +172,7 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
         etat === 'attente' ? el('strong', {}, title)
           : el('button', { type: 'button', className: 'link queue-title', id: `queue-open-${entry.code}`, onclick: () => onOpen(entry) }, title),
         facts && el('span', { className: 'note' }, facts),
+        entryArrival(entry) ? el('span', { className: 'note' }, entryArrival(entry) === today() ? 'Arrivé aujourd\'hui' : `Arrivé le ${formatDay(entryArrival(entry))}`) : '', // S141
         ...raisons.map((text) => el('span', { className: 'queue-reason' }, text)),
         !raisons.length && confirme ? el('span', { className: 'note' }, `${confirme}.`) : '',
         // S53 : un désaccord sur un détail n'empêche pas l'ajout ; il est dit ici, et reste à trancher dans la fiche.
@@ -187,7 +190,7 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
   }
 
   function addSure(entries, possession) {
-    const items = entries.map((entry) => inFamily(entryToItem(entry, { bookType: getSettings().ajoutType, possession }), getItems(), today())); // S54
+    const items = entries.map((entry) => arrivedOn(inFamily(entryToItem(entry, { bookType: getSettings().ajoutType, possession }), getItems(), today()), entryArrival(entry))); // S54
     const ids = addItems(items);
     deleteBurstEntries(entries.map(({ code }) => code));
     const done = `${plural(items.length, 'volume')} ajouté${items.length > 1 ? 's' : ''} ${possession === 'wishlist' ? 'à la wishlist' : 'à la bibliothèque'}.`;

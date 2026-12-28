@@ -83,6 +83,7 @@ export function handsOf(item) {
   const lines = (item.mains ?? []).map((hand) => ({ kind: 'mention', date: hand.date ?? null, lien: hand.lien, nom: hand.nom ?? '' }));
   const bought = dayOf(item.manuel?.dateAchat);
   if (bought) lines.push({ kind: 'achat', date: bought });
+  else if (item.manuel?.arrivee) lines.push({ kind: 'arrivee', date: item.manuel.arrivee }); // S141 : un jour, un mois ou une année
   else if (dayOf(item.dates?.ajout) && item.possession === 'possede') lines.push({ kind: 'catalogue', date: dayOf(item.dates.ajout) });
   for (const { lieu, depuis, rendu } of item.emprunts ?? []) lines.push({ kind: 'emprunt', date: depuis ?? null, lieu, depuis: depuis ?? null, rendu: rendu ?? null });
   if (item.possession === 'emprunte' && item.emprunt) {

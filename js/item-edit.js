@@ -64,7 +64,7 @@ export function applyEdit(item, values, date) {
   for (const field of ID_FIELDS) if (field in values) ids[field] = values[field].replace(/[\s-]/g, '');
 
   const manuel = { ...item.manuel };
-  for (const field of ['etat', 'notes', 'dateAchat', 'emplacement']) if (field in values) manuel[field] = values[field].replace(/[ \t]+/g, ' ').trim();
+  for (const field of ['etat', 'notes', 'dateAchat', 'arrivee', 'emplacement']) if (field in values) manuel[field] = values[field].replace(/[ \t]+/g, ' ').trim();
   if ('prixPaye' in values) manuel.prixPaye = parseNumber(values.prixPaye);
 
   const next = {

@@ -1,6 +1,7 @@
 // Scanner : mode Ajouter (sources → fiche ; tout objet reste dans la file jusqu'à son ajout, S52, queue-panel.js),
 // mode Vérifier (anti-doublon, sans écriture).
 
+import { arrivalOf, arrivedOn, entryArrival } from '../arrival.js';
 import { localDay } from '../day.js';
 import { friendsWith } from '../circle.js';
 import { circleNote } from './circle.js';
@@ -42,6 +43,7 @@ import {
 import { queueRecordOpen } from './collection.js';
 import { choiceBoard } from './choice-board.js';
 import { coverChoices } from './trust-view.js';
+import { mountArrivalChoice } from './arrival-choice.js';
 import { el } from './dom.js';
 import {
   claimCode, dropEntry, enqueueCode, entryTitle, keepObject, mountQueuePanel, nextToConfirm, patchEntry, processQueue, queueEntries, queueEntry, settleEntry,
@@ -174,7 +176,7 @@ function verdictCard({ kind, text, label, found, series = [], suggestion = null,
     })) : null,
     found.length > shown.length ? el('p', { className: 'note' }, `… et ${plural(found.length - shown.length, 'autre volume')} : précisez le titre.`) : null,
     queued.length ? queuedList(queued) : null,
-    queued.length ? el('p', { className: 'note' }, 'Gardé au Scanner, mais pas encore dans la bibliothèque : vous l\'avez peut-être déjà.') : null,
+    queued.length ? el('p', { className: 'note' }, 'Gardé en attente, mais pas encore dans la bibliothèque : vous l\'avez peut-être déjà.') : null,
     series.length ? el('ul', { className: 'verdict-series' }, ...series.map((entry) => el('li', {}, seriesLine(entry)))) : null,
     kind === 'invalide' ? null : el('p', { className: 'note' }, freshness()),
     action);
@@ -233,7 +235,7 @@ export function renderScan(root) {
   const cameraButton = el('button', { type: 'button', className: 'primary' }, 'Activer la caméra');
   // S69 : au style Cabinet, le viseur ouvre l'écran, avec un code-barres dessiné tant que la caméra dort.
   const staged = getSettings().style === 'cabinet';
-  const heading = el('h1', {}, 'Scanner');
+  const heading = el('h1', {}, 'Ajouter ou vérifier');
   const viewfinder = staged && hasCamera() ? el('div', { className: 'viewfinder' }, barcode(), video, cameraButton) : null;
   const photoInput = el('input', { type: 'file', id: 'scan-photo', accept: 'image/*', className: 'visually-hidden' });
   const pdfInput = el('input', { type: 'file', id: 'scan-pdf', accept: 'application/pdf,.pdf', className: 'visually-hidden' });
@@ -268,6 +270,11 @@ export function renderScan(root) {
    * possédés quand on en ajoute un de plus, { fromQueue } si la carte vient de la file (l'objet suivant s'ouvre après l'ajout).
    */
   let context = {};
+  // S141 : le jour d'arrivée, réglé une fois pour toute une pile ; il suit chaque objet dans la file.
+  const arrival = mountArrivalChoice({
+    entry: () => (context.code ? queueEntry(context.code) ?? null : null),
+    onEntry: (arrive) => patchEntry(context.code, { arrive }),
+  });
   const ownedNote = (entry) => (entry.fiche ? sameWorkNote(entry.choix ?? entry.type, entry.fiche.meta, entry.kind === 'sans-code' ? null : entry.code) : null);
   const queueBox = el('div', { className: 'queue' });
   const queue = mountQueuePanel(queueBox, { onOpen: (entry) => openEntry(entry), openCode: () => context.code ?? null, ownedNote });
@@ -282,6 +289,7 @@ export function renderScan(root) {
   const setContext = (next = {}) => {
     context = next;
     showQueue();
+    arrival.show();
   };
   /** Ferme la carte sans rien perdre : l'objet, s'il était dans la file, y reste. */
   const closeCard = (text = '') => {
@@ -298,14 +306,15 @@ export function renderScan(root) {
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.value === mode()));
     setContext();
     const adding = mode() === 'ajouter';
-    if (staged) heading.textContent = adding ? 'Montrez le code' : 'Déjà chez vous\u00a0?';
+    if (staged) heading.textContent = adding ? 'Ajouter' : 'Déjà chez vous\u00a0?';
     orderEntry.hidden = !adding || !canEditLibrary();
+    arrival.node.hidden = !adding || !canEditLibrary();
     queryLabel.textContent = adding ? `ISBN ou code-barres (disque, film, jeu), titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code-barres ou titre (et numéro de tome)';
     query.placeholder = adding ? 'ISBN ou titre, auteur' : 'ISBN ou titre'; // S40 (D10) : l'exemple était coupé
     lookupToken += 1;
     result.replaceChildren();
     status.textContent = adding
-      ? 'Scannez à la suite, sans attendre : chaque objet est gardé plus bas jusqu\'à ce que vous l\'ajoutiez.'
+      ? 'Un code, un titre ou une adresse, à la suite, sans attendre : chaque objet est gardé plus bas jusqu\'à ce que vous l\'ajoutiez.'
       : 'Scannez un code-barres ou tapez un titre : la réponse vient de la copie locale, sans rien enregistrer.';
   }
 
@@ -443,6 +452,10 @@ export function renderScan(root) {
     }
     item = inFamily(item, getItems(), today()); // S54 : genre et nom de la série, comme ses autres tomes
     if (pdfContext) item = withPdf(item, pdfOptions());
+    const queuedEntry = queuedCode && queueEntry(queuedCode);
+    const before = item;
+    item = arrivedOn(item, queuedEntry ? entryArrival(queuedEntry) : arrival.arriving() ? today() : null); // S141 : le jour du scan
+    const arrived = item !== before && arrivalOf(item).date;
     const withPhoto = photo && keepPhoto && !item.meta.couvertureUrl;
     if (withPhoto) item = { ...item, manuel: { ...item.manuel, photoCouverture: today() } };
     if (extra) item = markWanted(item); // exemplaire voulu : ni lui ni le premier ne seront signalés comme doublons
@@ -478,12 +491,13 @@ export function renderScan(root) {
     const albumId = tomeNumber(item.meta.tome) != null ? seriesDocId(item) : null;
     const gamme = item.type === 'jdr' && item.meta.gamme?.trim();
     const page = albumId ? [' ', el('a', { href: seriesHref(albumId, id) }, 'Voir l\'album'), '.'] : gamme ? [' ', el('a', { href: rangeHref(gamme) }, 'Voir la gamme'), '.'] : [];
-    closeCard([`${done} : `, recordLink(item, id), `.${told}`, ...page, ' Scannez le suivant.']);
+    const when = arrived ? ` Arrivé ${arrived === today() ? 'aujourd\'hui' : `le ${formatDay(arrived)}`}.` : '';
+    closeCard([`${done} : `, recordLink(item, id), `.${when}${told}`, ...page, ' Au suivant.']);
     // S52 : en traitant la file, l'objet suivant à trancher s'ouvre de lui-même.
     const next = fromQueue ? nextToConfirm(ownedNote) : null;
     if (next) {
       openEntry(next);
-      status.replaceChildren(`${done} : `, recordLink(item, id), `.${told}`, ...page, ` Suivant : ${entryTitle(next)}.`);
+      status.replaceChildren(`${done} : `, recordLink(item, id), `.${when}${told}`, ...page, ` Suivant : ${entryTitle(next)}.`);
     }
   }
 
@@ -651,7 +665,7 @@ export function renderScan(root) {
       saveItem(item);
       queued.forEach((entry) => putBurstEntry(entry));
     });
-    closeCard(['Arrivé : ', recordLink(next), ', dans la bibliothèque. Scannez le suivant.']);
+    closeCard(['Arrivé : ', recordLink(next), ', dans la bibliothèque. Au suivant.']);
   }
 
   /** « C'est arrivé » sous un verdict « Déjà commandé » : volumes attendus de la bibliothèque affichée. */
@@ -1424,6 +1438,7 @@ export function renderScan(root) {
     heading, viewfinder ?? '',
     getLibraries().length > 1 ? el('p', { className: 'note' }, `Bibliothèque : ${getLibrary()?.nom ?? ''}${canEditLibrary() ? '' : ' (en consultation : vérification seulement)'} — à changer en haut de l'écran. Le mode Vérifier consulte toutes vos bibliothèques.`) : '',
     el('div', { className: 'choices segmented scan-modes', role: 'group', 'aria-label': 'Mode' }, ...modeButtons),
+    arrival.node,
     el('div', { className: 'scan-inputs' },
       hasCamera() && !viewfinder ? cameraButton : null,
       el('label', { htmlFor: 'scan-photo', className: 'button' }, ...twoLabels('Lire une photo', 'Photo')),

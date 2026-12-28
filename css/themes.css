@@ -36,6 +36,7 @@
 }
 
 :root[data-theme="velin"], :root:not([data-style="classique"]) .showcase-preview {
+  --vie-livres: #6B2737; --vie-bd: #2C5484; --vie-jdr: #2F5A41; --vie-musique: #8A6420; --vie-films: #5F6B68; --vie-jeux: #8E4A24; --vie-trophee: #8A6420; --vie-couture: #F3EDE2; /* S144 : bandes et fils du Récit */
   --desk: #DDD1BC; --desk-soft: #584D42; --thumb: #E6DBC8; --mark: #A3222A; --mark-ground: #F3D9D3; --fold-shade: rgb(60 40 20 / .16); /* S137 : la table sous la page, l'onglet, l'encre du correcteur, le pli */
   --sea: #A9C3BF; --sea-slope: #BAD0CA; --sea-shoal: #D0DED5; --sea-surf: #F3EDE0; --sea-sand: #E3D2A8; --sea-wave: #5E817E; /* S111 : la mer */
   color-scheme: light;
@@ -57,6 +58,7 @@
 }
 
 :root[data-theme="acajou"] {
+  --vie-livres: #D9808A; --vie-bd: #8FB0DE; --vie-jdr: #8CBF9E; --vie-musique: #D2AE66; --vie-films: #B9C2BE; --vie-jeux: #E09A72; --vie-trophee: #D2AE66; --vie-couture: #2A1D18; /* S144 : bandes et fils du Récit */
   --desk: #1C120E; --desk-soft: #B5A58E; --thumb: #3D2C23; --mark: #F2958C; --mark-ground: #4A2622; --fold-shade: rgb(0 0 0 / .3); /* S137 */
   --sea: #1F3B40; --sea-slope: #28494D; --sea-shoal: #345A5C; --sea-surf: #7FA09B; --sea-sand: #6A5636; --sea-wave: #6E9592; /* S111 : la mer */
   color-scheme: dark;
@@ -78,6 +80,7 @@
 }
 
 :root[data-theme="nuit"] {
+  --vie-livres: #DB8791; --vie-bd: #8FB0DE; --vie-jdr: #8CBF9E; --vie-musique: #D9B568; --vie-films: #B4BDBA; --vie-jeux: #E09A72; --vie-trophee: #D9B568; --vie-couture: #14161B; /* S144 : bandes et fils du Récit */
   --desk: #0C0D11; --desk-soft: #9A968E; --thumb: #23272F; --mark: #F09A96; --mark-ground: #3A2226; --fold-shade: rgb(0 0 0 / .35); /* S137 */
   --sea: #10242E; --sea-slope: #17303B; --sea-shoal: #213F4A; --sea-surf: #587985; --sea-sand: #655940; --sea-wave: #4C7080; /* S111 : la mer */
   color-scheme: dark;
@@ -107,6 +110,7 @@
 
 /* Cabinet : os et encre autour, jaune pour signaler ; une salle par famille d'objets (fond, encre, encre atténuée). */
 :root[data-theme^="cabinet"] {
+  --vie-livres: #7A1C31; --vie-bd: #1C3F7C; --vie-jdr: #14483A; --vie-musique: #C08708; --vie-films: #6F7C76; --vie-jeux: #A23F1D; --vie-trophee: #FFD43A; --vie-couture: #F4F1EA; /* S144 : bandes et fils du Récit */
   --sea: #4FA3BD; --sea-slope: #74BACD; --sea-shoal: #A6D7DE; --sea-surf: #F4F1EA; --sea-sand: #F2DDA4; --sea-wave: #DDF0F1; /* S111 : la mer */
   color-scheme: light;
   --bg: #F4F1EA; --ink: #17140F; --muted: #5B554A; --rule: #CFC8BA; --card: #E8E3D8; --tag: #F4F1EA; --accent: #17140F;
@@ -137,6 +141,7 @@
   --neutre: #E8E3D8; --neutre-ink: #17140F; --neutre-soft: #5B554A;
 }
 :root[data-theme="cabinet-nuit"] {
+  --vie-livres: #D9707B; --vie-bd: #7FA5EC; --vie-jdr: #6DBB94; --vie-musique: #E0A526; --vie-films: #B4BDB8; --vie-jeux: #E88A5F; --vie-trophee: #FFD43A; --vie-couture: #14120F; /* S144 : bandes et fils du Récit */
   --sea: #0C2B3A; --sea-slope: #123848; --sea-shoal: #1B4A5B; --sea-surf: #6FA3B2; --sea-sand: #6A5A36; --sea-wave: #4F8496; /* S111 : la mer */
   color-scheme: dark;
   --bg: #14120F; --ink: #E9E4D8; --muted: #A8A294; --rule: #3A362E; --card: #221F19; --tag: #14120F; --accent: #E9E4D8;
@@ -154,6 +159,7 @@
 
 /* Bibliothèque : un mur clair, un meuble peint, une table de bois. */
 :root[data-theme^="rayonnage"] {
+  --vie-livres: #A32B3A; --vie-bd: #2C5C94; --vie-jdr: #1D5256; --vie-musique: #A9771A; --vie-films: #655D4E; --vie-jeux: #C2401F; --vie-trophee: #B98A58; --vie-couture: #FFFAF0; /* S144 : bandes et fils du Récit */
   /* S137 : toiles des dos ; les cinq premières, claires, à l'encre sombre (js/style.js, spineCloth). Le creux d'une niche est dans l'ombre. */
   --cloth-0: #F0C23C; --cloth-1: #E9E0CB; --cloth-2: #D9CDAE; --cloth-3: #DDE3E3; --cloth-4: #C9A45C;
   --cloth-5: #C2401F; --cloth-6: #2C5C94; --cloth-7: #1F3A4D; --cloth-8: #1D5256; --cloth-9: #8A5F12; --cloth-10: #74447A; --cloth-11: #A32B3A;
@@ -170,6 +176,7 @@
   --map-auteur: #8F2440; --map-ensemble: #2F6DB5; --map-univers: #A87508;
 }
 :root[data-theme="rayonnage-nuit"] {
+  --vie-livres: #E27B86; --vie-bd: #7FA9DB; --vie-jdr: #7CBFA2; --vie-musique: #D9B04E; --vie-films: #B3AE9F; --vie-jeux: #F07A55; --vie-trophee: #B98A58; --vie-couture: #1B1D1A; /* S144 : bandes et fils du Récit */
   --loan: #3B3425; --wood-ink: #FFF6E8; --signet: #F07A55; --signet-ink: #1B1D1A; /* S137 */
   --sea: #0C2B3A; --sea-slope: #123848; --sea-shoal: #1B4A5B; --sea-surf: #6FA3B2; --sea-sand: #6A5A36; --sea-wave: #4F8496; /* S111 : la mer */
   color-scheme: dark;

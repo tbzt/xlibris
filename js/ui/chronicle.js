@@ -9,7 +9,7 @@ import { progressOf, spotText } from '../progress.js';
 import { ME, readerKey, readerName, readingsOf } from '../readers.js';
 import { doubtfulReadings, expandReadings, yearStats } from '../reading.js';
 import { createColorLookup, spineTitle } from '../spine.js';
-import { getItemsReadBy, getLibraries, getLibrary, getLibraryReader, getReaders, getSignature, getReadings, subscribe } from '../store.js';
+import { getDepartedReadings, getItemsReadBy, getLibraries, getLibrary, getLibraryReader, getReaders, getSignature, getReadings, subscribe } from '../store.js';
 import { toCloth } from '../style.js';
 import { capitalize, countOf, ofName } from '../words.js';
 import { queueRecordOpen } from './collection.js';
@@ -56,7 +56,7 @@ export function renderChronicle(root) {
     const name = readerName(readers, reader);
     const items = getItemsReadBy(reader);
     const byKey = new Map(items.map((item) => [readerKey(getLibrary()?.id, item.id, reader), item]));
-    const records = readingsOf(getReadings(), reader);
+    const records = readingsOf([...getReadings(), ...getDepartedReadings()], reader);
     const own = reader === getLibraryReader().id; // la bibliothèque affichée est celle de cette personne
     const all = yearChronicle({ records, items, purchases: own, volumeOf: (key) => byKey.get(key) }, year);
     // S75 : sans les avis, un mois qui n'a que des passages notés n'a plus rien à dire.
@@ -129,12 +129,12 @@ export function renderChronicle(root) {
     const reading = year === thisYear() ? records.filter(({ lecture }) => lecture?.statut === 'en_cours') : [];
 
     root.replaceChildren(el('article', { className: 'chronicle' },
-      el('p', { className: 'no-print' }, el('a', { href: statsHref }, `Bilan ${year}`)),
+      el('p', { className: 'no-print' }, el('a', { href: statsHref }, `Colophon, ${year}`)),
       el('h1', {}, el('span', { className: 'chronicle-year' }, String(year)), ' ', el('span', { className: 'chronicle-whose' }, name ? `l'année ${ofName(name)}` : 'mois par mois')),
       el('p', { className: 'story' }, headline),
       story.length ? el('p', { className: 'story-more' }, story.join(' ')) : '',
       doubtful ? el('p', { className: 'note no-print' }, `${countOf(doubtful, 'lecture porte peut-être', 'lectures portent peut-être')} la date de leur ajout, pas celle de la lecture. `,
-        el('a', { href: statsHref }, 'Les vérifier dans le Bilan')) : '',
+        el('a', { href: statsHref }, 'Les vérifier dans les Chiffres')) : '',
       ...months.map(chapterOf),
       months.length ? '' : el('p', {}, `Rien n'est daté en ${year} : ni lecture terminée, ni partie, ni passage noté, ni écoute, ni achat, ni prêt.`),
       reading.length ? el('section', { className: 'chronicle-now', 'aria-labelledby': 'chronicle-now' },

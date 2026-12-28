@@ -8,7 +8,7 @@ import { ME, readerKey, readerName, readingsOf } from '../readers.js';
 import { MONTH_NAMES, collectionHistory, enrichReadings, monthlySpending, readingTops, yearStory } from '../insights.js';
 import { borrowedBy, familyYearStats, familyYears, loanDuration } from '../family.js';
 import {
-  getAllLibrariesItems, getFamilyReadings, getItems, getItemsReadBy, getLibraries, getLibraryReader, getLibrary, getReaders, getReadings, getSettings, getUser, saveReadings, subscribe,
+  getAllLibrariesItems, getFamilyReadings, getItems, getDepartedReadings, getItemsReadBy, getLibraries, getLibraryReader, getLibrary, getReaders, getReadings, getSettings, getUser, saveReadings, subscribe,
 } from '../store.js';
 import { createColorLookup, describeItem, spineTitle } from '../spine.js';
 import { readBySalle, toCloth } from '../style.js';
@@ -182,7 +182,7 @@ function doubtfulBlock(items, year, state) {
     onclick: () => {
       const before = picked();
       saveReadings(before.map((item) => dateReading(item, null)));
-      offerUndo(`${countOf(before.length, 'lecture')} sans date, hors du Bilan ${year}.`, () => saveReadings(before));
+      offerUndo(`${countOf(before.length, 'lecture')} sans date, hors des Chiffres de ${year}.`, () => saveReadings(before));
     },
   });
   const refresh = () => {
@@ -232,7 +232,7 @@ export function renderStats(root) {
     if (reader !== ME && !personnes.some(({ id }) => id === reader)) reader = ME;
     const name = readerName(getReaders(), reader);
     const items = getItemsReadBy(reader);
-    const records = readingsOf(getReadings(), reader);
+    const records = readingsOf([...getReadings(), ...getDepartedReadings()], reader);
     const readings = expandReadings(readingsAsItems(records)); // une entrée par lecture terminée (S60) ; mes lectures, toutes bibliothèques
     const years = [...new Set([...statYears(items, currentYear, readings), ...eventYears(records, reader === getLibraryReader().id ? items : []), ...(family ? familyYears(family.readings, currentYear) : [])])]
       .sort((a, b) => b - a);
@@ -252,7 +252,6 @@ export function renderStats(root) {
     const hall = getSettings().style === 'cabinet' && stats.lus > 0; // S69
 
     root.replaceChildren(
-      el('h1', {}, 'Bilan'),
       personnes.length ? el('div', { className: 'choices segmented', role: 'group', 'aria-label': 'Lectures de' }, ...[{ id: ME, nom: 'Moi' }, ...personnes].map(({ id, nom }) => el('button', {
         type: 'button',
         'aria-pressed': String(id === reader),

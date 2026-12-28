@@ -1,5 +1,6 @@
 // Modèle d'un item (BRIEF.md § 3) : valeurs admises et validation.
 
+import { isArrival } from './arrival.js';
 import { progressErrors } from './progress.js';
 import { CATEGORY_LABELS, SUPPORT_LABELS, migrateItem } from './catalog.js';
 import { wishErrors } from './wish.js';
@@ -123,6 +124,7 @@ export function validateItem(raw) {
   if (item.etiquettes != null && !(Array.isArray(item.etiquettes)
     && item.etiquettes.every((tag) => typeof tag === 'string' && tag.trim() && tag.length <= TAG_MAX))) errors.push('étiquettes invalides');
   if (item.manuel?.emplacement != null && typeof item.manuel.emplacement !== 'string') errors.push('emplacement : texte attendu');
+  if (item.manuel?.arrivee != null && !isArrival(item.manuel.arrivee)) errors.push('date d\'arrivée illisible'); // S141
   if (item.avis != null && !(isObject(item.avis)
     && (item.avis.note == null || (Number.isInteger(item.avis.note) && item.avis.note >= 1 && item.avis.note <= 5))
     && (item.avis.texte == null || (typeof item.avis.texte === 'string' && item.avis.texte.length <= REVIEW_MAX)))) errors.push('avis invalide');

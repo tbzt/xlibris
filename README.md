@@ -2,7 +2,7 @@
 
 Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, mangas, comics, jeux de rôle (papier et PDF), CD et vinyles, films, jeux de société. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et quatre vues (étagère, mur de couvertures, liste, archipel).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.116.0.
+Site : https://tbzt.github.io/xlibris/ — version 1.117.0.
 
 ## Fonctions
 
@@ -12,7 +12,7 @@ Site : https://tbzt.github.io/xlibris/ — version 1.116.0.
 - **Fiches** : modification (champs corrigés notés « manuel » dans la provenance), couverture (sources, photo, adresse), prêts et historique, univers (suggestions, application à toute une série), lien vers le PDF dans votre cloud.
 - **Confiance** : chaque fiche dit ce que plusieurs sources confirment, ce sur quoi elles se contredisent et ce que vous avez corrigé ; un désaccord se tranche champ par champ, chaque valeur avec ses sources ; couverture ou notice changée d'un geste. Ce que l'application déduit est marqué « (déduit) ».
 - **Genre, styles, forme** : un seul genre par volume, autant de styles qu'on veut ; pour un livre, la forme (roman, nouvelles, essai…) à part, qui décide de son rayon.
-- **Lecture** : statut en un geste (à lire, en cours, lu, abandonné) avec dates, états des JdR, signets sur les dos, raccourcis, écran **Bilan** par année.
+- **Lecture** : statut en un geste (à lire, en cours, lu, abandonné) avec dates, états des JdR, signets sur les dos, raccourcis, écran **Colophon** par année.
 - **Valeur** : disques, cote Discogs (prix le plus bas demandé, lien et date ; historique des relevés, évolution, actualisation groupée dans l'Inventaire) ; autres types, annonces relevées à la main (adresse, prix, date) et fourchette. Aucune estimation sans annonce sourcée.
 - **Index** : tous les noms de la collection (personnes avec leur rôle, éditeurs, collections d'éditeur, univers), chacun avec sa page : ce qu'il a fait, volume après volume, et avec qui. Depuis la fiche, la recherche ou le menu.
 - **Plusieurs appareils** : seuls les champs changés partent ; deux appareils restés séparés ne s'effacent rien, et un même champ modifié des deux côtés se tranche sur la fiche ou à la Collation.
@@ -24,20 +24,21 @@ Site : https://tbzt.github.io/xlibris/ — version 1.116.0.
 - **Menu** (en haut à gauche) : changer de bibliothèque, et tout ce qui n'a pas d'onglet.
 - **Collation** (vérifier que chaque fiche est complète), dans le menu ; la Collection y invite quand des réponses sont prêtes : trois piles (à valider, à chercher, à remplir à la main), une carte par volume. Ce qui manque se cherche en fond tant que l'application est ouverte ; rien n'entre dans une fiche sans votre accord, et un refus est retenu.
 - **Où j'en suis** : page ou pourcentage d'un livre en cours, passages notés ; facultatif, sans rappel.
-- **Bibliothèques** : plusieurs par compte (par exemple celle d'un enfant), choisies dans le menu ; statuts de lecture et états JdR personnels ; Bilan sur toutes les bibliothèques.
+- **Bibliothèques** : plusieurs par compte (par exemple celle d'un enfant), choisies dans le menu ; statuts de lecture et états JdR personnels ; Colophon sur toutes les bibliothèques.
 - **Partage** : invitation par courriel Google, comme lecteur (consultation, statuts de lecture personnels) ou éditeur ; en boutique, Vérifier consulte toutes les bibliothèques accessibles.
 - **Rangement et avis** : emplacement, étiquettes, note (étoiles) et avis personnels, filtres correspondants.
 - **Inventaire** : liste imprimable (ou PDF) des volumes possédés avec prix payés et estimations ; volumes à estimer et cotes des disques.
 - **En poche** : « Partager » une page ou un titre vers l'application (Android, application installée) ; couvertures déjà vues gardées pour le mode avion ; rappel de sauvegarde mensuel.
-- **Bilan** : l'année en phrases et en étagère (un mois par étiquette), achats, auteurs, univers et éditeurs les plus lus, dépenses par mois, collection d'année en année ; **récit de l'année**, mois par mois (lectures, avis, parties de jeu de rôle, écoutes, achats), à imprimer ou à garder en PDF.
+- **Colophon, le Récit** : la vie de la bibliothèque en un arbre, d'aujourd'hui aux débuts : volumes par salle, lectures, prêts, campagnes, arrivées et départs, déduits des dates des fiches ; une phrase à vous sur n'importe quel fait.
+- **Colophon, les Chiffres** : l'année en phrases et en étagère (un mois par étiquette), achats, auteurs, univers et éditeurs les plus lus, dépenses par mois, collection d'année en année ; **récit de l'année**, mois par mois (lectures, avis, parties de jeu de rôle, écoutes, achats), à imprimer ou à garder en PDF.
 - **Import d'un tableur** : CSV (tableur, Goodreads, Babelio), colonnes associées, aperçu avant ajout, depuis les Réglages.
 - **Emprunts entre membres** : demander un volume dans la bibliothèque d'un autre, accepter, remettre à plus tard ou refuser, confirmer le retour ; un ex-libris pour chacun.
 - **Cercle d'amis** : montrer à des amis invités les rayons de son choix (copie limitée, sans prix ni notes), voir les leurs, demander un emprunt, savoir en boutique qui a déjà un livre.
 - **Ex-libris** : page de garde de chaque bibliothèque ; motif, cadre, ornement, lettrage, papier et devise, ou proposés d'après ses thèmes et ses couvertures ; étiquettes A4 à imprimer et à coller dans ses livres ; il signe les florilèges, le récit de l'année, l'inventaire imprimé et, sur accord, les vitrines.
-- **Famille** : wishlist cadeaux (« Je l'offre » : réservation vue des autres membres, jamais du destinataire), prêt relié au compte d'un membre, rappel des prêts de plus de trois mois, Bilan familial pour les membres qui partagent leurs lectures (Réglages → Famille).
+- **Famille** : wishlist cadeaux (« Je l'offre » : réservation vue des autres membres, jamais du destinataire), prêt relié au compte d'un membre, rappel des prêts de plus de trois mois, bilan familial pour les membres qui partagent leurs lectures (Réglages → Famille).
 - **Installable** : « Installer l'application » dans Chrome (bureau et Android) ; démarrage hors ligne grâce au service worker `sw.js`.
 - **Comptes autorisés** : seuls l'administrateur et les comptes Google qu'il accepte ont une bibliothèque. Un proche se connecte, demande l'accès, et l'administrateur répond (menu → Accès).
-- **Sauvegarde** : export et import JSON de la bibliothèque affichée (photos, listes de gammes et file du Scanner comprises), avec aperçu et retour en arrière, depuis les Réglages.
+- **Sauvegarde** : export et import JSON de la bibliothèque affichée (photos, listes de gammes et départs, phrases et file d'attente comprises), avec aperçu et retour en arrière, depuis les Réglages.
 
 ## Sources de données
 

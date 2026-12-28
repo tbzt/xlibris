@@ -11,7 +11,7 @@
 
 import { localDay } from '../day.js';
 import { getItems, getLibrary, getLibraryReader, getSeriesTotals, getStatus, getTrophies, getUser, saveTrophies, subscribe } from '../store.js';
-import { announceText, cleanTrophies, levelOf, newLevels, progress } from '../trophies.js';
+import { announceText, cleanTrophies, levelOf, newLevels, progress, withLevel } from '../trophies.js';
 import { el } from './dom.js';
 
 const SETTLE = 1500; // ms sans changement avant de compter : la collection a fini d'arriver
@@ -68,7 +68,7 @@ function check() {
   }
   for (const { id, niveau } of fresh) {
     recent.set(id, { before: obtenus[id] ?? null, niveau, at: Date.now() });
-    obtenus[id] = { niveau, date: localDay() };
+    obtenus[id] = withLevel(obtenus[id], niveau, localDay());
     queue.splice(0, queue.length, ...queue.filter((entry) => entry.id !== id));
     announce({ id, text: announceText(id, niveau), link: 'Voir' });
     changed = true;

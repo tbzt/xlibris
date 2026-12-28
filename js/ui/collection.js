@@ -204,7 +204,7 @@ function emptyCollection() {
   const editable = canEditLibrary();
   return el('div', { className: 'empty-collection' },
     el('p', { className: 'empty-title' }, 'Les rayonnages attendent leur premier volume.'),
-    editable ? el('p', {}, el('a', { className: 'button primary', href: '#/scanner' }, 'Scanner un premier livre')) : '',
+    editable ? el('p', {}, el('a', { className: 'button primary', href: '#/scanner' }, 'Ajouter un premier livre')) : '',
     editable ? el('p', { className: 'note' }, 'Code-barres, titre, ou PDF. Vous avez déjà une liste ? ',
       el('a', { href: '#/reglages?ouvrir=tableur' }, 'Importer un tableur'), ' ou ', el('a', { href: '#/reglages?ouvrir=sauvegarde' }, 'une sauvegarde'), '.') : el('p', { className: 'note' }, 'Cette bibliothèque est encore vide.'),
     editable ? el('p', { className: 'note' }, 'Pour essayer sans rien saisir : ', el('a', { href: '#/reglages?ouvrir=fictif' }, 'jeu fictif'), '.') : '');

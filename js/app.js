@@ -15,7 +15,7 @@ import { renderSignIn } from './ui/sign-in.js';
 import { renderSourcesTest } from './ui/sources-test.js';
 import { sharedContent } from './share.js';
 import { queueScanLaunch, queueScanShared, renderScan } from './ui/scan.js';
-import { renderStats } from './ui/stats.js';
+import { renderColophon } from './ui/colophon.js';
 import { renderShowcase } from './ui/showcase.js';
 import { renderChronicle } from './ui/chronicle.js';
 import { renderCircle } from './ui/circle.js';
@@ -40,8 +40,8 @@ const loading = (root) => {
 const withAccount = (ready) => (root) => ({ loading, 'signed-out': renderSignIn, denied: renderDenied, ready })[getStatus()](root);
 const routes = {
   '#/': { title: 'Collection', render: withAccount(renderCollection) },
-  '#/scanner': { title: 'Scanner', render: withAccount(renderScan) },
-  '#/bilan': { title: 'Bilan', render: withAccount(renderStats) },
+  '#/scanner': { title: 'Ajouter', render: withAccount(renderScan) },
+  '#/bilan': { title: 'Colophon', render: withAccount(renderColophon) },
   '#/entretien': { title: 'Collation', render: withAccount(renderMaintenance) },
   '#/inventaire': { title: 'Inventaire', render: withAccount(renderInventory) },
   '#/gamme': { title: 'Gamme', render: withAccount(renderRange) }, // S55 : « #/gamme?nom=… »

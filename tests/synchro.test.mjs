@@ -247,3 +247,36 @@ test('Corriger à la main un champ resté avec deux versions vaut réponse ; « 
   await settle();
   assert.equal(conflictsOf(home.itemOnServer('v1')).length, 1);
 });
+
+test('Un départ, une phrase et une arrivée notés hors ligne ne s\'effacent pas d\'un appareil à l\'autre (S141 à S143)', async () => {
+  const { home, phone, desk } = await pair([volume('v1'), volume('v2')]);
+  const { phraseOn } = await import('../js/phrases.js');
+  const say = ({ store }, cle, texte) => store.savePhrase(null, phraseOn({ cle, rang: 0, sur: 1, repere: null, date: DAY, titre: 'Un fait' }, texte, { bibliotheque: 'moi', lecteur: '', now: `${DAY}T10:00:00.000Z` }));
+  phone.cut();
+  phone.store.departItems([phone.store.getItem('v1')], { comment: 'donne', a: 'Sam', le: DAY });
+  say(phone, 'lecture~v2', 'Lu au téléphone.');
+  say(desk, 'arrivee~v2', 'Écrit au bureau.');
+  desk.store.saveItem({ ...desk.store.getItem('v2'), manuel: { ...desk.store.getItem('v2').manuel, arrivee: '2008' } });
+  await settle();
+  assert.equal(phone.store.getItems().some(({ id }) => id === 'v1'), false, 'parti aussitôt, même hors ligne');
+  await phone.reconnect();
+  assert.equal(home.itemOnServer('v1'), undefined);
+  assert.equal(home.itemOnServer('v2').manuel.arrivee, '2008');
+  for (const { store } of [phone, desk]) {
+    assert.deepEqual(store.getDepartures().map(({ volume: id, a }) => [id, a]), [['v1', 'Sam']]);
+    assert.equal(store.getPhrases().length, 2);
+  }
+});
+
+test('Annuler un départ rend le volume et sa lecture (S143)', async () => {
+  const { home, phone, desk } = await pair([volume('v1')], { readings: { v1: { bibliotheque: 'moi', item: 'v1', lecture: { statut: 'lu', debut: '2026-12-02', fin: '2026-12-10' } } } });
+  const before = phone.store.getItem('v1');
+  const ids = phone.store.departItems([before], { comment: 'vendu', le: DAY });
+  await settle();
+  assert.equal(desk.store.getDepartedReadings()[0].lecture.fin, '2026-12-10', 'la lecture compte encore');
+  phone.store.undoDepartures(ids, [before], [null]);
+  await settle();
+  assert.equal(home.itemOnServer('v1').meta.titre, 'La Horde du Contrevent');
+  assert.equal(home.readingOnServer('v1').lecture.fin, '2026-12-10');
+  assert.equal(desk.store.getDepartures().length, 0);
+});

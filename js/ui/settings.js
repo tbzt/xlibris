@@ -40,7 +40,7 @@ const template = `
   <section id="family-section" aria-labelledby="family-title" hidden>
     <details class="settings-group" id="famille"><summary><h2 id="family-title">Famille</h2></summary>
     <p class="note">Vos statuts de lecture restent personnels. Si vous les partagez, les membres de vos bibliothèques
-      voient vos lectures terminées dans leur Bilan, et vous voyez les leurs s'ils font de même.
+      voient vos lectures terminées dans leur Colophon, et vous voyez les leurs s'ils font de même.
       Les réservations de cadeaux ne sont jamais visibles du destinataire.</p>
     <div class="field-row">
       <input id="share-readings" type="checkbox">
@@ -73,7 +73,7 @@ const template = `
 
   <h3>Relais de lecture</h3>
   <p class="note">Facultatif. Votre propre relais Cloudflare Worker (voir <code>worker/README.md</code> dans le dépôt) :
-    il permet de lire une page produit (Black Book Éditions, Philibert) dont vous collez l'adresse dans le Scanner.
+    il permet de lire une page produit (Black Book Éditions, Philibert) dont vous collez l'adresse dans Ajouter.
     Enregistré dans ce navigateur uniquement.</p>
   <form id="relay-form" class="field">
     <label for="relay-url">Adresse du relais</label>
@@ -86,7 +86,7 @@ const template = `
 
   <h3>Favori « Copier la fiche »</h3>
   <p class="note">Pour un ouvrage qu'aucun catalogue ne connaît (jeu de rôle épuisé, petit éditeur) : sur sa page
-    (GRoG, librairie, site d'occasion…), ce favori copie la fiche affichée ; collez-la ensuite dans le Scanner (Ajouter)
+    (GRoG, librairie, site d'occasion…), ce favori copie la fiche affichée ; collez-la ensuite dans Ajouter
     ou dans « Modifier ». Rien n'est envoyé : la copie reste dans le presse-papiers de l'appareil, et la page n'est
     pas redemandée au site. Sans relais de lecture, c'est la seule façon de lire ces pages.</p>
   <p><a id="clip-bookmarklet" class="bookmarklet">Copier la fiche</a>

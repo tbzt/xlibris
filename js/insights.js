@@ -104,7 +104,7 @@ export function collectionHistory(items) {
   const byYear = new Map();
   let sansDate = 0;
   for (const { manuel, dates } of owned) {
-    const year = yearOf(manuel?.dateAchat) ?? yearOf(dates?.ajout);
+    const year = yearOf(manuel?.dateAchat) ?? yearOf(manuel?.arrivee) ?? yearOf(dates?.ajout);
     if (!year) {
       sansDate += 1;
       continue;

@@ -155,12 +155,23 @@ export function newLevels(values, obtenus = {}, kinds = ['collection', 'personne
     .map(({ id }) => ({ id, niveau: levelOf(id, values[id]) }));
 }
 
-/** Document enregistré, nettoyé : { obtenus: { id: { niveau 1-3, date | null } }, ceremonie }. */
+/** Paliers franchis avant le dernier, avec leur jour (S141) : { 1: jour, 2: jour }, ou rien. */
+const earlierSteps = ({ niveau, paliers }) => {
+  const known = Object.fromEntries([1, 2].filter((step) => step < niveau && DAY.test(paliers?.[step] ?? '')).map((step) => [step, paliers[step]]));
+  return Object.keys(known).length ? { paliers: known } : {};
+};
+
+/** Un palier de plus, sans oublier la date des précédents. */
+export function withLevel(entry, niveau, date) {
+  return { niveau, date, ...earlierSteps({ niveau, paliers: { ...entry?.paliers, ...(entry?.date ? { [entry.niveau]: entry.date } : {}) } }) };
+}
+
+/** Document enregistré, nettoyé : { obtenus: { id: { niveau 1-3, date | null, paliers? } }, ceremonie }. */
 export function cleanTrophies(raw) {
   const obtenus = {};
   for (const [id, entry] of Object.entries(raw?.obtenus ?? {})) {
     if (!byId[id] || ![1, 2, 3].includes(entry?.niveau)) continue;
-    obtenus[id] = { niveau: entry.niveau, date: DAY.test(entry.date ?? '') ? entry.date : null };
+    obtenus[id] = { niveau: entry.niveau, date: DAY.test(entry.date ?? '') ? entry.date : null, ...earlierSteps(entry) };
   }
   return { obtenus, ceremonie: raw?.ceremonie === true };
 }
@@ -176,6 +187,10 @@ export function mergeTrophies(here, other) {
   const a = cleanTrophies(here);
   const b = cleanTrophies(other);
   const obtenus = { ...a.obtenus };
-  for (const [id, entry] of Object.entries(b.obtenus)) if (entry.niveau > (obtenus[id]?.niveau ?? 0)) obtenus[id] = entry;
+  for (const [id, entry] of Object.entries(b.obtenus)) {
+    const known = obtenus[id];
+    const [high, low] = !known || entry.niveau > known.niveau ? [entry, known] : [known, entry];
+    obtenus[id] = { ...high, ...earlierSteps({ niveau: high.niveau, paliers: { ...low?.paliers, ...(low?.date ? { [low.niveau]: low.date } : {}), ...high.paliers } }) };
+  }
   return { obtenus, ceremonie: a.ceremonie || b.ceremonie };
 }

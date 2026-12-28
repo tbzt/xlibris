@@ -9,6 +9,7 @@
 // Les volumes sans date pour la marée choisie sont comptés et dits, jamais placés à une année devinée.
 // Fonctions pures : rien n'est enregistré.
 
+import { arrivalOf } from './arrival.js';
 import { stampsOf } from './stamps.js';
 
 export const TIDES = { parutions: 'Années d\'édition', arrivees: 'Arrivées', lectures: 'Lectures' };
@@ -26,7 +27,7 @@ export function yearsOf(item, tide) {
     return Number.isInteger(year) && year > 0 ? [year] : [];
   }
   if (tide === 'arrivees') {
-    const year = yearOf(item.manuel?.dateAchat) ?? yearOf(item.dates?.ajout);
+    const year = yearOf(arrivalOf(item)?.date) ?? yearOf(item.dates?.ajout);
     return year ? [year] : [];
   }
   if (tide === 'lectures') return [...new Set(stampsOf(item).map(({ date }) => yearOf(date)).filter(Boolean))].sort((a, b) => a - b);
@@ -45,9 +46,9 @@ export function tideYears(items, tide) {
   return { years: [...years].sort((a, b) => a - b), undated };
 }
 
-/** D'où vient l'année d'arrivée : 'achat' (saisi), 'catalogue' (entrée au catalogue) ou null. */
+/** D'où vient l'année d'arrivée : 'achat' (arrivée connue, S141), 'catalogue' (entrée au catalogue) ou null. */
 export function arrivalSource(item) {
-  if (yearOf(item.manuel?.dateAchat)) return 'achat';
+  if (arrivalOf(item)) return 'achat';
   return yearOf(item.dates?.ajout) ? 'catalogue' : null;
 }
 
@@ -82,7 +83,7 @@ export function tideNotes(items, tide, year) {
   if (tide !== 'arrivees') return [];
   const notes = [];
   const byCatalogue = items.filter((item) => arrivalSource(item) === 'catalogue' && yearsOf(item, tide)[0] <= year).length;
-  if (byCatalogue) notes.push(`${byCatalogue > 1 ? `${byCatalogue.toLocaleString('fr')} d'entre eux sont datés` : 'L\'un d\'eux est daté'} de leur entrée au catalogue, faute de date d'achat.`);
+  if (byCatalogue) notes.push(`${byCatalogue > 1 ? `${byCatalogue.toLocaleString('fr')} d'entre eux sont datés` : 'L\'un d\'eux est daté'} de leur entrée au catalogue, faute de date d'arrivée.`);
   const burst = catalogueBurst(items);
   if (burst) notes.push(`${burst.count.toLocaleString('fr')} volumes sont entrés au catalogue en ${monthText(burst.month)} : c'est la date de leur saisie, pas forcément celle de leur arrivée.`);
   return notes;

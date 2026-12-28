@@ -2,6 +2,7 @@
 // Firestore garde une copie locale : lecture et écriture fonctionnent hors ligne,
 // l'envoi se fait au retour du réseau.
 
+import { withPossessionDay } from './arrival.js';
 import { localDay } from './day.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import {
@@ -50,6 +51,8 @@ import { cleanProfile } from './profile.js';
 import { answers, assertFree, borrowedFromFriends, inbox, myRequest, newRequest, requestId } from './requests.js';
 import { giveBack, lend } from './item-edit.js';
 import { backupDates } from './backup.js';
+import { departedReadings, isDeparture, newDeparture } from './departures.js';
+import { isPhrase } from './phrases.js';
 import { pinnedTags, savedSearches } from './search.js';
 import { foldedShelves } from './folding.js';
 import { migrateItem } from './catalog.js';
@@ -129,6 +132,8 @@ const state = {
   entretien: undefined, // S110 : users/{uid}/settings/entretien, { refus: { idVolume: [genre] } } ; undefined tant qu'il n'est pas lu
   expeditions: undefined, // S108 : users/{uid}/settings/expeditions, { [bibliothèque]: { liste, ecartees } } ; undefined tant qu'il n'est pas lu
   trophees: undefined, // S107 : users/{uid}/settings/trophees, paliers obtenus ; undefined tant qu'il n'est pas lu, null s'il n'existe pas
+  departs: new Map(), // S143 : volumes partis (users/{uid}/departs), toutes bibliothèques
+  phrases: new Map(), // S142 : phrases du Récit (users/{uid}/phrases), toutes bibliothèques
   florileges: new Map(), // florilèges de ce compte (users/{uid}/florileges, S66), toutes bibliothèques
   vitrines: new Map(), // vitrines publiées par ce compte, par bibliothèque (users/{uid}/vitrines, S64)
   rafale: [], // codes scannés en rafale ou hors ligne (users/{uid}/rafale), toutes bibliothèques
@@ -405,8 +410,9 @@ function readingOperations(item, reader = readerOf(state.readers, state.libraryI
 }
 
 /** Volume commun + lecture personnelle : deux documents, un seul lot. S129 : seuls les champs changés partent, sauf pour un nouveau volume. */
-function itemOperations(item, dates = item.dates, reader = undefined) {
+function itemOperations(item, given = item.dates, reader = undefined) {
   const { shared } = splitItem(item);
+  const dates = withPossessionDay(state.rawItems.find(({ id }) => id === item.id), item, given, localDay()); // S141
   const record = { ...toRecord(shared), ...(dates ? { dates } : {}) };
   const ref = itemRef(item.id);
   const known = state.rawItems.find(({ id }) => id === item.id);
@@ -736,6 +742,13 @@ function startSync(user) {
     update({ series: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
   }, (error) => update({ error: describe(error) }));
 
+  const stopDepartures = onSnapshot(collection(db, 'users', uid, 'departs'), (snapshot) => { // S143
+    update({ departs: new Map(snapshot.docs.map((document) => [document.id, document.data()]).filter(([, departure]) => isDeparture(departure))) });
+  }, (error) => update({ error: describe(error) }));
+  const stopPhrases = onSnapshot(collection(db, 'users', uid, 'phrases'), (snapshot) => { // S142
+    update({ phrases: new Map(snapshot.docs.map((document) => [document.id, document.data()]).filter(([, phrase]) => isPhrase(phrase))) });
+  }, (error) => update({ error: describe(error) }));
+
   const stopAnthologies = onSnapshot(collection(db, 'users', uid, 'florileges'), (snapshot) => {
     update({ florileges: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
   }, (error) => update({ error: describe(error) }));
@@ -807,6 +820,8 @@ function startSync(user) {
     stopBurst();
     stopRanges();
     stopSeries();
+    stopDepartures();
+    stopPhrases();
     stopReadings();
     stopReaders();
     stopShowcases();
@@ -841,7 +856,7 @@ onAuthStateChanged(auth, (user) => {
   settingsRead = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), monAcces: undefined, acces: { demandes: null, comptes: null, erreur: '' }, profil: null, trophees: undefined, expeditions: undefined, entretien: undefined, archipel: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
+    reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), departs: new Map(), phrases: new Map(), demandes: [], demandesOuvertes: new Set(), monAcces: undefined, acces: { demandes: null, comptes: null, erreur: '' }, profil: null, trophees: undefined, expeditions: undefined, entretien: undefined, archipel: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -971,6 +986,62 @@ export function deleteItem(id) {
 /** Supprime plusieurs volumes (actions groupées, S28) : fiches, photos et lectures, par lots. */
 export const deleteItems = (ids) => commitInBatches(ids.flatMap(deleteOperations));
 
+// --- Départs (S143) : le volume quitte la bibliothèque, son souvenir reste dans l'espace personnel ---
+
+const departureRef = (id) => doc(db, 'users', state.user.uid, 'departs', id);
+
+/** Départs d'une bibliothèque, avec leur identifiant. */
+export const getDepartures = (libraryId = state.libraryId) => [...state.departs].filter(([, { bibliotheque }]) => bibliotheque === libraryId).map(([id, departure]) => ({ ...departure, id }));
+/** Ce dont dépend le Récit, en plus des volumes : comparable par référence. */
+export const getLifeKey = () => [state.departs, state.phrases];
+/** Lectures des volumes partis, toutes bibliothèques : elles restent dans les comptes (Chiffres, récit d'une année). */
+export const getDepartedReadings = () => departedReadings([...state.departs.values()]);
+
+/** Ces volumes sont partis : fiches retirées, un souvenir pour chacun, dans le même lot. details : { comment, a, le }. Retourne les identifiants des souvenirs. */
+export function departItems(items, details) {
+  const departures = items.map((item) => {
+    const lectures = everyReader().map((reader) => state.lectures.get(readerKey(state.libraryId, item.id, reader))).filter(Boolean);
+    return [doc(collection(db, 'users', state.user.uid, 'departs')).id, newDeparture(item, details, { bibliotheque: state.libraryId, lectures, today: localDay() })];
+  });
+  update({ departs: new Map([...state.departs, ...departures]) }); // affichage immédiat
+  // Le souvenir d'abord : si l'envoi s'arrête en route, on garde les deux plutôt que rien.
+  commitInBatches([
+    ...departures.map(([id, departure]) => weighed((batch) => batch.set(departureRef(id), departure), departure)),
+    ...items.flatMap(({ id }) => deleteOperations(id)),
+  ]);
+  return departures.map(([id]) => id);
+}
+
+/** « Annuler » : les fiches reviennent, les souvenirs s'effacent. */
+export function undoDepartures(ids, items, photos = []) {
+  restoreItems(items, photos);
+  removeDepartures(ids);
+}
+export function removeDepartures(ids) {
+  update({ departs: new Map([...state.departs].filter(([id]) => !ids.includes(id))) });
+  return commitInBatches(ids.map((id) => (batch) => batch.delete(departureRef(id))));
+}
+
+// --- Phrases du Récit (S142) ---
+
+const phraseRef = (id) => doc(db, 'users', state.user.uid, 'phrases', id);
+
+/** Phrases d'une bibliothèque et d'une personne, avec leur identifiant. */
+export const getPhrases = (libraryId = state.libraryId, reader = ME) => [...state.phrases]
+  .filter(([, { bibliotheque, lecteur = ME }]) => bibliotheque === libraryId && lecteur === reader).map(([id, phrase]) => ({ ...phrase, id }));
+
+/** Enregistre une phrase (js/phrases.js) ; null l'efface. Retourne son identifiant. */
+export function savePhrase(id, phrase) {
+  const key = id ?? doc(collection(db, 'users', state.user.uid, 'phrases')).id;
+  const phrases = new Map(state.phrases);
+  const { id: ignored, ...data } = phrase ?? {};
+  if (phrase) phrases.set(key, data);
+  else phrases.delete(key);
+  update({ phrases }); // affichage immédiat
+  track(phrase ? setDoc(phraseRef(key), data) : deleteDoc(phraseRef(key)));
+  return key;
+}
+
 // Photos de couverture : une vignette JPEG (data URL) par item, dans libraries/{libId}/photos/{id}.
 // À part des items, pour que la collection reste légère ; lues à la demande, puis gardées en mémoire.
 const photoCache = new Map();
@@ -1024,6 +1095,8 @@ export function getPersonalData(libraryId = state.libraryId) {
   return {
     gammes: Object.fromEntries(state.gammes),
     series: Object.fromEntries(state.series), // S106
+    departs: Object.fromEntries([...state.departs].filter(([, { bibliotheque }]) => bibliotheque === libraryId)), // S143
+    phrases: Object.fromEntries([...state.phrases].filter(([, { bibliotheque }]) => bibliotheque === libraryId)), // S142
     trophees: state.trophees ?? null, // S107
     expeditions: state.expeditions?.[libraryId] ?? null, // S108
     entretien: state.entretien ?? null, // S110
@@ -1110,7 +1183,7 @@ export function putItems(items, reader = undefined) {
  * Restaure une sauvegarde (S59) : écrit d'abord, retire ensuite, une fois les écritures confirmées par le serveur ; une panne en
  * route ne laisse donc jamais moins de volumes qu'avant. removed : volumes à retirer ; photosRemoved : photos seules à retirer.
  */
-export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [], lecteur, personnes = [], autresLectures = [], lecturesRemoved = [], florileges = {}, florilegesRemoved = [], series = {}, seriesRemoved = [] }) {
+export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [], lecteur, personnes = [], autresLectures = [], lecturesRemoved = [], florileges = {}, florilegesRemoved = [], series = {}, seriesRemoved = [], departs = {}, departsRemoved = [], phrases = {}, phrasesRemoved = [] }) {
   const personal = (name, id) => doc(db, 'users', state.user.uid, name, id);
   const { libraryId } = state;
   // S61 : les personnes du fichier d'abord ; les statuts des volumes vont à celle dont ils sont, pas à celle affichée.
@@ -1123,6 +1196,8 @@ export async function restoreBackup({ items, photos = {}, removed = [], photosRe
     commitInBatches([
       ...Object.entries(gammes).map(([id, range]) => weighed((batch) => batch.set(personal('gammes', id), range), range)),
       ...Object.entries(series).map(([id, total]) => (batch) => batch.set(personal('series', id), total)), // S106
+      ...[['departs', departs], ['phrases', phrases]].flatMap(([name, given]) => Object.entries(given) // S142, S143
+        .map(([id, value]) => ({ id, next: { ...value, bibliotheque: libraryId } })).map(({ id, next }) => weighed((batch) => batch.set(personal(name, id), next), next))),
       ...Object.entries(florileges).map(([id, anthology]) => ({ id, next: { ...anthology, bibliotheque: libraryId } })).map(({ id, next }) => weighed((batch) => batch.set(personal('florileges', id), next), next)),
       ...file.map((entry) => weighed((batch) => batch.set(personal('rafale', entry.code), entry), entry)),
     ]),
@@ -1141,6 +1216,8 @@ export async function restoreBackup({ items, photos = {}, removed = [], photosRe
       }),
       ...florilegesRemoved.map((id) => (batch) => batch.delete(personal('florileges', id))),
       ...gammesRemoved.map((id) => (batch) => batch.delete(personal('gammes', id))),
+      ...departsRemoved.map((id) => (batch) => batch.delete(personal('departs', id))),
+      ...phrasesRemoved.map((id) => (batch) => batch.delete(personal('phrases', id))),
       ...seriesRemoved.map((id) => (batch) => batch.delete(personal('series', id))),
       ...fileRemoved.map((code) => (batch) => batch.delete(personal('rafale', code))),
     ]),

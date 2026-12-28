@@ -16,6 +16,13 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 - [ ] **Savoir où en sont ses données** (S85, 1.68.0) : en mode avion, changer trois statuts → « Hors ligne : 3 modifications à envoyer » ; réseau revenu → « Tout est envoyé. » puis rien. Sauvegarder sur l'ordinateur → Réglages du téléphone : la même date. Avec le second compte : un volume prêté par vous, « Compris » touché → il reste dans « À rendre » chez lui, avec « Je l'ai rendu ».
 - [x] (2026-12-23, confirmé par l'utilisateur : « Règles publiées, ça marche ») **Règles version 6** (S78) : publier `firestore.rules` dans la console ; ouvrir ensuite l'application avec les deux comptes : bibliothèques, lectures, vitrine et cadeaux marchent toujours.
 
+## Colophon et Ajouter
+
+- [ ] **Le relevé du Récit** (S141, 1.117.0), **à faire en premier** : Menu → Avancé → « Relever mon récit », puis coller le texte dans la conversation : les seuils se règlent dessus. Des nombres seulement.
+- [ ] **Le Récit** (S144, 1.117.0), avec vos vraies couvertures, sur téléphone et ordinateur, dans les trois styles : une phrase est-elle fausse ? Une salle domine-t-elle trop ? « Dérouler depuis le début » est-il fluide ?
+- [ ] **Phrases et départs** (S142, S143, 1.117.0) : écrire une phrase sur un fait, la retrouver sur l'autre appareil ; « Modifier » → « Il est parti », puis « Annuler ».
+- [ ] **« Vient d'arriver »** (S141, 1.117.0) : au retour de la librairie, ajouter deux livres à la caméra ; le lendemain, le choix est-il revenu à « Déjà sur l'étagère » ?
+
 ## Collection : vues, recherche, raccourcis, sélection
 
 - [ ] **L'Index et les rôles** (S131, S132, 1.112.0) : Collation → « Comparer aussi les fiches déjà remplies » ; ensuite, menu → Index : traducteurs et illustrateurs y sont-ils ? Les rapprochements « La même personne que… » sont-ils justes ? Toucher un traducteur, un de ses volumes, puis Retour.

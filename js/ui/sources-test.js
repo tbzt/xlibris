@@ -12,7 +12,9 @@ import { parseCode } from '../isbn.js';
 import { getItems, getLibrary, getSeriesTotals, getSettings, getUser } from '../store.js';
 import { gaps, progress, trophySurveyText } from '../trophies.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
+import { storySurveyText } from '../threads.js';
 import { el } from './dom.js';
+import { currentStory } from './life.js';
 
 const FIELD_LABELS = {
   titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteur(s)', editeur: 'Éditeur', collection: 'Collection de l\'éditeur',
@@ -201,6 +203,35 @@ function surveySection(root) {
     status, output);
 }
 
+/** S141 : ce que le Récit trouverait à raconter, pour régler ses seuils (js/threads.js). Des nombres seulement. */
+function lifeSection() {
+  const status = el('p', { role: 'status', className: 'note' });
+  const output = el('pre', { className: 'survey-text', tabIndex: 0, hidden: true });
+  const copy = el('button', { type: 'button', hidden: true, onclick: () => {
+    navigator.clipboard?.writeText(output.textContent)
+      .then(() => { status.textContent = 'Relevé copié : collez-le dans la conversation.'; })
+      .catch(() => { status.textContent = 'Copie impossible ici : sélectionnez le texte du relevé.'; });
+  } }, 'Copier le relevé');
+  const run = el('button', { type: 'button', className: 'primary', onclick: () => {
+    try {
+      const start = performance.now();
+      const story = currentStory();
+      const spent = Math.round(performance.now() - start);
+      output.textContent = `${storySurveyText(story, { version: APP_VERSION })}\nCalculé en ${spent} ms.`;
+      output.hidden = false;
+      copy.hidden = false;
+      status.textContent = 'Relevé fait sur cet appareil. Rien n\'a été enregistré ni envoyé.';
+    } catch (error) {
+      status.textContent = `Relevé impossible : ${error.message}`;
+    }
+  } }, 'Relever mon récit');
+  return el('section', { 'aria-labelledby': 'life-survey' },
+    el('h2', { id: 'life-survey' }, 'Votre récit, mesuré ici'),
+    el('p', { className: 'note' }, 'Pour régler ce que le Récit raconte en grand : combien de fils de chaque sorte, le plus long, et les faits de chaque année. Des nombres seulement ; ni titre, ni nom.'),
+    el('div', { className: 'field-row' }, run, copy),
+    status, output);
+}
+
 /** S107 (premier temps) : les valeurs des onze trophées, pour fixer les seuils sur la vraie collection. Rien d'enregistré. */
 function trophySection() {
   const status = el('p', { role: 'status', className: 'note' });
@@ -262,5 +293,5 @@ export function renderSourcesTest(root) {
   root.replaceChildren(
     el('h1', {}, 'Essai des sources'),
     el('p', { className: 'note' }, 'Outil de mise au point : affiche ce que chaque source renvoie (livres par ISBN, disques par EAN), sans fusion ni enregistrement.'),
-    form, status, results, manualSection(), surveySection(root), trophySection());
+    form, status, results, manualSection(), surveySection(root), lifeSection(), trophySection());
 }

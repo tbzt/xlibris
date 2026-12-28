@@ -16,6 +16,7 @@ import {
   canEditLibrary, deleteAnthology, deleteItems, getAnthologies, getItems, getLibrary, getPhoto, newAnthologyId, putItems, restoreItems, saveAnthology, saveReadings,
 } from '../store.js';
 import { el, icon } from './dom.js';
+import { departureForm } from './departure-form.js';
 import { offerUndo } from './undo.js';
 import { plural } from './view-helpers.js';
 
@@ -60,6 +61,7 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
       count, selectAll, actions));
 
   let open = null; // action dont le panneau est ouvert
+  let goneOpen = false; // S143 : « Ils sont partis » déplié
   // S45 : Retour referme le panneau ouvert avant de terminer la sélection.
   const panelLayer = createLayer(() => {
     const action = open;
@@ -308,6 +310,9 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
           el('div', { className: 'bulk-options' },
             el('button', { type: 'button', className: 'danger', onclick: () => remove(selected) }, `Supprimer ${plural(selected.length, 'volume')}`),
             el('button', { type: 'button', onclick: () => toggle('delete') }, 'Garder')),
+          // S143 : partis plutôt que supprimés ; seuls des volumes possédés peuvent partir.
+          selected.every(({ possession }) => possession === 'possede') ? el('details', { className: 'bulk-gone', open: goneOpen, ontoggle: (event) => { if (event.target.isConnected) goneOpen = event.target.open; } }, el('summary', {}, selected.length > 1 ? 'Ils sont partis (donnés, vendus, perdus)…' : 'Il est parti (donné, vendu, perdu)…'),
+            departureForm(selected, { onDone: () => { goneOpen = false; onDone(); }, onCancel: () => { goneOpen = false; toggle('delete'); } })) : '',
         ];
       default:
         return [];

@@ -1,5 +1,6 @@
 // Formulaire de modification d'une fiche : champs, couverture (photo ou adresse), suppression.
 
+import { parseArrival } from '../arrival.js';
 import { localDay } from '../day.js';
 import { MEDIA_FIELDS, editionLabel, endWord, fieldFits, genreHint, hasStyles, printedPriceHint, styleHint } from '../media.js';
 import { leatherFromCover } from '../cover-color.js';
@@ -21,6 +22,7 @@ import { canReadClipboard, clipFromClipboard, isClip, parseClip } from '../pagec
 import { capitalize, countOf } from '../words.js';
 import { othersText } from '../roles.js';
 import { el } from './dom.js';
+import { departureForm } from './departure-form.js';
 import { deleteWithUndo } from './undo.js';
 import { HANDS_MAX, HAND_LINKS, HAND_NAME_MAX, withHands } from '../hands.js';
 
@@ -383,10 +385,17 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   const tags = knownTags(getItems());
   const tagsHint = `Séparées par des virgules.${tags.length ? ` Déjà utilisées : ${tags.slice(0, 12).join(', ')}${tags.length > 12 ? '…' : ''}.` : ''}`;
   const status = el('p', { className: 'note', role: 'status' });
-  const deleteButton = el('button', { type: 'button', className: 'danger' }, 'Supprimer ce volume');
+  const deleteButton = el('button', { type: 'button', className: 'danger' }, item.possession === 'possede' ? 'Supprimer une erreur' : 'Supprimer ce volume');
+  // S143 : un volume possédé peut partir ; son histoire ne se supprime pas avec lui.
+  const goneButton = item.possession === 'possede' ? el('button', { type: 'button', onclick: () => {
+    const form = departureForm([item], { onDone: onDeleted, onCancel: () => { form.replaceWith(goneButton, deleteButton); goneButton.focus(); } });
+    deleteButton.remove();
+    goneButton.replaceWith(form);
+    form.querySelector('select').focus();
+  } }, 'Il est parti…') : '';
   // S34 : un emprunt rendu est la mémoire d'une lecture ; le Scanner s'en sert pour éviter un achat en double.
   const deleteNote = item.possession === 'emprunte' && item.emprunt?.rendu
-    ? el('p', { className: 'note' }, 'Gardez plutôt cette fiche : rendue, elle rappelle au Scanner que vous avez déjà lu ce livre, même dans une autre édition.')
+    ? el('p', { className: 'note' }, 'Gardez plutôt cette fiche : rendue, elle rappelle, quand vous vérifiez un code, que vous avez déjà lu ce livre, même dans une autre édition.')
     : '';
 
   /**
@@ -409,6 +418,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     form.elements.titreOriginal.focus();
   } }, 'Montrer tous les champs');
 
+  const dangerZone = el('div', { className: 'danger-zone' }, deleteNote, goneButton, deleteButton);
   const form = el('form', { className: 'edit-form', 'aria-label': `Modifier ${meta.titre}` },
     el('h2', {}, 'Modifier la fiche'),
     // S24 (U5) : dans une bibliothèque partagée, la fiche est commune ; statut, note et avis restent à part.
@@ -480,6 +490,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         textField(prefix, 'etat', 'État', manuel?.etat, { placeholder: 'Très bon, bon, usé…' }),
         textField(prefix, 'prixPaye', 'Prix payé (€)', manuel?.prixPaye, { inputMode: 'decimal' }),
         textField(prefix, 'dateAchat', 'Date d\'achat', manuel?.dateAchat, { type: 'date', max: today() }),
+        textField(prefix, 'arrivee', 'Arrivé', manuel?.arrivee, { placeholder: '2008, mars 2008, 12/03/2008', hint: 'S\'il n\'a pas été acheté, ou si le jour est oublié : l\'année suffit.' }), // S141
         textField(prefix, 'pdf', 'Lien du PDF (cloud)', item.pdf?.lien, { type: 'url', inputMode: 'url', placeholder: 'https://…' }),
         textField(prefix, 'emplacement', 'Emplacement', manuel?.emplacement, {
           placeholder: 'Salon, bibliothèque 2, étagère haute…', list: `${prefix}-places`,
@@ -494,7 +505,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       el('button', { className: 'primary' }, 'Enregistrer'),
       el('button', { type: 'button', className: 'edit-cancel', onclick: () => onDone(item) }, 'Annuler')),
     status,
-    el('div', { className: 'danger-zone' }, deleteNote, deleteButton));
+    dangerZone);
 
   // S29 : les champs de l'emprunt suivent la possession.
   form.elements.possession.addEventListener('change', () => {
@@ -585,6 +596,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     }
     try {
       const date = today();
+      values.arrivee = parseArrival(values.arrivee, date) ?? '';
       let next = applyEdit(item, values, date);
       const [liens, noms, dates] = ['mainLien', 'mainNom', 'mainDate'].map((name) => data.getAll(name));
       next = withHands(next, liens.map((lien, rank) => ({ lien, nom: noms[rank], date: dates[rank] }))); // S91
