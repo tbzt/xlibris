@@ -235,8 +235,9 @@ export function renderScan(root) {
   const cameraButton = el('button', { type: 'button', className: 'primary' }, 'Activer la caméra');
   // S69 : au style Cabinet, le viseur ouvre l'écran, avec un code-barres dessiné tant que la caméra dort.
   const staged = getSettings().style === 'cabinet';
+  const phone = window.matchMedia('(max-width: 40rem)').matches; // S147 : sur téléphone, le viseur dans les trois styles, et les modes en titre
   const heading = el('h1', {}, 'Ajouter ou vérifier');
-  const viewfinder = staged && hasCamera() ? el('div', { className: 'viewfinder' }, barcode(), video, cameraButton) : null;
+  const viewfinder = (staged || phone) && hasCamera() ? el('div', { className: 'viewfinder' }, barcode(), video, cameraButton) : null;
   const photoInput = el('input', { type: 'file', id: 'scan-photo', accept: 'image/*', className: 'visually-hidden' });
   const pdfInput = el('input', { type: 'file', id: 'scan-pdf', accept: 'application/pdf,.pdf', className: 'visually-hidden' });
   const pdfBox = el('div', { className: 'scan-pdf' });
@@ -1434,11 +1435,11 @@ export function renderScan(root) {
     }
   });
 
+  const modes = el('div', { className: 'choices segmented scan-modes', role: 'group', 'aria-label': 'Mode' }, ...modeButtons);
   root.replaceChildren(
-    heading, viewfinder ?? '',
+    heading, phone ? modes : '', viewfinder ?? '',
     getLibraries().length > 1 ? el('p', { className: 'note' }, `Bibliothèque : ${getLibrary()?.nom ?? ''}${canEditLibrary() ? '' : ' (en consultation : vérification seulement)'} — à changer en haut de l'écran. Le mode Vérifier consulte toutes vos bibliothèques.`) : '',
-    el('div', { className: 'choices segmented scan-modes', role: 'group', 'aria-label': 'Mode' }, ...modeButtons),
-    arrival.node,
+    phone ? '' : modes, phone ? '' : arrival.node,
     el('div', { className: 'scan-inputs' },
       hasCamera() && !viewfinder ? cameraButton : null,
       el('label', { htmlFor: 'scan-photo', className: 'button' }, ...twoLabels('Lire une photo', 'Photo')),
@@ -1446,7 +1447,7 @@ export function renderScan(root) {
       el('label', { htmlFor: 'scan-pdf', className: 'button' }, ...twoLabels('Importer un PDF', 'PDF')),
       pdfInput,
       clipButton),
-    viewfinder ? '' : video, form, orderEntry, status, pdfBox, result, queueBox);
+    viewfinder ? '' : video, form, phone ? arrival.node : '', orderEntry, status, pdfBox, result, queueBox);
   showMode();
   // Lancé depuis l'icône (appui long) : la caméra s'ouvre d'elle-même ; sans caméra, le champ de saisie prend le focus.
   if (shared) receiveShared(shared);

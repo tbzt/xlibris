@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.117.0';
+const VERSION = '1.118.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -15,7 +15,7 @@ const MAX_COVERS = 1000;
 const APP_FILES = [
   './',
   'css/base.css',
-  'css/cabinet.css', 'css/record-phone.css', 'css/life.css',
+  'css/cabinet.css', 'css/record-phone.css', 'css/tools-phone.css', 'css/life.css',
   'css/classique.css',
   'css/rayonnage.css',
   'css/fonts.css',

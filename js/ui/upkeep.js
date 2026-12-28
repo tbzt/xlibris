@@ -31,6 +31,7 @@ import { deleteWithUndo, offerUndo } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
 
 const today = () => localDay();
+const phoneScreen = window.matchMedia('(max-width: 40rem)');
 const titleOf = ({ meta }) => `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}`;
 /** Un guillemet ne reste pas seul en bout de ligne. */
 const unbreakable = (text) => text.replaceAll('« ', '«\u00a0').replaceAll(' »', '\u00a0»');
@@ -197,7 +198,7 @@ let cardCount = 0; // identifiants uniques d'une carte à l'autre
 function cardNode(card, act) {
   const { item, lignes, problemes, champs, doublon, versions } = card;
   const prefix = `card${(cardCount += 1)}`;
-  const title = (text) => el('div', { className: 'upkeep-head' }, el('h2', { id: 'upkeep-task', tabIndex: -1 }, text));
+  const title = (text) => el('div', { className: 'upkeep-head' }, el('h2', { id: 'upkeep-task', tabIndex: -1 }, text.replaceAll(/-(?=t-|il\b)/g, '-\u2060'))); // « manque-t-il » d'un seul tenant
   const later = el('button', { type: 'button', className: 'link', onclick: () => act.later(card) }, 'Plus tard');
   const open = el('a', { href: '#/', onclick: () => queueRecordOpen(item.id) }, 'Ouvrir la fiche');
 
@@ -221,7 +222,7 @@ function cardNode(card, act) {
   const simple = proposals.filter(({ sorte }) => sorte !== 'desaccord');
   const confirm = lignes.filter(({ sorte }) => sorte === 'autre');
   const form = el('form', { className: 'upkeep-card', 'data-salle': salleOf(item.type), 'aria-labelledby': 'upkeep-task', noValidate: true },
-    title(questionOf(card)), volumeHead(item),
+    title(questionOf(card)), volumeHead(item, el('p', {}, open)),
     versions ? conflictBlock(item, act.rerender) : '',
     doublon ? duplicateEntry(doublon, act.rerender) : '',
     simple.length ? el('div', { className: 'card-lines' }, ...simple.map((line) => lineNode(line, prefix))) : '',
@@ -231,8 +232,8 @@ function cardNode(card, act) {
     champs.length ? el('div', { className: 'card-fields' }, ...champs.map((field) => fieldNode(item, field, prefix))) : '',
     alert,
     el('div', { className: 'actions' },
-      proposals.length || confirm.length || champs.length ? el('button', { className: 'primary' }, 'Enregistrer et suivant') : '',
-      (doublon || versions) && !proposals.length && !champs.length ? '' : el('button', { type: 'button', onclick: () => act.leave(card) }, 'Laisser tel quel'), later, open));
+      proposals.length || confirm.length || champs.length ? el('button', { className: 'primary' }, 'Enregistrer', el('span', { className: 'label-more' }, ' et suivant')) : '',
+      (doublon || versions) && !proposals.length && !champs.length ? '' : el('button', { type: 'button', onclick: () => act.leave(card) }, 'Laisser tel quel'), later));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     alert.textContent = '';
@@ -315,7 +316,7 @@ function cartNode(rows, others, currentId, onPick) {
       const { cloth, clair } = spineCloth(row.item, colorOf(row.item));
       spine.style.setProperty('--leather', cloth);
       if (clair) spine.style.setProperty('--spine-ink', 'var(--cloth-ink)');
-      Object.assign(spine.style, { width: `${Math.max(28, Math.round(width * 1.2))}px`, height: `${Math.round(height * 1.1)}px` });
+      Object.assign(spine.style, { width: `calc(${Math.max(28, Math.round(width * 1.2))}px * var(--cart-width, 1))`, height: `calc(${Math.round(height * 1.1)}px * var(--cart-height, 1))` }); // S147 : plus petit sur téléphone
       return el('li', {}, rowButton(row, currentId, onPick, 'cart-volume', el('span', { className: 'cart-tag' }, markOf(row, sourceName).signet), spine));
     })));
 }
@@ -465,6 +466,9 @@ export function renderMaintenance(root) {
 
   function render() {
     if (quiet) return;
+    // S147 : au Rayonnage, sur téléphone, le chariot passe devant : on y prend le volume, puis on répond.
+    const cartFirst = phoneScreen.matches && styleNow() === 'rayonnage';
+    if (cartFirst !== (queue.nextSibling === place)) place[cartFirst ? 'before' : 'after'](queue);
     const focused = root.contains(document.activeElement) ? document.activeElement : null;
     const piles = pilesNow();
     if (!visit.pile) visit.pile = PILES.find((name) => piles[name].length) ?? 'valider';
@@ -514,10 +518,11 @@ export function renderMaintenance(root) {
   root.replaceChildren(el('h1', {}, 'Collation'), tabs, place, queue, list, aside,
     el('p', { className: 'note' }, 'Ailleurs : ', el('a', { href: '#/serie' }, 'tomes manquants'), ', ', el('a', { href: '#/gamme' }, 'gammes'), ', ', el('a', { href: '#/inventaire' }, 'cotes et volumes à estimer'), '.'));
   render();
+  phoneScreen.addEventListener('change', render);
   const stopSearch = search ? onSearch(search.refresh) : () => {};
   const stopStore = subscribe(() => {
     // Pas de redessin pendant une confirmation de suppression.
     if (!root.querySelector('[data-confirm]')) render();
   });
-  return () => { stopSearch(); stopStore(); holdItem(null); };
+  return () => { stopSearch(); stopStore(); phoneScreen.removeEventListener('change', render); holdItem(null); };
 }
