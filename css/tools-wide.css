@@ -8,8 +8,7 @@
   .colophon-panel:has(> .stats-side) { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(20rem, 1fr); gap: 0 4rem; align-items: start; }
   .colophon-panel:has(> .stats-side) > * { grid-column: 1 / -1; min-width: 0; }
   .colophon-panel > .segmented { justify-self: start; }
-  .colophon-panel > .culture { grid-column: 1; }
-  .colophon-panel > .culture ~ .stats-side { grid-column: 2; }
+  .colophon-panel > .stats-side { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(20rem, 1fr); gap: 0 4rem; } /* S150 : la carte prend toute la largeur, la collection vient dessous */
   .colophon-panel > section ~ :is(.culture, .stats-side) { margin-top: 2.5rem; }
   .colophon-panel > .culture > h2, .stats-side > section:first-child > h2 { margin-top: 0; }
 

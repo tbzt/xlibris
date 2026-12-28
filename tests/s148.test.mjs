@@ -45,8 +45,3 @@ test('Cabinet : Séries et Florilèges ont la marge que leurs bandes annulent', 
   assert.match(rule, /data-screen="serie"/);
   assert.match(rule, /data-screen="florileges"/);
 });
-
-test('carte culturelle : le dessin et les noms ont la même hauteur', () => {
-  const map = read('js/ui/culture-map.js');
-  assert.ok(map.indexOf("canvas.style.minHeight = '0'") > 0 && map.indexOf("canvas.style.minHeight = '0'") < map.indexOf("lines.setAttribute('viewBox'"));
-});

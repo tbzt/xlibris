@@ -51,10 +51,8 @@
   --accent: #7E5B1C; /* 4,85:1 sur --card (AA) ; #8A6420 n'atteignait que 4,2:1 */
   --stamp-ink: #5B3A73; /* S90 : encre violette des tampons, 7,2:1 sur --card (4,7:1 à l'encrage le plus pâle) */
   --shadow: rgb(60 40 20 / .45);
-  /* Carte culturelle (S67) : trois teintes vérifiées ensemble (daltonisme, contraste sur --bg) ; l'éditeur est un contour. */
-  --map-auteur: #8F2440;
-  --map-ensemble: #2F6DB5;
-  --map-univers: #A87508;
+
+
 }
 
 :root[data-theme="acajou"] {
@@ -74,9 +72,8 @@
   --ribbon: #D9474D; /* signet lisible sur fond sombre (3,85:1) */
   --stamp-ink: #CDB0E2; /* S90 : 7,7:1 sur --card (5,7:1 pâli) */
   --shadow: rgb(0 0 0 / .7);
-  --map-auteur: #D4566A;
-  --map-ensemble: #4F8FDB;
-  --map-univers: #BF8F1E;
+
+
 }
 
 :root[data-theme="nuit"] {
@@ -96,9 +93,8 @@
   --ribbon: #D9474D; /* 4,27:1 */
   --stamp-ink: #BBAADD; /* S90 : 7,9:1 sur --card (5,8:1 pâli) */
   --shadow: rgb(0 0 0 / .8);
-  --map-auteur: #D4566A;
-  --map-ensemble: #4F8FDB;
-  --map-univers: #BF8F1E;
+
+
 }
 
 /* ——— Styles Cabinet et Bibliothèque (S68). Contrastes calculés : tests/s68.test.mjs. ——— */
@@ -120,7 +116,7 @@
   --scan: #FFD43A; --scan-ink: #1A1503; --scan-soft: #4F400A; --scan-field: #F4F1EA; /* écran du Scanner (S69) */
   --gild: #B98A00; --to-read: #B98A00; --ribbon: #C2382E;
   --stamp-ink: #3A352C; /* S90 : encre neutre, la couleur désigne une famille d'objets ; 9,5:1 (5,9:1 pâli) */
-  --map-auteur: #8F2440; --map-ensemble: #2F6DB5; --map-univers: #A87508;
+
   --livres: #7A1C31; --livres-ink: #FBF1EA; --livres-soft: #E9C3BD;
   --bd: #1C3F7C; --bd-ink: #F0F4FB; --bd-soft: #BCCDEC;
   --jdr: #14483A; --jdr-ink: #EEF6EF; --jdr-soft: #B2D3C2;
@@ -147,7 +143,7 @@
   --bg: #14120F; --ink: #E9E4D8; --muted: #A8A294; --rule: #3A362E; --card: #221F19; --tag: #14120F; --accent: #E9E4D8;
   --shelf: #E9E4D8; --plank-top: #E9E4D8; --chrome: #0B0A08; --chrome-ink: #E9E4D8; --scan: #1F1A0A; --scan-ink: #FFD43A; --scan-soft: #CDB65E; --scan-field: #14120F; --gild: #F0C25A; --to-read: #F0C25A; --ribbon: #E0625A;
   --stamp-ink: #CFC8BA; /* S90 : neutre, 9,9:1 (7,1:1 pâli) */
-  --map-auteur: #D4566A; --map-ensemble: #4F8FDB; --map-univers: #BF8F1E;
+
   --livres: #1F1114; --livres-ink: #F0A9AE; --livres-soft: #C79498;
   --bd: #10182A; --bd-ink: #A9C4F5; --bd-soft: #91A5C8;
   --jdr: #0F1D18; --jdr-ink: #A3D8BD; --jdr-soft: #8BB09D;
@@ -173,7 +169,6 @@
   --case: #2C4B3D; --niche: #213A2F; --case-ink: #F7F2E4; --case-soft: #C9D6CB;
   --wood: #B98A58; --wood-edge: #8F6638; --gild: #B98A58; --to-read: #B98A58; --ribbon: #D9512C;
   --stamp-ink: #5A3A6E; /* S90 : 8,9:1 sur --card (5,5:1 pâli) */
-  --map-auteur: #8F2440; --map-ensemble: #2F6DB5; --map-univers: #A87508;
 }
 :root[data-theme="rayonnage-nuit"] {
   --vie-livres: #E27B86; --vie-bd: #7FA9DB; --vie-jdr: #7CBFA2; --vie-musique: #D9B04E; --vie-films: #B3AE9F; --vie-jeux: #F07A55; --vie-trophee: #B98A58; --vie-couture: #1B1D1A; /* S144 : bandes et fils du Récit */
@@ -184,7 +179,15 @@
   --shelf: #0B120E; --plank-top: #37584A; --chrome: #101A15; --case: #16241D; --niche: #0F1A15;
   --wood: #7D5C38; --wood-edge: #5A4126; --ribbon: #F07A55;
   --stamp-ink: #C3B0DD; /* S90 : 7,4:1 sur --card (5,5:1 pâli) */
-  --map-auteur: #D4566A; --map-ensemble: #4F8FDB; --map-univers: #BF8F1E;
+}
+
+/* Carte culturelle (S150) : le fond, l'encre et le cadre du dessin ; ses couleurs de rayon sont celles du Récit (--vie-*). Au Classique
+   une planche gravée, au Rayonnage un tableau de feutre sombre, au Cabinet une affiche noire, où le jour prend les teintes de la nuit. */
+:root { --carte: var(--card); --carte-ink: var(--ink); --carte-soft: var(--desk-soft, var(--muted)); --carte-line: var(--rule); }
+:root[data-theme^="rayonnage"] { --carte: var(--niche); --carte-ink: var(--case-ink); --carte-soft: var(--case-soft); --carte-line: var(--plank-top); }
+:root[data-theme^="cabinet"] { --carte: var(--chrome); --carte-ink: var(--chrome-ink); --carte-soft: var(--chrome-muted); --carte-line: var(--chrome-ink); }
+:root:is([data-theme="rayonnage"], [data-theme="cabinet"], [data-theme="cabinet-clair"]) .culture-canvas {
+  --vie-livres: #F0808C; --vie-bd: #86B2F0; --vie-jdr: #7CC9A4; --vie-musique: #E5B13C; --vie-films: #C3C9C4; --vie-jeux: #F28A5C;
 }
 
 /* Impression (inventaire, S16) : encre noire sur papier blanc, quel que soit le thème. */

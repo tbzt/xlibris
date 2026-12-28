@@ -1,0 +1,228 @@
+/* Carte culturelle du Colophon (S150) : la scène, son panneau, sa légende. Fond et encre du dessin : --carte-*, couleurs des rayons :
+   --vie-* (css/themes.css). Chaque style a sa carte : planche gravée, tableau de fils, affiche. */
+.culture :is([data-salle="livres"]) { --salle: var(--vie-livres); }
+.culture :is([data-salle="bd"]) { --salle: var(--vie-bd); }
+.culture :is([data-salle="jdr"]) { --salle: var(--vie-jdr); }
+.culture :is([data-salle="musique"]) { --salle: var(--vie-musique); }
+.culture :is([data-salle="films"]) { --salle: var(--vie-films); }
+.culture :is([data-salle="jeux"]) { --salle: var(--vie-jeux); }
+.culture [hidden] { display: none; }
+.culture > .story-more, .culture-story > p { max-width: 70ch; }
+
+/* ——— Barre : ce qu'on regarde, où aller ——— */
+.culture-bar { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem 1.5rem; margin: var(--s-3) 0; }
+.culture-bar .segmented { margin: 0; }
+.culture-path { display: flex; flex-wrap: wrap; gap: .5rem; }
+.culture-path:empty, .culture-modes:empty { display: none; }
+.culture-search { position: relative; flex: 0 1 20rem; min-width: 0; }
+.culture-search label { display: block; margin: 0 0 .25rem; font-size: var(--t-s); color: var(--muted); }
+.culture-search input { box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: 0 .75rem; border: 1px solid var(--muted); border-radius: var(--r); background: var(--card); color: var(--ink); font: inherit; }
+.culture-search input::placeholder { color: var(--muted); opacity: 1; }
+.culture-found { position: absolute; z-index: 5; inset: 100% 0 auto; max-height: 20rem; margin: .25rem 0 0; padding: 0; overflow-y: auto; list-style: none; background: var(--card); border: 1px solid var(--ink); }
+.culture-found button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 .625rem; width: 100%; min-height: 2.75rem; padding: .375rem .75rem; border: 0; border-radius: 0; background: none; color: var(--ink); text-align: left; }
+.culture-found button > small { grid-column: 2; color: var(--muted); }
+.culture-found button:is(:hover, :focus-visible) { background: var(--bg); }
+.culture-found .note { margin: 0; padding: .75rem; }
+
+/* ——— La scène ——— */
+.culture-scene { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem 2rem; }
+.culture-board { position: relative; min-width: 0; }
+.culture-canvas {
+  position: relative; box-sizing: border-box; height: clamp(24rem, 72svh, 34rem); overflow: hidden; contain: strict;
+  background: var(--carte); color: var(--carte-ink); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none;
+}
+.culture-canvas.is-moving { cursor: grabbing; }
+.culture-canvas > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.culture-canvas path { fill: none; stroke-linecap: round; }
+.culture-line { stroke: var(--salle, var(--carte-soft)); opacity: .5; pointer-events: none; transition: opacity var(--fast); }
+.culture-line.is-minor { opacity: .2; } /* éditeurs, qui touchent presque tout, et noms à deux pas : au fond */
+.culture-canvas .culture-node.is-distant { font-size: .8125rem; font-weight: 500; }
+.culture-touch { stroke: transparent; pointer-events: stroke; cursor: pointer; }
+:root[data-style] .culture-canvas.has-choice .culture-line { opacity: .1; }
+:root[data-style] .culture-canvas.has-choice .culture-line.is-near { opacity: 1; }
+
+.culture-canvas .culture-node {
+  position: absolute; left: 0; top: 0; display: block; box-sizing: border-box; width: 0; height: 0; min-width: 0; min-height: 0; padding: 0; margin: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; font: 500 .8125rem/1.15 var(--sans); overflow: visible; transition: opacity var(--fast);
+}
+.culture-node::before { content: ""; position: absolute; left: -1.25rem; top: -1.25rem; width: 2.5rem; height: 2.5rem; } /* ce que le doigt touche */
+.culture-node > :first-child { position: absolute; left: 0; top: 0; translate: -50% -50%; }
+.culture-node:hover, .culture-node:focus-visible { z-index: 3; }
+.culture-node.has-face { z-index: 1; }
+.culture-canvas .culture-node:focus-visible { outline: 0; }
+.culture-node:focus-visible > :first-child { outline: 3px solid var(--carte-ink); outline-offset: 4px; }
+.culture-canvas.has-choice .culture-node:not(.is-near) { opacity: .28; }
+.culture-node .map-mark { --shown: calc(var(--size) * var(--z, 1)); width: var(--shown); height: var(--shown); box-shadow: 0 0 0 2px var(--carte); }
+.culture-face { display: block; height: calc(var(--size) * var(--z, 1)); outline: 2px solid var(--salle); outline-offset: 1px; background: var(--carte); }
+.culture-face > :is(img, .plate) { display: block; box-sizing: border-box; width: auto; height: 100%; max-width: none; margin: 0; pointer-events: none; }
+.culture-face > .plate { width: calc(var(--size) * var(--z, 1) * .68); overflow: hidden; font-size: .4375rem; }
+
+.culture-name {
+  position: absolute; left: 50%; width: max-content; max-width: 8.5rem; padding: 0 .125rem; text-align: center; overflow-wrap: break-word; text-wrap: balance; pointer-events: none;
+  text-shadow: 0 0 3px var(--carte), 0 0 3px var(--carte), 0 0 5px var(--carte), 0 0 8px var(--carte); transition: opacity var(--fast);
+}
+.culture-node { --half: calc(var(--size, 16px) / 2 * var(--z, 1) + 5px); --half-x: calc(var(--wide, 16px) / 2 * var(--z, 1) + 5px); }
+.culture-node[data-side="bas"] .culture-name { top: var(--half); transform: translateX(-50%); }
+.culture-node[data-side="haut"] .culture-name { bottom: var(--half); transform: translateX(-50%); }
+.culture-node[data-side="droite"] .culture-name { left: var(--half-x); transform: translateY(-50%); }
+.culture-node[data-side="gauche"] .culture-name { left: auto; right: var(--half-x); transform: translateY(-50%); }
+.culture-node[data-side$="-droite"] .culture-name { left: calc(var(--half-x) - 5px); }
+.culture-node[data-side$="-gauche"] .culture-name { left: auto; right: calc(var(--half-x) - 5px); }
+.culture-node[data-side^="bas-"] .culture-name { top: calc(var(--half) - 5px); }
+.culture-node[data-side^="haut-"] .culture-name { bottom: calc(var(--half) - 5px); }
+.culture-node.is-quiet .culture-name { opacity: 0; }
+.culture-node.is-quiet:is(:hover, :focus-visible) .culture-name { opacity: 1; background: var(--carte); }
+.culture-node.is-univers { font-size: .9375rem; letter-spacing: .08em; text-transform: uppercase; }
+.culture-node.is-univers .culture-name { max-width: 11rem; }
+.culture-node.is-editeur { font-size: .75rem; color: var(--carte-soft); }
+.culture-node.is-major { font-weight: 700; }
+.culture-node[aria-current="true"] { z-index: 2; font-size: 1.125rem; font-weight: 700; }
+.culture-node[aria-current="true"] .culture-name { max-width: 13rem; }
+
+.culture-gauge { display: block; box-sizing: border-box; width: 2.25rem; height: .3125rem; margin: .1875rem auto 0; border: 1px solid currentColor; background: var(--carte); } /* S126 : part lue */
+.culture-gauge > span { display: block; height: 100%; background: currentColor; }
+.culture-detail .culture-gauge { width: 100%; max-width: 16rem; height: .5rem; margin: .5rem 0; background: none; }
+
+/* Une forme par type, cernée du fond pour se détacher des traits. */
+.map-mark { flex: none; display: inline-block; box-sizing: border-box; width: var(--size, 14px); height: var(--size, 14px); background: var(--ink); vertical-align: -.125em; }
+.map-mark.is-auteur { border-radius: 50%; }
+.map-mark.is-univers { transform: rotate(45deg) scale(.82); }
+.map-mark.is-editeur { border-radius: 50%; -webkit-mask: radial-gradient(closest-side, transparent 55%, #000 58%); mask: radial-gradient(closest-side, transparent 55%, #000 58%); }
+
+.culture-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; }
+.culture-zoom { display: flex; }
+.culture-zoom button { min-width: 2.75rem; }
+.culture-zoom button + button { margin-left: -1px; }
+.culture-quiet { flex: 1 1 9rem; font-size: var(--t-s); color: var(--muted); }
+
+/* ——— Le panneau ——— */
+.culture-side { min-width: 0; }
+.culture-path { margin-bottom: 1rem; }
+.culture-detail { min-width: 0; outline: 0; }
+.culture-detail :is(h3, h4, p) { margin: 0 0 .5rem; }
+.culture-detail h3 { font-size: 1.375rem; line-height: 1.2; }
+.culture-detail h4 { margin-top: 1.25rem; font-size: 1rem; }
+.culture-detail button.link { min-height: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
+.culture-detail h3 button.link { font: inherit; }
+.culture-near, .culture-ways, .culture-covers, .culture-route { margin: 0; padding: 0; list-style: none; }
+.culture-near li { display: flex; align-items: center; gap: .625rem; border-top: 1px solid var(--rule); }
+.culture-near button.link { min-height: 2.75rem; }
+.culture-near .culture-shared { flex: none; margin: 0 0 0 auto; font-size: var(--t-s); }
+.culture-ways a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.culture-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); gap: .875rem .75rem; margin: .5rem 0; }
+.culture-covers :is(a, li > span) { display: grid; gap: .375rem; color: var(--ink); font-size: .8125rem; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
+.culture-covers a:hover > span:last-child { text-decoration: underline; }
+.culture-cover { display: flex; align-items: flex-end; height: 7.5rem; }
+.culture-cover > :is(img, .plate) { width: auto; max-width: 100%; height: auto; max-height: 100%; }
+.culture-cover > .plate { box-sizing: border-box; width: 5rem; height: 7.5rem; overflow: hidden; font-size: .6875rem; }
+.culture-route { margin: .75rem 0 1.25rem; }
+.culture-stop { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); align-items: center; gap: 0 .625rem; font-weight: 700; }
+.culture-stop > small { grid-column: 2; font-weight: 400; color: var(--muted); }
+.culture-step { margin-left: .5rem; padding: .625rem 0 .625rem 1.25rem; border-left: 3px solid var(--rule); font-size: var(--t-s); }
+
+/* ——— Légende, qui sert aussi de filtre ——— */
+.culture-legend { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin: var(--s-3) 0; }
+.culture-legend > div { display: flex; flex-wrap: wrap; gap: .25rem .375rem; }
+.culture-legend button { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .25rem .625rem; border: 1px solid transparent; background: none; color: var(--ink); font-size: var(--t-s); }
+.culture-types button[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+.culture-types button[aria-pressed="false"] .map-mark { opacity: .35; }
+.culture-rooms button[aria-pressed="true"] { border-color: var(--ink); font-weight: 700; }
+.culture-swatch { width: 1.25rem; height: .3125rem; background: var(--salle); }
+
+/* ——— Plein écran ——— */
+:root .colophon-panel > .culture.is-full, .culture.is-full {
+  position: fixed; inset: 0; z-index: 60; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: .5rem; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: .75rem max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); border: 0; overflow: hidden; background: var(--bg); color: var(--ink);
+}
+.culture.is-full > :is(h2, .culture-story, .culture-note, .culture-table) { display: none; }
+.culture.is-full > * { margin: 0; }
+.culture.is-full .culture-scene { min-height: 0; grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
+.culture.is-full .culture-board { display: flex; flex-direction: column; min-height: 0; }
+.culture.is-full .culture-canvas { flex: 1; height: auto; min-height: 0; touch-action: none; }
+.culture.is-full .culture-side { overflow-y: auto; overscroll-behavior: contain; }
+html:has(.culture.is-full) { overflow: hidden; }
+
+@media (min-width: 64rem) {
+  .culture-scene { grid-template-columns: minmax(0, 1fr) 21rem; }
+  .culture-canvas { height: clamp(32rem, 74vh, 48rem); }
+  .culture-side { box-sizing: border-box; contain: size; overflow-y: auto; overscroll-behavior: contain; padding-right: .75rem; scrollbar-width: thin; } /* la hauteur est celle de la carte */
+  .culture-name { max-width: 10rem; }
+  .culture-canvas .culture-node { font-size: .875rem; }
+  .culture-canvas .culture-node.is-univers { font-size: 1rem; }
+  .culture-canvas .culture-node.is-editeur { font-size: .8125rem; }
+  .culture-canvas .culture-node[aria-current="true"] { font-size: 1.375rem; }
+  .culture.is-full { padding: 1rem 1.5rem; }
+  .culture.is-full .culture-scene { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 24rem; }
+}
+@media (max-width: 40rem) {
+  .culture-search { flex: 1 1 100%; }
+  .culture-legend > div { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .culture-legend { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .culture-legend button { flex: none; }
+  .culture-quiet { flex: 1 1 100%; }
+  .culture-quiet:empty { display: none; }
+  .culture-tools { justify-content: space-between; }
+  /* Plein écran : la carte d'abord, le panneau dessous quand un nom ou un trait est choisi. */
+  .culture.is-full :is(.culture-search label, .culture-modes, .culture-legend, .culture-quiet) { display: none; }
+  .culture.is-full .culture-scene { grid-template-rows: minmax(0, 1.7fr) minmax(0, 1fr); gap: .75rem; }
+  .culture.is-full.is-open-air .culture-scene { grid-template-rows: minmax(0, 1fr); }
+  .culture.is-full.is-open-air .culture-side { display: none; }
+}
+
+/* ═════ Classique : une planche gravée, son double filet et ses degrés ═════ */
+:root[data-style="classique"] {
+  & .culture-canvas { background: radial-gradient(ellipse at center, var(--carte) 40%, color-mix(in srgb, var(--carte) 88%, var(--shelf))); }
+  & .culture-board::before { /* cadre gradué, par-dessus la carte */
+    content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: clamp(24rem, 72svh, 34rem); box-sizing: border-box; pointer-events: none;
+    border: 1px solid var(--carte-ink); outline: 1px solid var(--carte-ink); outline-offset: -8px;
+    background:
+      repeating-linear-gradient(90deg, var(--carte-ink) 0 24px, transparent 24px 48px) 7px 3px / calc(100% - 14px) 2px no-repeat, repeating-linear-gradient(90deg, var(--carte-ink) 0 24px, transparent 24px 48px) 7px calc(100% - 3px) / calc(100% - 14px) 2px no-repeat,
+      repeating-linear-gradient(var(--carte-ink) 0 24px, transparent 24px 48px) 3px 7px / 2px calc(100% - 14px) no-repeat, repeating-linear-gradient(var(--carte-ink) 0 24px, transparent 24px 48px) calc(100% - 3px) 7px / 2px calc(100% - 14px) no-repeat;
+  }
+  & .culture-canvas .culture-node { font-family: var(--serif); font-size: 1rem; }
+  & .culture-canvas .culture-node.is-auteur { font-style: italic; }
+  & .culture-canvas .culture-node.is-univers { font-size: 1.0625rem; letter-spacing: .16em; }
+  & .culture-canvas .culture-node.is-editeur { font-size: .9375rem; font-variant-caps: small-caps; }
+  & .culture-canvas .culture-node[aria-current="true"] { font-size: 1.5rem; font-weight: 600; }
+  & .culture-line:not(.is-minor) { opacity: .62; }
+  & .culture-detail h3 { font: italic 500 1.75rem/1.15 var(--serif); }
+  & .culture-detail h4 { font: italic 500 1.25rem/1.2 var(--serif); }
+  & .culture.is-full .culture-board::before { display: none; }
+  & .culture.is-full .culture-canvas { border: 1px solid var(--carte-ink); outline: 1px solid var(--carte-ink); outline-offset: -5px; }
+}
+@media (min-width: 64rem) { :root[data-style="classique"] .culture-board::before { height: clamp(32rem, 74vh, 48rem); } }
+
+/* ═════ Rayonnage : un tableau de feutre bordé de bois, des fils, des étiquettes ═════ */
+:root[data-style="rayonnage"] {
+  & .culture-canvas { border: .625rem solid var(--wood); box-shadow: inset 0 0 0 1px var(--wood-edge); }
+  & .culture-canvas .culture-node:is(.is-ensemble, .is-univers) { font-family: var(--serif); font-weight: 600; }
+  & .culture-node.is-ensemble .culture-name { padding: .0625rem .375rem .125rem; color: var(--niche); background: var(--tag); text-shadow: none; }
+  & .culture-node.is-ensemble .culture-gauge { background: none; }
+  & .culture-line:not(.is-minor) { opacity: .7; }
+  & .culture-detail h3 { font: 700 1.5rem/1.2 var(--serif); }
+}
+
+/* ═════ Cabinet : une affiche noire, des traits francs ═════ */
+:root[data-style="cabinet"] {
+  & .culture-canvas .culture-node { font-weight: 600; }
+  & .culture-canvas .culture-node.is-univers { font: 800 1.125rem/1.1 var(--serif); letter-spacing: 0; text-transform: none; }
+  & .culture-canvas .culture-node.is-major { font-weight: 800; }
+  & .culture-canvas .culture-node[aria-current="true"] { font: 800 1.75rem/1.05 var(--serif); }
+  & .culture-line { stroke-linecap: butt; }
+  & .culture-line:not(.is-minor) { opacity: .75; }
+  & .culture-detail h3 { font: 800 1.75rem/1.1 var(--serif); }
+}
+
+@media (max-width: 40rem) {
+  :root[data-style] .culture:not(.is-full) .culture-board { margin-inline: calc(-1 * var(--page-edge, 0px)); }
+  :root[data-style] .culture:not(.is-full) :is(.culture-tools, .culture-legend > div) { padding-inline: var(--page-edge, 0px); }
+  :root[data-style="rayonnage"] .culture-canvas { border-inline: 0; }
+  :root[data-style="rayonnage"] .culture { --page-edge: 1.25rem; }
+  :root[data-style="cabinet"] .culture { --page-edge: var(--gut); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .culture-node > :first-child { animation: culture-in .5s ease-out; }
+  @keyframes culture-in { from { opacity: 0; } }
+}
+@media (forced-colors: active) { .map-mark, .culture-gauge > span, .culture-swatch, .culture-line { forced-color-adjust: none; } }
+@media print { .culture { display: none; } }

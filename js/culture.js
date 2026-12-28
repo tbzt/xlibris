@@ -12,8 +12,8 @@ const AUTHORS_PER_VOLUME = 3; // un collectif relierait tout le monde à tout le
 const NOBODY = new Set(['collectif', 'anonyme', 'divers', 'various', 'various artists', 'staff', 'inconnu']);
 
 /** Noms portés par un volume, et les liens entre eux : la série au centre quand il y en a une, sinon l'auteur. */
-function namesOf({ meta = {}, univers }) {
-  const name = (type, nom) => (nom?.trim() && nameKey(nom) && !NOBODY.has(nameKey(nom)) ? { id: `${type}|${nameKey(nom)}`, type, nom: nom.trim() } : null);
+function namesOf({ meta = {}, univers }, sans) {
+  const name = (type, nom) => (!sans.includes(type) && nom?.trim() && nameKey(nom) && !NOBODY.has(nameKey(nom)) ? { id: `${type}|${nameKey(nom)}`, type, nom: nom.trim() } : null);
   const auteurs = (meta.auteurs ?? []).slice(0, AUTHORS_PER_VOLUME).map((nom) => name('auteur', nom)).filter(Boolean);
   const ensemble = name('ensemble', meta.gamme ?? '') ?? name('ensemble', meta.serie ?? '');
   const monde = name('univers', univers?.valeur ?? '');
@@ -27,12 +27,20 @@ function namesOf({ meta = {}, univers }) {
 
 const linkKey = (a, b) => [a, b].sort().join('\u0000');
 
-/** Tous les noms et tous les liens : { nodes: Map id → nœud, links: Map clé → { a, b, nombre } }. */
-function fullGraph(volumes) {
+const known = new WeakMap(); // volumes → { types écartés → graphe } : la même liste sert à la carte, à la recherche et aux chemins
+
+/** Tous les noms et tous les liens : { nodes: Map id → nœud, links: Map clé → { a, b, nombre } }. sans : types de noms écartés (S150). */
+function fullGraph(volumes, sans = []) {
+  const kept = known.get(volumes) ?? {};
+  known.set(volumes, kept);
+  return (kept[[...sans].sort().join()] ??= readGraph(volumes, sans));
+}
+
+function readGraph(volumes, sans) {
   const nodes = new Map();
   const links = new Map();
   for (const volume of volumes) {
-    const { names, pairs } = namesOf(volume);
+    const { names, pairs } = namesOf(volume, sans);
     for (const { id, type, nom } of new Map(names.map((entry) => [entry.id, entry])).values()) {
       const node = nodes.get(id) ?? { id, type, noms: new Map(), volumes: [], rayons: new Set() };
       node.noms.set(nom, (node.noms.get(nom) ?? 0) + 1);
@@ -91,29 +99,42 @@ export function strongestLink(volumes) {
 /**
  * Carte d'un seul nom (S125) : lui au centre, puis ceux qui partagent le plus de volumes avec lui, limit noms au plus. Même forme que
  * cultureGraph, et, dessinés ou non : proches, tous ses voisins [{ …nom, communs }], et liens, les traits qui l'y mènent. null si ce nom n'est sur aucun volume.
+ * beyond (S150) : complète avec les voisins des voisins, qui portent alors par (le voisin qui les amène).
  */
-export function focusGraph(volumes, id, limit = 24) {
-  const { nodes, links } = fullGraph(volumes);
+export function focusGraph(volumes, id, limit = 24, sans = [], beyond = false) {
+  const { nodes, links } = fullGraph(volumes, sans);
   if (!nodes.has(id)) return null;
   const proches = [...links.values()].filter(({ a, b }) => a === id || b === id)
     .map((link) => ({ ...plainNode(nodes.get(link.a === id ? link.b : link.a)), communs: link.nombre }))
     .sort((a, b) => b.communs - a.communs || b.nombre - a.nombre || a.id.localeCompare(b.id));
   const shown = [plainNode(nodes.get(id)), ...proches.slice(0, limit - 1)];
   const chosen = new Set(shown.map((node) => node.id));
+  // S150 : la place qui reste va aux voisins des voisins, à tour de rôle ; un éditeur n'en amène pas (il touche presque tout).
+  const queues = beyond ? shown.slice(1).filter(({ type }) => type !== 'editeur').map(({ id: par }) => ({
+    par, next: [...links.values()].filter(({ a, b }) => a === par || b === par).sort((a, b) => b.nombre - a.nombre || linkKey(a.a, a.b).localeCompare(linkKey(b.a, b.b))).map(({ a, b }) => (a === par ? b : a)),
+  })) : [];
+  while (shown.length < limit && queues.some(({ next }) => next.length)) {
+    for (const { par, next } of queues) {
+      while (next.length && chosen.has(next[0])) next.shift();
+      if (!next.length || shown.length >= limit) continue;
+      chosen.add(next[0]);
+      shown.push({ ...plainNode(nodes.get(next.shift())), par });
+    }
+  }
   const kept = [...links.values()].filter(({ a, b }) => chosen.has(a) && chosen.has(b));
   return {
     nodes: shown.map((node) => ({ ...node, voisins: kept.filter(({ a, b }) => a === node.id || b === node.id).map(({ a, b }) => (a === node.id ? b : a)) })),
-    links: kept, liens: [...links.values()].filter(({ a, b }) => a === id || b === id), proches, masques: proches.length - (shown.length - 1),
+    links: kept, liens: [...links.values()].filter(({ a, b }) => a === id || b === id), proches, masques: proches.filter((node) => !chosen.has(node.id)).length,
   };
 }
 
 /**
  * Carte de limit noms au plus : les plus présents, reliés entre eux. Les auteurs prennent la
- * moitié de la place au plus, les éditeurs un quart. { nodes: [{ id, type, nom, nombre, rayons, volumes, voisins: [id] }], links, masques } — masques : noms
+ * 40 % de la place au plus, les éditeurs un sixième (S150). { nodes: [{ id, type, nom, nombre, rayons, volumes, voisins: [id] }], links, masques } — masques : noms
  * reliés qui n'ont pas trouvé place.
  */
-export function cultureGraph(volumes, limit = 24) {
-  const { nodes, links } = fullGraph(volumes);
+export function cultureGraph(volumes, limit = 24, sans = []) {
+  const { nodes, links } = fullGraph(volumes, sans);
   const neighbours = new Map([...nodes.keys()].map((id) => [id, []]));
   for (const { a, b } of links.values()) {
     neighbours.get(a).push(b);
@@ -123,7 +144,7 @@ export function cultureGraph(volumes, limit = 24) {
     .sort((a, b) => b.volumes.length - a.volumes.length || neighbours.get(b.id).length - neighbours.get(a.id).length || a.id.localeCompare(b.id));
   const chosen = new Set();
   // Sans plafond, auteurs et éditeurs, présents sur presque tout, ne laisseraient ni série ni univers.
-  const most = { auteur: Math.ceil(limit * 0.45), editeur: Math.ceil(limit / 4) };
+  const most = { auteur: Math.ceil(limit * 0.4), editeur: Math.ceil(limit / 6) };
   const count = { auteur: 0, editeur: 0, ensemble: 0, univers: 0 };
   const fits = (node) => !chosen.has(node.id) && count[node.type] < (most[node.type] ?? limit);
   // Les noms présents sur plusieurs volumes d'abord ; ensuite, ceux qu'un lien rattache à la carte.
@@ -148,6 +169,67 @@ export function cultureGraph(volumes, limit = 24) {
     links: [...links.values()].filter(({ a, b }) => chosen.has(a) && chosen.has(b)),
     masques: ranked.length - shown.length,
   };
+}
+
+const THROUGH_PUBLISHER = 3; // un éditeur rapproche presque tout : on ne passe par lui que faute de mieux
+
+/** De proche en proche depuis un nom : Map id → { cost, link (le trait qui y mène), from }. */
+function reach({ nodes, links }, start) {
+  const around = new Map([...nodes.keys()].map((id) => [id, []]));
+  for (const link of links.values()) {
+    around.get(link.a).push([link.b, link]);
+    around.get(link.b).push([link.a, link]);
+  }
+  const found = new Map([[start, { cost: 0, link: null, from: null }]]);
+  const levels = [[start]]; // coûts entiers : une file par coût
+  for (let cost = 0; cost < levels.length; cost += 1) {
+    for (const id of levels[cost] ?? []) {
+      if (found.get(id).cost < cost) continue;
+      for (const [other, link] of around.get(id).sort((one, two) => two[1].nombre - one[1].nombre || one[0].localeCompare(two[0]))) {
+        const next = cost + (nodes.get(other).type === 'editeur' ? THROUGH_PUBLISHER : 1);
+        if ((found.get(other)?.cost ?? Infinity) <= next) continue;
+        found.set(other, { cost: next, link, from: id });
+        (levels[next] ??= []).push(other);
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * Chemin d'un nom à un autre (S150), chaque pas fait par des volumes en commun : { nodes, links } dans l'ordre, ou null si rien ne
+ * les relie. Le plus court, en évitant les éditeurs quand un autre passage existe.
+ */
+export function pathBetween(volumes, from, to, sans = []) {
+  const graph = fullGraph(volumes, sans);
+  if (from === to || !graph.nodes.has(from) || !graph.nodes.has(to)) return null;
+  const found = reach(graph, from);
+  if (!found.has(to)) return null;
+  const [ids, links] = [[to], []];
+  while (ids[0] !== from) {
+    const { link, from: before } = found.get(ids[0]);
+    ids.unshift(before);
+    links.unshift(link);
+  }
+  return { nodes: ids.map((id) => plainNode(graph.nodes.get(id))), links };
+}
+
+/** Le nom le plus éloigné, éditeurs à part, à trois pas au moins : { …nom } ou null. */
+export function farthestFrom(volumes, id, sans = []) {
+  const graph = fullGraph(volumes, sans);
+  if (!graph.nodes.has(id)) return null;
+  const [best] = [...reach(graph, id)].filter(([other, { cost }]) => cost >= 3 && graph.nodes.get(other).type !== 'editeur')
+    .sort((a, b) => b[1].cost - a[1].cost || graph.nodes.get(b[0]).volumes.length - graph.nodes.get(a[0]).volumes.length || a[0].localeCompare(b[0]));
+  return best ? plainNode(graph.nodes.get(best[0])) : null;
+}
+
+/** Noms de la carte qui contiennent ce texte ; ceux qui commencent par lui d'abord, puis les plus présents. */
+export function searchNames(volumes, text, limit = 8, sans = []) {
+  const wanted = nameKey(text);
+  if (!wanted) return [];
+  return [...fullGraph(volumes, sans).nodes.values()].map((node) => ({ node, at: node.id.slice(node.type.length + 1).indexOf(wanted) })).filter(({ at }) => at >= 0)
+    .sort((a, b) => Math.sign(a.at) - Math.sign(b.at) || b.node.volumes.length - a.node.volumes.length || a.node.id.localeCompare(b.node.id))
+    .slice(0, limit).map(({ node }) => plainNode(node));
 }
 
 /** Noms qui passent d'un rayon à l'autre (« Shadowrun » : jeux de rôle et romans) ; les éditeurs n'étonneraient personne. */
