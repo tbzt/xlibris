@@ -190,6 +190,7 @@ export function cultureMap(state, sources, { onOpen, hrefOf, onSearch, onMap }) 
       drawnWidth = width;
       const boxes = new Map([...buttons].map(([id, button]) => [id, { width: button.offsetWidth, height: button.offsetHeight }]));
       const { places, height } = layoutGraph(graph, boxes, { width, height: narrow ? 440 : Math.min(600, width * 0.55) });
+      canvas.style.minHeight = '0'; // la place gardée avant le dessin dépassait une carte basse : les traits glissaient sous les noms (S148)
       canvas.style.height = `${Math.ceil(height)}px`;
       lines.setAttribute('viewBox', `0 0 ${width} ${Math.ceil(height)}`);
       for (const [id, { x, y }] of places) {

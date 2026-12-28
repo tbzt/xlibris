@@ -26,6 +26,7 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 ## Collection : vues, recherche, raccourcis, sélection
 
 - [ ] **L'Index et les rôles** (S131, S132, 1.112.0) : Collation → « Comparer aussi les fiches déjà remplies » ; ensuite, menu → Index : traducteurs et illustrateurs y sont-ils ? Les rapprochements « La même personne que… » sont-ils justes ? Toucher un traducteur, un de ses volumes, puis Retour.
+- [ ] **Quatre écrans en grand** (S148, 1.119.0), sur votre ordinateur, avec vos vraies couvertures : dans les Séries, les plus longues restent-elles lisibles ? Au Colophon, les douze cases (Rayonnage) et la table des lectures (Classique) disent-elles bien l'année ? Dans Ajouter, l'image de la webcam remplit-elle le viseur ?
 - [ ] **La caméra dans le nouveau viseur** (S147, 1.118.0), sur téléphone, dans les trois styles : l'image remplit-elle le cadre, un code se lit-il aussi vite qu'avant ? Ensuite, plusieurs volumes à la suite : le viseur réduit suffit-il ?
 - [ ] **La Collation sur téléphone** (S147, 1.118.0) : cinq volumes d'affilée sans défiler jusqu'aux boutons ; dans « À remplir à la main », la barre du bas gêne-t-elle quand le clavier est ouvert ?
 - [ ] **La fiche en page, sur téléphone** (S140, 1.116.0), avec vos vraies couvertures, dans les trois styles : les titres longs tiennent-ils ? Le bas de l'écran (statuts et « Modifier ») tombe-t-il sous le pouce ? Tirer la première ligne vers le bas referme-t-il la fiche, et glisser de côté passe-t-il au volume voisin ?

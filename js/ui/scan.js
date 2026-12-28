@@ -235,9 +235,9 @@ export function renderScan(root) {
   const cameraButton = el('button', { type: 'button', className: 'primary' }, 'Activer la caméra');
   // S69 : au style Cabinet, le viseur ouvre l'écran, avec un code-barres dessiné tant que la caméra dort.
   const staged = getSettings().style === 'cabinet';
-  const phone = window.matchMedia('(max-width: 40rem)').matches; // S147 : sur téléphone, le viseur dans les trois styles, et les modes en titre
+  const phone = window.matchMedia('(max-width: 40rem)').matches; // S147 : les modes en titre ; S148 : le viseur dans les trois styles, sur tous les écrans
   const heading = el('h1', {}, 'Ajouter ou vérifier');
-  const viewfinder = (staged || phone) && hasCamera() ? el('div', { className: 'viewfinder' }, barcode(), video, cameraButton) : null;
+  const viewfinder = hasCamera() ? el('div', { className: 'viewfinder' }, barcode(), video, cameraButton) : null;
   const photoInput = el('input', { type: 'file', id: 'scan-photo', accept: 'image/*', className: 'visually-hidden' });
   const pdfInput = el('input', { type: 'file', id: 'scan-pdf', accept: 'application/pdf,.pdf', className: 'visually-hidden' });
   const pdfBox = el('div', { className: 'scan-pdf' });

@@ -24,6 +24,7 @@ import { periodShelf } from './shelf-view.js';
 import { offerUndo } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
 
+const wideScreen = window.matchMedia('(min-width: 64rem)');
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const euros = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });
 
@@ -56,6 +57,39 @@ function spendingTable(amounts) {
       bar.style.height = `${(amount / max) * 100}%`;
       return el('td', {}, el('span', { className: 'bar-track' }, bar), el('span', { className: 'bar-value' }, `${Math.round(amount)} €`));
     }))));
+}
+
+const monthOf = ({ lecture }) => Number(lecture.fin.slice(5, 7)) - 1;
+
+/** Au Rayonnage, sur grand écran (S148) : l'année est un meuble de douze cases, les dos de chaque mois dans la leur ; un mois sans lecture est une case vide. */
+function yearCase(read, byKey, items) {
+  if (!read.length) return '';
+  const here = new Set(items.map(({ id }) => id));
+  const ctx = { style: getSettings().style, colorOf: createColorLookup([...items, ...read]), hrefOf: ({ id }) => (here.has(id) ? '#/' : null), onPick: queueRecordOpen };
+  const cells = MONTH_NAMES.map((name, month) => {
+    const volumes = read.filter((reading) => monthOf(reading) === month).toReversed().map((reading) => byKey.get(reading.id) ?? reading);
+    const label = capitalize(name);
+    return el('li', { className: !volumes.length ? 'is-bare' : volumes.length > 14 ? 'is-full' : volumes.length > 7 ? 'is-long' : '' },
+      volumes.length ? periodShelf([{ name: label, items: volumes }], ctx, `Lectures de ${name}`) : el('p', {}, label));
+  });
+  // Une seule hauteur de case : les tablettes d'une rangée se suivent.
+  const boards = cells.map((cell) => cell.querySelector('ul')).filter(Boolean);
+  const tall = Math.max(...boards.map((board) => parseFloat(board.style.getPropertyValue('--tall'))));
+  for (const board of boards) board.style.setProperty('--tall', `${tall}px`);
+  return el('ol', { className: 'year-case', 'aria-label': 'Lectures terminées, par mois' }, ...cells);
+}
+
+/** Au Classique, sur grand écran (S148) : la page de droite est la table des lectures, mois par mois ; elle remplace la liste repliée. */
+function yearContents(read, here) {
+  const months = MONTH_NAMES.map((name, month) => ({ name, read: read.filter((reading) => monthOf(reading) === month).toReversed() })).filter((month) => month.read.length);
+  const line = ({ id, meta, lecture, possession }) => {
+    const title = `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}`;
+    return el('li', {},
+      el('span', { className: 'contents-title' }, here.has(id) ? el('a', { href: '#/', onclick: () => queueRecordOpen(id) }, title) : title,
+        meta.auteurs?.length ? el('small', {}, ` ${meta.auteurs[0]}`) : '', possession === 'emprunte' ? el('small', {}, ' (médiathèque)') : ''),
+      el('span', { className: 'contents-day' }, formatDay(lecture.fin)));
+  };
+  return el('div', { className: 'year-contents' }, ...months.map(({ name, read: lines }) => el('section', {}, el('h3', {}, capitalize(name)), el('ol', {}, ...lines.map(line)))));
 }
 
 /** L'année en étagère (S49) : les dos des lectures terminées, dans l'ordre, une étiquette par mois. */
@@ -249,7 +283,12 @@ export function renderStats(root) {
     const [headline, ...story] = yearStory(stats, tops, currentYear, name);
     const plays = yearPlays(records, year); // S73
     if (plays.length) story.push(playsSentence(plays));
-    const hall = getSettings().style === 'cabinet' && stats.lus > 0; // S69
+    const { style } = getSettings();
+    const hall = style === 'cabinet' && stats.lus > 0; // S69
+    const read = stats.titresLus;
+    const spread = wideScreen.matches && read.length > 0 && (style === 'rayonnage' || style === 'classique'); // S148
+    const asCase = spread && style === 'rayonnage';
+    const asContents = spread && style === 'classique';
 
     root.replaceChildren(
       personnes.length ? el('div', { className: 'choices segmented', role: 'group', 'aria-label': 'Lectures de' }, ...[{ id: ME, nom: 'Moi' }, ...personnes].map(({ id, nom }) => el('button', {
@@ -274,21 +313,24 @@ export function renderStats(root) {
       }, String(value)))) || '',
       el('section', { 'aria-labelledby': 'stats-reading' },
         el('h2', { id: 'stats-reading', className: 'visually-hidden' }, `Lectures ${year}`),
-        hall ? yearHall(stats, story, name, byKey, items) : el('p', { className: 'story' }, headline),
-        !hall && story.length ? el('p', { className: 'story-more' }, story.join(' ')) : '',
-        stats.lus || plays.length || (stats.achats && reader === getLibraryReader().id) ? el('p', {}, el('a', { className: 'button', href: chronicleHref(year, reader) }, `Lire ${year}, mois par mois`)) : '',
-        reader === getLibraryReader().id ? doubtfulBlock(items, year, doubt) : '',
-        hall ? '' : yearShelf(stats.titresLus, byKey, items),
+        hall ? yearHall(stats, story, name, byKey, items) : '',
+        el('div', { className: asContents ? 'year-spread' : '' }, el('div', { className: 'year-lead' },
+          hall ? '' : el('p', { className: 'story' }, headline),
+          !hall && story.length ? el('p', { className: 'story-more' }, story.join(' ')) : '',
+          stats.lus || plays.length || (stats.achats && reader === getLibraryReader().id) ? el('p', {}, el('a', { className: 'button', href: chronicleHref(year, reader) }, `Lire ${year}, mois par mois`)) : '',
+          reader === getLibraryReader().id ? doubtfulBlock(items, year, doubt) : ''),
+        asContents ? yearContents(read, here) : ''),
+        hall ? '' : asCase ? yearCase(read, byKey, items) : yearShelf(read, byKey, items),
         topsBlock(tops),
-        stats.titresLus.length ? el('details', {}, el('summary', {}, `Liste des lectures terminées en ${year}`),
-          el('ol', { className: 'record-list' }, ...stats.titresLus.map(({ meta, lecture, possession }) => el('li', {},
+        read.length && !asContents ? el('details', {}, el('summary', {}, `Liste des lectures terminées en ${year}`),
+          el('ol', { className: 'record-list' }, ...read.map(({ meta, lecture, possession }) => el('li', {},
             `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}${meta.auteurs?.length ? ` — ${meta.auteurs[0]}` : ''} (${formatDay(lecture.fin)}${possession === 'emprunte' ? ', médiathèque' : ''})`)))) : ''), // S33 (R1)
       // S67 : ce que les lectures de l'année, ou les volumes possédés, ont en commun.
       cultureMap(map, {
-        annee: { label: `Lu en ${year}`, volumes: stats.titresLus.map((reading) => byKey.get(reading.id) ?? reading) },
+        annee: { label: `Lu en ${year}`, volumes: read.map((reading) => byKey.get(reading.id) ?? reading) },
         tout: { label: 'Toute la bibliothèque', volumes: items.filter(({ possession }) => possession === 'possede') },
       }, { hrefOf: ({ id }) => (here.has(id) ? '#/' : null), onOpen: ({ id }) => queueRecordOpen(id), onSearch: queueCollectionSearch, onMap: (nom) => queueCollectionSearch(nom, 'archipel') }),
-      el('section', { 'aria-labelledby': 'stats-collection' },
+      el('div', { className: 'stats-side' }, el('section', { 'aria-labelledby': 'stats-collection' },
         el('h2', { id: 'stats-collection' }, `Collection ${year}${libraryName}`),
         el('p', { className: 'story-more' }, collectionStory(stats)),
         stats.depense ? spendingTable(spending) : '',
@@ -298,14 +340,16 @@ export function renderStats(root) {
         figures([[stats.lusSansDate, 'lus, sans date'], [stats.pile, 'à lire'], [stats.enCours, 'en cours', several ? 'toutes bibliothèques' : ''], [stats.wishlist, 'en wishlist'],
           [stats.attendus.objets, agree(stats.attendus.objets, 'attendu'), stats.attendus.engage ? `${euros(stats.attendus.engage)} engagés` : '']])
           || el('p', { className: 'note' }, 'Ni pile à lire, ni lecture en cours, ni wishlist.')),
-      shared ? familySection(family, year) : '',
+      shared ? familySection(family, year) : ''),
       el('p', { className: 'note' }, 'Une lecture suivie (à lire, en cours) est datée du jour où vous la marquez « Lu ». Un livre marqué « Lu » directement n\'a pas de date : il ne compte dans aucune année. Tout se corrige sur sa fiche.'));
   }
 
   render();
   const stop = subscribe(render);
+  wideScreen.addEventListener('change', render);
   return () => {
     alive = false;
+    wideScreen.removeEventListener('change', render);
     stop();
   };
 }

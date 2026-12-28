@@ -235,7 +235,7 @@
 
   /* ——— Autres écrans, dans la même langue ——— */
   /* Écrans d'un bord à l'autre : --gut centre le texte, les bandes l'annulent. */
-  & #view:is([data-screen="bilan"], [data-screen="gamme"], [data-screen="scanner"], [data-screen="recit"]) { --gut: max(1.25rem, calc(50vw - 36rem)); display: flow-root; max-width: none; padding-inline: var(--gut); }
+  & #view:is([data-screen="bilan"], [data-screen="gamme"], [data-screen="scanner"], [data-screen="recit"], [data-screen="serie"], [data-screen="florileges"]) { --gut: max(1.25rem, calc(50vw - 36rem)); display: flow-root; max-width: none; padding-inline: var(--gut); }
 
   /* Scanner : le seul écran de la couleur du signal ; le viseur d'abord (S69) */
   & #view[data-screen="scanner"] {

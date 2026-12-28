@@ -8,6 +8,7 @@ import { coverRatio, createColorLookup, spineTitle } from '../spine.js';
 import {
   anthologyShowcaseKey, deleteAnthology, getAnthologies, getAnthology, getItems, getLibrary, getShowcase, getSignature, getUser, newAnthologyId, revokeShowcase, saveAnthology, subscribe,
 } from '../store.js';
+import { salleOf } from '../style.js';
 import { countOf } from '../words.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
@@ -17,6 +18,8 @@ import { periodShelf } from './shelf-view.js';
 import { createShowcasePanel } from './showcase.js';
 import { offerUndo } from './undo.js';
 
+const wideScreen = window.matchMedia('(min-width: 64rem)');
+const FACES = 5; // couvertures montrées dans la liste, sur grand écran (S148)
 const now = () => new Date().toISOString();
 const hrefOf = (id) => `#/florileges?id=${encodeURIComponent(id)}`;
 const askedId = () => new URLSearchParams(location.hash.split('?')[1] ?? '').get('id');
@@ -31,7 +34,7 @@ function faceOf(item, colorOf) {
 function renderIndex(root) {
   const problem = el('p', { role: 'status' });
   const name = el('input', { id: 'anthology-new', maxLength: NAME_MAX, autocomplete: 'off', placeholder: 'Pour découvrir le jeu de rôle…' });
-  const form = el('form', { className: 'field', onsubmit: (event) => {
+  const form = el('form', { className: 'field anthology-new', onsubmit: (event) => {
     event.preventDefault();
     try {
       const anthology = { ...newAnthology(getLibrary().id, name.value, [], now()), id: newAnthologyId() };
@@ -48,15 +51,21 @@ function renderIndex(root) {
     const all = getAnthologies();
     list.replaceChildren(all.length ? el('ul', { className: 'anthology-index' }, ...all.map((anthology) => {
       const cover = anthologyCover(anthology, items);
-      return el('li', {}, el('a', { href: hrefOf(anthology.id) }, cover ? faceOf(cover, colorOf) : '',
-        el('div', {}, el('h2', {}, anthology.titre), el('p', { className: 'note' }, `${countOf(anthologyItems(anthology, items).length, 'volume', 'volumes', { none: 'Vide' })}${getShowcase(anthologyShowcaseKey(anthology.id)) ? ' · en ligne' : ''}`))));
+      const volumes = anthologyItems(anthology, items);
+      const faces = cover ? [cover, ...volumes.filter(({ id }) => id !== cover.id)].slice(0, wideScreen.matches ? FACES : 1) : [];
+      return el('li', cover ? { 'data-salle': salleOf(cover.type) } : {}, el('a', { href: hrefOf(anthology.id) }, faces.length ? el('span', { className: 'anthology-faces' }, ...faces.map((item) => faceOf(item, colorOf))) : '',
+        el('div', {}, el('h2', {}, anthology.titre), el('p', { className: 'note' }, `${countOf(volumes.length, 'volume', 'volumes', { none: 'Vide' })}${getShowcase(anthologyShowcaseKey(anthology.id)) ? ' · en ligne' : ''}`))));
     })) : '');
   }
-  root.replaceChildren(el('h1', {}, 'Florilèges'),
-    el('p', {}, 'Des volumes de tous rayons réunis à la main, avec un titre, un ordre et un mot sur chacun. Une étiquette classe, un filtre se remplit tout seul ; un florilège se compose.'),
-    list, form, problem);
-  render();
-  return subscribe(render);
+  const shown = () => (wideScreen.matches ? [form, problem, list] : [list, form, problem]); // en grand, « Nouveau florilège » est à côté du titre
+  const compose = () => root.replaceChildren(el('h1', {}, 'Florilèges'),
+    el('p', { className: 'anthology-about' }, 'Des volumes de tous rayons réunis à la main, avec un titre, un ordre et un mot sur chacun. Une étiquette classe, un filtre se remplit tout seul ; un florilège se compose.'),
+    ...shown());
+  const recompose = () => { compose(); render(); };
+  recompose();
+  wideScreen.addEventListener('change', recompose);
+  const stop = subscribe(render);
+  return () => { wideScreen.removeEventListener('change', recompose); stop(); };
 }
 
 export function renderAnthologies(root) {
@@ -153,7 +162,7 @@ export function renderAnthologies(root) {
       const focused = root.contains(document.activeElement) ? document.activeElement : null;
       const place = focused?.id;
       const colorOf = createColorLookup(items);
-      root.replaceChildren(el('div', { className: 'range-page' }, back,
+      root.replaceChildren(el('div', { className: 'range-page anthology-sheet', ...(shown.length ? { 'data-salle': salleOf((anthologyCover(anthology, items) ?? shown[0]).type) } : {}) }, el('header', { className: 'anthology-head' }, back,
         el('h1', { tabIndex: -1 }, anthology.titre),
         editing ? headForm(anthology) : anthology.presentation ? el('p', { className: 'anthology-intro' }, anthology.presentation) : '',
         shown.length && !editing ? periodShelf([{ name: 'Dans l\'ordre', items: shown }], { colorOf, hrefOf: () => '#/', onPick: queueRecordOpen }, anthology.titre) : '',
@@ -161,7 +170,7 @@ export function renderAnthologies(root) {
           el('button', { type: 'button', id: 'anthology-edit', className: editing ? 'primary' : '', onclick: () => { editing = !editing; render(); } }, editing ? 'Terminé' : 'Composer'),
           owner && shown.length ? el('button', { type: 'button', id: 'anthology-share', 'aria-expanded': String(sharing), onclick: () => { sharing = !sharing; render(); } }, getShowcase(key) ? 'Vitrine en ligne' : 'Montrer par un lien') : '',
           editing ? el('button', { type: 'button', className: 'danger', onclick: remove }, 'Supprimer le florilège') : ''),
-        el('p', { className: 'anthology-status', role: 'status' }),
+        el('p', { className: 'anthology-status', role: 'status' })),
         shown.length ? el('ol', { className: 'anthology-list' }, ...shown.map((item, index) => row(item, index, shown, anthology, colorOf)))
           : el('p', {}, 'Il est vide. Dans la ', el('a', { href: '#/' }, 'Collection'), ', maintenez l\'appui sur un volume (ou « Sélectionner »), cochez-en d\'autres, puis « Florilège ».'),
         shown.length && !editing ? signature(getSignature()) : '',
