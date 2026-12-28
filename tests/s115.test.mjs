@@ -20,9 +20,9 @@ test('chaque écran a un chemin : la barre, le menu, ou une raison dite ici', ()
   }
 });
 
-test('S116 : le menu est en haut à gauche, avant la barre ; quatre onglets', () => {
+test('S116 : le menu est en haut à gauche, avant la barre ; trois onglets, la Collation est dans le menu (S140)', () => {
   const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
-  assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(([, href]) => href), ['#/', '#/scanner', '#/bilan', '#/entretien']);
+  assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(([, href]) => href), ['#/', '#/scanner', '#/bilan']);
   assert.ok(html.indexOf('id="menu"') > 0 && html.indexOf('id="menu"') < html.indexOf('<nav'));
   assert.match(read('js/ui/collection.js'), /mountMenuButton\(menuButton\)/); // téléphone : l'en-tête y est masqué
 });

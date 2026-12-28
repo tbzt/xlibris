@@ -138,12 +138,12 @@ function board(nodes, items, ctx) {
 
 /** Au-dessus de la fiche du Rayonnage (S137) : le rayon d'où vient le volume, et sa place laissée vide. */
 export function shelfStrip(items, currentId, label, ctx) {
-  const strip = { ...ctx, scale: 1.2, faces: null, animate: false, selectedId: null };
+  const strip = { scale: 1.2, ...ctx, faces: null, animate: false, selectedId: null };
   const list = el('ul', {}, ...items.map((item) => {
     if (item.id !== currentId) return el('li', {}, spine(item, strip).node);
     const { width, height } = sized(item, strip);
     const place = el('li', { className: 'strip-place' }, el('span', {}, 'sa place'));
-    Object.assign(place.firstChild.style, { width: `${Math.max(88, width)}px`, height: `${height}px` });
+    Object.assign(place.firstChild.style, { width: `${Math.max(strip.scale < 1 ? 64 : 88, width)}px`, height: `${height}px` });
     return place;
   }));
   return el('section', { className: 'record-shelf', 'aria-label': 'Sur l\'étagère' }, list, el('p', { className: 'strip-tag' }, label));

@@ -116,6 +116,20 @@ export function buildPiles(items, upkeep, today, absents = new Set()) {
   return piles;
 }
 
+export const COLLATION_MIN = 5; // réponses prêtes avant d'inviter : une ou deux attendent sans déranger
+export const COLLATION_LATER = 14; // jours, après « Plus tard »
+/**
+ * La Collation n'a pas d'onglet (S140) : la Collection y invite quand des réponses sont prêtes. dates : { plusTard, versions }, ce qui
+ * a été remis. Une fiche modifiée sur deux appareils invite dès la première, même après « Plus tard » si elle est nouvelle.
+ * → { volumes, versions } ou null.
+ */
+export function collationInvite({ valider }, dates, today) {
+  const versions = valider.filter((card) => card.versions).length;
+  const waiting = Boolean(dates?.plusTard && today < dates.plusTard);
+  if (versions > (waiting ? dates.versions ?? 0 : 0)) return { volumes: valider.length, versions };
+  return !waiting && valider.length >= COLLATION_MIN ? { volumes: valider.length, versions } : null;
+}
+
 /** Un seul genre à trancher et rien d'autre : la carte peut se glisser (S110). */
 export const isSingleGenre = ({ lignes, champs, problemes, doublon, versions }) => !versions && !doublon && !champs.length && !problemes.length && lignes.length === 1 && lignes[0].proposal?.kind === 'genre';
 

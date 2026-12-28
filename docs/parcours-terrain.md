@@ -69,7 +69,7 @@ Gardez « Essai » pour les parcours 2 et 6. La supprimer ensuite est définitif
 - [ ] Traiter dix volumes : la plupart avec « Enregistrer et suivant », au moins un avec « Laisser tel quel » et un avec « Plus tard ».
 - [ ] Sur l'un d'eux, toucher « Annuler » aussitôt : la fiche et la carte reviennent.
 - [ ] Regarder les propositions « à écrire … comme ailleurs » : sont-elles justes ? Trop nombreuses ?
-- [ ] Ouvrir Collationner (ex-Entretien) sur l'ordinateur.
+- [ ] Ouvrir la Collation (menu) sur l'ordinateur.
 
 **C'est bon si** aucun volume traité ne revient, ni sur l'autre appareil. « Mis de côté » montre ceux que vous avez laissés ou remis.
 
@@ -77,7 +77,7 @@ Gardez « Essai » pour les parcours 2 et 6. La supprimer ensuite est définitif
 
 *Ordinateur, vraie bibliothèque.*
 
-- [ ] Collationner → « À valider », un volume dont « Les sources se contredisent ». Aucun ? Ouvrir une fiche → « Détail des sources » → « Comparer aux sources », sur quelques livres.
+- [ ] Menu → Collation → « À valider », un volume dont « Les sources se contredisent ». Aucun ? Ouvrir une fiche → « Détail des sources » → « Comparer aux sources », sur quelques livres.
 - [ ] Vérifier que la valeur « En place » est bien celle de la fiche. En choisir une autre et enregistrer.
 - [ ] Sur la fiche, relancer « Comparer aux sources ».
 

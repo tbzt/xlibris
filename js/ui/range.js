@@ -47,7 +47,7 @@ function renderIndex(root) {
     ranges.length ? el('ul', { className: 'range-index' }, ...ranges.map(({ nom, volumes }) => el('li', {},
       el('a', { href: rangeHref(nom) }, nom),
       el('span', { className: 'note' }, `${countOf(volumes.filter(({ possession }) => possession === 'possede').length, 'possédé', 'possédés', { none: 'aucun possédé' })}. ${rangeSentence(nom)}`))))
-      : el('p', {}, 'Aucune gamme : le champ « Gamme » des fiches est vide. ', el('a', { href: '#/entretien' }, 'Collationner'), ' peut le chercher.'));
+      : el('p', {}, 'Aucune gamme : le champ « Gamme » des fiches est vide. La ', el('a', { href: '#/entretien' }, 'Collation'), ' peut le chercher.'));
 }
 
 export function renderRange(root) {

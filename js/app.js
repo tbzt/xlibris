@@ -42,7 +42,7 @@ const routes = {
   '#/': { title: 'Collection', render: withAccount(renderCollection) },
   '#/scanner': { title: 'Scanner', render: withAccount(renderScan) },
   '#/bilan': { title: 'Bilan', render: withAccount(renderStats) },
-  '#/entretien': { title: 'Collationner', render: withAccount(renderMaintenance) },
+  '#/entretien': { title: 'Collation', render: withAccount(renderMaintenance) },
   '#/inventaire': { title: 'Inventaire', render: withAccount(renderInventory) },
   '#/gamme': { title: 'Gamme', render: withAccount(renderRange) }, // S55 : « #/gamme?nom=… »
   '#/serie': { title: 'Série', render: withAccount(renderSeriesAlbum) }, // S106 : l'album, « #/serie?id=… »

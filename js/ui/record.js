@@ -61,6 +61,7 @@ import { conflictBlock } from './conflict-block.js';
 import { formatDay } from './view-helpers.js';
 
 const wideScreen = window.matchMedia('(min-width: 64rem)');
+const phoneScreen = window.matchMedia('(max-width: 40rem)');
 const joinLabels = (values, labels) => (values ?? []).map((value) => labels[value]).join(', ');
 const today = () => localDay();
 /**
@@ -142,13 +143,15 @@ const DID = { auteur: 'a écrit', scenariste: 'a écrit', dessinateur: 'a dessin
 /**
  * Ce qui le relie (S134) : l'auteur, le traducteur, l'univers, chacun suivi des volumes d'ici qu'il amène. Le nom mène à sa page, un volume à sa fiche.
  */
-function tiesBlock(ties, { colorOf, onOpen }) {
+/** prose (S140) : les volumes par leur titre, comme dans une notice ; sinon par leur couverture. */
+function tiesBlock(ties, { colorOf, onOpen }, { prose = false } = {}) {
   if (!ties.length || !onOpen) return null;
   return strate('record-ties', 'Ce qui le relie', 'parmi vos volumes', ...ties.map(({ noms, volumes, total }) => (
-    el('div', { className: 'tie' },
+    el('div', { className: prose ? 'tie is-prose' : 'tie' },
       el('p', { className: 'tie-name' }, ...noms.map(({ entry, role }) => el('span', { className: 'tie-who' }, el('a', { href: nameHref(entry.kind, entry.nom, entry.autorite) }, entry.nom), el('span', {}, role ? DID[role] ?? ROLES[role]?.mot ?? '' : 'même univers'))),
         total > volumes.length ? el('span', {}, `${total.toLocaleString('fr')} volumes, dont ceux-ci`) : ''),
       el('ul', {}, ...volumes.map((other) => {
+        if (prose) return el('li', {}, el('button', { type: 'button', className: 'tie-title', 'aria-label': describeItem(other), onclick: () => onOpen(other.id) }, [other.meta.titre, other.meta.tome && `tome ${other.meta.tome}`].filter(Boolean).join(', ')));
         const face = coverImage(other, { className: 'strip-cover', loading: 'lazy' }) ?? plate('strip-cover', colorOf(other), spineTitle(other));
         face.style.setProperty('--ratio', coverRatio(other));
         face.style.setProperty('--scale', tileScale(other));
@@ -1373,6 +1376,15 @@ function othersLine(item, prefix = 'Traduit par ') {
   return translated ? el('span', {}, prefix, indexed('personne', translated.noms, item)) : null;
 }
 
+/** S140 : les boutons de statut, sortis du bloc de lecture pour la barre du bas ; ceux d'un souhait restent repliés dans la page. */
+function statusesOf(reading) {
+  if (!reading.matches('.record-reading')) return '';
+  const buttons = reading.querySelector(':scope > .choices.segmented');
+  buttons.remove();
+  if (!getLibraryReader().id) reading.firstChild.className = 'visually-hidden'; // il nomme encore les boutons
+  return buttons;
+}
+
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
   const { meta } = item;
@@ -1390,17 +1402,29 @@ export function renderRecord(root, item, options) {
   const ties = tiesOf(getItems(), item);
   const loan = loanBlock(item, rerender) ?? '';
   const { style } = getSettings();
+  // S140 : sur téléphone, la fiche est une page ; statut et « Modifier » restent en bas, sous le pouce.
+  const phone = phoneScreen.matches;
+  if (phone) root.dataset.page = '';
+  else delete root.dataset.page;
+  const onLoan = phone && editable && Boolean(currentLoan(item)); // le prêt a sa place dans la page : en marge, sur l'affiche ou sur la fiche de prêt
   const staged = wideScreen.matches && (style === 'rayonnage' || style === 'classique'); // S137 : la fiche prend tout l'écran, en colonnes
   const keyed = staged && style === 'rayonnage'; // « Auteur | William Gibson », sur le papier posé
   const lendingNow = Boolean(currentLoan(item)) || ['prete', 'rend'].includes(getMyRequest(item.id)?.etat);
   root.dataset.salle = salleOf(item.type); // S68 : couleur de la fiche au style Cabinet
   const restoreFocus = keepFocus(root);
   delete root.dataset.mode;
+  const tools = el('div', { className: 'record-tools' },
+    stepButtons(options.steps?.()),
+    el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, icon('close')));
   const top = [
     // S40 (D15) : poignée de la feuille (téléphone) : glisser vers le bas ferme la fiche (collection.js).
-    el('div', { className: 'sheet-handle', 'aria-hidden': 'true' }),
+    phone ? el('div', { className: 'record-top' }, el('p', { className: 'record-running', 'aria-hidden': 'true' }, categoryOf(item).plural), tools)
+      : el('div', { className: 'sheet-handle', 'aria-hidden': 'true' }),
+    onLoan && style === 'classique' ? loan : '',
+    phone && style === 'rayonnage' ? options.shelf?.() ?? '' : '',
     el('div', { className: 'record-summary' },
       cover(item, color),
+      onLoan && style === 'cabinet' ? loan : '',
       el('div', { className: 'record-text' },
         el('p', { className: 'record-label', id: 'record-place' }, capitalize(surtitre)),
         heading,
@@ -1408,37 +1432,45 @@ export function renderRecord(root, item, options) {
         ...[['who', indexed('personne', meta.auteurs, item)], ['others', othersLine(item, keyed ? '' : undefined)], ['edition', edition], ['facts', factsText(item)]].filter(([, line]) => line).map(([name, line]) => el('p', { className: `record-${name}` }, keyed ? el('span', { className: 'record-key' }, { who: peopleLabel(item).replace('(s)', ''), others: 'Traduction', edition: publisherLabel(item), facts: 'Format' }[name]) : '', line)), // S137 : la page de titre du Classique les met en scène
         pdfLead(item, rerender, editable),
         editable ? trustLink(item, root) : ''),
-      el('div', { className: 'record-tools' },
-        stepButtons(options.steps?.()),
-        el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, icon('close')))),
+      phone ? '' : tools),
+    phone && style === 'rayonnage' ? el('div', { className: 'loan-paper' }, pagesOf(item, rerender), onLoan ? loan : '') : '',
   ];
-  const first = [
+  const edit = editable ? el('button', {
+    type: 'button',
+    className: 'record-edit',
+    onclick: () => {
+      root.dataset.mode = 'edit';
+      renderEditForm(root, item, { onDone: rerender, onDeleted: onClose });
+    },
+  }, 'Modifier') : '';
+  const reading = readingBlock(item, rerender) ?? '';
+  const statuses = phone && reading ? statusesOf(reading) : '';
+  const urgent = [
     editable ? conflictBlock(item, rerender) : '',
     editable ? '' : el('p', { className: 'note' }, `En consultation (« ${getLibrary()?.nom ?? ''} ») : seuls vos statuts de lecture sont modifiables.`),
+  ];
+  const first = [
     strate('record-own', [ownTitle(item), item.possession === 'wishlist' ? scopeTag('commun') : ''].filter(Boolean), '',
       // S83 (F4) : un prêt en cours (ou un livre qu'un ami vous prête) passe avant la lecture ; sa fin est l'action attendue.
-      lendingNow && !staged ? loan : '',
+      lendingNow && !staged && !onLoan ? loan : '',
       editable && wishlistBlock(item, rerender) || '',
       giftBlock(item, rerender) ?? '',
       borrowBlock(item, rerender) ?? '',
       orderBlock(item, rerender) ?? '',
-      readingBlock(item, rerender) ?? '',
+      reading,
       listenBlock(item, rerender) ?? '',
-      staged ? '' : pagesOf(item, rerender), // S91 : l'ex-libris, en face de la fiche de dates (S90)
+      staged || (phone && style === 'rayonnage') ? '' : pagesOf(item, rerender), // S91 : l'ex-libris, en face de la fiche de dates (S90)
       reviewBlock(item, rerender, { justFinished }),
       el('div', { className: 'record-actions' },
-        editable ? el('button', {
-          type: 'button',
-          onclick: () => {
-            root.dataset.mode = 'edit';
-            renderEditForm(root, item, { onDone: rerender, onDeleted: onClose });
-          },
-        }, 'Modifier') : '',
+        phone ? '' : edit,
         lendingNow ? '' : loan)),
   ];
+  const related = tiesBlock(ties, options, { prose: phone && style === 'classique' }) ?? '';
+  // S140 : au Classique et au Cabinet, ce qui relie le volume suit la page de titre ; ce qu'on attend, emprunte ou lit en ce moment passe avant.
+  const tiesFirst = phone && style !== 'rayonnage' && item.possession === 'possede' && !canTrack(item);
   const verso = [
     companionsBlock(item, options) ?? '',
-    tiesBlock(ties, options) ?? '',
+    tiesFirst ? '' : related,
     driftBlock(item, options, ties.flatMap(({ volumes }) => volumes.map(({ id }) => id))) ?? '',
     item.possession === 'possede' || item.possession === 'emprunte' ? beyondCard(item) ?? '' : '', // S95,
   ];
@@ -1460,10 +1492,11 @@ export function renderRecord(root, item, options) {
     keyed ? options.shelf?.() ?? '' : '',
     ...top,
     el('div', { className: 'record-side' }, el('div', { className: 'loan-paper' }, pagesOf(item, rerender), lendingNow ? loan : ''), notesBlock(item)),
-    el('div', { className: 'record-first' }, ...first),
+    el('div', { className: 'record-first' }, ...urgent, ...first),
     el('div', { className: 'record-verso' }, ...verso),
     el('div', { className: 'record-end' }, ...end),
-  ] : [...top, ...first, notesBlock(item), ...verso, ...end]));
+  ] : [...top, ...urgent, tiesFirst ? related : '', ...first, notesBlock(item), ...verso, ...end,
+    phone && (statuses || edit) ? el('div', { className: 'record-bar' }, statuses, edit) : '']));
   const place = root.querySelector('.strip-place');
   // La bande s'ouvre sur ce volume, pas sur le tome 1.
   const strip = root.querySelector('.record-strip');

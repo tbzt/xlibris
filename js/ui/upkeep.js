@@ -1,4 +1,4 @@
-// Écran « Collationner » (« Entretien » jusqu'à S139, et toujours #/entretien ; S25 ; par volume depuis S114) : trois piles — à valider, à chercher, à remplir à la main — et une carte par
+// Écran « Collation » (« Entretien » jusqu'à S139, et toujours #/entretien ; S25 ; par volume depuis S114) : trois piles — à valider, à chercher, à remplir à la main — et une carte par
 // volume, avec tout ce qui le concerne. La répartition et ce qu'une carte change sont dans js/piles.js.
 
 import { localDay } from '../day.js';
@@ -511,7 +511,7 @@ export function renderMaintenance(root) {
     if (focused && !focused.isConnected && focused.id) document.getElementById(focused.id)?.focus({ preventScroll: true });
   }
 
-  root.replaceChildren(el('h1', {}, 'Collationner'), tabs, place, queue, list, aside,
+  root.replaceChildren(el('h1', {}, 'Collation'), tabs, place, queue, list, aside,
     el('p', { className: 'note' }, 'Ailleurs : ', el('a', { href: '#/serie' }, 'tomes manquants'), ', ', el('a', { href: '#/gamme' }, 'gammes'), ', ', el('a', { href: '#/inventaire' }, 'cotes et volumes à estimer'), '.'));
   render();
   const stopSearch = search ? onSearch(search.refresh) : () => {};

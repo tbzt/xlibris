@@ -8,10 +8,11 @@ import { namesIndex } from '../names.js';
 import { rangesOf } from '../ranges.js';
 import { seriesDocId } from '../series.js';
 import {
-  getAccessInbox, getAnthologies, getCircle, getItems, getLibraries, getLibrary, getProfile, getSettings, getShowcase, getStatus, getTrophies, getUser, isAdmin,
+  canEditLibrary, getAccessInbox, getAnthologies, getCircle, getItems, getLibraries, getLibrary, getProfile, getSettings, getShowcase, getStatus, getTrophies, getUpkeep, getUser, isAdmin,
   ownsLibrary, selectLibrary, signOut, subscribe,
 } from '../store.js';
 import { cleanTrophies } from '../trophies.js';
+import { pilesNow } from '../background-search.js';
 import { countOf } from '../words.js';
 import { createLayer, mayLeave } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
@@ -25,6 +26,13 @@ const section = (id, title, lines) => el('section', { className: 'plate-contents
   el('ul', {}, ...lines.filter(Boolean).map(([href, label, note = '']) => el('li', {}, el('a', { href }, label), note ? el('span', { className: 'note' }, note) : ''))));
 const some = (count, one, many) => (count ? countOf(count, one, many) : 'pas encore');
 
+/** Où en sont les fiches ; rien tant que ce qui a été remis à plus tard n'est pas lu. */
+function collationNote() {
+  if (getUpkeep() === undefined) return 'vérifier les fiches';
+  const ready = pilesNow().valider.length;
+  return ready ? `${countOf(ready, 'volume')} à valider` : 'rien à valider';
+}
+
 /** Ce que contient la bibliothèque affichée (S84, F13) : chaque écran sans onglet y a sa ligne. */
 export function shelves(title, { labels = false, guard = false } = {}) {
   const items = getItems();
@@ -36,6 +44,7 @@ export function shelves(title, { labels = false, guard = false } = {}) {
     ['#/serie', 'Séries', some(new Set(items.map(seriesDocId).filter(Boolean)).size, 'série')], // S106, et tomes manquants (S114)
     ['#/florileges', 'Florilèges', some(getAnthologies().length, 'florilège')],
     ['#/inventaire', 'Inventaire', owned ? `${countOf(owned, 'volume')}, valeur, impression` : 'pas encore'],
+    labels && canEditLibrary() && ['#/entretien', 'Collation', collationNote()], // S140 : plus d'onglet
     labels && ['#/etiquettes', 'Étiquettes à imprimer', 'pour vos livres'],
   ]);
 }

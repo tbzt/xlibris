@@ -1065,6 +1065,11 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .trophy-note > span { flex: 1 1 0; min-width: 0; padding: .5rem 0; }
 .trophy-note :is(a, button) { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--bg); font-weight: 600; }
 @media print { .trophy-note { display: none; } }
+@media (max-width: 40rem) { /* S140 : un message à la fois, sur une ligne ; les autres attendent que celui des trophées soit fermé */
+  .trophy-note { font-size: .875rem; }
+  body:has(.trophy-note:not([hidden])) :is(.backup-note, .collation-note) { display: none; }
+  :is(.backup-note, .collation-note) { font-size: .8125rem; }
+}
 
 /* L'album d'une série (S106) : un emplacement par tome, une silhouette numérotée pour un absent. */
 .album-band h1 { margin-bottom: var(--s-1); overflow-wrap: anywhere; }

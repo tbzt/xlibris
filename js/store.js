@@ -164,6 +164,7 @@ function cleanSettings(raw) {
     partageLectures: raw?.partageLectures === true, // lectures visibles des membres (Bilan familial), sur accord
     raccourcis: pinnedTags(raw?.raccourcis), // S26 : étiquettes épinglées en raccourcis de la Collection
     sauvegardes: backupDates(raw?.sauvegardes), // S74 : dernière sauvegarde, tous appareils, et rappel remis à plus tard
+    collation: raw?.collation && typeof raw.collation === 'object' && !Array.isArray(raw.collation) ? raw.collation : {}, // S140 : { idBibliothèque: { plusTard, versions } }, l'invitation remise
     recherches: savedSearches(raw?.recherches), // S72 : recherches gardées en raccourcis
     etageresRepliees: foldedShelves(raw?.etageresRepliees), // S37 : étagères repliées (clés de folding.js)
     version: /^\d+\.\d+\.\d+$/.test(raw?.version ?? '') ? raw.version : '', // S77 : la plus récente ouverte avec ce compte

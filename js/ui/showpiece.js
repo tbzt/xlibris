@@ -4,6 +4,7 @@
 
 import { statusLabelsFor } from '../catalog.js';
 import { describeItem, spineTitle } from '../spine.js';
+import { longestWord } from '../words.js';
 import { onTable, toCloth } from '../style.js';
 import { progressOf, spotText } from '../progress.js';
 import { trueRatio } from '../cover-ratio.js';
@@ -23,8 +24,9 @@ const opener = (item, ctx, props, ...children) => el('button', {
 /** Cartel à côté de la grande couverture. Décoratif : le bouton porte déjà le nom complet. */
 export function heroLabel(item) {
   const { meta } = item;
-  return el('div', { className: 'hero-label' },
-    el('p', { className: 'hero-title' }, meta.titre),
+  const title = el('p', { className: 'hero-title' }, meta.titre);
+  title.style.setProperty('--long', longestWord(meta.titre)); // S140 : aucun mot coupé
+  return el('div', { className: 'hero-label' }, title,
     el('p', {}, ...[meta.auteurs?.filter(Boolean).slice(0, 2).join(', '), [meta.editeur, meta.annee].filter(Boolean).join(', ')].filter(Boolean)
       .flatMap((line, index) => (index ? [el('br'), line] : [line]))));
 }

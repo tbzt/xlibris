@@ -159,7 +159,7 @@ Référence : maquette téléphone sur le canevas « Bibliothèque — cabinet d
 
 **Typographie** : Cormorant Garamond (titres, dos, chiffres de cote, en petites capitales ou italique) ; Inter (interface).
 
-**Vocabulaire** (S138, S139) : Ex-libris, Ex-dono, Souscription, Signet (la page où l'on en est), Collationner (l'écran `#/entretien`, « l'Entretien » dans ce document), Errata. Un mot, un sens : ne pas dire « signet » d'une étiquette.
+**Vocabulaire** (S138 à S140) : Ex-libris, Ex-dono, Souscription, Signet (la page où l'on en est), Collation (l'écran `#/entretien`, « l'Entretien » dans ce document ; sans onglet depuis S140, dans le menu, la Collection y invite ; le verbe reste « collationner »), Errata. Un mot, un sens : ne pas dire « signet » d'une étiquette.
 
 **Classement dans une catégorie** (`js/order.js`, S138), le même dans toutes les vues : livres par auteur puis série ou titre, BD, comics et mangas par série, jeux de rôle par gamme puis édition, disques par artiste puis année, le reste par titre ; l'article en tête ne compte pas.
 

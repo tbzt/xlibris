@@ -125,9 +125,9 @@
   & .hero .tile { grid-area: cover; width: 100%; height: auto; aspect-ratio: var(--ratio); }
   & .hero .status-word { grid-area: status; justify-self: start; }
   & .hero .caption, & .hero .pdf-link { display: none; }
-  & .hero-label { grid-area: label; }
+  & .hero-label { grid-area: label; min-width: 0; container-type: inline-size; }
   & .hero-label p { margin: .5rem 0 0; font-size: .875rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
-  & .hero-label .hero-title { margin: 0; font: 750 clamp(1.1875rem, 5.4cqi, 1.5rem)/1.04 var(--serif); letter-spacing: -.01em; word-spacing: .06em; color: var(--ink); hyphens: auto; }
+  & .hero-label .hero-title { margin: 0; font: 750 max(.8125rem, min(1.5rem, calc(100cqi / (var(--long, 8) * .6))))/1.04 var(--serif); letter-spacing: -.01em; word-spacing: .06em; color: var(--ink); hyphens: manual; overflow-wrap: break-word; }
 
   /* Accrochage : pas de tablette, les couvertures alignées en pied, à la taille de leur format */
   & .wall { margin-bottom: .5rem; }
@@ -188,8 +188,8 @@
     margin: 0 -1.25rem; padding: .25rem 1.25rem 1.25rem; background: var(--room); color: var(--room-ink); gap: 1rem; flex-wrap: wrap; align-items: flex-end;
   }
   & .record .record-summary .record-cover { order: 2; width: 44%; max-width: 17rem; margin-top: 2.75rem; margin-right: -1.25rem; align-self: flex-start; }
-  & .record .record-text { flex: 1 1 8rem; padding-top: 3rem; }
-  & .record .record-text h2 { font: 850 clamp(2.125rem, 11cqi, 3.75rem)/.88 var(--serif); letter-spacing: -.03em; word-spacing: .05em; margin: .375rem 0 .625rem; }
+  & .record .record-text { flex: 1 1 8rem; padding-top: 3rem; container-type: inline-size; }
+  & .record .record-text h2 { font: 850 max(1.25rem, min(3.75rem, calc(100cqi / (var(--long, 8) * .6))))/.92 var(--serif); hyphens: manual; letter-spacing: -.03em; word-spacing: .05em; margin: .375rem 0 .625rem; }
   & .record .record-subtitle { font: 650 1.25rem/1.1 var(--serif); }
   & .record .record-text p { font-size: .9375rem; }
   & .record .record-tools { top: .25rem; right: .5rem; }
@@ -385,7 +385,7 @@
     & .shortcuts .menu-button .mark { height: 2.75rem; }
     & body:has(#view > .search-line:not([hidden])) { padding-top: 0; }
     & body:has(#view > .search-line:not([hidden])) .masthead { min-height: 0; padding: 0 1.25rem; }
-    & nav { grid-template-columns: repeat(3, minmax(0, 1fr)) 1.4fr; padding-left: .25rem; background: var(--chrome); border: 0; }
+    & nav { grid-template-columns: repeat(2, minmax(0, 1fr)) 1.4fr; padding-left: .25rem; background: var(--chrome); border: 0; }
     & nav .nav-icon { display: none; }
     & nav a { min-height: 3.625rem; font-size: min(.8125rem, 3.5vw); letter-spacing: 0; }
     & nav a::before { content: none; }

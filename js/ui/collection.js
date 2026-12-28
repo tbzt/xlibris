@@ -17,12 +17,14 @@ import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions,
 import { NEXT_LABELS, candidatesFor, openActivities, suggestFor } from '../next-read.js';
 import { alternatives as otherExpeditions, describe as describeExpedition, replace as replaceExpedition, settle as settleExpeditions, stateOf as expeditionState } from '../expeditions.js';
 import { kindsHere } from './trophy-watch.js';
+import { pilesNow } from '../background-search.js';
+import { COLLATION_LATER, collationInvite } from '../piles.js';
 import { placesKey } from '../places.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
 import { sortItems } from '../order.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, salleOf, themeOf, viewOf, withView } from '../style.js';
-import { addItems, canEditLibrary, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExpeditions, getIslandPlaces, saveIslandPlaces, getItems, getLibraries, getLibrary, getRequests, getSeriesTotals, getSettings, saveExpeditions, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExpeditions, getIslandPlaces, saveIslandPlaces, getItems, getUpkeep, getLibraries, getLibrary, getRequests, getSeriesTotals, getSettings, saveExpeditions, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
 import { mainLibraryId } from '../libraries.js';
 import { nameHref, namesMatching, rolesText } from '../names.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
@@ -344,6 +346,10 @@ export function renderCollection(root) {
     showDisplay(false);
     showFilters(false);
     placeForScreen();
+    if (recordItem && record.dataset.mode !== 'edit') { // S140 : la fiche du téléphone a sa propre composition
+      recordItem = null;
+      select(selectedId);
+    }
   };
   phoneQuery.addEventListener('change', onScreenChange);
   const onWideChange = () => { // S137 : fiche et table ne sont pas composées de même sur grand écran
@@ -354,6 +360,7 @@ export function renderCollection(root) {
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
   const backupNote = el('p', { className: 'loan-reminder backup-note', hidden: true }); // S74
   const readOnlyNote = el('p', { className: 'loan-reminder read-only-note', hidden: true }); // S84 (F10)
+  const collationNote = el('p', { className: 'loan-reminder collation-note', hidden: true }); // S140
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
   const saveForm = el('form', { id: 'save-search', className: 'save-search', hidden: true });
   const elsewhere = el('p', { className: 'search-elsewhere', hidden: true }); // S44 : résultats hors de « Chez moi »
@@ -371,7 +378,7 @@ export function renderCollection(root) {
     },
     onDone: () => setPicking(false),
   });
-  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, readOnlyNote, backupNote, reminder, nextRead, elsewhere, content, record, bulk.node);
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, readOnlyNote, backupNote, collationNote, reminder, nextRead, elsewhere, content, record, bulk.node);
 
   /** En mode sélection, chaque dos, couverture ou titre devient une case à cocher. */
   function markPicked() {
@@ -608,7 +615,7 @@ export function renderCollection(root) {
     if (!row.some(({ id }) => id === item.id)) row = sortItems(getItems().filter((one) => one.id === item.id || (one.type === item.type && isOnShelf(one))));
     const at = row.findIndex(({ id }) => id === item.id);
     const group = arrangeItems([item], 'type', () => '')[0]; // le nom du rayon : « Romans »
-    return shelfStrip(row.slice(Math.max(0, at - 24), at + 60), item.id, group?.name ?? categoryOf(item).label, { style: 'rayonnage', colorOf, onPick: openCompanion });
+    return shelfStrip(row.slice(Math.max(0, at - 24), at + 60), item.id, group?.name ?? categoryOf(item).label, { style: 'rayonnage', scale: phoneQuery.matches ? .62 : 1.2, colorOf, onPick: openCompanion });
   }
   /** Volume de la même série ou gamme, touché dans la fiche (S47) : la feuille garde sa hauteur, comme d'un voisin à l'autre. */
   /** S99 : « Voir dans l'archipel » ; la fiche reste ouverte, la vue passe à l'archipel s'il le faut. */
@@ -757,13 +764,14 @@ export function renderCollection(root) {
   let drag = null;
   const sheetMode = matchMedia('(max-width: 63.99rem)');
   const isFull = () => record.dataset.sheet === 'full';
+  const isPage = () => 'page' in record.dataset; // S140 : sur téléphone, une page ; on la referme en tirant sa première ligne
   const setFull = (full) => {
     if (full) record.dataset.sheet = 'full';
     else delete record.dataset.sheet;
   };
   record.addEventListener('pointerdown', (event) => {
     if (!sheetMode.matches || record.dataset.mode === 'edit' || event.button !== 0) return;
-    if (!event.target.closest('.sheet-handle, .record-summary') || event.target.closest('button, a, input, select')) return;
+    if (!event.target.closest(isPage() ? '.record-top' : '.sheet-handle, .record-summary') || event.target.closest('button, a, input, select')) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now(), dy: 0, scroll: record.scrollTop, height: record.offsetHeight, axis: null };
     record.setPointerCapture(event.pointerId);
     record.classList.add('is-dragging');
@@ -779,7 +787,8 @@ export function renderCollection(root) {
     }
     if (drag.axis === 'x') return;
     drag.dy = event.clientY - drag.y;
-    if (drag.dy > 0 && drag.scroll === 0) {
+    if (isPage()) record.style.transform = drag.dy > 0 ? `translateY(${drag.dy}px)` : '';
+    else if (drag.dy > 0 && drag.scroll === 0) {
       record.style.transform = `translateY(${drag.dy}px)`;
       record.style.maxHeight = '';
     } else if (drag.dy < 0 && drag.scroll === 0 && !isFull()) {
@@ -802,7 +811,10 @@ export function renderCollection(root) {
     }
     const speed = dy / Math.max(1, performance.now() - t); // px/ms
     const flick = dy > 24 && speed > 0.6;
-    if (scroll === 0 && dy < -40 && !isFull()) {
+    if (isPage()) {
+      if (dy > 90 || flick) dismissSheet();
+      else record.style.transform = '';
+    } else if (scroll === 0 && dy < -40 && !isFull()) {
       setFull(true);
       record.style.transform = '';
     } else if (scroll === 0 && isFull() && dy > 60 && !(dy > 260 || (flick && speed > 1.2))) {
@@ -815,7 +827,7 @@ export function renderCollection(root) {
   record.addEventListener('pointercancel', endDrag);
   // Faire défiler le contenu (doigt, molette, clavier) l'ouvre en plein écran.
   record.addEventListener('scroll', () => {
-    if (sheetMode.matches && !isFull() && !drag && record.dataset.mode !== 'edit' && record.scrollTop > 24) setFull(true);
+    if (sheetMode.matches && !isPage() && !isFull() && !drag && record.dataset.mode !== 'edit' && record.scrollTop > 24) setFull(true);
   }, { passive: true });
 
   function dismissSheet() {
@@ -833,7 +845,7 @@ export function renderCollection(root) {
     const marker = markerFor(id);
     morph(marker, () => {
       select(id);
-      if (record.querySelector('.record-first')) { // S137 : la fiche couvre la page, le volume pressé n'est plus atteignable
+      if (record.querySelector('.record-first') || isPage()) { // S137 : la fiche couvre la page, le volume pressé n'est plus atteignable
         record.tabIndex = -1;
         record.focus({ preventScroll: true });
       }
@@ -962,6 +974,7 @@ export function renderCollection(root) {
     showOldLoans(all);
     showReadOnly();
     showBackupReminder(all, Boolean(queryInput.value.trim()) || active > 0);
+    showCollation(Boolean(queryInput.value.trim()) || active > 0);
     showNextRead(all);
     // S72 : rien dans les fiches, nulle part ? Vos notes et vos avis, alors ; sinon ils ne sont montrés que si on le demande.
     const asked = criteria.query.trim();
@@ -1327,9 +1340,33 @@ export function renderCollection(root) {
       update();
       content.focus({ preventScroll: true });
     };
-    backupNote.replaceChildren(due.depuis ? `Dernière sauvegarde le ${formatDay(due.depuis)} ; ${countOf(due.changes, 'fiche a changé', 'fiches ont changé')} depuis. ` : 'Cette bibliothèque n\'a encore jamais été sauvegardée. ',
+    backupNote.replaceChildren(due.depuis ? `${countOf(due.changes, 'fiche changée', 'fiches changées')} depuis la sauvegarde. ` : 'Jamais sauvegardée. ', // S140 : une ligne, même sur téléphone
       el('a', { href: '#/reglages?ouvrir=sauvegarde' }, 'Sauvegarder'), ' · ',
       el('button', { type: 'button', className: 'link', onclick: later }, 'Dans un mois'));
+  }
+
+  /** S140 : la Collation n'a pas d'onglet ; une ligne y invite quand des réponses sont prêtes. Un seul rappel à la fois : deux versions d'une fiche, puis la sauvegarde, puis les réponses prêtes. */
+  let upkeepShown; // l'état de la Collation au dernier passage
+  let narrowed = false;
+  function showCollation(searching) {
+    narrowed = searching;
+    upkeepShown = getUpkeep();
+    const library = getLibrary();
+    const dates = getSettings().collation?.[library?.id];
+    const day = localDay();
+    const invite = !searching && library && canEditLibrary() && getUpkeep() !== undefined ? collationInvite(pilesNow(), dates, day) : null;
+    const due = invite?.versions || backupNote.hidden ? invite : null;
+    collationNote.hidden = !due;
+    if (!due) return;
+    backupNote.hidden = true;
+    const later = () => {
+      saveSettings({ ...getSettings(), collation: { ...getSettings().collation, [library.id]: { plusTard: addDays(day, COLLATION_LATER), versions: due.versions } } });
+      update();
+      content.focus({ preventScroll: true });
+    };
+    collationNote.replaceChildren(due.versions ? `${countOf(due.versions, 'fiche')} en deux versions. ` : `${countOf(due.volumes, 'volume')} à valider. `,
+      el('a', { href: '#/entretien' }, 'Collationner'), ' · ',
+      el('button', { type: 'button', className: 'link', onclick: later }, 'Plus tard'));
   }
 
   // Étiquettes épinglées (S26) : un raccourci par étiquette encore utilisée ; épinglées depuis le filtre Étiquette.
@@ -1597,6 +1634,7 @@ export function renderCollection(root) {
   }
   let requests = getRequests();
   const unsubscribe = subscribe(() => {
+    if (getUpkeep() !== upkeepShown) showCollation(narrowed); // S140 : lu après les volumes, ou changé sur un autre appareil
     let requestsChanged = false;
     if (requests !== getRequests()) { // S78 : réponse reçue, fiche ouverte
       requests = getRequests();

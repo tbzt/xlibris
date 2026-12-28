@@ -4,7 +4,7 @@ Une session = un objectif livrable et testable. Ne pas anticiper la session suiv
 
 ## Repères (tenus à jour à chaque session)
 
-- **Dernière version : 1.115.0** (S139, cinq mots de bibliophile ; avant elle, S138, le classement, et S137, le Rayonnage et le Classique d'après les maquettes ; avant elle, S129 à S136, travail extérieur relu, corrigé et fusionné, `docs/reference-1.110.md`). Les 1.110.0 à 1.114.0 n'ont jamais été publiées ; avant elles, 1.109.0 (demandes d'accès, S128). Dernière session de la revue : S119 « Un genre sûr » (1.100.0), première des trois de `docs/revue-consolidation.md` ; suivent « Le terrain » (huit parcours à faire par l'utilisateur, `docs/parcours-terrain.md`) et « Une seule langue » (S124). S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
+- **Dernière version : 1.116.0** (S140, la Collation sans onglet et la fiche en page sur téléphone ; avant elle, 1.115.0, S139, cinq mots de bibliophile ; S138, le classement, et S137, le Rayonnage et le Classique d'après les maquettes ; avant elle, S129 à S136, travail extérieur relu, corrigé et fusionné, `docs/reference-1.110.md`). Les 1.110.0 à 1.114.0 n'ont jamais été publiées ; avant elles, 1.109.0 (demandes d'accès, S128). Dernière session de la revue : S119 « Un genre sûr » (1.100.0), première des trois de `docs/revue-consolidation.md` ; suivent « Le terrain » (huit parcours à faire par l'utilisateur, `docs/parcours-terrain.md`) et « Une seule langue » (S124). S32 attend la réponse de BoardGameGeek. Aucune autre session inscrite.
 - **Règles Firestore en vigueur : version 9** (S128, demandes d'accès), publiée par l'utilisateur le 2026-12-28 ; elle comprend les précédentes. `docs/verifications.md` dit la même chose.
 - **Tests** : `node --test tests/*.test.mjs` (`node --test tests/` échoue : le dossier n'est pas un fichier de test).
 - **Nom** : « Bibliothèque » dans l'interface et le manifeste, décidé par l'utilisateur le 2026-12-23 (« On garde bibliothèque pour le moment ») ; le dépôt et l'adresse restent `xlibris`.
@@ -429,7 +429,14 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - « Offert (par) » → **Ex-dono (de)** ; « Ma commande », « Campagne » → **Souscription** quand la page est celle d'une campagne, ou sans adresse si une campagne est nommée (un achat ordinaire reste une commande) ; « Noter ma page » → **Placer un signet** ; « Entretien » → **Collationner** ; « Épreuves à corriger » → **Errata** (Classique).
   - Au chariot du Rayonnage, les marques deviennent des « étiquettes » : « signet » n'a plus qu'un sens. « souscription » se cherche et s'importe comme « commande ».
   - Écartés par l'utilisateur : « Livre de raison » (Bilan), « Adresse » (éditeur et année).
-- [ ] La suite : § 13 de `docs/reference-1.110.md`, le terrain d'abord (`docs/parcours-terrain.md`, 2a à 2c).
+- [x] **S140 — La Collation sans onglet, la fiche en page sur téléphone** (2026-12-28, 1.116.0), demandé par l'utilisateur : « on n'a pas besoin de collationner tous les jours ».
+  - **Collation** (nom de l'écran ; « collationner » reste le verbe) quitte la barre : trois onglets, une ligne du menu avec le nombre à valider, et une invitation sur la Collection (`collationInvite`, `js/piles.js`) : dès cinq volumes à valider, ou une seule fiche en deux versions. « Plus tard » : 14 jours, réglage `collation`, par bibliothèque, suivi d'un appareil à l'autre.
+  - **Un rappel à la fois** : deux versions d'une fiche, puis la sauvegarde, puis les réponses prêtes ; sur téléphone, les trophées d'abord. Textes ramenés à une ligne.
+  - **Titres coupés** (Cabinet) : la taille suit le mot le plus long, comme aux autres styles ; plus de césure.
+  - **Fiche sur téléphone** (`css/record-phone.css`, nouveau ; 40rem et moins) : une page, plus un tiroir. Première ligne fixe (voisins, fermer, tirer pour refermer) ; statuts et « Modifier » en bas. Classique : page de titre centrée, prêt en marge, liens en toutes lettres. Cabinet : affiche, couverture jusqu'au bord, prêt en étiquette jaune. Rayonnage : le rayon et la place vide, puis la fiche de prêt. Au Classique et au Cabinet, « Ce qui le relie » passe avant « Mon exemplaire », sauf lecture en cours, commande, emprunt ou souhait. La tablette garde le tiroir.
+  - « Annuler » repasse au-dessus de la fiche plein écran, où elle était cachée (depuis S137 sur ordinateur, au Rayonnage et au Classique).
+  - Tests : `tests/s140.test.mjs` (5), une attente corrigée (`s115`) ; 719 en tout. À l'écran, collection d'essai, trois styles, 320 à 1280 px. **Non vérifié** : vrai téléphone, vraies couvertures, Firefox, lecteur d'écran.
+- [ ] La suite : Collation et Scanner sur téléphone, puis Bilan, Séries, Scanner et Florilèges sur grand écran ; § 13 de `docs/reference-1.110.md`, le terrain d'abord (`docs/parcours-terrain.md`, 2a à 2c).
 
 ### Repenser l'interface (inscrit le 2026-12-25)
 
