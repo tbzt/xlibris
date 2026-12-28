@@ -6,6 +6,7 @@ import { wishErrors } from './wish.js';
 import { borrowErrors } from './borrow.js';
 import { orderErrors } from './orders.js';
 import { handsErrors } from './hands.js';
+import { isContribution } from './roles.js';
 
 // S27 : le type est la catégorie (catalog.js) ; rayons, supports et libellés y sont définis.
 export const TYPE_LABELS = CATEGORY_LABELS;
@@ -55,12 +56,14 @@ export function validateItem(raw) {
     if (item.meta?.[field] != null && typeof item.meta[field] !== 'string') errors.push(`${field} : texte attendu`);
   }
   // S35, jeux : joueurs, durée d'une partie (minutes) et âge minimum.
-  for (const field of ['annee', 'pages', 'joueursMin', 'joueursMax', 'dureeMin', 'dureeMax', 'ageMin']) {
+  for (const field of ['annee', 'pages', 'hauteur', 'joueursMin', 'joueursMax', 'dureeMin', 'dureeMax', 'ageMin']) {
     if (item.meta?.[field] != null && !Number.isFinite(item.meta[field])) errors.push(`${field} : nombre attendu`);
   }
   if (item.meta?.mecanismes != null && !(Array.isArray(item.meta.mecanismes) && item.meta.mecanismes.every((s) => typeof s === 'string' && s.trim()))) {
     errors.push('mécanismes invalides');
   }
+  if (item.meta?.contributions != null && !(Array.isArray(item.meta.contributions) && item.meta.contributions.every(isContribution))) errors.push('contributions invalides'); // S131
+  if (item.conflits != null && !(isObject(item.conflits) && Object.values(item.conflits).every((versions) => Array.isArray(versions) && versions.every((version) => isObject(version) && isObject(version.valeurs))))) errors.push('versions en conflit invalides'); // S129
   if (item.meta?.styles != null && !(Array.isArray(item.meta.styles) && item.meta.styles.every((s) => typeof s === 'string' && s.trim()))) {
     errors.push('styles invalides');
   }

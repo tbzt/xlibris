@@ -18,7 +18,7 @@ test('Une île par gamme partagée, au nom le plus fréquent ; seul dans sa gamm
   const { islands, links } = islandsOf(shelf);
   assert.deepEqual(islands.map(({ nom, gamme, categorie, items }) => `${nom}${gamme ? ' (gamme)' : ''}${categorie ? ' (catégorie)' : ''} ${items.map(({ id }) => id).join(',')}`), [
     'Nephilim (gamme) d1,g1,n1,n2', // S118 : g1 a un genre, et reste dans sa gamme
-    'L\'Appel de Cthulhu (gamme) c3,c1,c2', // rangés par gamme puis titre : « Appel » avant « L'Appel »
+    'L\'Appel de Cthulhu (gamme) c1,c2,c3', // S138 : l'article ne compte plus, « Appel » et « L'Appel » se suivent
     'Jeux de rôle (catégorie) s1,x1',
   ]);
   assert.deepEqual(links.map(({ auteurs }) => auteurs.map(({ nom }) => nom)), [['Sandy Petersen']], 'deux gammes reliées par leur auteur');

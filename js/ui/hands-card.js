@@ -1,4 +1,4 @@
-// De main en main (S91) : l'ex-libris apposé dans le volume, et les mains par lesquelles il est passé. En face de la fiche
+// Ex-libris (S91, « De main en main » jusqu'à S138) : l'ex-libris apposé dans le volume, et les mains par lesquelles il est passé. En face de la fiche
 // de dates (S90). Sans ex-libris composé : ni vignette ni bouton, rien n'est réclamé (règle de S81). Emprunté : pas de
 // vignette collée, un timbre sec presque invisible — le livre n'est pas à soi.
 
@@ -72,7 +72,7 @@ export function handsCard(item, rerender) {
     if (line.kind === 'catalogue') return el('li', {}, `Au catalogue depuis le ${formatDay(line.date)}`);
     if (line.kind === 'emprunt') return el('li', {}, `Emprunté à ${line.lieu}${span(line.depuis, line.rendu)}`);
     const { who, profile } = borrower(line, library);
-    const li = el('li', { className: 'hand-loan' },
+    const li = el('li', { className: `hand-loan${line.rendu ? '' : ' is-out'}` },
       profile ? exlibris(profile, 'is-small') : '',
       el('span', {}, `Prêté à ${who}${span(line.depuis, line.rendu)}`));
     if (line.mot) li.append(el('blockquote', { className: 'return-said' }, line.mot));
@@ -88,7 +88,7 @@ export function handsCard(item, rerender) {
   if (!top && !lines.length) return null;
   const titleId = `hands-${item.id}`;
   return el('section', { className: 'hands-card', 'aria-labelledby': titleId },
-    el('p', { className: 'record-label', id: titleId }, 'De main en main'),
+    el('p', { className: 'record-label', id: titleId }, 'Ex-libris'),
     top,
     lines.length ? el('ol', { className: 'hands-list' }, ...lines.map(lineNode)) : '');
 }

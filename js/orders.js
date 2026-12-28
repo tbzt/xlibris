@@ -29,7 +29,7 @@ export function orderErrors(commande) {
   if (typeof commande !== 'object' || Array.isArray(commande)) return ['commande invalide'];
   const errors = [];
   if (commande.lien != null && !isWebUrl(commande.lien)) errors.push('commande : le lien doit commencer par https://');
-  if (commande.campagne != null && typeof commande.campagne !== 'string') errors.push('commande : nom de campagne illisible');
+  if (commande.campagne != null && typeof commande.campagne !== 'string') errors.push('commande : nom de souscription illisible');
   if (commande.montant != null && !(Number.isFinite(commande.montant) && commande.montant >= 0)) errors.push('commande : montant illisible (un nombre, par exemple 90)');
   if (commande.livraison != null && !isMonth(commande.livraison)) errors.push('commande : mois de livraison illisible (par exemple 03/2027)');
   for (const field of ['commandeLe', 'recu']) if (commande[field] != null && !isDay(commande[field])) errors.push('commande : date illisible');

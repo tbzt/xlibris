@@ -1,7 +1,10 @@
-// Dos générés (BRIEF.md § 6) : dimensions, titre, couleur et ordre de rangement.
+// Dos générés (BRIEF.md § 6) : dimensions, titre et couleur. L'ordre de rangement : order.js.
 
 import { isMusicType, rayonOfType, statusLabelsFor } from './catalog.js';
+import { authorOf } from './order.js';
 import { ofName } from './words.js';
+
+export { artistSortName, compareItems } from './order.js';
 
 const LEATHER_COUNT = 7; // --leather-0 à --leather-6 dans css/themes.css
 const MIN_WIDTH = 18;
@@ -32,8 +35,6 @@ function sizeKey({ type, supports = [] }) {
 /** Rapport largeur / hauteur de la couverture d'un volume, d'après son format. */
 export const coverRatio = (item) => RATIOS[sizeKey(item)];
 
-const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
-
 /** Ensemble auquel appartient l'item : ses dos partagent une même couleur. */
 export function familyOf({ id, meta }) {
   const name = meta.serie || meta.gamme;
@@ -50,6 +51,18 @@ export function spineSize(item) {
   };
 }
 
+const LIVRE = HEIGHTS.livre;
+const USUAL_CM = { jdr: 28, bd: 31, comics: 26, livre: 19, manga: 18, livrejeu: 18 }; // hauteur courante du format, en centimètres
+/**
+ * Taille d'une couverture parmi les autres (S68), 1 pour un livre : celle de son format, puis, si une notice a donné sa hauteur (S132), celle
+ * du volume dans ce format : un poche est plus petit qu'un grand format. Bornée : une rangée reste lisible.
+ */
+export function tileScale(item) {
+  const usual = USUAL_CM[sizeKey(item)];
+  const own = usual && item.meta.hauteur ? Math.min(1.25, Math.max(.85, item.meta.hauteur / usual)) : 1;
+  return Math.round((spineSize(item).height / LIVRE) * own * 1000) / 1000;
+}
+
 /** Au sein d'une gamme, le sous-titre distingue mieux les volumes que le titre commun. */
 export function spineTitle({ meta }) {
   return meta.sousTitre && meta.titre === meta.gamme ? meta.sousTitre : meta.titre;
@@ -58,7 +71,10 @@ export function spineTitle({ meta }) {
 /** Artiste d'un disque, à écrire sur son dos avant le titre (S33, revue n° 2, R6) ; null pour un autre volume. */
 export const spineArtist = ({ type, meta }) => (isMusicType(type) && meta.auteurs?.[0]?.trim()) || null;
 
-function hash(text) {
+/** Nom écrit sur le dos avant le titre (S138) : l'artiste d'un disque, le nom de famille d'un auteur ; '' quand le titre range le volume. */
+export const spineName = (item) => spineArtist(item) ?? (item.type === 'livre' ? authorOf(item)?.famille ?? '' : '');
+
+export function hash(text) {
   let value = 0;
   for (const char of text) value = (value * 31 + char.codePointAt(0)) >>> 0;
   return value;
@@ -75,40 +91,6 @@ export function createColorLookup(items) {
     const family = familyOf(item);
     return known.get(family) ?? `var(--leather-${hash(family) % LEATHER_COUNT})`;
   };
-}
-
-/**
- * Nom de classement d'un artiste : sans article en tête (The Beatles → Beatles, Les Rita Mitsouko → Rita Mitsouko),
- * comme chez un disquaire. Prénom et nom gardés dans l'ordre donné par la source (aucune règle sûre pour les inverser).
- */
-export const artistSortName = (name = '') => name.trim().replace(/^(?:(?:the|les|le|la)\s+|l['’]\s*)(?=\S)/i, '').trim() || name;
-
-/** Disques (S30) : par artiste (A → Z), puis par année, puis par titre ; sans artiste, après les autres. */
-function compareRecords(a, b) {
-  const artist = (meta) => artistSortName(meta.auteurs?.[0] ?? '');
-  return (!artist(a) - !artist(b))
-    || collator.compare(artist(a), artist(b))
-    || (a.annee ?? 9999) - (b.annee ?? 9999)
-    || collator.compare(a.titre, b.titre);
-}
-
-/**
- * Ordre des volumes : série (ou gamme, ou titre), puis, dans une gamme, l'édition (demande de l'utilisateur,
- * 2026-12-21 : « 6e édition », « Anarchy », « Anarchy 2 » regroupées ; sans édition, après les autres), puis le tome,
- * l'année et le titre. Dans une série numérotée, le tome passe avant l'édition : une édition collector d'un tome
- * reste à sa place dans la suite.
- */
-export function compareItems({ type: typeA, meta: a }, { type: typeB, meta: b }) {
-  if (isMusicType(typeA) && isMusicType(typeB)) return compareRecords(a, b);
-  const sortName = (meta) => meta.serie || meta.gamme || meta.titre;
-  const edition = (meta) => meta.edition?.trim() ?? '';
-  const byEdition = () => (!edition(a) - !edition(b)) || collator.compare(edition(a), edition(b));
-  const byTome = () => collator.compare(a.tome ?? '', b.tome ?? '');
-  const inSeries = Boolean(a.serie || b.serie);
-  return collator.compare(sortName(a), sortName(b))
-    || (inSeries ? byTome() || byEdition() : byEdition() || byTome())
-    || (a.annee ?? 0) - (b.annee ?? 0)
-    || collator.compare(a.titre, b.titre);
 }
 
 /** Nom accessible d'un volume : titre, tome, statut de lecture, wishlist. */

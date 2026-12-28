@@ -24,5 +24,5 @@ test('Le ruban écrit comme le champ « Page » ; son texte, sans pourcentage', 
   const next = noteProgress(book(), { place: '213' }, '2026-12-24');
   assert.deepEqual(next.suivi, { page: 213, le: '2026-12-24' });
   assert.equal(ribbonText(213, 518), 'page 213 sur 518');
-  assert.equal(ribbonText(null, 518), 'Aucune page notée');
+  assert.equal(ribbonText(null, 518), 'Pas encore de signet');
 });

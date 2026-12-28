@@ -11,7 +11,7 @@ import { ARRANGEMENT_LABELS, LIST_COLUMNS, VIEW_LABELS, arrangeItems } from '../
 import { leatherFromCover } from '../cover-color.js';
 import { foldAll, rayonKey, shelfKey, toggleFold } from '../folding.js';
 import { syncFolds } from './fold-view.js';
-import { RAYON_LABELS, knownCategories } from '../catalog.js';
+import { categoryOf, RAYON_LABELS, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownStyles, knownTags, searchExamples, searchItems, stateView, suggestQuery } from '../search.js';
 import { NEXT_LABELS, candidatesFor, openActivities, suggestFor } from '../next-read.js';
@@ -19,10 +19,12 @@ import { alternatives as otherExpeditions, describe as describeExpedition, repla
 import { kindsHere } from './trophy-watch.js';
 import { placesKey } from '../places.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
+import { sortItems } from '../order.js';
 import { createColorLookup } from '../spine.js';
-import { STYLE_LABELS, intoSalles, salleOf, themeOf } from '../style.js';
+import { STYLE_LABELS, intoSalles, salleOf, themeOf, viewOf, withView } from '../style.js';
 import { addItems, canEditLibrary, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExpeditions, getIslandPlaces, saveIslandPlaces, getItems, getLibraries, getLibrary, getRequests, getSeriesTotals, getSettings, saveExpeditions, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
 import { mainLibraryId } from '../libraries.js';
+import { nameHref, namesMatching, rolesText } from '../names.js';
 import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
 import { createBulkBar } from './bulk-bar.js';
@@ -35,7 +37,8 @@ import { companionsKey } from '../companions.js';
 import { countOf } from '../words.js';
 import { mountMenuButton } from './home-menu.js';
 import { createSheet } from './sheet.js';
-import { renderShelves } from './shelf-view.js';
+import { renderCatalogue } from './catalogue-view.js';
+import { renderShelves, shelfStrip } from './shelf-view.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { canTransition, formatDay, plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
@@ -176,10 +179,11 @@ const choiceGroup = (label, setting, labels) => el('div', { className: 'choices 
     type: 'button',
     'data-setting': setting,
     'data-value': value,
-    onclick: () => saveSettings({ ...getSettings(), [setting]: value }),
+    onclick: () => saveSettings(setting === 'vue' ? withView(getSettings(), value) : { ...getSettings(), [setting]: value }),
   }, text)));
 
 const phoneQuery = matchMedia('(max-width: 40rem)');
+const wideQuery = matchMedia('(min-width: 64rem)');
 
 /**
  * S43 (revue design n° 5, D31) : chaque groupe d'« Affichage » porte un intitulé visible sur téléphone
@@ -229,6 +233,7 @@ export function queueCollectionSearch(text, vue = null) {
  * S44 (revue UX n° 6, C4) : recherche, filtres, tri, piles dépliées et défilement, gardés en mémoire quand on change
  * d'écran ; un passage au Scanner ne fait plus tout recommencer. Oubliés au rechargement ou en changeant de bibliothèque.
  */
+const MARKERS = '.spine[data-id], .tile[data-id], .row-title[data-id], .notice[data-id]'; // un volume, dans chacune des vues
 let kept = null; // { library, fields, expanded, sort, scrollY }
 
 /**
@@ -341,6 +346,11 @@ export function renderCollection(root) {
     placeForScreen();
   };
   phoneQuery.addEventListener('change', onScreenChange);
+  const onWideChange = () => { // S137 : fiche et table ne sont pas composées de même sur grand écran
+    if (record.dataset.mode !== 'edit') recordItem = null;
+    update();
+  };
+  wideQuery.addEventListener('change', onWideChange);
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
   const backupNote = el('p', { className: 'loan-reminder backup-note', hidden: true }); // S74
   const readOnlyNote = el('p', { className: 'loan-reminder read-only-note', hidden: true }); // S84 (F10)
@@ -416,7 +426,7 @@ export function renderCollection(root) {
 
   // Appui maintenu, Ctrl+clic, Maj+clic (S28) : la sélection commence sans passer par le bouton.
   let lastPicked = null; // dernier volume coché ou décoché, point de départ d'une plage
-  const pickables = () => [...content.querySelectorAll('.spine[data-id], .tile[data-id], .row-title[data-id]')];
+  const pickables = () => [...content.querySelectorAll(MARKERS)];
 
   /** Coche ou décoche un volume ; la sélection vide referme le mode. */
   function togglePick(id) {
@@ -489,9 +499,9 @@ export function renderCollection(root) {
     swallowClick = false;
     cancelHold();
     release();
-    const marker = event.button === 0 && event.target.closest('.spine[data-id], .tile[data-id], .row-title[data-id]');
+    const marker = event.button === 0 && event.target.closest(MARKERS);
     if (!marker) return;
-    if (!marker.classList.contains('row-title')) {
+    if (!marker.matches('.row-title, .notice')) {
       pressed = marker;
       marker.classList.add('is-pressed');
     }
@@ -511,7 +521,7 @@ export function renderCollection(root) {
   }
   // Phase de capture : passe avant le clic du volume (fiche ou case à cocher).
   content.addEventListener('click', (event) => {
-    const marker = event.target.closest('.spine[data-id], .tile[data-id], .row-title[data-id]');
+    const marker = event.target.closest(MARKERS);
     if (!marker) return;
     if (swallowClick) {
       swallowClick = false;
@@ -571,7 +581,7 @@ export function renderCollection(root) {
     if (recordItem?.id !== id) delete record.dataset.sheet; // autre volume : mi-hauteur
     recordItem = item;
     renderRecord(record, item, {
-      color: colorOf(item), colorOf: (other) => colorOf(other), onClose: close, steps: () => neighbours(id), onOpen: openCompanion, onBrowse: browse, onMap: showOnMap,
+      color: colorOf(item), colorOf: (other) => colorOf(other), onClose: close, steps: () => neighbours(id), onOpen: openCompanion, onBrowse: browse, onMap: showOnMap, shelf: () => shelfAround(item),
     });
   }
 
@@ -591,15 +601,24 @@ export function renderCollection(root) {
     if (index < 0) return null; // le volume a quitté l'affichage (filtre)
     return { previous: shortTitle(ids[index - 1]), next: shortTitle(ids[index + 1]), go: stepRecord };
   }
+  /** Rayonnage (S137) : les voisins du volume, dans l'ordre de l'écran ; s'il n'y est pas (liste filtrée, archipel), ceux de sa catégorie. */
+  function shelfAround(item) {
+    const byId = new Map(getItems().map((one) => [one.id, one]));
+    let row = shownIds().map((id) => byId.get(id)).filter(Boolean);
+    if (!row.some(({ id }) => id === item.id)) row = sortItems(getItems().filter((one) => one.id === item.id || (one.type === item.type && isOnShelf(one))));
+    const at = row.findIndex(({ id }) => id === item.id);
+    const group = arrangeItems([item], 'type', () => '')[0]; // le nom du rayon : « Romans »
+    return shelfStrip(row.slice(Math.max(0, at - 24), at + 60), item.id, group?.name ?? categoryOf(item).label, { style: 'rayonnage', colorOf, onPick: openCompanion });
+  }
   /** Volume de la même série ou gamme, touché dans la fiche (S47) : la feuille garde sa hauteur, comme d'un voisin à l'autre. */
   /** S99 : « Voir dans l'archipel » ; la fiche reste ouverte, la vue passe à l'archipel s'il le faut. */
   function showOnMap(id) {
-    if (getSettings().vue === 'archipel' && content.querySelector('.archipelago')) {
+    if (viewOf(getSettings()) === 'archipel' && content.querySelector('.archipelago')) {
       revealOnMap(content, id);
       return;
     }
     isles.reveal = id;
-    saveSettings({ ...getSettings(), vue: 'archipel' });
+    saveSettings(withView(getSettings(), 'archipel'));
   }
   function openCompanion(id) {
     const { sheet } = record.dataset;
@@ -814,6 +833,10 @@ export function renderCollection(root) {
     const marker = markerFor(id);
     morph(marker, () => {
       select(id);
+      if (record.querySelector('.record-first')) { // S137 : la fiche couvre la page, le volume pressé n'est plus atteignable
+        record.tabIndex = -1;
+        record.focus({ preventScroll: true });
+      }
       keepInView(id, { instant: true });
       // S109 : pris sur l'étagère, le volume se retourne — sa couverture arrive dans la fiche depuis la tranche
       if (marker?.classList.contains('spine')) {
@@ -826,8 +849,10 @@ export function renderCollection(root) {
 
   function close() {
     const previous = selectedId && markerFor(selectedId);
-    morph(previous, () => select(null), { closing: true });
-    (previous ?? content).focus({ preventScroll: !previous }); // S44 : le volume a pu quitter la vue (filtre)
+    morph(previous, () => {
+      select(null);
+      (previous ?? content).focus({ preventScroll: !previous }); // S44 : le volume a pu quitter la vue (filtre) ; S137 : la page n'est de nouveau atteignable qu'une fois la fiche fermée
+    }, { closing: true });
   }
 
   /**
@@ -877,17 +902,21 @@ export function renderCollection(root) {
 
   function update() {
     const all = getItems();
-    const { vue, rangement, meuble, murTaille } = getSettings();
-    shown = { items: all, vue, rangement, meuble, murTaille, theme: themeOf(getSettings()), folds: foldSignature(getSettings().etageresRepliees) };
+    const { rangement: chosen, meuble, murTaille, style } = getSettings();
+    const vue = viewOf(getSettings());
+    const rangement = vue === 'catalogue' && chosen === 'teinte' ? 'type' : chosen; // S137 : un catalogue ne se range pas par teinte
+    shown = { items: all, vue, rangement: chosen, meuble, murTaille, theme: themeOf(getSettings()), folds: foldSignature(getSettings().etageresRepliees) };
 
     for (const button of form.querySelectorAll('[data-setting]')) {
-      button.setAttribute('aria-pressed', String(getSettings()[button.dataset.setting] === button.dataset.value));
+      button.setAttribute('aria-pressed', String({ ...getSettings(), vue, rangement }[button.dataset.setting] === button.dataset.value));
+      if (button.dataset.value === 'catalogue') button.hidden = style !== 'classique';
+      if (button.dataset.value === 'teinte') button.hidden = vue === 'catalogue';
     }
     form.querySelector('[data-choice="rangement"]').hidden = vue === 'liste' || vue === 'archipel'; // la liste se trie par colonne, l'archipel par genre
     form.querySelector('[data-choice="meuble"]').hidden = vue !== 'etagere';
     form.querySelector('[data-choice="murTaille"]').hidden = vue !== 'mur';
     content.dataset.size = murTaille; // hauteur des couvertures du mur (css/shelf.css)
-    displayToggle.replaceChildren(icon({ etagere: 'shelf', mur: 'wall', liste: 'list', archipel: 'isles' }[vue]), el('span', { className: 'filters-word' }, 'Affichage'));
+    displayToggle.replaceChildren(icon({ etagere: 'shelf', mur: 'wall', liste: 'list', archipel: 'isles', catalogue: 'book' }[vue]), el('span', { className: 'filters-word' }, 'Affichage'));
     displayToggle.setAttribute('aria-label', `Affichage : ${VIEW_LABELS[vue]}${vue === 'liste' || vue === 'archipel' ? '' : `, ${ARRANGEMENT_LABELS[rangement].toLowerCase()}`}`);
 
     form.hidden = !all.length;
@@ -1033,9 +1062,9 @@ export function renderCollection(root) {
         },
       });
     } else {
-      const arranged = arrangeItems(found, rangement, (item) => toHex(colorOf(item)));
-      const groups = getSettings().style !== 'classique' && rangement === 'type' ? intoSalles(arranged) : arranged;
-      (vue === 'mur' ? renderWall : renderShelves)(content, groups, ctx);
+      const sorted = arrangeItems(found, rangement, (item) => toHex(colorOf(item)));
+      const groups = getSettings().style !== 'classique' && rangement === 'type' ? intoSalles(sorted) : sorted;
+      ({ mur: renderWall, catalogue: renderCatalogue }[vue] ?? renderShelves)(content, groups, ctx);
     }
     form.querySelector('.fold-slot').replaceChildren(content.querySelector('.folding-view > .shelf-tools') ?? '');
 
@@ -1080,6 +1109,10 @@ export function renderCollection(root) {
     const state = asked && found.length ? stateView(asked) : null;
     const stateCount = state ? searchItems(all, state.values).length : 0;
     const stateParts = stateCount ? [`« ${asked} » est aussi un état. `, el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...state.values, query: '' }) }, `Voir « ${state.label} » (${stateCount.toLocaleString('fr')})`), ' '] : [];
+    // S131 : un nom cherché a sa page dans l'Index ; elle dit ce que cette personne a fait, pas seulement où son nom apparaît.
+    const known = asked ? namesMatching(all, asked) : [];
+    const nameParts = known.length ? [el('span', { className: 'search-names' }, 'Dans l\'index : ', ...known.flatMap(({ kind, nom, roles, autorite }, index) => [index ? ' · ' : '', el('a', { href: nameHref(kind, nom, autorite) }, nom), roles.length ? ` (${rolesText(roles.slice(0, 2))})` : ''])), ' '] : [];
+    stateParts.unshift(...nameParts);
     elsewhere.hidden = !hidden && !notes.length && !stateParts.length;
     if (elsewhere.hidden) return;
     if (!hidden) {
@@ -1447,7 +1480,7 @@ export function renderCollection(root) {
   // Clic droit, touche Menu (S23) : statut, PDF, fiche. L'appui maintenu sélectionne et ouvre ce menu (S28) :
   // le menu natif du navigateur qui l'accompagne sur téléphone est retenu.
   content.addEventListener('contextmenu', (event) => {
-    const marker = event.target.closest('.spine[data-id], .tile[data-id], .row-title[data-id]');
+    const marker = event.target.closest(MARKERS);
     if (!marker) return;
     if (hold || swallowClick || picking || event.pointerType === 'touch') {
       event.preventDefault();
@@ -1455,7 +1488,7 @@ export function renderCollection(root) {
       return;
     }
     const item = getItems().find(({ id }) => id === marker.dataset.id);
-    if (!item || marker.classList.contains('row-title')) return;
+    if (!item || marker.matches('.row-title, .notice')) return;
     event.preventDefault();
     openQuickMenu(marker, item, { onOpenRecord: (id) => select(id) });
   });
@@ -1527,7 +1560,7 @@ export function renderCollection(root) {
   if (searchToRun) {
     kept = null;
     queryInput.value = searchToRun.text;
-    if (searchToRun.vue && searchToRun.vue !== getSettings().vue) saveSettings({ ...getSettings(), vue: searchToRun.vue });
+    if (searchToRun.vue && searchToRun.vue !== viewOf(getSettings())) saveSettings(withView(getSettings(), searchToRun.vue));
     searchToRun = null;
   }
   if (kept?.library === library) {
@@ -1551,6 +1584,8 @@ export function renderCollection(root) {
   }
   // Fiche demandée par le Scanner, ou laissée ouverte (Retour depuis un autre écran, rechargement).
   const wanted = toPick?.length ? null : recordToOpen ?? recordInHistory();
+  // S131 : une fiche ouverte depuis un autre écran (Index, album, Scanner…) prend l'étape où l'on arrive : Retour y ramène d'un seul geste.
+  if (recordToOpen && wanted && !recordInHistory()) replaceStep({ fiche: wanted, ficheCouche: 0 });
   recordToOpen = null;
   if (wanted && getItems().some((item) => item.id === wanted)) {
     select(wanted);
@@ -1568,7 +1603,8 @@ export function renderCollection(root) {
       requestsChanged = true;
       if (selectedId && record.dataset.mode !== 'edit') select(selectedId);
     }
-    const { vue, rangement, meuble, murTaille } = getSettings();
+    const { rangement, meuble, murTaille } = getSettings();
+    const vue = viewOf(getSettings());
     const items = getItems();
     if (vue !== shown.vue || rangement !== shown.rangement || meuble !== shown.meuble || murTaille !== shown.murTaille || themeOf(getSettings()) !== shown.theme) {
       // Le bouton pressé disparaît parfois (rangement masqué en liste) : le focus reste dans la barre.
@@ -1596,5 +1632,6 @@ export function renderCollection(root) {
     root.removeEventListener('reselect', onReselect);
     window.removeEventListener('beforeunload', onBeforeUnload);
     phoneQuery.removeEventListener('change', onScreenChange);
+    wideQuery.removeEventListener('change', onWideChange);
   };
 }

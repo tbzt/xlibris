@@ -19,6 +19,7 @@ import { getRelay } from '../keys.js';
 import { SITE_LABELS, fromClip, fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
 import { canReadClipboard, clipFromClipboard, isClip, parseClip } from '../pageclip.js';
 import { capitalize, countOf } from '../words.js';
+import { othersText } from '../roles.js';
 import { el } from './dom.js';
 import { deleteWithUndo } from './undo.js';
 import { HANDS_MAX, HAND_LINKS, HAND_NAME_MAX, withHands } from '../hands.js';
@@ -38,7 +39,7 @@ function textField(prefix, name, label, value, props = {}) {
 }
 
 /**
- * De main en main (S91) : offert, acheté d'occasion, hérité — par qui, quand, tout facultatif. Nomme des tiers : jamais montré
+ * Ex-libris (S91) : offert, acheté d'occasion, hérité — par qui, quand, tout facultatif. Nomme des tiers : jamais montré
  * hors de la bibliothèque (vitrines, florilèges et cercle ne recopient que des champs nommés).
  */
 function handsFields(prefix, item) {
@@ -62,8 +63,8 @@ function handsFields(prefix, item) {
   for (const hand of item.mains ?? []) list.append(row(hand));
   add.addEventListener('click', () => { list.append(row()); sync(); list.lastElementChild.querySelector('select').focus(); });
   sync();
-  return el('fieldset', { className: 'hands-fields' }, el('legend', {}, 'De main en main'),
-    el('p', { className: 'note' }, 'Offert, acheté d\'occasion, hérité : seulement si vous voulez le garder. Jamais montré hors de la bibliothèque.'),
+  return el('fieldset', { className: 'hands-fields' }, el('legend', {}, 'Ex-libris'),
+    el('p', { className: 'note' }, 'Ex-dono (volume offert), acheté d\'occasion, hérité : seulement si vous voulez le garder. Jamais montré hors de la bibliothèque.'),
     list, add);
 }
 
@@ -420,6 +421,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         textField(prefix, 'sousTitre', 'Sous-titre', meta.sousTitre),
         textField(prefix, 'titreOriginal', 'Titre original', meta.titreOriginal, { hint: 'Pour une traduction.' }), // S50
         textField(prefix, 'auteurs', peopleLabel(item), meta.auteurs?.join(', '), { hint: 'Séparés par des virgules.' }),
+        textField(prefix, 'autres', 'Autres contributeurs', othersText(item), { hint: 'Avec leur rôle : « Jean Bonnefoy (traducteur) ; … ».' }), // S131
         textField(prefix, 'serie', 'Série', meta.serie),
         textField(prefix, 'tome', 'Tome', meta.tome),
         textField(prefix, 'gamme', 'Gamme', meta.gamme),

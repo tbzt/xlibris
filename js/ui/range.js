@@ -9,7 +9,8 @@ import {
 import { searchRange } from '../sources/bnf.js';
 import { findRangeOfProduct, isProductUrl, rangeUrl, readRangePage } from '../sources/philibertrange.js';
 import { pageSearchLinks } from '../sources/productpage.js';
-import { compareItems, coverRatio, createColorLookup, describeItem, spineTitle } from '../spine.js';
+import { sortItems } from '../order.js';
+import { coverRatio, createColorLookup, describeItem, spineTitle } from '../spine.js';
 import { trueRatio } from '../cover-ratio.js';
 import { addItem, canEditLibrary, getItems, getRange, getSettings, saveRange, subscribe } from '../store.js';
 import { toCloth } from '../style.js';
@@ -46,7 +47,7 @@ function renderIndex(root) {
     ranges.length ? el('ul', { className: 'range-index' }, ...ranges.map(({ nom, volumes }) => el('li', {},
       el('a', { href: rangeHref(nom) }, nom),
       el('span', { className: 'note' }, `${countOf(volumes.filter(({ possession }) => possession === 'possede').length, 'possédé', 'possédés', { none: 'aucun possédé' })}. ${rangeSentence(nom)}`))))
-      : el('p', {}, 'Aucune gamme : le champ « Gamme » des fiches est vide. L\'', el('a', { href: '#/entretien' }, 'Entretien'), ' peut le chercher.'));
+      : el('p', {}, 'Aucune gamme : le champ « Gamme » des fiches est vide. ', el('a', { href: '#/entretien' }, 'Collationner'), ' peut le chercher.'));
 }
 
 export function renderRange(root) {
@@ -201,7 +202,7 @@ export function renderRange(root) {
   /** Volumes de la bibliothèque, en couvertures ; toucher ouvre la fiche. */
   function owned(items) {
     const colorOf = createColorLookup(getItems());
-    return el('ul', { className: 'range-shelf' }, ...items.toSorted(compareItems).map((item) => {
+    return el('ul', { className: 'range-shelf' }, ...sortItems(items).map((item) => {
       const title = spineTitle(item);
       const face = coverImage(item, { className: 'strip-cover', loading: 'lazy' }) ?? plate('strip-cover', colorOf(item), title);
       face.style.setProperty('--ratio', coverRatio(item));

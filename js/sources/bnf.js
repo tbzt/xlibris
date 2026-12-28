@@ -7,7 +7,7 @@ import { formFromBnf, genreFromBnf } from '../genre.js';
 import { nameKey } from '../ranges.js';
 import { relevance } from '../ranking.js';
 import { candidate, fetchFrom, imageAt, languageFrom, yearFrom } from './common.js';
-import { authors, categoryOfRecord, fieldsOf, first, names, pages, price, rangeFromParent, rawCoded, recueilName, sameText, seriesOf, valueOf } from './unimarc.js';
+import { authors, categoryOfRecord, contributors, fieldsOf, first, heightCm, names, pages, price, rangeFromParent, rawCoded, recueilName, sameText, seriesOf, valueOf } from './unimarc.js';
 
 export const name = 'bnf';
 export const handles = ['livre', 'bd', 'comics', 'jdr', 'film', 'serie'];
@@ -56,6 +56,7 @@ export function videoToFields(record) {
       edition: first(record, '200', 'e'),
       serie: series ? title : null,
       auteurs: names(record, ['700', '701', '702'], DIRECTOR_ROLES).filter((person, index, all) => all.indexOf(person) === index),
+      contributions: contributors(record, 'film', 'bnf'), // S131
       editeur: withoutRole(first(record, '214', 'c') ?? first(record, '210', 'c')),
       annee: yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
       langue: languageFrom(first(record, '101', 'a')),
@@ -98,6 +99,7 @@ export function recordToFields(record) {
       titre: recueil ?? volume.titre,
       sousTitre: volume.sousTitre,
       auteurs: authors(record),
+      contributions: contributors(record, type, 'bnf'), // S131
       editeur: first(record, '214', 'c') ?? first(record, '210', 'c'),
       collection: repeated ? null : collection,
       serie: volume.serie,
@@ -107,6 +109,7 @@ export function recordToFields(record) {
       tome: volume.tome,
       annee: yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
       pages: pages(first(record, '215', 'a')),
+      hauteur: heightCm(first(record, '215', 'd')), // S132
       langue: languageFrom(first(record, '101', 'a')),
       prixInitial: price(first(record, '010', 'd'), name),
       // S22 : roman, essai, poésie… (cadre de classement 686, sinon zone 105 ; voir js/genre.js)

@@ -5,12 +5,12 @@
 // de l'écran, elle est réunie à ses premiers dos dans une travée (.bay) qui ne se coupe pas et fait au moins sa largeur.
 
 import { shelfRuns } from '../arrangement.js';
-import { describeItem, spineArtist, spineSize, spineTitle } from '../spine.js';
+import { describeItem, spineName, spineSize, spineTitle } from '../spine.js';
 import { normalize } from '../search.js';
 import { seriesId, withReserved } from '../series.js';
 import { el } from './dom.js';
 import { trueRatio } from '../cover-ratio.js';
-import { facesOf, toCloth } from '../style.js';
+import { facesOf, spineCloth, toCloth } from '../style.js';
 import { coverImage } from './cover.js';
 import { bandTotal, byRayon, foldSection, foldTag, foldTools, hasRayons, rayonTotal, repeatsRayon, syncFolds } from './fold-view.js';
 import { tableTop } from './showpiece.js';
@@ -22,11 +22,15 @@ const SHELF_PADDING = 12;
 const TAG_CHAR = 9; // px : largeur moyenne d'un caractère d'étiquette, pour choisir combien de dos la travée réunit
 const TAG_PADDING = 24;
 const BAY_MAX = 240; // px : une travée tient sur un téléphone
+const CASE_SCALE = 1.25; // S137 : le meuble du Rayonnage, sur grand écran, montre des dos plus grands
+const wideScreen = window.matchMedia('(min-width: 64rem)');
+/** Taille d'un dos dans cette vue. ctx.scale : posé par renderShelves, 1 ailleurs. */
+const sized = (item, ctx) => { const { width, height } = spineSize(item); return { width: Math.round(width * (ctx.scale ?? 1)), height: Math.round(height * (ctx.scale ?? 1)) }; };
 
 /** Un dos (S89 : exporté pour la scène « Ranger » du Scanner, dessiné à l'identique). */
 export function spine(item, ctx, { withArtist = true } = {}) {
   const isFace = Boolean(ctx.faces?.has(item.id)); // S68 : tourné de face, comme chez un libraire
-  const { width: thickness, height } = spineSize(item);
+  const { width: thickness, height } = sized(item, ctx);
   const width = isFace ? Math.round(height * trueRatio(item)) : thickness;
   const common = { className: isFace ? 'spine spine-face' : 'spine', 'aria-label': describeItem(item), 'data-status': item.lecture?.statut ?? '', 'data-possession': item.possession ?? '' };
   const button = el(...(ctx.hrefOf // Bilan : le dos mène à la fiche, ou à rien si le volume n'est pas dans la bibliothèque affichée
@@ -35,19 +39,23 @@ export function spine(item, ctx, { withArtist = true } = {}) {
       ...common, type: 'button', 'aria-expanded': String(item.id === ctx.selectedId), 'aria-controls': 'record', 'data-id': item.id, onclick: () => ctx.onPick(item.id),
     }]),
   ...(isFace ? [coverImage(item, { loading: 'lazy' })] : [
-    // Disque : l'artiste est sur l'étiquette de sa suite ; seul, il précède le titre, en plus petit (S33, R6).
+    // Disque, livre (S138) : l'artiste ou l'auteur est sur l'étiquette de sa suite ; seul, il précède le titre, en plus petit (S33, R6).
     el('span', { className: 'spine-title' },
-      ...(withArtist && spineArtist(item) ? [el('span', { className: 'spine-artist' }, spineArtist(item)), ' — '] : []), spineTitle(item)),
+      ...(withArtist && spineName(item) ? [el('span', { className: 'spine-artist' }, spineName(item)), ' — '] : []), spineTitle(item)),
     el('span', { className: 'spine-volume' }, item.meta.tome),
   ]));
-  button.style.setProperty('--leather', (ctx.style ?? 'classique') === 'classique' ? ctx.colorOf(item) : toCloth(ctx.colorOf(item)));
+  if (ctx.style === 'rayonnage') {
+    const { cloth, clair } = spineCloth(item, ctx.colorOf(item));
+    button.style.setProperty('--leather', cloth);
+    if (clair) button.style.setProperty('--spine-ink', 'var(--cloth-ink)');
+  } else button.style.setProperty('--leather', ctx.style === 'cabinet' ? toCloth(ctx.colorOf(item)) : ctx.colorOf(item));
   Object.assign(button.style, { width: `${width}px`, height: `${height}px`, viewTransitionName: transitionName(item.id, ctx.animate, 'dos') });
   return { node: button, width };
 }
 
 /** Place réservée d'un tome manquant : au même format que ses voisins ; la toucher l'ajoute à la wishlist. */
 function reserved({ manquant, modele }, ctx) {
-  const { width, height } = spineSize({ ...modele, meta: { ...modele.meta, pages: null }, dos: { hauteur: modele.dos?.hauteur } });
+  const { width, height } = sized({ ...modele, meta: { ...modele.meta, pages: null }, dos: { hauteur: modele.dos?.hauteur } }, ctx);
   const label = `${modele.meta.serie.trim()}, tome ${manquant}, manquant`;
   const content = [el('span', { className: 'spine-title' }, modele.meta.serie.trim()), el('span', { className: 'spine-volume' }, String(manquant))];
   const node = ctx.onMissing
@@ -73,9 +81,16 @@ function layOut(items, ctx, { lead = null, inKey = null, runs: given = null } = 
     return node;
   };
   const runs = (given ?? shelfRuns(items)).map((run, runIndex) => {
-    const places = ctx.reserved?.get(seriesId(run.items[0]));
-    if (places) ctx.reserved.delete(seriesId(run.items[0])); // une série répartie en plusieurs groupes : une seule fois
-    const spines = withReserved(run.items, places).map((entry) => (entry.manquant ? reserved(entry, ctx) : spine(entry, ctx, { withArtist: !run.name })));
+    const parts = []; // la suite d'un auteur peut réunir plusieurs séries (S138) : chacune a ses places réservées
+    for (const item of run.items) {
+      if (parts.length && parts.at(-1).id === seriesId(item)) parts.at(-1).items.push(item);
+      else parts.push({ id: seriesId(item), items: [item] });
+    }
+    const spines = parts.flatMap(({ id, items: members }) => {
+      const places = id ? ctx.reserved?.get(id) : null;
+      if (places) ctx.reserved.delete(id); // une série répartie en plusieurs groupes : une seule fois
+      return withReserved(members, places);
+    }).map((entry) => (entry.manquant ? reserved(entry, ctx) : spine(entry, ctx, { withArtist: !run.name })));
     const tags = [runIndex === 0 && lead, run.name && !saysName(run) && { node: fold(runTag(run.name)), text: run.name }].filter(Boolean);
     return spines.map((entry, index) => ({ ...entry, tags: index ? [] : tags }));
   });
@@ -115,10 +130,23 @@ function layOut(items, ctx, { lead = null, inKey = null, runs: given = null } = 
 }
 
 /** La rangée est haute comme le plus haut de ses dos (S48) : plus de vide au-dessus des romans. */
-function board(nodes, items) {
+function board(nodes, items, ctx) {
   const list = el('ul', {}, ...nodes);
-  list.style.setProperty('--tall', `${Math.max(...items.map((item) => spineSize(item).height))}px`);
+  list.style.setProperty('--tall', `${Math.max(...items.map((item) => sized(item, ctx).height))}px`);
   return list;
+}
+
+/** Au-dessus de la fiche du Rayonnage (S137) : le rayon d'où vient le volume, et sa place laissée vide. */
+export function shelfStrip(items, currentId, label, ctx) {
+  const strip = { ...ctx, scale: 1.2, faces: null, animate: false, selectedId: null };
+  const list = el('ul', {}, ...items.map((item) => {
+    if (item.id !== currentId) return el('li', {}, spine(item, strip).node);
+    const { width, height } = sized(item, strip);
+    const place = el('li', { className: 'strip-place' }, el('span', {}, 'sa place'));
+    Object.assign(place.firstChild.style, { width: `${Math.max(88, width)}px`, height: `${height}px` });
+    return place;
+  }));
+  return el('section', { className: 'record-shelf', 'aria-label': 'Sur l\'étagère' }, list, el('p', { className: 'strip-tag' }, label));
 }
 
 /** Tablettes continues (S34, S38) : les catégories se suivent sur une même étagère, chacune ouverte par son étiquette. */
@@ -131,7 +159,7 @@ function continuousShelf(groups, ctx, { withRayon }) {
       const rayon = withRayon ? group.rayon : null;
       const node = foldTag({ key, name: group.name, rayon, count: group.items.length }, ctx);
       return layOut(group.items, ctx, { inKey: key, lead: { node, text: `${rayon ?? ''} ${group.name} ${group.items.length}` } }).nodes;
-    }), items));
+    }), items, ctx));
 }
 
 /**
@@ -143,7 +171,7 @@ export function periodShelf(groups, ctx, label) {
     runs: [{ name: null, items }],
     lead: { node: el('span', { className: 'shelf-tag' }, name, el('span', { className: 'fold-count' }, String(items.length))), text: `${name} ${items.length}` },
   }).nodes);
-  return el('section', { className: 'shelf', 'aria-label': label }, board(nodes, groups.flatMap(({ items }) => items)));
+  return el('section', { className: 'shelf', 'aria-label': label }, board(nodes, groups.flatMap(({ items }) => items), ctx));
 }
 
 /** Étagère d'une catégorie ; level : 3 sous un rayon, 2 sinon (avec le rayon en surtitre). */
@@ -153,7 +181,7 @@ function shelfSection(group, ctx, level, bare = false) {
   const { nodes, fill } = layOut(items, ctx);
   return foldSection({
     key: ctx.folding?.keyOf(group), className: 'shelf', level, label, count: level === 2 ? bandTotal(items.length, ctx) : plural(items.length, 'volume'),
-    content: [board(nodes, items)], fill: `${fill}px`, bare,
+    content: [board(nodes, items, ctx)], fill: `${fill}px`, bare,
   }, ctx);
 }
 
@@ -163,7 +191,7 @@ function shelfSection(group, ctx, level, bare = false) {
  * Rangement par rayon (S38) : les catégories d'un rayon sous un en-tête qui les replie toutes.
  */
 export function renderShelves(container, groups, options) {
-  const ctx = { ...options, faces: options.style === 'rayonnage' ? facesOf(groups.flatMap(({ items }) => items)) : null };
+  const ctx = { ...options, scale: options.style === 'rayonnage' && wideScreen.matches ? CASE_SCALE : 1, faces: options.style === 'rayonnage' ? facesOf(groups.flatMap(({ items }) => items)) : null };
   const body = (members, { withRayon, level }) => (ctx.continuous && members.length > 1
     ? el('div', { className: 'groups-continuous' }, continuousShelf(members, ctx, { withRayon }))
     : el('div', { className: 'groups' }, ...members.map((group) => shelfSection(group, ctx, level, level === 3 && repeatsRayon(members)))));

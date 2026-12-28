@@ -1,0 +1,204 @@
+/* Style Classique (S137) : le livre. Sur grand écran, une page sur une table ; le Catalogue et l'Entretien s'ouvrent en double page, la fiche est
+   une page de titre. Aucune couleur ici (css/themes.css). Limité à [data-style="classique"]. */
+
+/* ——— Le Catalogue : des feuillets, une planche et des notices ——— */
+[data-style="classique"] {
+  & .catalogue-view { container-type: inline-size; }
+  & .catalogue { position: relative; margin-bottom: 2.5rem; }
+  & .catalogue > .shelf-head :is(h2, h3) { font: 500 var(--t-3xl)/1.05 var(--serif); font-variant: normal; letter-spacing: 0; }
+  & .catalogue > .shelf-head { align-items: baseline; margin-bottom: .75rem; }
+  & .leaf { margin-bottom: 2rem; }
+  & .running-head { display: none; }
+  & .notices { margin: 0; padding: 0; list-style: none; }
+  & .notices > li { break-inside: avoid; scroll-margin-top: calc(var(--head, 0px) + 5rem); }
+  & .notice-letter { display: block; padding: .5rem 0 .125rem; font: 500 var(--t-2xl)/1 var(--serif); color: var(--accent); break-after: avoid; scroll-margin-top: calc(var(--head, 0px) + 5rem); }
+  & .notice {
+    display: block; width: 100%; min-height: 2.75rem; padding: .25rem 0 .25rem 1.25rem; text-indent: -1.25rem; text-align: left; overflow-wrap: anywhere;
+    border: 0; border-radius: 0; background: none; font: 500 1.1875rem/1.25 var(--serif); font-variant-numeric: oldstyle-nums;
+  }
+  & .notice-number { margin-right: .125rem; font: 400 var(--t-xs)/1 var(--sans); color: var(--muted); }
+  & .notice-head { font-variant: small-caps; letter-spacing: .03em; }
+  & cite { font-style: italic; font-weight: 500; }
+  & .notice cite { font-size: 1.05em; }
+  & .notice-where { font-style: italic; color: var(--mark); }
+  @media (hover: hover) { & .notice:hover { background: none; } & .notice:hover cite { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .15em; } }
+  & .notice[aria-expanded="true"] cite { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+
+  /* Page étroite (téléphone, ou fiche ouverte) : quelques vignettes en tête du feuillet */
+  & .leaf-plate { display: flex; align-items: flex-end; gap: .75rem; margin: .25rem 0 .5rem; }
+  & .leaf-plate figure { margin: 0; }
+  & .leaf-plate figcaption, & .leaf-strip > :nth-child(n + 4) { display: none; }
+  & .leaf-strip { display: flex; align-items: flex-end; gap: .75rem; }
+  & .leaf-plate button { display: block; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; aspect-ratio: var(--ratio); }
+  & .plate-cover { width: calc(7rem * var(--ratio)); }
+  & .strip-plate { width: calc(5rem * var(--ratio)); }
+  & .leaf-plate img { display: block; width: 100%; height: 100%; object-fit: cover; box-shadow: var(--object); }
+
+  @container (min-width: 44rem) {
+    & .notices { columns: 2; column-gap: 2rem; }
+  }
+  @container (min-width: 60rem) {
+    & .leaf:not(.no-plate) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5rem; background: linear-gradient(to right, transparent calc(50% - 2.5rem), var(--fold-shade) 50%, transparent calc(50% + 2.5rem)); }
+    & .leaf.no-plate .notices { columns: 3; }
+    & .leaf { padding: 1rem 0 1.5rem; border-top: 1px solid var(--rule); }
+    & .running-head { display: flex; justify-content: space-between; gap: 1rem; margin: 0 0 1.25rem; font: italic 500 1.0625rem/1.2 var(--serif); color: var(--muted); }
+    & .leaf-plate { position: sticky; top: calc(var(--head) + 4.5rem); align-self: start; flex-direction: column; align-items: stretch; gap: 0; margin: 0; } /* la planche reste en face de ce qu'on lit */
+    & .leaf-plate figure { display: grid; justify-items: center; }
+    & .plate-cover { width: calc(min(24rem, 100vh - 25rem) * var(--ratio)); max-width: 80%; }
+    & .leaf-strip > :nth-child(n + 4) { display: block; }
+    & .leaf.is-short .plate-cover { width: calc(15rem * var(--ratio)); }
+    & .leaf-plate figcaption { display: block; max-width: 26rem; margin-top: 1.25rem; text-align: center; font: 500 1.1875rem/1.3 var(--serif); }
+    & .leaf-plate figcaption small { display: block; margin-top: .375rem; font: 400 var(--t-s)/1.4 var(--sans); color: var(--muted); }
+    & .leaf-plate .leaf-strip { justify-content: center; margin-top: 1.25rem; }
+    & .leaf.is-short .leaf-strip { display: none; }
+  }
+
+  /* Onglets de lettres, au bord de la page */
+  & .thumbs { display: none; }
+  & .catalogue-view .fold-inner { overflow: visible clip; } /* le repli ne coupe qu'en hauteur : les onglets dépassent dans la marge */
+  @container (min-width: 60rem) {
+    & .thumbs { position: sticky; z-index: 1; top: calc(var(--head) + 4.5rem); float: right; display: grid; gap: 2px; width: 1.75rem; height: 0; margin-right: -3rem; overflow: visible; }
+    & .thumbs button { width: 1.75rem; min-height: 1.5rem; padding: 0; border: 0; border-radius: 0; font-size: .8125rem; color: var(--ink); background: var(--thumb); }
+    & .thumbs button:hover { color: var(--bg); background: var(--ink); }
+  }
+
+  /* ——— L'Entretien : des épreuves, la correction en marge ——— */
+  & .proofs h2 { font: 500 var(--t-xl)/1.15 var(--serif); font-variant: normal; letter-spacing: 0; }
+  & .proofs h2 .note { display: block; margin-left: 0; }
+  & .proofs ul { display: block; padding: 0; overflow: visible; }
+  & .proofs li { border-top: 1px solid var(--rule); }
+  & .proof { display: grid; grid-template-columns: minmax(0, 1fr) minmax(7rem, 34%); gap: 1rem; width: 100%; padding: .625rem 0; text-align: left; overflow-wrap: anywhere; }
+  & .proof-text { font: 500 1.1875rem/1.3 var(--serif); font-variant-numeric: oldstyle-nums; }
+  & .proof-text s { text-decoration-color: var(--mark); text-decoration-thickness: 2px; }
+  & .proof-caret { display: inline-block; width: .5rem; height: .5rem; rotate: 45deg; border: solid var(--mark); border-width: 2px 0 0 2px; }
+  & .proof-mark { align-self: start; padding: .125rem .5rem .25rem; color: var(--mark); }
+  & .proof-mark strong { display: block; font: italic 600 1.125rem/1.2 var(--serif); }
+  & .proof-mark small { display: block; font: 400 var(--t-xs)/1.35 var(--sans); }
+  & .proof[aria-current] .proof-mark { background: var(--mark-ground); }
+  @media (hover: hover) { & .proof:hover { background: none; } & .proof:hover .proof-text { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; } }
+
+  /* ——— La fiche : ce qui presse se lit en marge, à l'encre du correcteur ——— */
+  & .record .loan-current { padding: 0; border: 0; color: var(--mark); font: italic 600 1.1875rem/1.25 var(--serif); }
+}
+
+/* ——— Grand écran : une page sur la table ——— */
+@media (min-width: 64rem) {
+  :root[data-style="classique"] { background-color: var(--desk); }
+  :root[data-style="classique"] {
+    --fold: linear-gradient(to right, transparent calc(50% - 2.75rem), var(--fold-shade) 50%, transparent calc(50% + 2.75rem));
+    & body { max-width: 92rem; padding: 0 2.5rem 2.5rem; }
+    & .masthead { background: var(--desk); border: 0; }
+    & nav a { color: var(--desk-soft); }
+    & nav a[aria-current="page"] { color: var(--ink); border-width: 2px; }
+    & .masthead .sync { color: var(--desk-soft); }
+    & #view { min-height: calc(100vh - var(--head) - 2.5rem); padding: 1.5rem 3rem 4rem; background-color: var(--bg); }
+    & #view:not([data-screen="collection"]) > h1 { font-size: var(--t-3xl); }
+
+    /* ——— Collection : les outils restent sur la table, la page n'a que des livres ——— */
+    & #view[data-screen="collection"]:has(> .search-line) { padding: 0; background: none; }
+    & #view[data-screen="collection"]:has(> .search-line):not(:has(> .record[data-mode="edit"])) { display: flex; flex-wrap: wrap; align-items: center; align-content: start; }
+    & #view[data-screen="collection"]:has(> .search-line) > * { flex: 0 0 100%; min-width: 0; box-sizing: border-box; }
+    & #view[data-screen="collection"] > :is(.search-line, .search) { --muted: var(--desk-soft); --accent: var(--ink); --rule: var(--desk-soft); }
+    & #view[data-screen="collection"] > .search-line { flex: 1 1 20rem; margin: 0; border: 0; }
+    & #view[data-screen="collection"] > .search { flex: 0 1 auto; margin: 0; flex-wrap: nowrap; gap: 0 1.5rem; padding-left: 1.5rem; }
+    & #view[data-screen="collection"] > .search:has(.view-bar:not([hidden]), .filters-panel:not([hidden])) { flex-basis: 100%; flex-wrap: wrap; padding-left: 0; }
+    & .search .shortcuts, & .search > .filters-line { flex: 0 1 auto; margin: 0; padding: 0; }
+    & .search > .filters-line { display: flex; flex-wrap: wrap; align-items: center; }
+    & .search .fold-slot { position: static; margin-left: 1.25rem; }
+    & .search .shelf-tools { gap: .875rem; }
+    & .search:has(.view-bar:not([hidden]), .filters-panel:not([hidden])) > .filters-line { flex-basis: 100%; }
+    & .search .filters-line > :is(.view-bar, .filters-panel) { order: 9; flex-basis: 100%; }
+    & .filters-line > .display-toggle { margin-right: .75rem; }
+    & #view[data-screen="collection"] > [data-skip-target] { min-height: calc(100vh - var(--head) - 6rem); padding: 1.75rem 3rem 3rem; background: var(--bg); }
+    & #view[data-screen="collection"] > [data-skip-target]:has(.catalogue-view) { padding-block: 0; background: var(--bg) var(--fold); }
+    & #view[data-screen="collection"] > :is(.save-search, .loan-reminder, .next-read, .search-elsewhere) { margin: 0 0 .75rem; padding: .5rem 1rem; background: var(--bg); }
+
+    /* Le nom du rayon est un titre courant ; celui de la catégorie, en grand, ouvre la page de droite */
+    & .catalogue-view { padding: 0; margin: 0; }
+    & .catalogue-view .rayon { margin: 0; }
+    & .catalogue-view .rayon > .rayon-head { position: static; margin: 0; padding: 1.5rem 0 .25rem; background: none; border: 0; }
+    & .catalogue-view .rayon-head h2 { font: italic 500 1.25rem/1.2 var(--serif); font-variant: normal; letter-spacing: 0; }
+    & .catalogue { margin: 0; }
+    @container (min-width: 60rem) {
+      & .leaf:not(.no-plate) { background: none; }
+      & .leaf { min-height: 42rem; box-sizing: border-box; padding: 1rem 0 2.5rem; border: 0; }
+      & .leaf + .leaf { border-top: 1px solid var(--rule); }
+      & .catalogue:not(.is-folded):has(.leaf:first-child:not(.no-plate)) > .shelf-head { position: absolute; z-index: 1; top: 3.25rem; left: calc(50% + 2.5rem); right: 0; display: block; margin: 0; border: 0; }
+      & .catalogue:not(.is-folded):has(.leaf:first-child:not(.no-plate)) > .shelf-head :is(h2, h3) { margin-left: -1.5rem; font-size: min(4.25rem, calc(27rem / (var(--chars, 6) * .47))); line-height: 1; white-space: nowrap; }
+      & .catalogue:not(.is-folded):has(.leaf:first-child:not(.no-plate)) > .shelf-head span.fold-total { display: block; margin-top: .5rem; font-size: 1rem; }
+      & .catalogue .leaf:first-child:not(.no-plate) .notices { margin-top: 8.25rem; }
+      & .plate-cover { width: calc(min(26rem, 100vh - 26rem) * var(--ratio)); }
+      & .thumbs { top: calc(var(--head) + 1.5rem); }
+      & .thumbs [data-here] { color: var(--bg); background: var(--ink); }
+    }
+    & .notice cite { font-weight: 600; }
+
+    /* ——— La fiche en double page (S137) : le frontispice et ce qui s'y rattache à gauche, la page de titre à droite, l'urgent en marge ——— */
+    & #view:has(> .record:not([hidden]) > .record-first) > .record {
+      position: fixed; z-index: 20; inset: var(--head) 0 0; width: min(87rem, 100% - 5rem); max-height: none; margin: 0 auto; overflow: auto; box-sizing: border-box; border: 0; border-radius: 0; box-shadow: none;
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; gap: 0 5.5rem; padding: 0 3rem 3rem; background: var(--bg) var(--fold); background-attachment: local;
+      & > .record-summary { display: contents; }
+      & .sheet-handle { display: none; }
+      & .record-cover { grid-column: 1; grid-row: 1 / span 2; justify-self: center; width: min(66%, 27.5rem * var(--ratio, .66)); margin: 5rem 0 2rem; }
+      & .record-tools { position: absolute; z-index: 2; top: 1.25rem; right: 2.5rem; }
+      & .record-text { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; margin: 5rem 9.5rem 0 0; padding: 0; text-align: center; container-type: inline-size; }
+      & .record-text > * { order: 8; }
+      & .record-text > .record-who { order: 1; font: 500 1.625rem/1.2 var(--serif); color: var(--ink); }
+      & .record-text > h2 { order: 2; width: 100%; margin: 2.25rem 0 1rem; font-size: clamp(1.75rem, calc(100cqi / (var(--long, 8) * .54)), 4.25rem); line-height: 1; text-wrap: balance; }
+      & .record-text > .record-subtitle { order: 3; }
+      & .record-text > .record-label { order: 4; font: italic 500 1.375rem/1.2 var(--serif); font-variant: normal; letter-spacing: 0; text-transform: lowercase; }
+      & .record-text > .record-label::after { content: "◆"; display: block; margin: 1.75rem auto; width: 5rem; font: .75rem/1 var(--serif); color: var(--accent); background: linear-gradient(var(--accent), var(--accent)) 0 50% / 1.75rem 1px no-repeat, linear-gradient(var(--accent), var(--accent)) 100% 50% / 1.75rem 1px no-repeat; }
+      & .record-text > :is(.record-others, .record-edition) { order: 5; font: 500 1.3125rem/1.35 var(--serif); color: var(--ink); }
+      & .record-text > .record-edition { order: 6; margin-top: 2.5rem; font-variant-numeric: oldstyle-nums; }
+      & .record-text > .record-facts { order: 7; margin-bottom: 1.25rem; }
+      & > .record-side { grid-column: 2; grid-row: 1; justify-self: end; width: 8.75rem; margin-top: 5rem; }
+      & > .record-first { grid-column: 2; grid-row: 2; }
+      & > .record-verso { grid-column: 1; grid-row: 3 / span 2; }
+      & > .record-end { grid-column: 2; grid-row: 3 / span 2; }
+      & > :is(.record-first, .record-verso, .record-end) > .record-part { margin: 0; padding: 1rem 0 1.25rem; border-top: 1px solid var(--rule); }
+      /* En marge : le prêt, puis la vie du livre et la note */
+      & .loan-paper { display: flex; flex-direction: column; }
+      & .loan-paper > :not(.record-pages) { order: -1; }
+      & .loan-paper:has(.loan-current) .hand-loan.is-out { display: none; }
+      & .loan-paper .record-pages { display: block; margin: 1.5rem 0 0; }
+      & .record-side :is(.hands-card, .record-notes) { margin: 0; padding: 0; background: none; border: 0; font-size: var(--t-s); }
+      & .record-side :is(.hands-list li, .hands-card .record-label) { padding-inline: 0; }
+      & .record-notes { margin-top: 1.5rem; }
+      & .record-notes :is(.long-head, .long-rest p) { font: italic 500 1.125rem/1.25 var(--serif); }
+    }
+    & .record-reading .choices.segmented { gap: 1.5rem; padding: 0; background: none; border: 0; }
+    & .record-reading .choices.segmented button { flex: none; padding: 0 .125rem; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; }
+    & .record-reading .choices.segmented button[aria-pressed="true"] { font-weight: 600; border-color: var(--accent); }
+
+    /* ——— L'Entretien en double page : les épreuves à gauche, la question à droite. Le titre de l'écran est le titre courant ——— */
+    & #view[data-screen="entretien"]:has(.upkeep-queue) {
+      grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto auto auto 1fr; column-gap: 5.5rem; padding-top: 1.75rem; background-image: var(--fold);
+      & > *, & > :is(h1, .piles) { grid-column: 1; }
+      & > h1 { margin: 0 0 1rem; font: italic 500 1.25rem/1.2 var(--serif); font-variant: normal; letter-spacing: 0; }
+      & > .upkeep-side { grid-row: auto; margin-top: 1rem; }
+      & > .upkeep-place { grid-column: 2; grid-row: 1 / span 6; padding-top: 2.75rem; }
+      & .upkeep-card { max-width: none; margin: 0; padding: 0; background: none; }
+    }
+    & .proofs > .note { max-width: none; }
+    & .proofs h2 { font-size: 3rem; line-height: 1.05; }
+    & .proofs > .note { margin: .25rem 0 1.25rem; font-size: 1rem; }
+    & .proofs li { border: 0; }
+    & .proof { grid-template-columns: minmax(0, 1fr) 9.5rem; gap: 1.5rem; padding: .875rem 0; }
+    & .proof-text { font-size: 1.375rem; }
+    & .proof-mark strong { font-size: 1.3125rem; }
+    & .proof-mark { padding: .375rem .5rem .5rem; }
+    & form.upkeep-card:has(> .upkeep-volume) { display: grid; grid-template-columns: 10rem minmax(0, 1fr); column-gap: 1.75rem; align-items: start; }
+    & form.upkeep-card > * { grid-column: 1 / -1; }
+    & form.upkeep-card > .upkeep-volume { display: contents; }
+    & form.upkeep-card > .upkeep-volume > .upkeep-cover { grid-column: 1; grid-row: 1 / span 2; width: 100%; box-shadow: var(--object); }
+    & form.upkeep-card > .upkeep-head, & form.upkeep-card > .upkeep-volume > div { grid-column: 2; }
+    & form.upkeep-card > .upkeep-head { grid-row: 1; }
+    & form.upkeep-card > .upkeep-volume > div { grid-row: 2; }
+    & .upkeep-card .upkeep-head h2 { font: 500 2.625rem/1.02 var(--serif); font-variant: normal; letter-spacing: 0; text-wrap: balance; }
+    & .upkeep-card .upkeep-volume strong { font: 500 var(--t-xl)/1.15 var(--serif); }
+    & .upkeep-card .choice-option { padding-block: .625rem; border-width: 1px 0 0; }
+    & .upkeep-card .choice-option:last-child { border-bottom-width: 1px; }
+    & .upkeep-card .choice-option:has(input[type="radio"]:checked) { background: var(--card); box-shadow: none; }
+    & .upkeep-card .choice-field .choice-option:not(.is-other) .choice-value { font: 500 2.75rem/1.05 var(--serif); font-variant-numeric: oldstyle-nums; }
+  }
+}

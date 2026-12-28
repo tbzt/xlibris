@@ -45,7 +45,9 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
   ids: { isbn, ean, bnfArk, olid, googleId, rpggeekId, comicvineId, discogsReleaseId, mbid, wikidata, bggId, pageUrl },
   meta: {
     titre, sousTitre, auteurs: [], editeur, collection,
+    contributions: [{ nom, role, autorite }],   // autorite (S132), facultatif : { isni, bnf, idref }, numéros de personne lus dans la notice, jamais déduits. S131, facultatif : qui a fait quoi, traducteur et préfacier compris (js/roles.js, codes de fonction UNIMARC) ; auteurs reste la liste courte et l'emporte
     serie, tome, gamme, edition, annee, pages, langue,
+    hauteur,                                    // S132 : en centimètres (BnF et Sudoc, zone 215 $d)
     couvertureUrl,
     prixInitial: { montant, devise, source },  // ex. zone prix BnF ; prix du jour chez Philibert (S34)
     titreOriginal,                              // S50, traductions : « Double exposure » (BnF, zone 454)
@@ -74,9 +76,13 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
   recherches: { tout, panne, precis, champs, genre, serie }, // S113, facultatif : date de la recherche (tout), d'une panne, ou des autres éditions pour le genre (precis, S123) ; les trois derniers : avant S113
   trouve: { date, champs, sources },           // S113, facultatif : réponse des sources à valider dans l'Entretien ; trouvée en fond tant que l'application est ouverte (S123, js/background-search.js)
   controle: 'AAAA-MM-JJ',                      // S53, facultatif : fiche comparée aux sources
+  conflits: { champ: [{ valeurs, le, par }] },  // S129, facultatif : le même champ modifié sur deux appareils ; la valeur affichée d'abord
+  revisions: [{ id, parents, le, par, champs }], // S129 : huit au plus, gardées à part par js/store.js (js/revision.js) ; ni dans les fiches, ni dans la sauvegarde
   dates: { ajout, maj }
 }
 ```
+
+Écritures (S129) : un enregistrement n'envoie que les champs changés par rapport à la fiche dont il est parti (`js/revision.js`) ; jamais de `setDoc` entier sur un volume existant. Les lectures personnelles suivent la même règle ; entre deux gestes simultanés, le plus récent l'emporte, les listes se réunissent, deux avis sont mis bout à bout. Recherche de fond : réservée à un appareil à la fois, `users/{uid}/settings/recherche` { bibliothèque: { par, jusqua, tour } } (S130, `js/lease.js`).
 
 Confort (S16) : `etiquettes: []` et `manuel.emplacement` (communs) ; `avis: { note: 1-5 | null, texte }` (personnel, gardé dans `users/{uid}/lectures`) ; `manuel.doublonVu` (exemplaire voulu, n'est plus signalé comme doublon).
 Cotes (S19) : `coteHistorique: [{ date, prix, devise, enVente }]` (relevés Discogs, un par jour). File du Scanner : `users/{uid}/rafale/{code}` = `{ code, kind: 'isbn' | 'objet' | 'sans-code', bibliotheque, ajoute, statut, essais, verifie?, type?, choix?, defaut?, fiche?, candidats?, refusee?, titre?, photo? }` (S52 : `code` vaut `objet-…` sans code-barres ; `candidats` garde les notices reçues).
@@ -153,7 +159,11 @@ Référence : maquette téléphone sur le canevas « Bibliothèque — cabinet d
 
 **Typographie** : Cormorant Garamond (titres, dos, chiffres de cote, en petites capitales ou italique) ; Inter (interface).
 
-**Styles** (`data-style`, S68) : Classique (cette section), Rayonnage (`css/rayonnage.css`, appelé « Bibliothèque » avant S124 : meuble peint, « Sur la table », Literata et Source Sans 3) et Cabinet (`css/cabinet.css` : une salle de couleur par famille d'objets, Piazzolla et Instrument Sans). Chaque style a ses ambiances (`js/style.js`). Dans les deux nouveaux : angles droits ou presque, ni dorure ni ombre portée, couvertures jamais rognées et à la taille relative de leur format ; au Cabinet, le jaune ne sert qu'à signaler et la couleur désigne toujours une famille d'objets.
+**Vocabulaire** (S138, S139) : Ex-libris, Ex-dono, Souscription, Signet (la page où l'on en est), Collationner (l'écran `#/entretien`, « l'Entretien » dans ce document), Errata. Un mot, un sens : ne pas dire « signet » d'une étiquette.
+
+**Classement dans une catégorie** (`js/order.js`, S138), le même dans toutes les vues : livres par auteur puis série ou titre, BD, comics et mangas par série, jeux de rôle par gamme puis édition, disques par artiste puis année, le reste par titre ; l'article en tête ne compte pas.
+
+**Styles** (`data-style`, S68) : Classique (cette section), Rayonnage (`css/rayonnage.css`, appelé « Bibliothèque » avant S124 : meuble peint, « Sur la table », Literata et Source Sans 3) et Cabinet (`css/cabinet.css` : une salle de couleur par famille d'objets, Piazzolla et Instrument Sans). Chaque style a ses ambiances (`js/style.js`). Depuis S137, le Classique a sa feuille (`css/classique.css` : une page sur une table) et une vue à lui, le Catalogue (`js/ui/catalogue-view.js`) ; au Rayonnage, l'Entretien est un chariot. Dans ces deux styles, la fiche prend tout l'écran à partir de 64rem (l'étagère, « sa place » et la table ; ou une double page), et chacun retient sa propre vue (`viewSetting`, `js/style.js`). Dans les deux nouveaux : angles droits ou presque, ni dorure ni ombre portée, couvertures jamais rognées et à la taille relative de leur format ; au Cabinet, le jaune ne sert qu'à signaler et la couleur désigne toujours une famille d'objets.
 
 **Thèmes du Classique** (`data-theme`), transition animée ~0,4 s :
 

@@ -464,7 +464,7 @@
   [data-style="cabinet"] {
     & .folding-view > .rayon:not(.is-folded) { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 9fr); align-items: start; }
     & .folding-view > .rayon:not(.is-folded) > .rayon-head { flex-direction: column; padding: 2.25rem 0 2rem 2.5rem; }
-    & .folding-view > .rayon:not(.is-folded) > .rayon-head h2 { font-size: clamp(3.75rem, 7.4cqi, 7.25rem); margin-right: -3rem; }
+    & .folding-view > .rayon:not(.is-folded) > .rayon-head h2 { font-size: min(clamp(3.75rem, 7.4cqi, 7.25rem), calc((100cqi * 4 / 13 - 1.5rem) / (var(--long, 8) * .5))); margin-right: -3rem; } /* un long mot (« dessinées ») ne touche pas les couvertures accrochées */
     & .folding-view > .rayon > .fold-body { min-width: 0; }
     & .folding-view > .rayon > .fold-body > .fold-inner { padding-inline: 2.5rem; }
     & .folding-view > .rayon:not(.is-folded) > .fold-body > .fold-inner { padding-block: 2.25rem; }
@@ -489,4 +489,162 @@
 @media print {
   [data-style="cabinet"] nav { display: none; }
   [data-style="cabinet"] .chronicle > section[data-salle] { display: block; padding-block: 1rem; --ink: var(--page-ink); --muted: var(--page-muted); --accent: var(--page-ink); color: var(--page-ink); background: none; }
+}
+
+/* ——— L'Index et les noms (S131) : pages de fin d'ouvrage, à l'échelle de l'affiche ——— */
+[data-style="cabinet"] {
+  & #view[data-screen="index"] { --gut: max(1.25rem, calc(50vw - 40rem)); display: flow-root; max-width: none; padding-inline: var(--gut); }
+  & #view[data-screen="index"] .range-page { max-width: none; }
+  & #view[data-screen="index"] h1 { margin: 1.25rem 0 1rem -.03em; font: 850 clamp(min(3.25rem, 15vw), 15vw, 8.5rem)/.84 var(--serif); letter-spacing: -.035em; text-wrap: balance; overflow-wrap: anywhere; }
+  & #view[data-screen="index"] .name-page > h1 { font-size: min(clamp(3rem, 13vw, 8.5rem), calc((100vw - 2 * var(--gut)) / (var(--long, 8) * .56))); }
+  & .index-search { border-bottom: 3px solid var(--ink); }
+  & .index-letters button { font: 850 1.75rem/1 var(--serif); }
+  & .index-letters button:hover { background: var(--signal); color: var(--signal-ink); }
+  & .index-columns { border-top: 2px solid var(--ink); padding-top: 1rem; }
+  & .index-columns h2 { font: 850 4.5rem/.8 var(--serif); letter-spacing: -.04em; margin: .25rem 0 .75rem -.03em; }
+  & :is(.index-columns, .name-near) a { font: 500 1.0625rem/1.25 var(--serif); }
+  & .index-columns a strong { font-weight: 800; }
+  & .index-roles { font: 500 .9375rem/1.25 var(--serif); }
+  & .index-count { font: 750 1.0625rem/1 var(--serif); }
+  & .index-count::before { border-bottom: 2px solid var(--rule); }
+  & .name-line { font: 650 1.25rem/1.25 var(--serif); color: var(--ink); }
+  & .name-salles { margin-inline: calc(-1 * var(--gut)); }
+  & .name-salles button { min-height: 4.25rem; padding: .75rem 1.25rem; align-items: flex-end; border: 0; color: var(--room-ink); background: var(--room); font: 800 1.25rem/1 var(--serif); }
+  & .name-salles button:first-child { padding-left: var(--gut); }
+  & .name-salles button span { font: 850 2.25rem/.8 var(--serif); letter-spacing: -.04em; }
+  & .name-salles button[aria-pressed="true"] { box-shadow: inset 0 -8px var(--signal); }
+  & .name-role > h2 { margin-top: 2.25rem; font: 850 clamp(2rem, 6vw, 3.25rem)/.9 var(--serif); letter-spacing: -.03em; }
+  & .name-years > li { padding: .875rem 1.25rem 1.75rem 0; border-top: 3px solid var(--ink); }
+  & .name-years h3 { margin-bottom: .875rem; font: 850 2.75rem/.8 var(--serif); letter-spacing: -.05em; }
+  & .name-work strong { font: 700 1rem/1.12 var(--serif); }
+  & .name-years .status-word { position: static; margin-top: .375rem; }
+  & .name-years ul a:hover :is(img, .plate) { outline: 3px solid var(--ink); outline-offset: 3px; }
+  & .name-years .plate { color: var(--room-ink); background: var(--room) !important; }
+  & .name-near { margin-top: 2.5rem; border-top: 2px solid var(--ink); }
+  & .name-near h2 { font: 850 1.75rem/1 var(--serif); letter-spacing: -.02em; }
+  & .name-twins { border-left: 6px solid var(--signal); }
+  & .versions { border: 0; margin-inline: -1.25rem; padding: 1rem 1.25rem 1.25rem; color: var(--signal-ink); background: var(--signal); --ink: var(--signal-ink); --muted: var(--signal-ink); }
+  & .versions h3 { font: 800 1.25rem/1 var(--serif); }
+  & .version { border: 2px solid var(--signal-ink); color: var(--signal-ink); background: none; border-radius: 0; }
+  & .version-value { font: 750 1.0625rem/1.15 var(--serif); }
+
+  /* Séries : l'étagère de chacune à l'aplat de sa salle */
+  & #view[data-screen="serie"] .range-page { max-width: none; }
+  & .series-shelves { margin-top: 1rem; }
+  & .series-shelves > li { padding: 1rem 0 1.25rem; }
+  & .series-shelves a { font: inherit; letter-spacing: 0; }
+  & .series-name { font: 800 clamp(1.75rem, 6vw, 2.75rem)/1 var(--serif); letter-spacing: -.02em; }
+  & .series-strip { gap: .375rem; margin: .75rem 0 .5rem; padding: 1rem 1rem 0; border: 0; background: var(--room); }
+  & .series-strip :is(img, .plate), & .series-strip > .is-empty { height: 7rem; }
+  & .series-strip > .is-empty { border: 2px solid var(--room-soft); border-bottom: 0; color: var(--room-soft); font: 850 1.75rem/1 var(--serif); }
+  & .series-shelves > li > .note { font: 700 .9375rem/1.3 var(--sans); }
+}
+@media (max-width: 40rem) {
+  [data-style="cabinet"] {
+    & .name-years h3 { font-size: 2.25rem; }
+    & .name-salles button { min-height: 3.5rem; font-size: 1.0625rem; }
+    & .name-salles button span { font-size: 1.5rem; }
+  }
+}
+
+/* ——— Entretien (S133) : une question à la fois, en affiche ; l'objet examiné en grand, le reste de la pile en bande ——— */
+[data-style="cabinet"] {
+  & #view[data-screen="entretien"] { --gut: max(1.25rem, calc(50vw - 40rem)); display: flow-root; max-width: none; padding-inline: var(--gut); }
+  & #view[data-screen="entretien"] > h1 { margin: 1.25rem 0 .5rem; font-size: 1.375rem; line-height: 1; letter-spacing: -.01em; }
+  & .piles { display: flex; flex-wrap: wrap; gap: 0 1.75rem; max-width: none; margin: 0; border-bottom: 3px solid var(--ink); }
+  & .pile-tab { flex-direction: row-reverse; align-items: baseline; gap: .375rem; min-height: 2.75rem; padding: 0; color: var(--muted); background: none; border: 0; }
+  & .pile-count { font: 800 1.25rem/1 var(--serif); }
+  & .pile-tab[aria-pressed="true"] { color: var(--ink); background: none; font-weight: 700; box-shadow: inset 0 -5px var(--ink); }
+  & .upkeep-card { max-width: none; margin: 0; padding: 1.25rem 0 1.75rem; background: none; }
+  & .upkeep-card .upkeep-head { display: block; margin: 0 0 1.25rem; }
+  & .upkeep-card .upkeep-head h2, & .upkeep-card > h2, & .upkeep-done { margin: 0; font: 850 clamp(2.5rem, 12vw, 6.25rem)/.92 var(--serif); letter-spacing: -.035em; word-spacing: .08em; text-wrap: balance; }
+  & .upkeep-card > h2 + p { font-size: 1.125rem; margin-top: 1.25rem; }
+  & .upkeep-volume strong { font: 750 1.375rem/1.1 var(--serif); }
+  & .upkeep-cover { width: 38%; max-width: 11rem; }
+  & .upkeep-cover.plate { font-size: 1.125rem; padding: .625rem; color: var(--room-ink); background: var(--room) !important; }
+  & .upkeep-card :is(.choice-option, .card-fields input) { max-width: 32rem; }
+  & .choice-field .choice-value { font: 850 clamp(1.5rem, 7vw, 2.5rem)/1 var(--serif); letter-spacing: -.03em; overflow-wrap: anywhere; }
+  & .choice-field .choice-option { padding: .75rem 1rem; }
+  & .card-fields input { min-height: 3.25rem; border: 2px solid var(--ink); font: 700 1.25rem/1.2 var(--serif); }
+  & .card-lines { max-width: 40rem; border-bottom: 2px solid var(--ink); }
+  & .card-lines > .check { border-top: 2px solid var(--ink); }
+  & .card-lines label { font: 650 1.125rem/1.3 var(--serif); }
+  & .upkeep-card .actions .primary { min-height: 3.25rem; padding-inline: 1.25rem; color: var(--signal-ink); background: var(--signal); border: 0; font: 800 1.1875rem/1 var(--serif); }
+  & .swipe-card { max-width: 34rem; }
+  & .upkeep-queue { margin: 0 calc(-1 * var(--gut)) 1.25rem; padding: 1rem var(--gut) 1.125rem; color: var(--chrome-ink); background: var(--chrome); }
+  & .upkeep-queue h2 { margin-bottom: .75rem; font: 800 1.375rem/1 var(--serif); }
+  & .upkeep-queue ul { gap: .75rem; }
+  & .queue-cover { height: 7rem; width: calc(7rem * var(--ratio, .66)); }
+  & .queue-cover.plate { color: var(--chrome); background: var(--chrome-ink) !important; font-size: .75rem; }
+  & .upkeep-queue button:hover .queue-cover { outline: 3px solid var(--signal); outline-offset: 2px; }
+  & .upkeep-queue button:focus-visible { outline-color: var(--signal); }
+}
+@media (min-width: 60rem) {
+  [data-style="cabinet"] {
+    /* La couverture tient la colonne de droite ; tout le reste se lit à gauche. */
+    & form.upkeep-card:has(> .upkeep-volume) { display: grid; grid-template-columns: minmax(0, 1fr) min(26rem, 32vw); grid-template-rows: auto auto; column-gap: 4rem; align-content: start; }
+    & form.upkeep-card > * { grid-column: 1; }
+    & form.upkeep-card > .upkeep-volume { display: contents; }
+    & form.upkeep-card > .upkeep-volume > div { grid-column: 1; }
+    & form.upkeep-card > .upkeep-volume > .upkeep-cover { grid-column: 2; grid-row: 1 / span 12; width: 100%; max-width: none; max-height: 34rem; object-fit: contain; object-position: right top; align-self: start; }
+    & form.upkeep-card > .upkeep-volume > .upkeep-cover.plate { max-height: none; font-size: 2.25rem; padding: 1.25rem; }
+    & .choice-field > .choice-option { display: inline-flex; vertical-align: top; width: 15.5rem; min-height: 7rem; margin: 0 -2px -2px 0; box-sizing: border-box; }
+    & .choice-field > .choice-option.is-other { display: flex; width: 100%; min-height: 3.25rem; margin-top: 1rem; border: 0; padding-inline: 0; }
+    & .queue-cover { height: 9rem; width: calc(9rem * var(--ratio, .66)); }
+  }
+}
+@media (max-width: 40rem) { [data-style="cabinet"] .piles { gap: 0 .875rem; } [data-style="cabinet"] .pile-tab { font-size: .8125rem; } [data-style="cabinet"] .pile-count { font-size: 1.0625rem; } }
+
+/* ——— Fiche (S134) : ce qui le relie, en cartels — un filet, un nom, un verbe, et les couvertures accrochées en pied ——— */
+[data-style="cabinet"] {
+  & .record-ties .record-head { margin-bottom: .5rem; }
+  & .tie { border-top: 2px solid var(--ink); padding: .5rem 0 1rem; }
+  & .record-ties .record-head + .tie { border-top: 0; padding-top: 0; }
+  & .tie-name { margin-bottom: .375rem; }
+  & .tie-name a { font: 800 clamp(1.375rem, 6.5cqi, 1.75rem)/1.05 var(--serif); letter-spacing: -.02em; word-spacing: .06em; text-decoration-thickness: 2px; }
+  & .tie-name :not(.tie-who):is(span) { font-size: .9375rem; }
+  & .tie .strip-cover { --th: calc(6.25rem * var(--scale, 1)); }
+  & .tie .plate { color: var(--room-ink); background: var(--room) !important; }
+  @media (hover: hover) { & .tie button:hover .strip-cover { transform: none; outline: 3px solid var(--ink); outline-offset: 2px; } }
+}
+
+/* ——— Collection (S135) : la réserve — toute la collection, un trait par volume, à la couleur de sa salle ——— */
+[data-style="cabinet"] {
+  & .reserve { --side: 2.5rem; padding: .25rem var(--side) .75rem; }
+  & .reserve-head { display: flex; align-items: baseline; gap: .75rem; margin: 0 0 .25rem; min-width: 0; }
+  & .reserve-head label { flex: none; font: 800 1.1875rem/1.2 var(--serif); }
+  & .reserve-says { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .875rem; color: var(--muted); }
+  & .reserve-rail { position: relative; height: 5rem; border-bottom: 3px solid var(--ink); }
+  & .reserve-rail svg { display: block; width: 100%; height: 100%; }
+  & .reserve-rail g { fill: var(--room); }
+  &:is([data-theme="cabinet-clair"], [data-theme="cabinet-nuit"]) .reserve-rail g { fill: var(--room-ink); }
+  & .reserve-rail input { position: absolute; inset: -.25rem -.5rem -.375rem; width: calc(100% + 1rem); height: calc(100% + .625rem); margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: ew-resize; touch-action: pan-y; }
+  & .reserve-rail input::-webkit-slider-runnable-track { height: 100%; background: none; }
+  & .reserve-rail input::-moz-range-track { height: 100%; background: none; }
+  & .reserve-rail input::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: 1rem; height: 100%; border: 3px solid var(--ink); outline: 3px solid var(--signal); outline-offset: -5px; border-radius: 0; background: none; }
+  & .reserve-rail input::-moz-range-thumb { box-sizing: border-box; width: 1rem; height: 100%; border: 3px solid var(--ink); outline: 3px solid var(--signal); outline-offset: -5px; border-radius: 0; background: none; }
+  & .reserve-rail input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  & .reserve-rooms { position: relative; height: 1.25rem; margin: .25rem 0 0; }
+  & .reserve-rooms span { position: absolute; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; box-sizing: border-box; padding-right: .625rem; font-size: .8125rem; font-weight: 600; }
+  & .tile.is-reached { outline: 4px solid var(--signal); outline-offset: 3px; }
+}
+@media (max-width: 63.99rem) { [data-style="cabinet"] .reserve { display: none; } } /* fenêtre rétrécie */
+
+/* L'accrochage : plusieurs couvertures à la même échelle, alignées en pied ; le cartel de la première pend dessous */
+[data-style="cabinet"] {
+  & .hero.is-hanging { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem .875rem; }
+  & .hero.is-hanging li:first-child { flex: 0 0 100%; }
+  & .hero.is-hanging li:not(:first-child) { display: block; flex: calc(var(--scale, 1) * var(--ratio, .66)) 1 0; max-width: calc(12rem * var(--scale, 1) * var(--ratio, .66)); }
+  & .hero.is-hanging li:not(:first-child) .tile { width: 100%; height: auto; }
+  & .hero.is-hanging li:not(:first-child) .status-word { position: absolute; left: 0; top: 100%; }
+}
+@container (min-width: 60rem) {
+  [data-style="cabinet"] {
+    & .hero.is-hanging { flex-wrap: nowrap; gap: 1.25rem; padding-bottom: 7rem; margin-bottom: 1rem; }
+    & .hero.is-hanging li:is(:first-child, :not(:first-child)) { display: block; flex: calc(var(--scale, 1) * var(--ratio, .66)) 1 0; max-width: calc(22rem * var(--scale, 1) * var(--ratio, .66)); }
+    & .hero.is-hanging .tile { width: 100%; height: auto; }
+    & .hero.is-hanging .status-word { position: absolute; left: 0; top: 100%; margin: 0; }
+    & .hero.is-hanging .hero-label { position: absolute; top: calc(100% + .75rem); left: 0; width: 22rem; }
+    & .hero.is-hanging .status-word ~ .hero-label { top: calc(100% + 2.125rem); }
+  }
 }

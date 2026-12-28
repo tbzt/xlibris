@@ -7,7 +7,6 @@
 // « &colle=id » (lien « Voir l'album » du Scanner) : le tome qui vient d'arriver se pose à sa place.
 
 import { friendsWith } from '../circle.js';
-import { CATEGORY_LABELS } from '../catalog.js';
 import { localDay } from '../day.js';
 import { albumLine, declareTotal, formatNumbers, missingTomes, seriesAlbum, seriesDocId, seriesList, wishlistTome } from '../series.js';
 import { coverRatio, createColorLookup, describeItem, spineTitle } from '../spine.js';
@@ -34,41 +33,47 @@ function missingHere() {
 }
 const seriesKeyOf = (entry) => `serie:${seriesDocId(entry.modele)}`;
 
-/** Séries incomplètes, avec ajout en wishlist des tomes manquants. */
-function missingSection(series, editable) {
-  const add = (entry, numbers, button) => {
-    const ids = addItems(numbers.map((number) => wishlistTome(entry.modele, number, localDay())));
-    button.disabled = true;
-    button.textContent = numbers.length > 1 ? `${numbers.length} tomes ajoutés en wishlist` : 'Ajouté en wishlist';
-    offerUndoAdd(`${entry.serie} : ${button.textContent.toLowerCase()}.`, ids);
-  };
-  if (!series.length) return '';
-  return el('section', { 'aria-labelledby': 'series-missing', className: 'series-missing' },
-    el('h2', { id: 'series-missing' }, 'Tomes manquants'),
-    el('ul', { className: 'missing-list' }, ...series.map((entry) => {
-      const button = el('button', { type: 'button' }, entry.manquants.length > 1 ? `Ajouter les ${entry.manquants.length} en wishlist` : `Ajouter le tome ${entry.manquants[0]} en wishlist`);
-      button.addEventListener('click', () => add(entry, entry.manquants, button));
-      return el('li', {},
-        el('a', { href: seriesHref(seriesDocId(entry.modele)) }, el('strong', {}, entry.serie)), ` (${CATEGORY_LABELS[entry.type] ?? ''}) — possédés : ${formatNumbers(entry.possedes)}`, // S106 : vers l'album
-        entry.wishlist.length ? ` ; en wishlist : ${formatNumbers(entry.wishlist)}` : '',
-        entry.attendus.length ? ` ; ${entry.attendus.length > 1 ? 'attendus' : 'attendu'} : ${formatNumbers(entry.attendus)}` : '',
-        el('br'), `Manquent : ${formatNumbers(entry.manquants)}`,
-        editable ? el('div', { className: 'actions' }, button,
-          lineButton('Plus tard', entry.serie, () => putOff([seriesKeyOf(entry)], entry.serie)),
-          lineButton('Laisser tel quel', entry.serie, () => leave(seriesKeyOf(entry), { texte: `« ${entry.serie} » : tomes manquants` }, entry.serie))) : '');
-    })),
-    explain('D\'après les champs « Série » et « Tome » des fiches (tomes numérotés seulement) : chaque série possédée doit être complète jusqu\'à son dernier tome numéroté. Les tomes parus après le dernier possédé ne sont pas connus de l\'application.', true));
+const WANTED = { toutes: 'Toutes', trous: 'À compléter', completes: 'Complètes' };
+let wanted = 'toutes'; // gardé pendant la visite
+const STRIP = 40; // places montrées sur l'étagère d'une série ; l'album montre tout
+
+/** Ce qui manque à une série, et de quoi répondre, sur sa propre ligne. */
+function missingActions(entry) {
+  const { serie, manquants, modele } = entry;
+  const add = () => offerUndoAdd(`${serie} : ${manquants.length > 1 ? `${manquants.length} tomes ajoutés` : `tome ${manquants[0]} ajouté`} en wishlist.`, addItems(manquants.map((number) => wishlistTome(modele, number, localDay()))));
+  return el('div', { className: 'actions' },
+    lineButton(manquants.length > 1 ? `Ajouter les ${manquants.length} en wishlist` : `Ajouter le tome ${manquants[0]} en wishlist`, serie, add),
+    lineButton('Plus tard', serie, () => putOff([seriesKeyOf(entry)], serie)),
+    lineButton('Laisser tel quel', serie, () => leave(seriesKeyOf(entry), { texte: `« ${serie} » : tomes manquants` }, serie)));
 }
 
+/** L'index des séries (S131) : chacune est l'ensemble de ses tomes, posés côte à côte ; un vide numéroté tient la place d'un absent. */
 function renderIndex(root) {
-  const list = seriesList(getItems(), getSeriesTotals());
+  const items = getItems();
+  const list = seriesList(items, getSeriesTotals());
+  const holes = new Map(missingHere().map((entry) => [seriesDocId(entry.modele), entry]));
+  const kept = { toutes: () => true, trous: ({ id }) => holes.has(id), completes: ({ album }) => album.complete };
+  const counts = Object.fromEntries(Object.keys(WANTED).map((name) => [name, list.filter(kept[name]).length]));
+  if (!counts[wanted]) wanted = 'toutes';
+  const colorOf = createColorLookup(items);
+  const editable = canEditLibrary();
+  const place = ({ n, item }) => {
+    if (!item) return el('li', { className: 'is-empty' }, String(n));
+    const face = coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), item.meta.tome || spineTitle(item));
+    face.style.setProperty('--ratio', coverRatio(item));
+    return el('li', { 'data-state': item.possession }, face);
+  };
+  const row = ({ id, nom, type, album }) => el('li', { 'data-salle': salleOf(type), className: album.complete ? 'is-complete' : '' },
+    el('a', { href: seriesHref(id) }, el('span', { className: 'series-name' }, nom),
+      el('ul', { className: 'series-strip', 'aria-hidden': 'true' }, ...[...album.slots, ...album.horsNumero.map((item) => ({ item }))].slice(0, STRIP).map(place))),
+    el('p', { className: 'note' }, albumLine(album)), editable && holes.has(id) ? missingActions(holes.get(id)) : '');
   root.replaceChildren(el('div', { className: 'range-page album-index-page' },
     el('h1', {}, 'Séries'),
-    missingSection(missingHere(), canEditLibrary()),
-    list.length
-      ? el('ul', { className: 'range-index' }, ...list.map(({ id, nom, album }) => el('li', {},
-        el('a', { href: seriesHref(id) }, nom), el('span', { className: 'note' }, albumLine(album)))))
-      : el('p', {}, 'Aucune série : le champ « Série » des fiches est vide.')));
+    counts.trous || counts.completes ? el('div', { className: 'choices segmented', role: 'group', 'aria-label': 'Séries montrées' }, ...Object.entries(WANTED).filter(([name]) => counts[name]).map(([name, label]) => el('button', {
+      type: 'button', id: `series-${name}`, 'aria-pressed': String(name === wanted), onclick: () => { wanted = name; renderIndex(root); document.getElementById(`series-${name}`)?.focus(); },
+    }, `${label} ${counts[name].toLocaleString('fr')}`))) : '',
+    list.length ? el('ul', { className: 'range-index series-shelves' }, ...list.filter(kept[wanted]).map(row)) : el('p', {}, 'Aucune série : le champ « Série » des fiches est vide.'),
+    counts.trous ? explain('Un vide est un tome absent entre le premier et le dernier que vous avez, d\'après les champs « Série » et « Tome ». Ce qui a paru après votre dernier tome n\'est pas connu de l\'application : dites dans l\'album en combien de tomes la série est finie.', true) : ''));
 }
 
 export function renderSeriesAlbum(root) {

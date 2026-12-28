@@ -52,7 +52,7 @@ test('Collection et documents : « À rendre » compte les livres d\'amis ; une 
   const roadmap = readFileSync(new URL('../ROADMAP.md', import.meta.url), 'utf8');
   const checks = readFileSync(new URL('../docs/verifications.md', import.meta.url), 'utf8');
   assert.doesNotMatch(roadmap, /Règles Firestore version 8 à publier/);
-  assert.match(roadmap, /Règles Firestore en vigueur : version 8/);
-  assert.match(checks.split('## Compte principal')[0], /\*\*version 8\*\*/);
+  assert.match(roadmap, /Règles Firestore en vigueur : version 9/);
+  assert.match(checks.split('## Compte principal')[0], /\*\*version 9\*\*/);
   assert.doesNotMatch(checks.split('## Compte principal')[0], /v5|v4|v6/);
 });

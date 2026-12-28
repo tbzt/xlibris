@@ -6,7 +6,7 @@
 import { formFromForms, genreFromForms, stylesFromForms } from '../genre.js';
 import { parseCode } from '../isbn.js';
 import { candidate, fetchFrom, languageFrom, yearFrom } from './common.js';
-import { authors, categoryOfRecord, fieldsOf, first, pages, price, rangeFromParent, seriesOf, valueOf } from './unimarc.js';
+import { authors, categoryOfRecord, contributors, fieldsOf, first, heightCm, pages, price, rangeFromParent, seriesOf, valueOf } from './unimarc.js';
 
 export const name = 'sudoc';
 export const handles = ['livre', 'bd', 'comics', 'manga', 'jdr'];
@@ -46,10 +46,12 @@ export function recordToFields(record, isbn13) {
       // Zone 205 (« Nouvelle édition française ») : reprise pour un JdR seulement, où l'édition compte ; ailleurs, du bruit.
       edition: rpg ? first(record, '205', 'a') ?? range.edition : null,
       auteurs: authors(record),
+      contributions: contributors(record, type, 'idref'), // S131
       editeur: first(record, '214', 'c') ?? first(record, '210', 'c'),
       collection: first(record, '225', 'a'),
       annee: shared ? null : yearFrom(coded?.slice(9, 13)) ?? yearFrom(first(record, '214', 'd') ?? first(record, '210', 'd')),
       pages: shared ? null : pages(first(record, '215', 'a')),
+      hauteur: shared ? null : heightCm(first(record, '215', 'd')), // S132
       genre: genreFromForms(fieldsOf(record, '608').map((subs) => valueOf(subs, 'a'))), // S54
       forme: formFromForms(fieldsOf(record, '608').map((subs) => valueOf(subs, 'a'))), // S122
       styles: stylesFromForms(fieldsOf(record, '608').map((subs) => valueOf(subs, 'a'))), // S118

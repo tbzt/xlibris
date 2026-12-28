@@ -160,7 +160,7 @@ export function renderInventory(root) {
       el('p', { className: 'note no-print' }, `${getLibrary()?.nom ?? ''} : volumes possédés, avec prix payés et estimations sourcées. Utile pour une assurance ; le PDF se choisit dans la fenêtre d'impression.`),
       worth,
       inventoryTable(getItems()),
-      el('p', { className: 'note no-print' }, 'Doublons, fiches à compléter : ', el('a', { href: '#/entretien' }, 'Entretien'), '. Tomes manquants : ', el('a', { href: '#/serie' }, 'Séries'), '.'));
+      el('p', { className: 'note no-print' }, 'Doublons, fiches à compléter : ', el('a', { href: '#/entretien' }, 'Collationner'), '. Tomes manquants : ', el('a', { href: '#/serie' }, 'Séries'), '.'));
   }
   render();
   return subscribe(render);

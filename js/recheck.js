@@ -6,6 +6,7 @@ import { evidence, MANUAL } from './evidence.js';
 import { consistentPicks, defaultPicks, detectedKind, mergeCandidates } from './merge.js';
 import { normalize } from './search.js';
 import { SHEET_SOURCE } from './spreadsheet.js';
+import { printed } from './media.js';
 
 const words = (text) => new Set(normalize(text ?? '').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2));
 const sharesWord = (a, b) => [...words(a)].some((word) => words(b).has(word));
@@ -14,13 +15,14 @@ const sharesWord = (a, b) => [...words(a)].some((word) => words(b).has(word));
 const OWN = [MANUAL, SHEET_SOURCE];
 
 /**
- * Compare une fiche aux réponses des sources (groups). Retour : { status: 'none' } (aucune notice) ;
+ * Compare une fiche aux réponses des sources (groups) ; pannes : sources qui n'ont pas répondu. Retour : { status: 'none', item } (aucune
+ * notice : seule la date du contrôle est notée) ;
  * { status: 'mismatch', titre, item } (les sources parlent d'un autre ouvrage : seul le soupçon est noté, S63) ;
  * { status: 'found', item } — même fiche, avec accords, désaccords et date du contrôle.
  */
-export function compareToSources(item, groups, date) {
+export function compareToSources(item, groups, date, { pannes = [] } = {}) {
   const first = defaultPicks(groups);
-  if (!Object.keys(first).length) return { status: 'none' };
+  if (!Object.keys(first).length) return { status: 'none', item: { ...rolesAsked(item, date, pannes), controle: date } };
   const { picks } = consistentPicks(first, detectedKind(first) ?? item.type);
   const same = Object.fromEntries(Object.entries(picks).filter(([, pick]) => {
     const { titre, serie } = pick.fields.meta ?? {};
@@ -28,14 +30,37 @@ export function compareToSources(item, groups, date) {
   }));
   if (!Object.keys(same).length) {
     const { titre } = Object.values(picks)[0].fields.meta;
-    return { status: 'mismatch', titre, item: withSuspicion(item, titre, date) };
+    return { status: 'mismatch', titre, item: withSuspicion(rolesAsked(item, date, pannes), titre, date) };
   }
+  item = withRoles(item, same, date, pannes);
   const { sources, preuves } = evidence(same, item, date);
   const next = { ...withoutSuspicion(item), sources, controle: date };
   if (Object.keys(preuves).length) next.preuves = preuves;
   else delete next.preuves;
   return { status: 'found', item: next };
 }
+
+/** S131 : une fiche sans contributions, dont une source à notices de bibliothèque avait donné les auteurs, peut apprendre qui a traduit ou illustré. */
+export const lacksRoles = (item) => printed(item.type) && !item.meta.contributions && !item.recherches?.roles && (item.sources ?? []).some(({ nom }) => ['bnf', 'sudoc'].includes(nom));
+/** Note que les rôles ont été demandés, quelle que soit la réponse ; pas si la BnF ou le Sudoc était en panne : ils se redemanderont. */
+const rolesAsked = (item, date, pannes) => (!lacksRoles(item) || pannes.some((name) => ['bnf', 'sudoc'].includes(name)) ? item : { ...item, recherches: { ...item.recherches, roles: date } });
+/** Contributions de la première notice qui en a, si la fiche n'en porte pas ; demandé une seule fois. La liste des auteurs ne bouge pas. */
+function withRoles(item, picks, date, pannes) {
+  if (item.meta.contributions || isOwnField(item, 'contributions')) return item;
+  const giver = ['bnf', 'sudoc'].find((name) => picks[name]?.fields.meta?.contributions?.length);
+  const asked = rolesAsked(item, date, pannes);
+  if (!giver) return asked;
+  const known = (item.sources ?? []).some(({ nom }) => nom === giver);
+  // S132 : la hauteur dépend de l'édition ; seulement si la notice est celle du même ISBN.
+  const { meta: told, ids } = picks[giver].fields;
+  const sized = told.hauteur && !item.meta.hauteur && ids?.isbn && ids.isbn === item.ids?.isbn;
+  const credit = { nom: giver, date, champs: [] };
+  return {
+    ...asked, meta: { ...item.meta, contributions: told.contributions, ...(sized ? { hauteur: told.hauteur } : {}) },
+    sources: [...(item.sources ?? []), ...(known ? [] : [credit])].map((entry) => (entry.nom === giver ? { ...entry, champs: [...(entry.champs ?? []), 'contributions', ...(sized ? ['hauteur'] : [])] } : entry)),
+  };
+}
+const isOwnField = (item, field) => (item.sources ?? []).some(({ nom, champs }) => OWN.includes(nom) && champs?.includes(field));
 
 /** Notices proposées pour remplacer celle d'une fiche : une par source et par candidat, dans l'ordre reçu. */
 export const noticesOf = (groups) => Object.entries(groups).flatMap(([source, list]) => (list ?? []).map((candidate) => ({ source, candidate })));

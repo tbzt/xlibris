@@ -50,8 +50,8 @@ const FIELD_PRIORITY = { couvertureUrl: ['musicbrainz', 'openlibrary', 'inventai
 const FIELD_LAST = { annee: ['sudoc'] };
 
 const META_FIELDS = [
-  'titre', 'sousTitre', 'auteurs', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition',
-  'annee', 'pages', 'langue', 'couvertureUrl', 'prixInitial', 'genre', 'forme', 'styles', 'systeme', 'typeOuvrage', 'titreOriginal',
+  'titre', 'sousTitre', 'auteurs', 'contributions', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition',
+  'annee', 'pages', 'hauteur', 'langue', 'couvertureUrl', 'prixInitial', 'genre', 'forme', 'styles', 'systeme', 'typeOuvrage', 'titreOriginal',
   'joueursMin', 'joueursMax', 'dureeMin', 'dureeMax', 'ageMin', 'mecanismes', // S35 : jeux
 ];
 

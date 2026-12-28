@@ -25,6 +25,7 @@ import { renderLabels } from './ui/labels.js';
 import { renderAnthologies } from './ui/anthologies.js';
 import { renderRange } from './ui/range.js';
 import { renderSeriesAlbum } from './ui/series-album.js';
+import { renderNames } from './ui/names.js';
 import { renderTrophies } from './ui/trophies.js';
 import { watchTrophies } from './ui/trophy-watch.js';
 import { watchSearch } from './background-search.js';
@@ -41,10 +42,11 @@ const routes = {
   '#/': { title: 'Collection', render: withAccount(renderCollection) },
   '#/scanner': { title: 'Scanner', render: withAccount(renderScan) },
   '#/bilan': { title: 'Bilan', render: withAccount(renderStats) },
-  '#/entretien': { title: 'Entretien', render: withAccount(renderMaintenance) },
+  '#/entretien': { title: 'Collationner', render: withAccount(renderMaintenance) },
   '#/inventaire': { title: 'Inventaire', render: withAccount(renderInventory) },
   '#/gamme': { title: 'Gamme', render: withAccount(renderRange) }, // S55 : « #/gamme?nom=… »
   '#/serie': { title: 'Série', render: withAccount(renderSeriesAlbum) }, // S106 : l'album, « #/serie?id=… »
+  '#/index': { title: 'Index', render: withAccount(renderNames) }, // S131 : « #/index?sorte=…&nom=… »
   '#/trophees': { title: 'Trophées', render: withAccount(renderTrophies) }, // S107
   '#/florileges': { title: 'Florilèges', render: withAccount(renderAnthologies) }, // S66 : « #/florileges?id=… »
   '#/recit': { title: 'Récit de l\'année', render: withAccount(renderChronicle) }, // S71 : « #/recit?annee=… »

@@ -3,6 +3,7 @@
 //
 // Trois volumes à la fois au plus, dont un seul disque ; MusicBrainz garde sa propre cadence (une requête par seconde). Le relais de lecture n'est jamais
 // utilisé ici. En suspens : hors ligne, page cachée, Scanner ouvert, données mobiles ou économie de données (sauf accord), pause.
+// Un seul onglet (navigator.locks), un seul appareil à la fois (js/lease.js, S130).
 // Seuls les champs de la recherche sont écrits : une fiche modifiée au même moment sur un autre appareil n'est pas écrasée.
 
 import { isMusicType } from './catalog.js';
@@ -11,10 +12,11 @@ import { localDay } from './day.js';
 import { withSuspicion } from './diagnosis.js';
 import { disagreements } from './evidence.js';
 import { buildPiles } from './piles.js';
-import { compareToSources } from './recheck.js';
+import { compareToSources, lacksRoles } from './recheck.js';
 import { findGenre } from './sources/editions.js';
-import { lookupGroups, lookupReport } from './sources/index.js';
-import { canEditLibrary, getItems, getLibrary, getStatus, getSync, getUpkeep, patchItems, subscribe } from './store.js';
+import { lookupReport } from './sources/index.js';
+import { RENEW_MS } from './lease.js';
+import { canEditLibrary, claimSearch, getItems, getLibrary, getStatus, getSync, getUpkeep, patchItems, releaseSearch, subscribe } from './store.js';
 import { refusedFor } from './upkeep.js';
 
 const WORKERS = 3;
@@ -67,24 +69,24 @@ const isPaused = () => { try { return localStorage.getItem(PAUSE_KEY) === '1'; }
 /** Données mobiles ou économie de données, quand le navigateur le dit (Chrome). */
 const isMetered = () => Boolean(navigator.connection?.saveData || navigator.connection?.type === 'cellular');
 
-/** Pourquoi la recherche attend : 'pause', 'horsLigne', 'mobile', 'panne', 'ailleurs' (un autre onglet s'en charge), ou null si elle peut avancer. */
+/** Pourquoi la recherche attend : 'pause', 'horsLigne', 'mobile', 'panne', 'ailleurs' (un autre onglet s'en charge), 'appareil' (un autre appareil), ou null si elle peut avancer. */
 function hold() {
   if (isPaused()) return 'pause';
   if (!navigator.onLine) return 'horsLigne';
   if (isMetered() && !state.allowMobile) return 'mobile';
   if (Date.now() < restUntil) return 'panne';
-  return state.elsewhere ? 'ailleurs' : null;
+  return { onglet: 'ailleurs', appareil: 'appareil' }[state.elsewhere] ?? null;
 }
 const isReady = () => getStatus() === 'ready' && canEditLibrary() && getUpkeep() !== undefined && !getSync().fromCache;
 const screenName = () => document.getElementById('view')?.dataset.screen;
 /** Réseau coupé ou page cachée : ce qui échoue à ce moment-là ne dit rien des catalogues. */
 const isCutOff = () => !navigator.onLine || document.visibilityState !== 'visible';
-const mayRun = () => isReady() && [null, 'ailleurs'].includes(hold()) && !isCutOff() && screenName() !== 'scanner';
+const mayRun = () => isReady() && [null, 'ailleurs', 'appareil'].includes(hold()) && !isCutOff() && screenName() !== 'scanner';
 
 const keyOf = (item) => `${item.id}|${codeOf(item)}`;
 const waiting = () => pilesNow().chercher.filter((item) => !tried.has(keyOf(item)));
 /** Fiches jamais comparées aux sources ; un disque ne se compare pas. */
-const toCompare = () => getItems().filter((item) => !item.controle && codeOf(item) && !compared.has(item.id) && !isMusicType(item.type));
+const toCompare = () => getItems().filter((item) => (!item.controle || lacksRoles(item)) && codeOf(item) && !compared.has(item.id) && !isMusicType(item.type));
 
 /** Où en est la recherche, pour l'Entretien. */
 export const getSearch = () => ({
@@ -193,12 +195,9 @@ async function search(item) {
 }
 
 async function compare(item) {
-  const groups = await lookupGroups(codeOf(item));
+  const { groups, pannes } = await lookupReport(codeOf(item));
   const date = today();
-  const apply = (current) => {
-    const outcome = compareToSources(current, groups, date);
-    return outcome.item ?? { ...current, controle: date }; // inconnue des sources : notée comme contrôlée
-  };
+  const apply = (current) => compareToSources(current, groups, date, { pannes }).item; // inconnue des sources : notée comme contrôlée
   const next = apply(item);
   state.comparees += 1;
   if (next.soupcon) state.others += 1;
@@ -222,8 +221,10 @@ function nextJob() {
   return { item: other, compare: true };
 }
 
+let leaseLost = false; // un autre appareil a repris la recherche (celui-ci dormait)
+
 async function worker(rank) {
-  while (mayRun() && getLibrary()?.id === openLibrary) {
+  while (mayRun() && !leaseLost && getLibrary()?.id === openLibrary) {
     const job = nextJob();
     if (!job) return;
     state.current.set(rank, job);
@@ -264,9 +265,23 @@ async function run() {
   Object.assign(state, newCount());
   notify();
   const work = async (lock) => {
-    state.elsewhere = lock === null; // un autre onglet s'en occupe
+    state.elsewhere = lock === null ? 'onglet' : false;
     if (state.elsewhere) return;
-    await Promise.all(Array.from({ length: WORKERS }, (_, rank) => worker(rank)));
+    const library = openLibrary;
+    state.elsewhere = await claimSearch(library) ? false : 'appareil';
+    if (state.elsewhere) return;
+    leaseLost = false;
+    const renewing = setInterval(async () => {
+      if (isCutOff()) return;
+      leaseLost = !await claimSearch(library);
+      if (leaseLost) state.elsewhere = 'appareil';
+    }, RENEW_MS);
+    try {
+      await Promise.all(Array.from({ length: WORKERS }, (_, rank) => worker(rank)));
+    } finally {
+      clearInterval(renewing);
+      if (!leaseLost) releaseSearch(library);
+    }
   };
   try {
     if (navigator.locks) await navigator.locks.request('bibliotheque-recherche', { ifAvailable: true }, work);

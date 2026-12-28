@@ -3,7 +3,7 @@
 // dans css/themes.css, les compositions dans css/rayonnage.css et css/cabinet.css.
 
 import { isMusicType, rayonOfType } from './catalog.js';
-import { familyOf } from './spine.js';
+import { familyOf, hash } from './spine.js';
 
 export const STYLE_LABELS = { classique: 'Classique', rayonnage: 'Rayonnage', cabinet: 'Cabinet' };
 
@@ -16,6 +16,14 @@ export const AMBIANCES = {
 
 /** Valeur de data-theme pour des réglages. */
 export const themeOf = (settings) => settings[AMBIANCES[settings.style].setting];
+
+/**
+ * Chaque style retient sa vue (S137), comme son ambiance : le Rayonnage s'ouvre sur l'étagère, le Classique sur le Catalogue, qui
+ * n'existe que là. Le Cabinet garde le réglage d'avant (« vue »).
+ */
+export const viewSetting = (style) => ({ rayonnage: 'vueRayonnage', classique: 'vueClassique' }[style] ?? 'vue');
+export const viewOf = (settings) => settings[viewSetting(settings.style)];
+export const withView = (settings, vue) => ({ ...settings, [viewSetting(settings.style)]: vue });
 
 /** Salles : les familles d'objets, dans l'ordre où on les traverse. Un rayon du catalogue peut en ouvrir deux (Livres, BD). */
 export const SALLES = { livres: 'Livres', bd: 'Bandes dessinées', jdr: 'Jeux de rôle', musique: 'Musique', films: 'Films', jeux: 'Jeux' };
@@ -40,9 +48,15 @@ export const hasCover = ({ meta, manuel }) => Boolean(meta.couvertureUrl || manu
 const latest = (a, b) => (b.dates?.ajout ?? '').localeCompare(a.dates?.ajout ?? '');
 
 /** Volume montré en grand dans une salle : une lecture en cours, sinon le dernier arrivé ; toujours avec une couverture. */
-export function heroOf(items) {
+export const heroOf = (items) => hungOf(items, 1)[0] ?? null;
+
+/** Accrochage d'une salle (S135) : les lectures en cours, puis les derniers arrivés ; un seul volume par série ou gamme. */
+export function hungOf(items, count) {
   const covered = items.filter((item) => hasCover(item) && ['possede', 'emprunte'].includes(item.possession)).sort(latest);
-  return covered.find(({ lecture }) => lecture?.statut === 'en_cours') ?? covered[0] ?? null;
+  const reading = ({ lecture }) => lecture?.statut === 'en_cours';
+  const families = new Set();
+  return [...covered.filter(reading), ...covered.filter((item) => !reading(item))]
+    .filter((item) => !families.has(familyOf(item)) && families.add(familyOf(item))).slice(0, count);
 }
 
 const TABLE_COVERS = 3;
@@ -119,5 +133,34 @@ export function toCloth(leather) {
     best = next;
   }
   return best;
+}
+const CLOTH_COUNT = 12; // --cloth-0 à --cloth-11 (css/themes.css) ; les premières sont claires
+const LIGHT_CLOTHS = 5;
+export const DARK_INK = '#1D1708'; // --cloth-ink
+const hexOf = (hue, saturation, light) => `#${[0, 8, 4].map((n) => {
+  const k = (n + hue / 30) % 12;
+  return Math.round((light - saturation * Math.min(light, 1 - light) * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255).toString(16).padStart(2, '0');
+}).join('')}`;
+
+/**
+ * Dos du Rayonnage (S137) : { cloth, clair }, clair demandant l'encre sombre. La teinte enregistrée est un cuir, plafonné à 27 % de clarté (js/cover-color.js) : au plafond, la
+ * couverture était claire. Éteinte, elle donne une toile crème ou gris pâle ; jaune ou orangée, une toile jaune ; toutes deux à l'encre sombre.
+ */
+export function spineCloth(item, color) {
+  if (!/^#[\da-f]{6}$/i.test(color ?? '')) {
+    const index = hash(familyOf(item)) % CLOTH_COUNT;
+    return { cloth: `var(--cloth-${index})`, clair: index < LIGHT_CLOTHS };
+  }
+  const rgb = channels(color);
+  const [max, min] = [Math.max(...rgb), Math.min(...rgb)];
+  const delta = max - min;
+  const light = (max + min) / 2;
+  if (light >= .262) {
+    const saturation = delta / (max + min);
+    const hue = !delta ? 45 : 60 * (max === rgb[0] ? ((rgb[1] - rgb[2]) / delta + 6) % 6 : max === rgb[1] ? (rgb[2] - rgb[0]) / delta + 2 : (rgb[0] - rgb[1]) / delta + 4);
+    if (saturation < .12) return { cloth: hexOf(hue, Math.min(.38, saturation * 1.7 + .06), .84), clair: true };
+    if (hue >= 30 && hue <= 64) return { cloth: hexOf(hue, .8, .59), clair: true };
+  }
+  return { cloth: toCloth(color), clair: false };
 }
 export const SPINE_INK = '#F7F3EA'; // --spine-ink des thèmes cabinet et rayonnage (css/themes.css)

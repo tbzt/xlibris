@@ -4,6 +4,7 @@
 import { normalize } from '../search.js';
 import { volumeNumber } from '../volume.js';
 import { splitEdition } from '../words.js';
+import { roleOfCode } from '../roles.js';
 
 // Rôles UNIMARC retenus comme auteurs : auteur (070), illustrateur (440), scénariste (690), rôle absent.
 // Les traducteurs (730), préfaciers, directeurs de publication (zone 702) sont écartés.
@@ -37,6 +38,23 @@ export const authors = (record) => {
   return main.length ? main : names(record, ['702'], AUTHOR_ROLES.filter(Boolean));
 };
 
+/**
+ * Tous les contributeurs, avec leur rôle (S131) : [{ nom, role }], ou null. Une personne peut porter plusieurs codes ($4 répété : texte et
+ * dessin) ; un code sans intérêt ici (éditeur commercial, acteur) est laissé. Personnes seulement (zones 70X).
+ */
+export function contributors(record, type, scheme) {
+  const found = ['700', '701', '702'].flatMap((tag) => fieldsOf(record, tag)).flatMap((subs) => {
+    const nom = [valueOf(subs, 'b'), valueOf(subs, 'a')].filter(Boolean).join(' ');
+    // S132 : la notice d'autorité dit de qui il s'agit : $3, son numéro dans ce catalogue (BnF, ou IdRef pour le Sudoc) ; $o, l'ISNI (BnF).
+    const isni = valueOf(subs, 'o')?.match(/^(?:ISNI)?\s*(\d{15}[\dX])$/)?.[1];
+    const number = valueOf(subs, '3');
+    const autorite = { ...(isni ? { isni } : {}), ...(scheme && /^\d{6,9}[\dX]?$/.test(number ?? '') ? { [scheme]: number } : {}) };
+    return nom ? subs.filter(({ code }) => code === '4').map(({ text }) => ({ nom, role: roleOfCode(text, type), ...(Object.keys(autorite).length ? { autorite } : {}) })).filter(({ role }) => role) : [];
+  });
+  const once = found.filter(({ nom, role }, index) => found.findIndex((other) => other.nom === nom && other.role === role) === index);
+  return once.length ? once : null;
+}
+
 /** « [Recueil. Emysfer] », « [Recueil. Ptolus » → « Emysfer », « Ptolus » ; null pour un autre titre entre crochets. */
 export const recueilName = (title) => title?.match(/^\[Recueil\.\s*([^\]]+?)\s*\]?$/)?.[1] ?? null;
 
@@ -49,6 +67,8 @@ export function price(text, source) {
 
 /** « 1 vol. (332 p.) », « 1 volume/48 pages » → nombre de pages. */
 export const pages = (text) => Number(text?.match(/(\d+)\s*(?:p\.|pages)/)?.[1]) || null;
+/** S132 : « 30 cm », « 24 x 32 cm » (215 $d : hauteur, puis largeur) → hauteur en centimètres. Hors de 5 à 80 cm, une erreur de saisie. */
+export const heightCm = (text) => { const value = Number(text?.match(/(\d+(?:[.,]\d+)?)(?:\s*[x×]\s*\d+(?:[.,]\d+)?)?\s*cm/i)?.[1]?.replace(',', '.')); return value >= 5 && value <= 80 ? value : null; };
 
 // Jeux de rôle (S50) : la BnF les décrit bien, mais pas dans les zones d'un livre ordinaire. Relevé du 2026-12-22 sur les
 // 887 notices de sujet « jeux de rôle (jeux) ».

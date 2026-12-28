@@ -6,31 +6,33 @@ import { isMusicType } from '../catalog.js';
 import { stackFamilies } from '../arrangement.js';
 import { dueText, daysBetween, isAtHome } from '../borrow.js';
 import { isAwaited, isLate, monthText } from '../orders.js';
-import { coverRatio, describeItem, familyOf, spineSize } from '../spine.js';
+import { coverRatio, describeItem, familyOf, tileScale } from '../spine.js';
 import { capitalize, countOf } from '../words.js';
 import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
 import { bandTotal, byRayon, foldSection, foldTools, hasRayons, rayonTotal, repeatsRayon, syncFolds } from './fold-view.js';
 import { learnRatio, trueRatio } from '../cover-ratio.js';
 import { missingTomes, seriesId, withReserved } from '../series.js';
-import { heroOf, toCloth } from '../style.js';
+import { hungOf, toCloth } from '../style.js';
+import { RESERVE_MIN } from '../reserve.js';
+import { reserveStrip } from './reserve.js';
 import { heroLabel, statusWord, tableTop } from './showpiece.js';
 import { pdfLink, plural, transitionName } from './view-helpers.js';
 
 const TILE_GAP = 14; // px, comme column-gap de .wall ul
+const HUNG = 4; // couvertures accrochées en tête d'une salle, sur grand écran
+const wideScreen = window.matchMedia('(min-width: 64rem)');
 const THICK = 4; // volumes : à partir de là, la pile montre une épaisseur de plus
 
 /** Couverture, ou plaque de cuir titrée quand aucune image n'est connue. */
 const face = (item, ctx, title = item.meta.titre, detail = item.meta.tome || item.meta.sousTitre) => (
   coverImage(item, { loading: 'lazy' }) ?? plate('tile-plate', ctx.style === 'classique' ? ctx.colorOf(item) : toCloth(ctx.colorOf(item)), title, detail));
 
-const LIVRE = 160; // hauteur d'un livre dans spine.js : les autres formats s'y rapportent
-
 /** Hors du Classique (S68) : chaque couverture à ses vraies proportions, et à la taille de son format parmi les autres. */
 function fit(li, item, ctx) {
   if (ctx.style === 'classique') return;
   li.style.setProperty('--ratio', trueRatio(item));
-  li.style.setProperty('--scale', spineSize(item).height / LIVRE);
+  li.style.setProperty('--scale', tileScale(item));
   const image = li.querySelector('.tile > img');
   image?.addEventListener('measured', () => li.style.setProperty('--ratio', trueRatio(item))); // marges blanches retirées
   image?.addEventListener('load', () => {
@@ -121,32 +123,35 @@ function gap({ manquant, modele }, ctx) {
     ? el('button', { type: 'button', className: 'tile-missing', 'aria-label': `${label} : ajouter en wishlist`, title: 'Manquant : ajouter en wishlist', onclick: () => ctx.onMissing(modele, manquant) }, String(manquant))
     : el('span', { className: 'tile-missing', role: 'img', 'aria-label': label }, String(manquant)), el('span', { className: 'caption', 'aria-hidden': 'true' }, 'manque'));
   li.style.setProperty('--ratio', trueRatio(modele));
-  li.style.setProperty('--scale', spineSize(modele).height / LIVRE);
+  li.style.setProperty('--scale', tileScale(modele));
   return li;
 }
 
 /**
- * Salle du style Cabinet (S68) : une grande couverture, puis le reste. Un volume isolé est déplacé ; celui d'une série reste
+ * Salle du style Cabinet (S68) : une grande couverture (plusieurs sur grand écran, S135), puis le reste. Un volume isolé est déplacé ; celui d'une série reste
  * aussi à sa place si la pile est dépliée (il est alors en double : data-hero, showpiece.js). Rien pendant une recherche.
  */
 function salleContent(members, ctx) {
   const items = members.flatMap((group) => group.items);
-  const hero = ctx.style === 'cabinet' && ctx.folding ? heroOf(items) : null;
-  if (!hero) return { hero: '', groups: members };
-  const alone = items.filter((item) => familyOf(item) === familyOf(hero)).length === 1;
-  const li = tile(hero, ctx);
-  const button = li.querySelector('.tile');
-  if (!alone && ctx.expanded.has(familyOf(hero))) {
-    delete button.dataset.id;
-    button.dataset.hero = hero.id;
-    button.style.viewTransitionName = '';
-    button.onclick = () => ctx.onHero(hero.id);
-  }
-  const node = el('ul', { className: 'hero' }, li);
-  li.append(heroLabel(hero));
+  // S135 : sur grand écran, plusieurs couvertures à la même échelle ; il en reste toujours autant sur le mur.
+  const hung = ctx.style === 'cabinet' && ctx.folding ? hungOf(items, wideScreen.matches ? Math.min(HUNG, Math.max(1, Math.floor(items.length / 3))) : 1) : [];
+  if (!hung.length) return { hero: '', groups: members };
+  const alone = new Set(hung.filter((hero) => items.filter((item) => familyOf(item) === familyOf(hero)).length === 1));
+  const places = hung.map((hero) => {
+    const li = tile(hero, ctx);
+    const button = li.querySelector('.tile');
+    if (!alone.has(hero)) button.style.viewTransitionName = ''; // sa pile, dépliée ou non, peut porter le même nom : l'animation avorterait
+    if (!alone.has(hero) && ctx.expanded.has(familyOf(hero))) {
+      delete button.dataset.id;
+      button.dataset.hero = hero.id;
+      button.onclick = () => ctx.onHero(hero.id);
+    }
+    return li;
+  });
+  places[0].append(heroLabel(hung[0]));
   return {
-    hero: node,
-    groups: alone ? members.map((group) => ({ ...group, items: group.items.filter((item) => item !== hero), total: group.items.length })).filter((group) => group.items.length) : members,
+    hero: el('ul', { className: `hero${hung.length > 1 ? ' is-hanging' : ''}` }, ...places),
+    groups: alone.size ? members.map((group) => ({ ...group, items: group.items.filter((item) => !alone.has(item)), total: group.items.length })).filter((group) => group.items.length) : members,
   };
 }
 
@@ -162,11 +167,34 @@ function wallSection(group, ctx, level, bare = false) {
   const ratios = shown.reduce((sum, item) => sum + coverRatio(item), 0);
   const label = level === 2 && rayon ? [el('span', { className: 'kicker' }, rayon), name] : [name];
   const list = el('ul', {}, ...tiles);
-  list.style.setProperty('--tall', Math.max(...shown.map((item) => spineSize(item).height)) / LIVRE); // S68 : niche haute comme son plus grand volume
+  list.style.setProperty('--tall', Math.max(...shown.map(tileScale))); // S68 : niche haute comme son plus grand volume
   return foldSection({
     key: ctx.folding?.keyOf(group), className: 'wall', level, label, count: level === 2 ? bandTotal(items.length, ctx) : plural(group.total ?? items.length, 'volume'),
     content: [list], fill: `calc(var(--tile-h) * ${ratios.toFixed(2)} + ${tiles.length * TILE_GAP}px)`, bare,
   }, ctx);
+}
+
+const UNFOLD_MS = 360; // le temps qu'une salle s'ouvre (0,32 s, S38) : avant, le volume bouge encore
+const REACH_MS = 1500;
+let reserveAt = 0; // place du curseur, gardée d'un dessin à l'autre
+let reachedOn = -Infinity; // quand on y est allé : un redessin en plein défilement l'arrête, il reprend
+let reachedItem = null; // volume montré par la réserve : son repère aussi survit à un redessin (couvertures mesurées à leur arrivée)
+const tileOf = (container, item) => container.querySelector(`.tile[data-id="${CSS.escape(item.id)}"]`) ?? container.querySelector(`.tile[data-family="${CSS.escape(familyOf(item))}"]`);
+/** Mène à un volume du mur, ou à sa pile ; déplie sa salle et sa catégorie s'il le faut. */
+function reach(container, item, ctx) {
+  const target = tileOf(container, item);
+  if (!target) return;
+  const folded = Boolean(target.closest('.is-folded'));
+  for (let section = target.closest('.is-folded'); section; section = section.parentElement?.closest('.is-folded')) ctx.folding.onFold(section.dataset.foldSection);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(() => {
+    reachedItem = item;
+    reachedOn = performance.now();
+    const reached = tileOf(container, item); // le mur a pu être redessiné entre-temps
+    reached?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+    container.querySelector('.is-reached')?.classList.remove('is-reached');
+    reached?.classList.add('is-reached');
+  }, folded && !calm ? UNFOLD_MS : 0);
 }
 
 /**
@@ -185,7 +213,17 @@ export function renderWall(container, groups, options) {
     })
     : [el('div', { className: 'groups' }, ...groups.map((group) => wallSection(group, ctx, 2)))];
   const view = el('div', { className: 'folding-view' }, foldTools(groups, ctx), ...parts);
+  const flat = groups.flatMap(({ items }) => items);
+  const reserve = ctx.style === 'cabinet' && ctx.folding && wideScreen.matches && groups[0]?.salle && flat.length >= RESERVE_MIN ? reserveStrip(groups, {
+    start: reserveAt,
+    onReach: (item, at) => { reserveAt = at; reach(container, item, ctx); },
+  }) : '';
+  if (reserve) {
+    view.prepend(reserve);
+    if (reachedItem) tileOf(view, reachedItem)?.classList.add('is-reached');
+  }
   const table = ctx.style === 'rayonnage' && ctx.folding ? tableTop(groups.flatMap(({ items }) => items), ctx) : '';
   if (ctx.folding) syncFolds(view, ctx.folding.folded);
   container.replaceChildren(...[table, view].filter(Boolean));
+  if (reserve && performance.now() - reachedOn < REACH_MS) requestAnimationFrame(() => tileOf(container, reachedItem)?.scrollIntoView({ block: 'center' }));
 }

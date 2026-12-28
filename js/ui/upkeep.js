@@ -1,4 +1,4 @@
-// Écran Entretien (S25 ; par volume depuis S114) : trois piles — à valider, à chercher, à remplir à la main — et une carte par
+// Écran « Collationner » (« Entretien » jusqu'à S139, et toujours #/entretien ; S25 ; par volume depuis S114) : trois piles — à valider, à chercher, à remplir à la main — et une carte par
 // volume, avec tout ce qui le concerne. La répartition et ce qu'une carte change sont dans js/piles.js.
 
 import { localDay } from '../day.js';
@@ -9,17 +9,22 @@ import { ANOMALIES, unmarkNormal } from '../diagnosis.js';
 import { markWanted, unmarkWanted } from '../duplicates.js';
 import { genreSuggestions } from '../genre.js';
 import { PILES, isSingleGenre, leaveCard, putOffRest, settleCard } from '../piles.js';
+import { detailsOf, headOf } from '../notice.js';
+import { markOf, questionOf } from '../question.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { seriesDocId } from '../series.js';
 import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
 import { canEditLibrary, getItems, getUpkeep, putItems, saveItem, saveUpkeep, subscribe } from '../store.js';
-import { salleOf } from '../style.js';
+import { coverRatio, createColorLookup, describeItem, spineSize, spineTitle } from '../spine.js';
+import { salleOf, spineCloth } from '../style.js';
 import { LATER_DAYS, postpone, resume, setAside } from '../upkeep.js';
 import { agree, capitalize, countOf } from '../words.js';
 import { explain, lineButton } from './answers.js';
+import { conflictBlock } from './conflict-block.js';
+import { headNode } from './catalogue-view.js';
 import { choiceBoard } from './choice-board.js';
 import { queueRecordOpen } from './collection.js';
-import { coverImage } from './cover.js';
+import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
 import { attachSwipe } from './swipe-card.js';
 import { deleteWithUndo, offerUndo } from './undo.js';
@@ -37,7 +42,7 @@ const PILE_TEXTS = {
 };
 const LIST_SHOWN = 30;
 // Gardés d'un écran à l'autre : on revient de la fiche ouverte là où l'on en était.
-const visit = { pile: null, current: {}, listOpen: false, asideOpen: false, picks: new Map() };
+const visit = { pile: null, current: {}, wanted: null, listOpen: false, asideOpen: false, picks: new Map() };
 
 /**
  * À chercher (S113 ; en fond depuis S123, js/background-search.js) : la recherche avance seule tant que l'application est ouverte.
@@ -64,6 +69,7 @@ function searchSection({ onAnswers }) {
     horsLigne: 'La recherche demande une connexion ; elle reprendra d\'elle-même.',
     mobile: 'La recherche attend le Wi-Fi, pour épargner vos données mobiles.',
     ailleurs: 'La recherche avance dans un autre onglet.',
+    appareil: 'La recherche avance sur un autre de vos appareils ; ses réponses arriveront ici.',
     panne: 'Les catalogues ne répondent pas ; nouvel essai dans quelques minutes.',
   };
   const summary = ({ found, none, down, others }) => [
@@ -81,7 +87,7 @@ function searchSection({ onAnswers }) {
       : active && reste ? `Recherche en cours : ${faits + 1} sur ${(faits + reste).toLocaleString('fr')}${titre ? `, « ${titre} »` : ''}…`
         : reste ? 'La recherche commence dans quelques secondes.' : 'Rien à chercher pour le moment.';
     line.textContent = unbreakable(text);
-    main.hidden = !reste || ['horsLigne', 'ailleurs'].includes(attente);
+    main.hidden = !reste || ['horsLigne', 'ailleurs', 'appareil'].includes(attente);
     main.textContent = !attente ? 'Mettre en pause' : attente === 'pause' ? 'Reprendre' : 'Chercher maintenant';
     main.classList.toggle('primary', Boolean(attente));
     answers.hidden = !pilesNow().valider.length;
@@ -96,7 +102,7 @@ function searchSection({ onAnswers }) {
   }
 
   const compareBox = el('details', { className: 'why' }, el('summary', {}, 'Comparer aussi les fiches déjà remplies'),
-    el('p', { className: 'note' }, 'Quand deux catalogues se contredisent (année, éditeur, titre…), la fiche garde la valeur du plus fiable et le désaccord vient dans « À valider ». Rien ne presse. La comparaison avance aussi en fond.'),
+    el('p', { className: 'note' }, 'Quand deux catalogues se contredisent (année, éditeur, titre…), la fiche garde la valeur du plus fiable et le désaccord vient dans « À valider ». Les traducteurs, illustrateurs et préfaciers que nomme la BnF rejoignent la fiche et l\'Index. Rien ne presse. La comparaison avance aussi en fond.'),
     el('div', { className: 'actions' }, compareButton), compareLine);
   const node = el('section', { className: 'upkeep-card', 'aria-labelledby': 'upkeep-task' }, heading, line,
     el('p', { className: 'note' }, 'Elle avance seule tant que l\'application est ouverte, même sur un autre écran.'),
@@ -170,14 +176,26 @@ function fieldNode(item, field, prefix) {
 /** Valeurs déjà utilisées dans la même catégorie, pour ne pas les retaper. */
 const names = (field, { type }) => [...new Set(getItems().filter((item) => item.type === type).map(({ meta }) => meta[field]?.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
 
+/** La couverture, ou la plaque titrée : l'objet est toujours là, c'est lui que l'on examine. */
+let colors = { items: null, of: null }; // recalculées quand la bibliothèque change
+function colorOf(item) {
+  const items = getItems();
+  if (colors.items !== items) colors = { items, of: createColorLookup(items) };
+  return colors.of(item);
+}
+function objectOf(item, className = '', props = {}) {
+  const node = coverImage(item, { className, ...props }) ?? plate(className, colorOf(item), spineTitle(item), item.meta.tome);
+  node.style.setProperty('--ratio', coverRatio(item));
+  return node;
+}
 const volumeHead = (item, ...text) => el('div', { className: 'upkeep-volume' },
-  coverImage(item) ?? '', el('div', {}, el('p', {}, el('strong', {}, titleOf(item))),
+  objectOf(item, 'upkeep-cover'), el('div', {}, el('p', {}, el('strong', {}, titleOf(item))),
     el('p', { className: 'note' }, [CATEGORY_LABELS[item.type], item.meta.auteurs?.join(', '), codeOf(item)].filter(Boolean).join(' · ')), ...text));
 
 let cardCount = 0; // identifiants uniques d'une carte à l'autre
 /** Une carte ; act : { save, later, leave, rerender }. */
 function cardNode(card, act) {
-  const { item, lignes, problemes, champs, doublon } = card;
+  const { item, lignes, problemes, champs, doublon, versions } = card;
   const prefix = `card${(cardCount += 1)}`;
   const title = (text) => el('div', { className: 'upkeep-head' }, el('h2', { id: 'upkeep-task', tabIndex: -1 }, text));
   const later = el('button', { type: 'button', className: 'link', onclick: () => act.later(card) }, 'Plus tard');
@@ -190,7 +208,7 @@ function cardNode(card, act) {
       el('span', { className: 'swipe-stamp is-drop', 'aria-hidden': 'true' }, 'Écarté'),
       volumeHead(item, el('p', { className: 'swipe-genre' }, proposal.genre), el('p', {}, unbreakable(capitalize(proposal.raison)))));
     const decide = attachSwipe(sheet, (outcome) => act.save(card, { coches: new Set(outcome === 'garder' ? [cle] : []) }));
-    return el('section', { className: 'upkeep-card', 'aria-labelledby': 'upkeep-task' }, title('Un genre à trancher'), sheet,
+    return el('section', { className: 'upkeep-card', 'aria-labelledby': 'upkeep-task' }, title(questionOf(card)), sheet,
       el('p', { className: 'note' }, 'Glissez à droite pour le garder, à gauche pour l\'écarter : il ne sera plus proposé pour ce volume.'),
       el('div', { className: 'actions swipe-actions' },
         el('button', { type: 'button', onclick: () => decide('ecarter') }, 'Écarter'),
@@ -202,8 +220,9 @@ function cardNode(card, act) {
   const proposals = lignes.filter(({ sorte }) => sorte !== 'autre');
   const simple = proposals.filter(({ sorte }) => sorte !== 'desaccord');
   const confirm = lignes.filter(({ sorte }) => sorte === 'autre');
-  const form = el('form', { className: 'upkeep-card', 'aria-labelledby': 'upkeep-task', noValidate: true },
-    title(doublon && !proposals.length && !champs.length ? 'Un doublon\u00a0?' : simple.length ? 'Est-ce juste\u00a0?' : board ? 'Les sources se contredisent' : 'À remplir'), volumeHead(item),
+  const form = el('form', { className: 'upkeep-card', 'data-salle': salleOf(item.type), 'aria-labelledby': 'upkeep-task', noValidate: true },
+    title(questionOf(card)), volumeHead(item),
+    versions ? conflictBlock(item, act.rerender) : '',
     doublon ? duplicateEntry(doublon, act.rerender) : '',
     simple.length ? el('div', { className: 'card-lines' }, ...simple.map((line) => lineNode(line, prefix))) : '',
     board?.node ?? '',
@@ -213,7 +232,7 @@ function cardNode(card, act) {
     alert,
     el('div', { className: 'actions' },
       proposals.length || confirm.length || champs.length ? el('button', { className: 'primary' }, 'Enregistrer et suivant') : '',
-      doublon && !proposals.length && !champs.length ? '' : el('button', { type: 'button', onclick: () => act.leave(card) }, 'Laisser tel quel'), later, open));
+      (doublon || versions) && !proposals.length && !champs.length ? '' : el('button', { type: 'button', onclick: () => act.leave(card) }, 'Laisser tel quel'), later, open));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     alert.textContent = '';
@@ -231,9 +250,9 @@ function cardNode(card, act) {
 // --- La pile en liste ---
 
 const safeLines = ({ lignes }) => lignes.filter(({ sur }) => sur);
-const summaryOf = ({ lignes, problemes, doublon }) => [
+const summaryOf = ({ lignes, problemes, doublon, versions }) => [
   ...lignes.filter(({ sorte }) => sorte !== 'autre').map(({ sorte, texte, conflict }) => (sorte === 'desaccord' ? `désaccord sur ${{ titre: 'le titre', auteurs: 'l\'auteur', editeur: 'l\'éditeur', annee: 'l\'année', pages: 'les pages', tome: 'le tome', langue: 'la langue' }[conflict.field]}` : texte)),
-  ...problemes.map(({ texte }) => texte.replace(/\.$/, '')), doublon ? 'doublon possible' : '',
+  ...problemes.map(({ texte }) => texte.replace(/\.$/, '')), doublon ? 'doublon possible' : '', versions ? 'modifié sur deux appareils' : '',
 ].filter(Boolean).join(' ; ');
 
 /** Toute la pile : aller à un volume, ou en traiter plusieurs d'un coup. Seules les lignes sûres s'enregistrent ainsi ; rien n'est refusé. */
@@ -268,6 +287,71 @@ function listNode(pile, cards, editable, act) {
     editable && pile === 'valider' ? el('p', { className: 'note' }, 'En liste, seul ce qui est sûr s\'enregistre : désaccords et doublons se tranchent sur leur carte.') : '');
 }
 
+const QUEUE_SHOWN = 24;
+const CART_SHOWN = 14; // deux tablettes de chariot
+const PROOFS_SHOWN = 10; // une page d'épreuves
+const styleNow = () => document.documentElement.dataset.style;
+const sourceName = (name) => SOURCE_LABELS[name] ?? name;
+const queueShown = () => ({ rayonnage: CART_SHOWN, classique: PROOFS_SHOWN }[styleNow()] ?? QUEUE_SHOWN);
+
+/** Ce qui se montre d'une longue pile : une fenêtre qui commence un peu avant la question en cours. */
+function windowOf(rows, currentId, size) {
+  const at = Math.max(0, rows.findIndex(({ item }) => item.id === currentId));
+  return rows.slice(Math.max(0, Math.min(at - 1, rows.length - size)), Math.max(0, Math.min(at - 1, rows.length - size)) + size);
+}
+const rowButton = (row, currentId, onPick, className, ...children) => el('button', {
+  type: 'button', className, 'aria-label': `${describeItem(row.item)} : ${markOf(row, sourceName).signet}`, title: titleOf(row.item), ...(row.item.id === currentId ? { 'aria-current': 'true' } : {}), onclick: () => onPick(row.item, row.pile),
+}, ...children);
+
+/** Rayonnage (S137) : le chariot de retour. Chaque volume attend, un signet dit ce qui lui manque ; celui de la question est tiré du rang. */
+function cartNode(rows, others, currentId, onPick) {
+  const total = rows.length + others.length;
+  return el('section', { className: 'upkeep-queue cart', 'aria-labelledby': 'upkeep-queue-title' },
+    el('h2', { id: 'upkeep-queue-title' }, 'Sur le chariot'),
+    el('p', { className: 'note' }, `${countOf(total, 'volume')} avant de retourner au rayon. Chaque étiquette dit ce qui manque.`),
+    el('ul', {}, ...[...windowOf(rows, currentId, CART_SHOWN), ...others].slice(0, CART_SHOWN).map((row) => {
+      const { width, height } = spineSize(row.item);
+      const spine = el('span', { className: 'cart-spine' }, el('span', {}, spineTitle(row.item)));
+      const { cloth, clair } = spineCloth(row.item, colorOf(row.item));
+      spine.style.setProperty('--leather', cloth);
+      if (clair) spine.style.setProperty('--spine-ink', 'var(--cloth-ink)');
+      Object.assign(spine.style, { width: `${Math.max(28, Math.round(width * 1.2))}px`, height: `${Math.round(height * 1.1)}px` });
+      return el('li', {}, rowButton(row, currentId, onPick, 'cart-volume', el('span', { className: 'cart-tag' }, markOf(row, sourceName).signet), spine));
+    })));
+}
+
+/** Classique (S137) : les errata. La notice, une valeur douteuse barrée ou un manque marqué, et la correction en marge. */
+function proofsNode(rows, others, currentId, onPick) {
+  const proof = (row) => {
+    const { item } = row;
+    const { marge, detail, field, faux } = markOf(row, sourceName);
+    const tete = headOf(item);
+    const doubted = faux && field ? fieldText(item, field) : '';
+    const strike = (text) => (doubted && text === doubted ? el('s', {}, text) : text);
+    const caret = !doubted && field ? el('span', { className: 'proof-caret' }) : '';
+    return el('li', {}, rowButton(row, currentId, onPick, 'proof',
+      el('span', { className: 'proof-text' }, ...(tete ? [...headNode(tete), ', '] : []), el('cite', {}, strike(spineTitle(item))),
+        ...detailsOf(item).flatMap((detail) => [', ', strike(detail)]), caret ? ' ' : '', caret, '.'),
+      el('span', { className: 'proof-mark' }, el('strong', {}, marge), el('small', {}, detail))));
+  };
+  return el('section', { className: 'upkeep-queue proofs', 'aria-labelledby': 'upkeep-queue-title' },
+    el('h2', { id: 'upkeep-queue-title' }, 'Errata'),
+    el('p', { className: 'note' }, `${countOf(rows.length + others.length, 'notice')}, une marque en marge par doute`),
+    el('ul', {}, ...[...windowOf(rows, currentId, PROOFS_SHOWN), ...others].slice(0, PROOFS_SHOWN).map(proof)));
+}
+
+/** Le reste de la pile (S133) : les volumes eux-mêmes, dans l'ordre où ils viendront. Toucher l'un d'eux le fait passer devant. */
+function queueNode(rows, others, currentId, onPick) {
+  if (rows.length + others.length && styleNow() === 'rayonnage') return cartNode(rows, others, currentId, onPick);
+  if (rows.length + others.length && styleNow() === 'classique') return proofsNode(rows, others, currentId, onPick);
+  const at = rows.findIndex(({ item }) => item.id === currentId);
+  const rest = at < 0 ? rows : [...rows.slice(at + 1), ...rows.slice(0, at)];
+  if (!rest.length) return '';
+  return el('section', { className: 'upkeep-queue', 'aria-labelledby': 'upkeep-queue-title' },
+    el('h2', { id: 'upkeep-queue-title' }, at < 0 ? countOf(rest.length, 'volume') : `Encore ${rest.length.toLocaleString('fr')}`),
+    el('ul', {}, ...rest.slice(0, QUEUE_SHOWN).map(({ item }) => el('li', {}, el('button', { type: 'button', 'aria-label': describeItem(item), title: titleOf(item), onclick: () => onPick(item) }, objectOf(item, 'queue-cover', { loading: 'lazy' }))))));
+}
+
 const ASIDE_SHOWN = 100;
 
 /** « Mis de côté » (S113) : tout ce qu'on a remis ou laissé, et de quoi y revenir. */
@@ -298,8 +382,9 @@ export function renderMaintenance(root) {
   let quiet = false; // plusieurs écritures pour un seul geste : un seul dessin
   let shownCard = null; // carte affichée : gardée telle quelle tant qu'elle ne change pas, une saisie peut être en cours
   const tabs = el('div', { className: 'piles', role: 'group', 'aria-label': 'Piles' });
-  const place = el('div');
+  const place = el('div', { className: 'upkeep-place' });
   const list = el('details', { className: 'upkeep-all', open: visit.listOpen, ontoggle: () => { if (visit.listOpen !== list.open) { visit.listOpen = list.open; render(); } } });
+  const queue = el('div', { className: 'upkeep-side' });
   const aside = el('div');
   const search = editable ? searchSection({ onAnswers: () => { visit.pile = 'valider'; visit.current.valider = null; render(); focusCard(); } }) : null;
 
@@ -320,12 +405,14 @@ export function renderMaintenance(root) {
       } finally { quiet = false; }
     };
     write(changed, upkeep);
+    visit.wanted = null;
     visit.pile = pile;
     visit.current[pile] = following;
     offerUndo(message, () => {
       write(before, memory);
       visit.pile = pile;
       visit.current[pile] = back;
+      visit.wanted = back; // la fiche rétablie revient du magasin un instant plus tard : on l'attend (S133)
       if (root.isConnected && root.dataset.screen === 'entretien') render();
     });
     render();
@@ -340,7 +427,7 @@ export function renderMaintenance(root) {
 
   const act = {
     rerender: () => { render(); focusCard(); },
-    show(pile, id) { visit.pile = pile; visit.current[pile] = id; render(); focusCard(); },
+    show(pile, id) { visit.wanted = null; visit.pile = pile; visit.current[pile] = id; render(); focusCard(); },
     save(card, answers) {
       const pile = visit.pile;
       const { item, upkeep } = settleCard(card, answers, getUpkeep() ?? null, today());
@@ -383,7 +470,7 @@ export function renderMaintenance(root) {
     if (!visit.pile) visit.pile = PILES.find((name) => piles[name].length) ?? 'valider';
     const pile = visit.pile;
     const cards = piles[pile];
-    tabs.replaceChildren(...PILES.map((name) => el('button', { type: 'button', id: `pile-tab-${name}`, className: 'pile-tab', 'aria-pressed': String(name === pile), onclick: () => { visit.pile = name; visit.current[name] = null; render(); } },
+    tabs.replaceChildren(...PILES.map((name) => el('button', { type: 'button', id: `pile-tab-${name}`, className: 'pile-tab', 'aria-pressed': String(name === pile), onclick: () => { visit.wanted = null; visit.pile = name; visit.current[name] = null; render(); } },
       el('span', { className: 'pile-count' }, piles[name].length.toLocaleString('fr')), el('span', {}, PILE_TEXTS[name].nom))));
 
     search?.refresh();
@@ -397,16 +484,26 @@ export function renderMaintenance(root) {
         others.length ? el('div', { className: 'actions' }, ...others.map((name) => el('button', { type: 'button', onclick: () => { visit.pile = name; render(); focusCard(); } }, `${PILE_TEXTS[name].nom} (${piles[name].length.toLocaleString('fr')})`))) : '')
         : el('p', { className: 'note' }, 'Bibliothèque en consultation : ses membres qui peuvent la modifier s\'en occupent.'));
     } else {
-      const card = cards.find(({ item }) => item.id === visit.current[pile]) ?? cards[0];
+      const card = cards.find(({ item }) => item.id === (visit.wanted ?? visit.current[pile])) ?? cards.find(({ item }) => item.id === visit.current[pile]) ?? cards[0];
+      if (card.item.id === visit.wanted) visit.wanted = null;
       visit.current[pile] = card.item.id;
-      const key = JSON.stringify([pile, card.item.id, card.lignes.map(({ cle, texte }) => [cle, texte]), card.champs, card.problemes, card.doublon?.items.map(({ id }) => id)]);
+      const key = JSON.stringify([pile, card.item.id, card.lignes.map(({ cle, texte }) => [cle, texte]), card.champs, card.problemes, card.doublon?.items.map(({ id }) => id), card.item.conflits]);
       if (shownCard?.key !== key || shownCard.item !== card.item) {
         shownCard = { key, item: card.item };
         place.replaceChildren(cardNode(card, act));
       }
     }
     holdItem(shownCard?.item.id ?? null);
-    const rows = pile === 'chercher' ? cards.map((item) => ({ item, lignes: [], problemes: [], doublon: null })) : cards;
+    const rowsOf = (name) => (name === 'chercher' ? piles[name].map((item) => ({ item, lignes: [], problemes: [], doublon: null })) : piles[name]);
+    const rows = rowsOf(pile);
+    // S137 : le chariot et les épreuves portent aussi les autres piles, après celle qu'on traite.
+    const here = new Set(rows.map(({ item }) => item.id));
+    const beside = styleNow() === 'cabinet' ? [] : PILES.filter((name) => name !== pile).flatMap((name) => rowsOf(name).map((row) => ({ ...row, pile: name }))).filter(({ item }) => !here.has(item.id) && here.add(item.id));
+    const key = JSON.stringify([styleNow(), pile, shownCard?.item.id, windowOf(rows, shownCard?.item.id, queueShown() + 1).map((row) => [row.item.id, row.item.dates?.maj, styleNow() === 'cabinet' ? '' : markOf(row, sourceName).marge]), rows.length, beside.length, beside.slice(0, queueShown()).map(({ item }) => [item.id, item.dates?.maj])]);
+    if (queue.dataset.key !== key) {
+      queue.dataset.key = key;
+      queue.replaceChildren(editable ? queueNode(rows, beside, shownCard?.item.id, (item, from = pile) => { if (from === 'chercher') { queueRecordOpen(item.id); location.hash = '#/'; } else act.show(from, item.id); }) : '');
+    }
     list.hidden = !rows.length;
     list.replaceChildren(el('summary', {}, `Toute la pile (${rows.length.toLocaleString('fr')})`), visit.listOpen ? listNode(pile, rows, editable && pile !== 'chercher', act) : '');
     aside.replaceChildren(editable ? asideSection(getItems()) : '');
@@ -414,7 +511,7 @@ export function renderMaintenance(root) {
     if (focused && !focused.isConnected && focused.id) document.getElementById(focused.id)?.focus({ preventScroll: true });
   }
 
-  root.replaceChildren(el('h1', {}, 'Entretien'), tabs, place, list, aside,
+  root.replaceChildren(el('h1', {}, 'Collationner'), tabs, place, queue, list, aside,
     el('p', { className: 'note' }, 'Ailleurs : ', el('a', { href: '#/serie' }, 'tomes manquants'), ', ', el('a', { href: '#/gamme' }, 'gammes'), ', ', el('a', { href: '#/inventaire' }, 'cotes et volumes à estimer'), '.'));
   render();
   const stopSearch = search ? onSearch(search.refresh) : () => {};

@@ -1,9 +1,9 @@
-# Huit parcours de terrain (version 1.100.0)
+# Parcours de terrain (version 1.112.0)
 
 Session 2 de `docs/revue-consolidation.md`. À faire par vous, avec votre compte et vos appareils.
 
 - **Ordre** : le premier d'abord, c'est votre filet. Les autres peuvent s'étaler sur plusieurs jours.
-- **Avant de commencer** : menu en haut à gauche → Sauvegarde → « Exporter » votre vraie bibliothèque, et rangez le fichier ailleurs que sur l'appareil. La version se lit tout en bas des Réglages : elle doit être 1.100.0 (ou plus) sur chaque appareil.
+- **Avant de commencer** : menu en haut à gauche → Sauvegarde → « Exporter » votre vraie bibliothèque, et rangez le fichier ailleurs que sur l'appareil. La version se lit tout en bas des Réglages : elle doit être 1.112.0 (ou plus) sur chaque appareil.
 - **Pour répondre** : « 1 ok, 2 ok, 3 : le genre du deuxième disque est faux ». Une capture suffit quand quelque chose surprend. Ce dépôt est public : n'y écrivez ni nom ni adresse.
 - **Arrêtez-vous** si un volume, une photo ou une lecture disparaît, et dites-le avant de continuer.
 
@@ -27,17 +27,29 @@ Gardez « Essai » pour les parcours 2 et 6. La supprimer ensuite est définitif
 
 ## 2. Deux appareils, dont un hors ligne
 
-*Téléphone et ordinateur, bibliothèque « Essai ».*
+*Téléphone et ordinateur, bibliothèque « Essai ». Le plus important : la fusion n'a été essayée que sur une imitation du serveur.*
 
-- [ ] Ouvrir « Essai » sur les deux appareils.
-- [ ] Téléphone en mode avion : changer le statut d'un premier volume et l'emplacement d'un deuxième. L'écran annonce « Hors ligne : … modifications à envoyer ».
-- [ ] Ordinateur, en ligne : changer le titre du troisième volume.
-- [ ] Fermer l'application sur le téléphone, la rouvrir, toujours en mode avion : vos deux changements sont là.
-- [ ] Couper le mode avion et attendre « Tout est envoyé. »
+**2a. Deux gestes sur la même fiche**
 
-**C'est bon si** les trois changements se voient sur les deux appareils.
+- [ ] Ouvrir « Essai » sur les deux appareils, puis mettre le téléphone en mode avion.
+- [ ] Ordinateur : prêter un volume à « Test ».
+- [ ] Téléphone : changer l'emplacement **du même volume**.
+- [ ] **Fermer l'application sur le téléphone, la rouvrir**, toujours en mode avion : le changement est là.
+- [ ] Couper le mode avion, attendre que la ligne « Hors ligne » disparaisse.
 
-**Limite connue :** si vous modifiez la même fiche des deux côtés, une des deux versions peut l'emporter. Ce n'est pas ce qu'on essaie ici.
+**C'est bon si** le prêt et l'emplacement se voient sur les deux appareils.
+
+**2b. Un vrai désaccord**
+
+- [ ] De nouveau en mode avion : écrire deux titres différents pour le même volume, un par appareil. Reconnecter.
+
+**C'est bon si** la fiche montre les deux titres et demande lequel garder, et si le choix tient sur les deux appareils.
+
+**2c. Supprimé d'un côté, modifié de l'autre**
+
+- [ ] Téléphone en mode avion : changer l'emplacement d'un volume. Ordinateur : supprimer ce volume. Reconnecter **sans fermer** l'application du téléphone.
+
+**C'est bon si** le volume revient, avec son emplacement. **Limite connue :** si l'application est fermée avant la reconnexion, le volume reste supprimé et la modification est perdue.
 
 ## 3. Scanner dix objets réels
 
@@ -49,7 +61,7 @@ Gardez « Essai » pour les parcours 2 et 6. La supprimer ensuite est définitif
 
 **C'est bon si** huit objets sur dix n'ont demandé aucune correction. Notez les autres : objet, champ faux ou vide, ce qu'il fallait. Les disques comptent le plus : aucun n'a été vérifié récemment.
 
-## 4. Dix volumes dans l'Entretien
+## 4. Dix volumes à collationner
 
 *Téléphone, puis ordinateur, vraie bibliothèque.*
 
@@ -57,7 +69,7 @@ Gardez « Essai » pour les parcours 2 et 6. La supprimer ensuite est définitif
 - [ ] Traiter dix volumes : la plupart avec « Enregistrer et suivant », au moins un avec « Laisser tel quel » et un avec « Plus tard ».
 - [ ] Sur l'un d'eux, toucher « Annuler » aussitôt : la fiche et la carte reviennent.
 - [ ] Regarder les propositions « à écrire … comme ailleurs » : sont-elles justes ? Trop nombreuses ?
-- [ ] Ouvrir l'Entretien sur l'ordinateur.
+- [ ] Ouvrir Collationner (ex-Entretien) sur l'ordinateur.
 
 **C'est bon si** aucun volume traité ne revient, ni sur l'autre appareil. « Mis de côté » montre ceux que vous avez laissés ou remis.
 
@@ -65,7 +77,7 @@ Gardez « Essai » pour les parcours 2 et 6. La supprimer ensuite est définitif
 
 *Ordinateur, vraie bibliothèque.*
 
-- [ ] Entretien → « À valider », un volume dont « Les sources se contredisent ». Aucun ? Ouvrir une fiche → « Détail des sources » → « Comparer aux sources », sur quelques livres.
+- [ ] Collationner → « À valider », un volume dont « Les sources se contredisent ». Aucun ? Ouvrir une fiche → « Détail des sources » → « Comparer aux sources », sur quelques livres.
 - [ ] Vérifier que la valeur « En place » est bien celle de la fiche. En choisir une autre et enregistrer.
 - [ ] Sur la fiche, relancer « Comparer aux sources ».
 
@@ -106,6 +118,27 @@ Gardez « Essai » pour les parcours 2 et 6. La supprimer ensuite est définitif
 
 ---
 
+## 9. Règles publiées et demande d'accès
+
+*Ordinateur, et un second compte Google.*
+
+- [ ] Console Firebase → Firestore → Règles : comparer la version publiée avec `firestore.rules` du dépôt (version 9, publiée le 2026-12-28).
+- [ ] Avec le second compte, demander l'accès ; avec le premier, l'accepter. Partager « Essai » en lecture.
+- [ ] Second compte : ouvrir « Essai », essayer de modifier une fiche.
+
+**C'est bon si** le second compte voit les volumes et ne peut rien changer.
+
+## 10. Au doigt
+
+*Téléphone, vraie bibliothèque, une main.*
+
+- [ ] Depuis une fiche, toucher l'auteur, puis un de ses volumes, puis « Retour » deux fois : la première fiche revient.
+- [ ] Toucher un traducteur, puis l'univers d'un volume.
+- [ ] Chercher un nom sans le clavier : menu → Index, une lettre, un nom.
+- [ ] Marquer un volume « Lu », puis « Annuler ».
+
+**C'est bon si** rien n'a demandé l'autre main ni un second essai. Notez chaque bouton raté.
+
 ## Résultats
 
 | Parcours | Date | Résultat |
@@ -118,3 +151,6 @@ Gardez « Essai » pour les parcours 2 et 6. La supprimer ensuite est définitif
 | 6. Styles | 2026-12-25 | Bon : validé par l'utilisateur |
 | 7. Cercle | | |
 | 8. Sans réseau | | |
+| 2a à 2c. Fusion | | À jouer : la synchronisation a été récrite en 1.110.0, le résultat du 25 décembre ne vaut plus pour elle |
+| 9. Règles et accès | | |
+| 10. Au doigt | | |

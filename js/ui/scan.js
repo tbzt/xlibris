@@ -251,7 +251,7 @@ export function renderScan(root) {
     el('div', { className: 'field-row' }, query, el('button', {}, 'Chercher')));
   // S57 : une précommande n'a ni code-barres ni notice ; une adresse collée ci-dessus mène au même formulaire.
   const orderEntry = el('p', { className: 'note order-entry' }, 'Commandé, pas encore arrivé\u00a0? ',
-    el('button', { type: 'button', className: 'link', onclick: () => { setContext(); renderOrder(); } }, 'Noter une commande'));
+    el('button', { type: 'button', className: 'link', onclick: () => { setContext(); renderOrder(); } }, 'Noter une souscription ou une commande'));
   // S41 (D20) : quand une carte de résultat s'affiche, l'annonce reste pour les lecteurs d'écran seulement (scan.css).
   const status = el('p', { className: 'note scan-status', role: 'status' });
   const result = el('div', { className: 'scan-result', 'aria-live': 'polite', tabIndex: -1 });
@@ -635,9 +635,9 @@ export function renderScan(root) {
     };
     return el('details', { className: 'awaited-box', open: same.length > 0 },
       el('summary', {}, same.length ? 'Vous attendiez cet objet' : 'C\'est un objet que j\'attendais'),
-      el('label', { htmlFor: 'awaited-item' }, 'Commande'), select,
+      el('label', { htmlFor: 'awaited-item' }, 'Souscription ou commande'), select,
       el('div', { className: 'scan-actions' }, el('button', { type: 'button', className: same.length ? 'primary' : '', onclick: receive }, 'C\'est arrivé')),
-      el('p', { className: 'note' }, 'La notice complète la fiche de la commande ; ce que vous y avez saisi est gardé.'));
+      el('p', { className: 'note' }, 'La notice complète la fiche de l\'objet attendu ; ce que vous y avez saisi est gardé.'));
   }
 
   const isAlone = (item) => campaignMembers(getItems(), item).length < 2;
@@ -695,13 +695,13 @@ export function renderScan(root) {
         const before = getItems().filter(({ id }) => aligned.some((other) => other.id === id));
         if (aligned.length) putItems(aligned);
         addDone(item, 'attendu', () => { if (before.length) putItems(before); });
-        if (another) renderOrder({}, { commande: item.commande, type: kind, note: `« ${meta.titre} » est noté. Un autre objet de la même commande :` });
+        if (another) renderOrder({}, { commande: item.commande, type: kind, note: `« ${meta.titre} » est noté. Un autre objet du même envoi :` });
       } catch (error) {
         problem.textContent = error.message;
         problem.hidden = false;
       }
     };
-    status.textContent = note || 'Commande à noter.';
+    status.textContent = note || 'Souscription ou commande à noter.';
     result.replaceChildren(el('form', { className: 'proposal order-form', onsubmit: (event) => { event.preventDefault(); add(false)(); } },
       el('h2', {}, 'Commandé, pas encore arrivé'),
       note ? el('p', {}, note) : '',
@@ -1212,7 +1212,7 @@ export function renderScan(root) {
       }
       if (!getRelay() || !campaignTarget(url)) return renderOrder(campaignFromUrl(url));
       // S58 : lue par le relais ; en cas d'échec, l'adresse suffit à commencer la saisie.
-      status.textContent = 'Lecture de la campagne…';
+      status.textContent = 'Lecture de la page de souscription…';
       let seed = campaignFromUrl(url);
       let note = '';
       try {

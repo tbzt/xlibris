@@ -7,6 +7,7 @@ import { formNamedBy } from './catalog.js';
 import { closeBorrow } from './borrow.js';
 import { validateItem } from './schema.js';
 import { normalize } from './search.js';
+import { ROLES, contributionsOf, othersText, parseOthers } from './roles.js';
 
 export const MANUAL_SOURCE = 'manuel';
 
@@ -42,6 +43,11 @@ export function applyEdit(item, values, date) {
     && (meta.genre ?? '') !== (item.meta.genre ?? '') && ![null, meta.forme].includes(formNamedBy(meta.genre));
   if (formFollows) delete meta.forme;
   if ('auteurs' in values) meta.auteurs = parseNames(values.auteurs);
+  if ('autres' in values && values.autres.trim() !== othersText(item)) { // S131 : traducteur, préfacier… ; les rôles principaux suivent la liste des auteurs
+    const main = contributionsOf({ ...item, meta }).filter(({ role }) => ROLES[role]?.principal);
+    const known = new Map(contributionsOf(item).filter(({ autorite }) => autorite).map(({ nom, autorite }) => [nom, autorite])); // le même nom garde son numéro
+    meta.contributions = [...main, ...parseOthers(values.autres).map((entry) => (known.has(entry.nom) ? { ...entry, autorite: known.get(entry.nom) } : entry))];
+  }
   if ('styles' in values) meta.styles = parseTags(values.styles); // musique (S22) : styles Discogs, corrigeables
   // S35, jeux : « 2 à 4 » joueurs, « 30 à 60 » minutes (ou « 1h »), mécanismes séparés par des virgules.
   if ('joueurs' in values) [meta.joueursMin, meta.joueursMax] = parseRange(values.joueurs);

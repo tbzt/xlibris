@@ -29,6 +29,7 @@ import {
   arrayUnion,
   deleteField,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
@@ -56,6 +57,9 @@ import { anthologiesOf } from './anthology.js';
 import { newShowcaseId } from './showcase.js';
 import { packOperations, sizeOf } from './batches.js';
 import { upkeepPatch } from './upkeep.js';
+import { DEVICE } from './device.js';
+import { claim } from './lease.js';
+import { changesBetween, headsOf, isGesture, newRevision, reconcile, sameValue, settleConflict, staleRevisions, valueAt, withChanges, withoutAnswered, withoutHollow } from './revision.js';
 
 const SETTINGS_KEY = 'bibliotheque.ui'; // copie locale, pour afficher le bon thème avant la connexion
 const SYNCED_KEY = 'bibliotheque.synchro.'; // + id de bibliothèque : date de la copie locale (Vérifier, S20)
@@ -65,7 +69,9 @@ const SETTING_VALUES = {
   theme: ['velin', 'acajou', 'nuit'],
   rayonnageAmbiance: ['rayonnage', 'rayonnage-nuit'],
   cabinetAmbiance: ['cabinet', 'cabinet-clair', 'cabinet-nuit'],
-  vue: ['etagere', 'mur', 'liste', 'archipel'], // archipel : S93
+  vue: ['etagere', 'mur', 'liste', 'archipel'], // archipel : S93 ; au Cabinet depuis S137, les deux autres styles ont la leur (js/style.js)
+  vueRayonnage: ['etagere', 'mur', 'liste', 'archipel'],
+  vueClassique: ['catalogue', 'etagere', 'mur', 'liste', 'archipel'],
   rangement: ['type', 'univers', 'genre', 'teinte'],
   // S48 : continues par défaut. Nouvelle clé : « tablettes » (S34) valait « separees » sans qu'on l'ait choisi.
   meuble: ['continues', 'separees'],
@@ -134,6 +140,7 @@ const state = {
   error: null,
 };
 const listeners = new Set();
+let settingsRead = false; // réglages du compte lus au moins une fois
 let stopSync = () => {};
 
 function readLocalSettings() {
@@ -219,13 +226,123 @@ function track(promise) {
 /** Opération d'écriture avec la taille de son document (packOperations). */
 const weighed = (operation, data) => Object.assign(operation, { size: sizeOf(data) });
 
-/** Envoie les opérations par lots, dans l'ordre ; la promesse se résout quand tous les lots sont confirmés. */
+/**
+ * Envoie les opérations par lots, dans l'ordre ; la promesse se résout quand tous les lots sont confirmés. S129 : un document effacé
+ * ailleurs fait refuser tout le lot ; ses opérations sont alors reprises une par une, et la fiche modifiée ici revient entière
+ * (operation.recreate) : une modification n'est jamais perdue parce que le volume a été supprimé sur un autre appareil.
+ */
 function commitInBatches(operations) {
   return Promise.all(packOperations(operations).map((lot) => {
     const batch = writeBatch(db);
     for (const operation of lot) operation(batch);
-    return track(batch.commit());
+    return track(batch.commit().catch((error) => {
+      if (error.code !== 'not-found') throw error;
+      return Promise.all(lot.map((operation) => sendAlone(operation).catch((refusal) => {
+        if (refusal.code !== 'not-found') throw refusal;
+        return operation.recreate ? sendAlone(operation.recreate) : undefined;
+      })));
+    }));
   }));
+}
+function sendAlone(operation) {
+  const batch = writeBatch(db);
+  operation(batch);
+  return batch.commit();
+}
+
+// --- Écrire ce qui change, et rien d'autre (S129, js/revision.js) ---
+
+/**
+ * Porté par chaque volume affiché, et recopié par { ...item } : le volume et la lecture stockés dont il vient. C'est par rapport à eux
+ * qu'une modification se mesure, même si un autre appareil a changé la fiche entre-temps. Un symbole : ni Firestore, ni une sauvegarde
+ * ne le voient. Un volume venu d'ailleurs (sauvegarde) n'en a pas ; il se mesure alors à l'état présent.
+ */
+const ORIGIN = Symbol('origine');
+const markOrigin = (item, volume, lecture) => Object.assign(item, { [ORIGIN]: { volume, lecture } });
+
+const revisions = new Map(); // chemin du document → ses révisions, telles que lues ou tout juste écrites
+const gestures = new Map(); // chemin du document → [{ from, to, paths }] : ce que cette visite y a écrit, pour « Annuler »
+const deletedHere = new Set(); // chemins effacés ici : à recréer entiers
+const FOLLOWING = new Set(['dates', 'maj', 'volume', 'bibliotheque', 'item']); // suivent toute écriture : à eux seuls, pas un changement
+const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+/** Une lecture réunie de deux appareils peut n'avoir que des parties notées : le statut et les états ont leur valeur vide. */
+const asReading = (record) => ({ ...record, lecture: { statut: null, debut: null, fin: null, ...record.lecture }, etats: record.etats ?? [] });
+
+/** Sépare un document lu de ses révisions, gardées à part : le reste de l'application ne les voit pas. */
+function unpack(path, data) {
+  const { revisions: found, ...rest } = data;
+  if (found?.length) revisions.set(path, found);
+  else revisions.delete(path);
+  return withoutHollow(rest);
+}
+
+/**
+ * Ce qu'un enregistrement change vraiment. Remettre une fiche telle qu'elle était au départ, c'est « Annuler » : seuls les champs que les
+ * gestes d'ici ont touchés depuis reviennent ; ce qu'un autre appareil a écrit entre-temps reste.
+ */
+function changesFor(path, before, after) {
+  const changes = changesBetween(before, after);
+  const written = gestures.get(path) ?? [];
+  if (Object.keys(changes).some((field) => !FOLLOWING.has(field))) {
+    gestures.set(path, [...written, { from: before, to: after, paths: Object.keys(changes) }].slice(-20));
+    return changes;
+  }
+  const first = written.findIndex(({ from }) => from === before || !Object.keys(changesBetween(from, before)).length);
+  if (first < 0) return {};
+  const since = written.slice(first);
+  gestures.set(path, written.slice(0, first));
+  const paths = new Set([...since.flatMap((gesture) => gesture.paths), 'dates']);
+  const { to } = since.at(-1);
+  return Object.fromEntries([...paths].filter((field) => !sameValue(valueAt(to, field), valueAt(before, field)))
+    .map((field) => [field, { ...(valueAt(to, field) === undefined ? {} : { avant: valueAt(to, field) }), ...(valueAt(before, field) === undefined ? {} : { apres: valueAt(before, field) }) }]));
+}
+
+/** Champs à écrire pour ces changements, avec leur révision. Met à jour les révisions connues : deux gestes de suite se suivent. */
+function patchOf(path, changes, revision) {
+  const patch = Object.fromEntries(Object.entries(changes).map(([field, { apres }]) => [field, apres === undefined ? deleteField() : apres]));
+  const known = revisions.get(path) ?? [];
+  const made = revision ?? (isGesture(changes) ? newRevision(changes, known, { id: newId(), le: now(), par: DEVICE }) : null);
+  const stale = made ? staleRevisions(known) : [];
+  if (made) {
+    patch.revisions = arrayUnion(made);
+    revisions.set(path, [...known.filter((entry) => !stale.includes(entry) && entry.id !== made.id), made]);
+  }
+  return { patch, stale };
+}
+
+/** Écrit ces changements dans un document qui existe ; whole : la fiche entière, si elle a été effacée ailleurs. */
+function changeOperation(ref, changes, { revision, whole = null } = {}) {
+  if (!Object.keys(changes).length && !revision) return null;
+  const { patch, stale } = patchOf(ref.path, changes, revision);
+  const operation = weighed((batch) => {
+    batch.update(ref, patch);
+    if (stale.length) batch.update(ref, { revisions: arrayRemove(...stale) });
+  }, Object.fromEntries(Object.entries(changes).map(([field, { apres }]) => [field, apres ?? null])));
+  if (whole) operation.recreate = (batch) => batch.set(ref, whole);
+  return operation;
+}
+
+/** Une lecture existe ou non selon l'appareil : { merge } convient aux deux, champ par champ. */
+function mergeOperation(ref, changes, revision) {
+  if (!Object.keys(changes).length && !revision) return null;
+  const { patch, stale } = patchOf(ref.path, changes, revision);
+  const data = {};
+  for (const [field, value] of Object.entries(patch)) {
+    const [section, part] = field.split('.');
+    if (part) data[section] = { ...data[section], [part]: value };
+    else data[section] = value;
+  }
+  return (batch) => {
+    batch.set(ref, data, { mergeFields: Object.keys(patch) });
+    if (stale.length) batch.update(ref, { revisions: arrayRemove(...stale) });
+  };
+}
+
+/** Réunit les branches de ce document, si deux appareils l'ont modifié sans se voir. */
+function reunion(ref, data, options) {
+  const found = reconcile(data, revisions.get(ref.path), options);
+  return found && changeOperation(ref, found.changes, { revision: found.revision });
 }
 
 const toRecord = ({ id, ...record }) => record;
@@ -234,7 +351,7 @@ const now = () => new Date().toISOString();
 const overlays = new WeakMap(); // volume stocké → volume affiché (overlayItems)
 
 function overlaid(rawItems = state.rawItems, lectures = state.lectures, libraryId = state.libraryId, reader = readerOf(state.readers, libraryId)) {
-  return overlayItems(rawItems, (item) => lectures.get(readerKey(libraryId, item.id, reader)), state.items, overlays);
+  return overlayItems(rawItems, (item) => lectures.get(readerKey(libraryId, item.id, reader)), state.items, overlays, markOrigin);
 }
 
 /** Lecture personnelle à écrire, avec ce qu'une version plus récente y a mis (S77) ; null s'il n'y a rien à garder. */
@@ -250,27 +367,58 @@ const readingToWrite = (item, reader) => carryReading(
  */
 function readingOperations(item, reader = readerOf(state.readers, state.libraryId)) {
   const key = readerKey(state.libraryId, item.id, reader);
+  const ref = readingRef(key);
+  const known = state.lectures.get(key);
   const record = readingToWrite(item, reader);
+  const origin = item[ORIGIN]?.lecture;
+  const before = known && item[ORIGIN] && (origin?.lecteur ?? ME) === reader ? origin : known; // la lecture dont on est parti ; effacée, elle se récrit entière
   const operations = [];
-  if (record) operations.push((batch) => batch.set(readingRef(key), record));
-  else if (state.lectures.has(key)) operations.push((batch) => batch.delete(readingRef(key)));
-  if (state.settings.partageLectures) {
-    const shared = sharedReading(state.user.uid, nameFor(reader), record);
-    const ref = sharedReadingRef(state.libraryId, item.id, reader);
-    if (shared) operations.push((batch) => batch.set(ref, shared));
-    else if (state.lectures.has(key)) operations.push((batch) => batch.delete(ref));
+  let kept = record;
+  if (record) {
+    const changes = Object.fromEntries(Object.entries(changesFor(ref.path, before ?? {}, record)).filter(([field]) => !FOLLOWING.has(field)));
+    if (Object.keys(changes).length) {
+      // Effacée ailleurs, la lecture renaît complète : de quoi elle parle part avec chaque changement.
+      const whole = { ...changes, ...Object.fromEntries(['bibliotheque', 'item', 'volume', 'maj', ...(record.lecteur ? ['lecteur'] : [])].map((field) => [field, { apres: record[field] }])) };
+      operations.push(mergeOperation(ref, whole));
+      kept = asReading(withChanges(known ?? {}, whole));
+    } else kept = known ?? record;
+  } else if (known) {
+    gestures.set(ref.path, [...(gestures.get(ref.path) ?? []), { from: before, to: {}, paths: Object.keys(changesBetween(before, {})) }]);
+    revisions.delete(ref.path);
+    operations.push((batch) => batch.delete(ref));
+    kept = null;
+  } else kept = null;
+  if (operations.length) {
+    const lectures = new Map(state.lectures);
+    if (kept) lectures.set(key, kept);
+    else lectures.delete(key);
+    state.lectures = lectures; // deux gestes de suite partent de l'état présent
+  }
+  if (state.settings.partageLectures && operations.length) {
+    const shared = sharedReading(state.user.uid, nameFor(reader), kept);
+    const copy = sharedReadingRef(state.libraryId, item.id, reader);
+    if (shared) operations.push((batch) => batch.set(copy, shared));
+    else if (known) operations.push((batch) => batch.delete(copy));
   }
   return operations;
 }
 
-/** Volume commun + lecture personnelle : deux documents, un seul lot. */
+/** Volume commun + lecture personnelle : deux documents, un seul lot. S129 : seuls les champs changés partent, sauf pour un nouveau volume. */
 function itemOperations(item, dates = item.dates, reader = undefined) {
   const { shared } = splitItem(item);
   const record = { ...toRecord(shared), ...(dates ? { dates } : {}) };
-  return [
-    weighed((batch) => batch.set(itemRef(item.id), record), record),
-    ...readingOperations(item, reader),
-  ];
+  const ref = itemRef(item.id);
+  const known = state.rawItems.find(({ id }) => id === item.id);
+  if (!known || deletedHere.has(ref.path)) {
+    deletedHere.delete(ref.path);
+    gestures.delete(ref.path);
+    revisions.delete(ref.path);
+    return [weighed((batch) => batch.set(ref, record), record), ...readingOperations(item, reader)];
+  }
+  const origin = toRecord(item[ORIGIN]?.volume ?? known);
+  const changes = changesFor(ref.path, origin, withoutAnswered(origin, record));
+  const changed = Object.keys(changes).some((field) => !FOLLOWING.has(field)) ? changeOperation(ref, changes, { whole: record }) : null;
+  return [changed, ...readingOperations(item, reader)].filter(Boolean);
 }
 
 // --- Synchronisation ---
@@ -408,6 +556,13 @@ function syncCatalogues() {
     if (state.cercleErreur !== error.message) update({ cercleErreur: error.message });
   }
 }
+/** S129 : fiches modifiées sur deux appareils qui ne se voyaient pas. Seulement ce que le serveur a confirmé ; le refaire ne change rien. */
+function reunite(snapshot, options = {}) {
+  if (!options.personnel && !canEditLibrary()) return;
+  const operations = snapshot.docs.filter((document) => headsOf(revisions.get(document.ref.path)).length > 1)
+    .map((document) => { const { revisions: ignored, ...data } = document.data(); return reunion(document.ref, data, options); }).filter(Boolean);
+  if (operations.length) commitInBatches(operations);
+}
 let creatingMainLibrary = false;
 let mainLibraryChecked = false; // bibliothèque principale et migration vérifiées pour ce compte
 
@@ -429,7 +584,7 @@ function openLibrary(libraryId, attempt = 0) {
     // S123 : un volume inchangé reste le même objet ; une saisie en cours dans l'Entretien n'est pas perdue quand un autre volume change.
     const touched = new Set(snapshot.docChanges().map(({ doc: document }) => document.id));
     const known = new Map(state.rawItems.map((item) => [item.id, item]));
-    const rawItems = changed ? snapshot.docs.map((document) => (!touched.has(document.id) && known.get(document.id)) || migrateItem({ ...document.data(), id: document.id })) : state.rawItems;
+    const rawItems = changed ? snapshot.docs.map((document) => (!touched.has(document.id) && known.get(document.id)) || migrateItem({ ...unpack(document.ref.path, document.data()), id: document.id })) : state.rawItems;
     let { syncedAt } = state;
     if (!snapshot.metadata.fromCache) {
       syncedAt = now();
@@ -444,6 +599,7 @@ function openLibrary(libraryId, attempt = 0) {
       pendingCount: snapshot.metadata.hasPendingWrites ? snapshot.docs.filter((document) => document.metadata.hasPendingWrites).length : 0, // S85
       fromCache: snapshot.metadata.fromCache,
     });
+    if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) reunite(snapshot);
   }, (error) => {
     if (state.libraryId !== libraryId) return;
     // Refus juste après la création ou un changement de droits : nouvel essai, puis abandon.
@@ -559,6 +715,7 @@ function startSync(user) {
   const stopSettings = onSnapshot(doc(db, 'users', uid, 'settings', 'ui'), (snapshot) => {
     if (!snapshot.exists()) return;
     const settings = cleanSettings(snapshot.data());
+    settingsRead = true;
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     update({ settings });
     applyActiveLibrary();
@@ -610,9 +767,12 @@ function startSync(user) {
   const stopExpeditions = onSnapshot(doc(db, 'users', uid, 'settings', 'expeditions'), (snapshot) => update({ expeditions: snapshot.data() ?? null }), () => {}); // S108
   const stopTrophies = onSnapshot(doc(db, 'users', uid, 'settings', 'trophees'), (snapshot) => update({ trophees: snapshot.data() ?? null }), () => {}); // S107
 
-  const stopReadings = onSnapshot(collection(db, 'users', uid, 'lectures'), (snapshot) => {
-    const lectures = new Map(snapshot.docs.map((document) => [document.id, document.data()]));
-    update({ lectures, items: overlaid(state.rawItems, lectures) });
+  const stopReadings = onSnapshot(collection(db, 'users', uid, 'lectures'), { includeMetadataChanges: true }, (snapshot) => {
+    if (snapshot.docChanges().length || !state.lectures.size) {
+      const lectures = new Map(snapshot.docs.map((document) => [document.id, asReading(unpack(document.ref.path, document.data()))]));
+      update({ lectures, items: overlaid(state.rawItems, lectures) });
+    }
+    if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) reunite(snapshot, { personnel: true });
   }, (error) => update({ error: describe(error) }));
 
   // Invitations : reçues (courriel du compte) et envoyées (bibliothèques possédées).
@@ -677,12 +837,14 @@ onAuthStateChanged(auth, (user) => {
   photoCache.clear();
   mainLibraryChecked = false;
   readersLoaded = false;
+  settingsRead = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
     reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), demandes: [], demandesOuvertes: new Set(), monAcces: undefined, acces: { demandes: null, comptes: null, erreur: '' }, profil: null, trophees: undefined, expeditions: undefined, entretien: undefined, archipel: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
+  for (const memory of [revisions, gestures, deletedHere]) memory.clear();
   if (!user) {
     update({ status: 'signed-out', user: null, ...empty });
     return;
@@ -731,16 +893,16 @@ export function saveItem(item) {
  * ailleurs au même moment, n'est pas écrasé, et la date de modification ne bouge pas. pairs : [[avant, après]].
  */
 export function patchItems(pairs) {
-  const patches = pairs.map(([before, after]) => [itemRef(after.id), Object.fromEntries([...new Set([...Object.keys(before), ...Object.keys(after)])]
-    .filter((field) => before[field] !== after[field]).map((field) => [field, after[field] === undefined ? deleteField() : after[field]]))])
-    .filter(([, patch]) => Object.keys(patch).length);
-  for (let start = 0; start < patches.length; start += 50) {
-    const lot = patches.slice(start, start + 50);
-    const batch = writeBatch(db);
-    for (const [ref, patch] of lot) batch.update(ref, patch);
-    // Un volume supprimé ailleurs fait refuser tout le lot : les autres sont repris un par un.
-    batch.commit().catch(() => Promise.all(lot.map(([ref, patch]) => updateDoc(ref, patch).catch((error) => { if (error.code !== 'not-found') update({ error: describe(error) }); }))));
-  }
+  const operations = pairs.map(([before, after]) => changeOperation(itemRef(after.id), changesBetween(sharedOf(before), sharedOf(after)))).filter(Boolean);
+  if (operations.length) commitInBatches(operations);
+}
+const sharedOf = (item) => toRecord(splitItem(item).shared);
+
+/** S129 : garde une des deux versions d'un champ modifié sur deux appareils. Retourne la fiche telle qu'elle devient. */
+export function keepVersion(item, unit, rank) {
+  const next = settleConflict(item, unit, rank);
+  saveItem(next);
+  return next;
 }
 
 /** Lecture personnelle seule (statut, dates, états JdR) : possible aussi dans une bibliothèque en consultation. */
@@ -748,17 +910,9 @@ export const saveReading = (item) => saveReadings([item]);
 
 /** Plusieurs lectures d'un coup (S56) : une seule écriture groupée, un seul affichage. */
 export function saveReadings(items) {
-  const operations = items.flatMap((item) => readingOperations(item));
+  const operations = items.flatMap((item) => readingOperations(item)); // met à jour state.lectures
   if (operations.length) commitInBatches(operations);
-  const lectures = new Map(state.lectures);
-  for (const item of items) {
-    const reader = readerOf(state.readers, state.libraryId);
-    const key = readerKey(state.libraryId, item.id, reader);
-    const record = readingToWrite(item, reader);
-    if (record) lectures.set(key, record);
-    else lectures.delete(key);
-  }
-  update({ lectures, items: overlaid(state.rawItems, lectures) }); // affichage immédiat, même hors ligne
+  update({ items: overlaid() }); // affichage immédiat, même hors ligne
 }
 
 // Lectures effacées avec un volume, gardées pour « Annuler » : celles des autres personnes ne sont pas dans la fiche (S61).
@@ -768,6 +922,8 @@ const removedReadings = new Map(); // idVolume → [[clé, lecture]]
 function deleteOperations(id) {
   const readers = everyReader().filter((reader) => state.lectures.has(readerKey(state.libraryId, id, reader)));
   const keys = readers.map((reader) => readerKey(state.libraryId, id, reader));
+  deletedHere.add(itemRef(id).path);
+  for (const path of [itemRef(id).path, ...keys.map((key) => readingRef(key).path)]) for (const memory of [revisions, gestures]) memory.delete(path);
   removedReadings.set(id, keys.map((key) => [key, state.lectures.get(key)]));
   return [
     (batch) => batch.delete(itemRef(id)),
@@ -784,6 +940,7 @@ function recordOperations(record, reader = record.lecteur ?? ME) {
   const key = readerKey(record.bibliotheque, record.item, reader);
   const member = state.libraries.some(({ id, pending }) => id === record.bibliotheque && !pending);
   const shared = state.settings.partageLectures && member ? sharedReading(state.user.uid, nameFor(reader), next) : null;
+  for (const memory of [revisions, gestures]) memory.delete(readingRef(key).path);
   return [
     weighed((batch) => batch.set(readingRef(key), next), next),
     ...(shared ? [(batch) => batch.set(sharedReadingRef(record.bibliotheque, record.item, reader), shared)] : []),
@@ -852,11 +1009,12 @@ export async function getAllPhotos(libraryId = state.libraryId) {
   return Object.fromEntries(snapshot.docs.map((document) => [document.id, document.data().data]));
 }
 
+const plainItem = (document) => { const { revisions: ignored, ...item } = document.data(); return { ...withoutHollow(item), id: document.id }; };
 /** Volumes d'une bibliothèque avec mes lectures, pour la sauvegarde (S59) ; une autre que celle affichée est lue au serveur. */
 export async function getLibraryItems(libraryId) {
   if (libraryId === state.libraryId) return state.items;
   const snapshot = await getDocsFromServer(collection(db, 'libraries', libraryId, 'items'));
-  return overlaid(snapshot.docs.map((document) => migrateItem({ ...document.data(), id: document.id })), state.lectures, libraryId);
+  return overlaid(snapshot.docs.map((document) => migrateItem(plainItem(document))), state.lectures, libraryId);
 }
 
 /** Ce qui n'est pas dans les volumes d'une bibliothèque, pour sa sauvegarde : gammes, file, personnes et leurs lectures (S61). */
@@ -990,10 +1148,11 @@ export async function restoreBackup({ items, photos = {}, removed = [], photosRe
 
 export function saveSettings(settings) {
   const clean = cleanSettings(settings);
+  const changed = Object.keys(clean).filter((name) => !settingsRead || !sameValue(clean[name], state.settings[name])); // S129 : un autre appareil garde ce qu'il vient de régler
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(clean));
   update({ settings: clean });
   if (state.user) {
-    track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'ui'), clean));
+    if (changed.length) track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'ui'), clean, { mergeFields: changed }));
     applyActiveLibrary();
   }
 }
@@ -1243,9 +1402,10 @@ async function answerWith(request, change, etat) {
   const ref = doc(db, 'libraries', request.bibliotheque, 'items', request.item);
   const snapshot = await getDoc(ref);
   if (!snapshot.exists()) throw new Error('Ce volume n\'est plus dans la bibliothèque.');
-  const before = snapshot.data();
+  const before = unpack(ref.path, snapshot.data());
+  const after = { ...change(before), dates: { ...before.dates, maj: now() } };
   const batch = writeBatch(db);
-  batch.set(ref, { ...change(before), dates: { ...before.dates, maj: now() } });
+  changeOperation(ref, changesBetween(before, after))(batch); // S129
   if (etat) batch.update(requestRef(request.bibliotheque, request.id), { etat, maj: now() });
   else batch.delete(requestRef(request.bibliotheque, request.id));
   await track(batch.commit());
@@ -1253,7 +1413,7 @@ async function answerWith(request, change, etat) {
   /** Annuler : le volume et la demande reviennent. */
   return () => {
     const back = writeBatch(db);
-    back.set(ref, before);
+    changeOperation(ref, changesBetween(after, before))(back);
     const { bibliotheque, id, ...record } = request;
     if (etat) back.set(requestRef(bibliotheque, id), record); // effacée, elle ne peut être reposée que par celui qui demandait
     otherLibrariesCache.delete(bibliotheque);
@@ -1269,9 +1429,9 @@ export const grantRequest = (request) => answerWith(request, (item) => {
 export const confirmReturn = (request) => answerWith(request, (item) => giveBack(item, localDay()), null);
 /** Retour noté depuis la fiche : les demandes accordées pour ce volume n'ont plus d'objet. */
 export function clearGranted(itemId) {
-  for (const request of state.demandes) {
-    if (request.bibliotheque === state.libraryId && request.item === itemId && ['prete', 'rend'].includes(request.etat)) cancelRequest(request);
-  }
+  const granted = state.demandes.filter(({ bibliotheque, item, etat }) => bibliotheque === state.libraryId && item === itemId && ['prete', 'rend'].includes(etat));
+  granted.forEach((request) => cancelRequest(request));
+  return granted.length > 0; // effacée, une demande ne peut être reposée que par celui qui l'a faite : ce retour ne s'annule pas
 }
 
 /** Invite un courriel dans une bibliothèque possédée (lecteur ou éditeur). Remplace une invitation en attente. */
@@ -1343,7 +1503,7 @@ export async function getAllLibrariesItems() {
     if (cached && Date.now() - cached.date < OTHER_LIBRARIES_TTL) return { library, items: cached.items };
     try {
       const snapshot = await getDocs(collection(db, 'libraries', library.id, 'items'));
-      const items = snapshot.docs.map((document) => ({ ...document.data(), id: document.id }));
+      const items = snapshot.docs.map(plainItem);
       otherLibrariesCache.set(library.id, { date: Date.now(), items });
       return { library, items };
     } catch {
@@ -1461,6 +1621,35 @@ export function saveUpkeep(upkeep) {
   return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'entretien'), patch, { merge: true }));
 }
 
+// --- Recherche de fond réservée à un appareil (S130, js/lease.js) ; espace personnel, déjà couvert par les règles ---
+
+const searchRef = () => doc(db, 'users', state.user.uid, 'settings', 'recherche');
+const leaseSeen = new Map(); // bibliothèque → dernière réservation d'un autre appareil vue ici : { par, tour, le }
+
+/** Prend ou renouvelle la réservation de cette bibliothèque. false : un autre appareil cherche. En cas d'empêchement, on cherche quand même. */
+export async function claimSearch(libraryId) {
+  try {
+    return await runTransaction(db, async (transaction) => {
+      const held = (await transaction.get(searchRef())).data()?.[libraryId];
+      const mine = claim(held, DEVICE, Date.now(), leaseSeen.get(libraryId));
+      if (mine) transaction.set(searchRef(), { [libraryId]: mine }, { merge: true });
+      else if (leaseSeen.get(libraryId)?.tour !== held.tour) leaseSeen.set(libraryId, { par: held.par, tour: held.tour, le: Date.now() });
+      return Boolean(mine);
+    });
+  } catch (error) {
+    console.warn('Réservation de la recherche :', error);
+    return true;
+  }
+}
+/** Rend la réservation : l'autre appareil peut chercher aussitôt. */
+export function releaseSearch(libraryId) {
+  if (!state.user) return;
+  runTransaction(db, async (transaction) => {
+    const held = (await transaction.get(searchRef())).data()?.[libraryId];
+    if (held?.par === DEVICE) transaction.set(searchRef(), { [libraryId]: { ...held, jusqua: 0 } }, { merge: true });
+  }).catch(() => {}); // elle expirera d'elle-même
+}
+
 // --- Archipel (S111) : la place des îles, par bibliothèque ; espace personnel, déjà couvert par les règles ---
 
 /** { [id de bibliothèque]: { iles, largeur, hauteur } } (js/places.js), null si rien d'enregistré, undefined tant que pas lu. */
@@ -1556,8 +1745,14 @@ export const newAnthologyId = () => doc(collection(db, 'users', state.user.uid, 
 
 /** Enregistre un florilège ({ id, … }). */
 export function saveAnthology({ id, ...anthology }) {
+  const known = state.florileges.get(id);
   update({ florileges: new Map(state.florileges).set(id, anthology) }); // affichage immédiat, même hors ligne
-  return track(setDoc(doc(db, 'users', state.user.uid, 'florileges', id), anthology));
+  const ref = doc(db, 'users', state.user.uid, 'florileges', id);
+  if (!known) return track(setDoc(ref, anthology));
+  // S129 : seulement ce qui a changé ; un champ retiré est effacé.
+  const changed = [...new Set([...Object.keys(known), ...Object.keys(anthology)])].filter((field) => !sameValue(known[field], anthology[field]));
+  if (!changed.length) return Promise.resolve();
+  return track(setDoc(ref, Object.fromEntries(changed.map((field) => [field, anthology[field] ?? deleteField()])), { mergeFields: changed }));
 }
 
 /** Supprime un florilège ; ses volumes restent dans la bibliothèque. Sa vitrine doit être fermée d'abord (revokeShowcase). */

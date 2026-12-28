@@ -36,6 +36,7 @@
 }
 
 :root[data-theme="velin"], :root:not([data-style="classique"]) .showcase-preview {
+  --desk: #DDD1BC; --desk-soft: #584D42; --thumb: #E6DBC8; --mark: #A3222A; --mark-ground: #F3D9D3; --fold-shade: rgb(60 40 20 / .16); /* S137 : la table sous la page, l'onglet, l'encre du correcteur, le pli */
   --sea: #A9C3BF; --sea-slope: #BAD0CA; --sea-shoal: #D0DED5; --sea-surf: #F3EDE0; --sea-sand: #E3D2A8; --sea-wave: #5E817E; /* S111 : la mer */
   color-scheme: light;
   --bg: #F3EDE2;
@@ -56,6 +57,7 @@
 }
 
 :root[data-theme="acajou"] {
+  --desk: #1C120E; --desk-soft: #B5A58E; --thumb: #3D2C23; --mark: #F2958C; --mark-ground: #4A2622; --fold-shade: rgb(0 0 0 / .3); /* S137 */
   --sea: #1F3B40; --sea-slope: #28494D; --sea-shoal: #345A5C; --sea-surf: #7FA09B; --sea-sand: #6A5636; --sea-wave: #6E9592; /* S111 : la mer */
   color-scheme: dark;
   --bg: #2A1D18;
@@ -76,6 +78,7 @@
 }
 
 :root[data-theme="nuit"] {
+  --desk: #0C0D11; --desk-soft: #9A968E; --thumb: #23272F; --mark: #F09A96; --mark-ground: #3A2226; --fold-shade: rgb(0 0 0 / .35); /* S137 */
   --sea: #10242E; --sea-slope: #17303B; --sea-shoal: #213F4A; --sea-surf: #587985; --sea-sand: #655940; --sea-wave: #4C7080; /* S111 : la mer */
   color-scheme: dark;
   --bg: #14161B;
@@ -151,6 +154,11 @@
 
 /* Bibliothèque : un mur clair, un meuble peint, une table de bois. */
 :root[data-theme^="rayonnage"] {
+  /* S137 : toiles des dos ; les cinq premières, claires, à l'encre sombre (js/style.js, spineCloth). Le creux d'une niche est dans l'ombre. */
+  --cloth-0: #F0C23C; --cloth-1: #E9E0CB; --cloth-2: #D9CDAE; --cloth-3: #DDE3E3; --cloth-4: #C9A45C;
+  --cloth-5: #C2401F; --cloth-6: #2C5C94; --cloth-7: #1F3A4D; --cloth-8: #1D5256; --cloth-9: #8A5F12; --cloth-10: #74447A; --cloth-11: #A32B3A;
+  --cloth-ink: #1D1708; --niche-shade: rgb(0 0 0 / .32);
+  --loan: #F0E2BC; --wood-ink: #26221B; --signet: #C2401F; --signet-ink: #FFFAF0; --book-edge: rgb(0 0 0 / .28); /* S137 : fiche de prêt, encre sur la table, signet de la question en cours, tranche du livre posé */
   --sea: #4FA3BD; --sea-slope: #74BACD; --sea-shoal: #A6D7DE; --sea-surf: #F4F1EA; --sea-sand: #F2DDA4; --sea-wave: #DDF0F1; /* S111 : la mer */
   color-scheme: light;
   --bg: #F2ECDD; --ink: #26221B; --muted: #655D4E; --rule: #D8CFBB; --card: #FFFAF0; --tag: #F7F2E4; --accent: #2C4B3D;
@@ -162,6 +170,7 @@
   --map-auteur: #8F2440; --map-ensemble: #2F6DB5; --map-univers: #A87508;
 }
 :root[data-theme="rayonnage-nuit"] {
+  --loan: #3B3425; --wood-ink: #FFF6E8; --signet: #F07A55; --signet-ink: #1B1D1A; /* S137 */
   --sea: #0C2B3A; --sea-slope: #123848; --sea-shoal: #1B4A5B; --sea-surf: #6FA3B2; --sea-sand: #6A5A36; --sea-wave: #4F8496; /* S111 : la mer */
   color-scheme: dark;
   --bg: #1B1D1A; --ink: #E8E2D3; --muted: #A9A493; --rule: #3A3E37; --card: #262925; --tag: #E9E2CF; --accent: #A9CDB8;

@@ -18,7 +18,12 @@ export function tomeNumber(tome) {
 }
 
 /** Clé d'une série (type et nom), ou null hors série. */
-export const seriesId = ({ type, meta }) => (meta.serie?.trim() ? `${type}\u0000${normalize(meta.serie).replace(/\s+/g, ' ').trim()}` : null);
+export function seriesId(item) { // gardée par volume : il est remplacé, jamais modifié (S131, 3 000 volumes : 4,3 s → 0,7 s sur l'écran Séries)
+  if (!keys.has(item)) keys.set(item, item.meta.serie?.trim() ? `${item.type}\u0000${normalize(item.meta.serie).replace(/\s+/g, ' ').trim()}` : null);
+  return keys.get(item);
+}
+const keys = new WeakMap();
+const docIds = new WeakMap();
 
 /** Nom le plus fréquent d'une série (orthographes diverses). */
 function commonName(items) {
@@ -156,8 +161,11 @@ const PREFERRED = (item) => (onShelf(item) ? 0 : { attendu: 1, wishlist: 2 }[ite
 
 /** Identifiant d'une série, utilisable dans une adresse et comme document : « bd~les-tuniques-bleues » ; null hors série. */
 export function seriesDocId(item) {
+  if (docIds.has(item)) return docIds.get(item);
   const key = seriesId(item);
-  return key ? key.replace('\u0000', '~').replace(/[^\p{L}\p{N}~]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, MAX_SERIES_ID) || null : null;
+  const id = key ? key.replace('\u0000', '~').replace(/[^\p{L}\p{N}~]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, MAX_SERIES_ID) || null : null;
+  docIds.set(item, id);
+  return id;
 }
 
 /** Total déclaré : un entier de 1 à MAX_TOME, daté ; null pour l'effacer. Lève une erreur lisible sinon. */
@@ -201,10 +209,15 @@ export function seriesAlbum(items, id, declared = null) {
 
 /** Les séries de la bibliothèque, par nom : [{ id, nom, type, volumes, album }] ; declared : Map id → total déclaré. */
 export function seriesList(items, declared = new Map()) {
-  const ids = [...new Set(items.map(seriesDocId).filter(Boolean))];
-  return ids.map((id) => {
-    const album = seriesAlbum(items, id, declared.get(id));
-    return { id, nom: album.nom, type: album.type, volumes: items.filter((item) => seriesDocId(item) === id).length, album };
+  const groups = new Map();
+  for (const item of items) {
+    const id = seriesDocId(item);
+    if (id && !groups.has(id)) groups.set(id, []);
+    if (id) groups.get(id).push(item);
+  }
+  return [...groups].map(([id, members]) => {
+    const album = seriesAlbum(members, id, declared.get(id));
+    return { id, nom: album.nom, type: album.type, volumes: members.length, album };
   }).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true }));
 }
 

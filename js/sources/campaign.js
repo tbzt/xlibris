@@ -76,7 +76,7 @@ export function campaignTarget(url) {
 export async function readCampaign(url, relay) {
   const { source, label } = siteOf(url);
   const text = await relayPage(campaignTarget(url), relay, label, {
-    400: 'votre relais ne connaît pas encore ce site, il faut le redéployer (worker/README.md)', 404: 'campagne introuvable',
+    400: 'votre relais ne connaît pas encore ce site, il faut le redéployer (worker/README.md)', 404: 'souscription introuvable',
   });
   if (source !== 'ulule') return campaignFromPage(text, url);
   let project = null;

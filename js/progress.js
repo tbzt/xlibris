@@ -83,5 +83,5 @@ export function ribbonOf(item) {
   return { max: pages, value: page, marks };
 }
 
-/** Ce que dit le ruban : « page 212 sur 518 », ou « Aucune page notée ». */
-export const ribbonText = (page, max) => (page ? `page ${page.toLocaleString('fr')} sur ${max.toLocaleString('fr')}` : 'Aucune page notée');
+/** Ce que dit le ruban : « page 212 sur 518 », ou « Pas encore de signet ». */
+export const ribbonText = (page, max) => (page ? `page ${page.toLocaleString('fr')} sur ${max.toLocaleString('fr')}` : 'Pas encore de signet');

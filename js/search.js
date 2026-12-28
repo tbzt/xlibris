@@ -6,6 +6,7 @@ import { SUPPORT_LABELS, categoryOf, rayonOf } from './catalog.js';
 import { dueBorrows } from './borrow.js';
 import { listenedRecently } from './reading.js';
 import { tomeNumber } from './series.js';
+import { othersOf } from './roles.js';
 
 /** Minuscules, sans accents, ligatures ni apostrophes (« Cœur » = « coeur », S44) : base de toute comparaison de textes. */
 export const normalize = (text) => text
@@ -216,6 +217,9 @@ function splitExclusions(query) {
  */
 const dealWords = ({ prets, commande }) => normalize([...(prets ?? []).map(({ a }) => a), commande?.campagne].filter(Boolean).join(' '));
 
+/** S131 : traducteur, préfacier… Comme dealWords, hors de Vérifier. */
+const otherNames = (item) => (item.meta.contributions?.length ? normalize(othersOf(item).flatMap(({ noms }) => noms).join(' ')) : '');
+
 const ownWords = ({ manuel, avis, jdr, suivi }) => normalize([manuel?.notes, avis?.texte, ...(suivi?.notes ?? []).map(({ texte }) => texte), ...(jdr?.parties ?? []).flatMap(({ avec, souvenir }) => [avec, souvenir])].filter(Boolean).join(' '));
 
 /**
@@ -232,7 +236,7 @@ export function searchItems(items, { query = '', ...filters }, { notes = false }
   const refused = excluded.map(wideMatcher);
   return filterItems(items, filters).filter((item) => {
     if (!wanted.length && !refused.length) return true;
-    const text = `${searchableText(item)} ${dealWords(item)} ${item.meta.mecanismes?.length ? normalize(item.meta.mecanismes.join(' ')) : ''}`;
+    const text = `${searchableText(item)} ${dealWords(item)} ${otherNames(item)} ${item.meta.mecanismes?.length ? normalize(item.meta.mecanismes.join(' ')) : ''}`;
     if (refused.some((matches) => matches(item, text))) return false;
     const wider = notes ? `${text} ${ownWords(item)}` : text;
     return wanted.every((matches) => matches(item, wider));
@@ -308,7 +312,7 @@ const STATE_VIEWS = [
   { words: ['abandonne', 'abandonnes'], label: 'Abandonnés', values: { possession: '', statut: 'abandonne' } },
   { words: ['wishlist', 'envie', 'envies', 'souhait', 'souhaits', 'liste d envies', 'a acheter'], label: 'Wishlist', values: { possession: 'wishlist' } },
   { words: ['prete', 'pretes', 'pretee', 'pretees', 'pret', 'prets', 'en pret'], label: 'Prêtés', values: { possession: '', pret: 'oui' } },
-  { words: ['attendu', 'attendus', 'commande', 'commandes', 'precommande', 'precommandes', 'en commande'], label: 'Attendus', values: { possession: 'attendu' } },
+  { words: ['attendu', 'attendus', 'commande', 'commandes', 'precommande', 'precommandes', 'en commande', 'souscription', 'souscriptions'], label: 'Attendus', values: { possession: 'attendu' } },
   { words: ['a rendre'], label: 'À rendre', values: { possession: '', emprunt: 'a_rendre' } },
   { words: ['emprunte', 'empruntes', 'emprunts', 'mediatheque', 'bibliotheque municipale'], label: 'Médiathèque', values: { possession: 'emprunte' } },
 ];

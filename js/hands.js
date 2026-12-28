@@ -1,4 +1,4 @@
-// De main en main (S91, docs/proposition-ressenti.md § 3 C) : l'ex-libris apposé dans un volume, et les mains par lesquelles il
+// Ex-libris (S91, docs/proposition-ressenti.md § 3 C) : l'ex-libris apposé dans un volume, et les mains par lesquelles il
 // est passé. Fonctions pures.
 //
 // vignette : { apposee: 'AAAA-MM-JJ' } — apposée à la main (décision de l'utilisateur, 2026-12-23), jamais d'office.
@@ -8,17 +8,18 @@
 // qui ne recopient que des champs nommés.
 
 import { isDay } from './schema.js';
+import { ofName } from './words.js';
 
-export const HAND_LINKS = { offert: 'Offert', occasion: 'Acheté d\'occasion', herite: 'Hérité' };
+export const HAND_LINKS = { offert: 'Ex-dono', occasion: 'Acheté d\'occasion', herite: 'Hérité' };
 export const HANDS_MAX = 10;
 export const HAND_NAME_MAX = 80;
 export const RETURN_NOTE_MAX = 300;
 
-/** Une mention lisible : « Offert par Hélène », « Acheté d'occasion : bouquiniste de Lyon », « Hérité ». */
+/** Une mention lisible : « Ex-dono d'Hélène », « Acheté d'occasion : bouquiniste de Lyon », « Hérité ». */
 export function handText({ lien, nom }) {
   const name = nom?.trim();
   if (!name) return HAND_LINKS[lien];
-  return lien === 'offert' ? `Offert par ${name}` : lien === 'herite' ? `Hérité de ${name}` : `${HAND_LINKS[lien]} : ${name}`;
+  return lien === 'offert' ? `Ex-dono ${ofName(name)}` : lien === 'herite' ? `Hérité ${ofName(name)}` : `${HAND_LINKS[lien]} : ${name}`;
 }
 
 /** Erreurs de vignette, mains et mots de retour (validateItem). */
@@ -74,7 +75,7 @@ export function withReturnNote(item, index, text) {
 const dayOf = (value) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null);
 
 /**
- * Lignes « De main en main », de la plus ancienne à la plus récente ; celles sans date d'abord (une mention d'avant le
+ * Lignes « Ex-libris », de la plus ancienne à la plus récente ; celles sans date d'abord (une mention d'avant le
  * catalogue). Aucune date devinée : l'achat si sa date est connue, sinon l'entrée au catalogue (dates.ajout), qui est vraie.
  * → [{ kind: 'mention' | 'achat' | 'catalogue' | 'emprunt' | 'pret', date, … }]
  */

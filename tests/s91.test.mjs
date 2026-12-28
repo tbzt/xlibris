@@ -1,4 +1,4 @@
-// S91 : Apposer — l'ex-libris apposé et « De main en main » (docs/proposition-ressenti.md § 3 C).
+// S91 : Apposer — l'ex-libris apposé et « Ex-libris » (docs/proposition-ressenti.md § 3 C).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { friendVolume } from '../js/circle.js';
@@ -32,7 +32,7 @@ test('Lignes dans l\'ordre ; sans date d\'abord ; achat plutôt que catalogue ; 
 });
 
 test('Mentions lisibles', () => {
-  assert.equal(handText({ lien: 'offert', nom: 'Hélène' }), 'Offert par Hélène');
+  assert.equal(handText({ lien: 'offert', nom: 'Hélène' }), 'Ex-dono d\'Hélène');
   assert.equal(handText({ lien: 'herite', nom: 'Grand-père' }), 'Hérité de Grand-père');
   assert.equal(handText({ lien: 'occasion', nom: 'bouquiniste de Lyon' }), 'Acheté d\'occasion : bouquiniste de Lyon');
   assert.equal(handText({ lien: 'occasion' }), 'Acheté d\'occasion');

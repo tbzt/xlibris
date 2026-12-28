@@ -1,0 +1,249 @@
+// Deux appareils, un compte (S129) : le vrai js/store.js, chargé deux fois, sur un double de Firebase dont on coupe le réseau.
+// Chaque essai rejoue une perte plausible ; les six premiers perdaient une donnée sans rien dire avant la 1.110.0.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { household, settle, volume } from './outils/appareils.mjs';
+import { applyEdit, giveBack, lend, withReview } from '../js/item-edit.js';
+import { addPlay } from '../js/play.js';
+import { conflictsOf, headsOf } from '../js/revision.js';
+import { setReadingStatus } from '../js/reading.js';
+
+const DAY = '2026-12-27';
+const pair = async (items, options) => {
+  const home = await household(items, options);
+  return { home, phone: await home.open('telephone'), desk: await home.open('ordinateur') };
+};
+const edit = ({ store }, id, values) => store.saveItem(applyEdit(store.getItem(id), values, DAY));
+
+test('Un prêt noté sur l\'ordinateur survit au retour d\'un téléphone qui ne le connaissait pas', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  phone.cut();
+  edit(phone, 'v1', { emplacement: 'Salon' });
+  desk.store.saveItem(lend(desk.store.getItem('v1'), 'Julien', DAY));
+  await settle();
+  await phone.reconnect();
+  const kept = home.itemOnServer('v1');
+  assert.equal(kept.prets[0].a, 'Julien');
+  assert.equal(kept.manuel.emplacement, 'Salon');
+  for (const { store } of [phone, desk]) {
+    assert.equal(store.getItem('v1').prets[0].a, 'Julien');
+    assert.equal(store.getItem('v1').manuel.emplacement, 'Salon');
+    assert.deepEqual(conflictsOf(store.getItem('v1')), []);
+  }
+  assert.equal(headsOf(kept.revisions).length, 1, 'les deux branches sont réunies');
+});
+
+test('Deux corrections simultanées gardent toutes deux leur provenance « manuel »', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  phone.cut();
+  edit(phone, 'v1', { titre: 'La Horde du contrevent' });
+  edit(desk, 'v1', { annee: '2005' });
+  await settle();
+  await phone.reconnect();
+  const { meta, sources } = home.itemOnServer('v1');
+  assert.deepEqual([meta.titre, meta.annee], ['La Horde du contrevent', 2005]);
+  assert.deepEqual(sources.find(({ nom }) => nom === 'manuel').champs.sort(), ['annee', 'titre'], 'sans quoi une recherche de fond pourrait reprendre la valeur corrigée');
+});
+
+test('Deux parties notées le même soir sur deux appareils sont toutes deux au carnet', async () => {
+  const { home, phone, desk } = await pair([volume('j1', { type: 'jdr', jdr: {} })]);
+  phone.cut();
+  phone.store.saveReading(addPlay(phone.store.getItem('j1'), { date: DAY, role: 'mene', avec: 'Léa', souvenir: 'Le dragon' }));
+  desk.store.saveReading(addPlay(desk.store.getItem('j1'), { date: '2026-12-20', role: 'joue', avec: 'Max', souvenir: '' }));
+  await settle();
+  await phone.reconnect();
+  assert.deepEqual(home.readingOnServer('j1').parties.map(({ avec }) => avec).sort(), ['Léa', 'Max']);
+  assert.equal(phone.store.getItem('j1').jdr.parties.length, 2);
+});
+
+test('Un avis et un statut écrits chacun de son côté restent', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  phone.cut();
+  phone.store.saveReading(withReview(phone.store.getItem('v1'), { note: 5, texte: 'Le vent.' }));
+  desk.store.saveReading(setReadingStatus(desk.store.getItem('v1'), 'lu', DAY));
+  await settle();
+  await phone.reconnect();
+  const kept = home.readingOnServer('v1');
+  assert.deepEqual([kept.lecture.statut, kept.avis.note, kept.item, kept.bibliotheque], ['lu', 5, 'v1', 'moi']);
+});
+
+test('Une fiche restée ouverte n\'écrase pas ce qu\'un autre appareil vient d\'y changer, même en ligne', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  const opened = phone.store.getItem('v1'); // formulaire « Modifier » ouvert
+  edit(desk, 'v1', { emplacement: 'Bureau' });
+  await settle();
+  phone.store.saveItem(applyEdit(opened, { notes: 'Dédicacé.' }, DAY));
+  await settle();
+  assert.deepEqual(home.itemOnServer('v1').manuel, { emplacement: 'Bureau', notes: 'Dédicacé.' });
+});
+
+test('« Annuler » ne défait que son propre geste', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  const before = phone.store.getItem('v1');
+  edit(phone, 'v1', { emplacement: 'Salon' });
+  await settle();
+  desk.store.saveItem(lend(desk.store.getItem('v1'), 'Julien', DAY));
+  await settle();
+  phone.store.saveItem(before); // le bandeau « Annuler » remet la fiche d'avant
+  await settle();
+  const kept = home.itemOnServer('v1');
+  assert.equal(kept.manuel?.emplacement, undefined);
+  assert.equal(kept.prets[0].a, 'Julien');
+});
+
+test('Le même champ, deux valeurs : la plus récente s\'affiche, l\'autre attend un choix, puis le conflit est levé partout', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  phone.cut();
+  edit(phone, 'v1', { titre: 'Titre du téléphone' });
+  await settle(5);
+  edit(desk, 'v1', { titre: 'Titre de l\'ordinateur' });
+  await settle();
+  await phone.reconnect();
+  const seen = [phone, desk].map(({ store }) => store.getItem('v1'));
+  assert.equal(JSON.stringify(seen[0]), JSON.stringify(seen[1]), 'les deux appareils montrent la même chose');
+  assert.equal(seen[0].meta.titre, 'Titre de l\'ordinateur');
+  const [{ unit, versions }] = conflictsOf(seen[0]);
+  assert.equal(unit, 'meta.titre');
+  assert.deepEqual(versions.map(({ valeurs }) => valeurs['meta.titre']), ['Titre de l\'ordinateur', 'Titre du téléphone']);
+  desk.store.keepVersion(seen[1], 'meta.titre', 1);
+  await settle();
+  assert.equal(home.itemOnServer('v1').meta.titre, 'Titre du téléphone');
+  assert.deepEqual(conflictsOf(phone.store.getItem('v1')), []);
+});
+
+test('Acheté ici, envie changée là : possession et souhait viennent du même geste', async () => {
+  const wish = volume('v1', { possession: 'wishlist', souhait: { envie: 2 } });
+  const { home, phone, desk } = await pair([wish]);
+  phone.cut();
+  const { souhait, ...rest } = phone.store.getItem('v1');
+  phone.store.saveItem({ ...rest, possession: 'possede' });
+  await settle(5);
+  desk.store.saveItem({ ...desk.store.getItem('v1'), souhait: { envie: 3 } });
+  await settle();
+  await phone.reconnect();
+  const kept = home.itemOnServer('v1');
+  assert.ok((kept.possession === 'possede') === (kept.souhait === undefined), 'jamais un volume possédé avec un souhait en cours');
+  assert.equal(conflictsOf(kept)[0].unit, 'possession');
+});
+
+test('Prêt rendu sur un appareil, nouveau prêt sur l\'autre', async () => {
+  const { home, phone, desk } = await pair([volume('v1', { prets: [{ a: 'Julien', depuis: '2026-11-01', rendu: null }] })]);
+  phone.cut();
+  phone.store.saveItem(giveBack(phone.store.getItem('v1'), DAY));
+  desk.store.saveItem({ ...desk.store.getItem('v1'), etiquettes: ['à relire'], prets: [...desk.store.getItem('v1').prets, { a: 'Max', depuis: DAY, rendu: null }] });
+  await settle();
+  await phone.reconnect();
+  assert.deepEqual(home.itemOnServer('v1').prets.map(({ a, rendu }) => [a, rendu]), [['Julien', DAY], ['Max', null]]);
+});
+
+test('Volume supprimé ailleurs, modifié ici hors ligne : il revient entier, rien n\'est perdu', async () => {
+  const { home, phone, desk } = await pair([volume('v1'), volume('v2')]);
+  phone.cut();
+  edit(phone, 'v1', { notes: 'Exemplaire de grand-père' });
+  edit(phone, 'v2', { notes: 'Autre' });
+  desk.store.deleteItem('v1');
+  await settle();
+  await phone.reconnect();
+  assert.equal(home.itemOnServer('v1').meta.titre, 'La Horde du Contrevent');
+  assert.equal(home.itemOnServer('v1').manuel.notes, 'Exemplaire de grand-père');
+  assert.equal(home.itemOnServer('v2').manuel.notes, 'Autre', 'le refus du premier n\'emporte pas le second');
+});
+
+test('Trois appareils, gestes en série et retours dans le désordre : tout le monde finit d\'accord', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  const tablet = await home.open('tablette');
+  phone.cut();
+  tablet.cut();
+  for (const emplacement of ['A', 'B', 'C']) edit(phone, 'v1', { emplacement });
+  edit(tablet, 'v1', { etiquettes: 'cadeau' });
+  edit(tablet, 'v1', { notes: 'Tablette' });
+  edit(desk, 'v1', { etiquettes: 'signé' });
+  await settle();
+  await tablet.reconnect();
+  await phone.reconnect();
+  await settle(60);
+  const kept = home.itemOnServer('v1');
+  assert.deepEqual([...kept.etiquettes].sort(), ['cadeau', 'signé']);
+  assert.deepEqual(kept.manuel, { emplacement: 'C', notes: 'Tablette' });
+  assert.equal(headsOf(kept.revisions).length, 1);
+  assert.equal(kept.conflits, undefined);
+});
+
+test('Les révisions restent peu nombreuses, et ne sortent ni dans les fiches ni dans la sauvegarde', async () => {
+  const { home, phone } = await pair([volume('v1')]);
+  for (let turn = 0; turn < 30; turn += 1) edit(phone, 'v1', { emplacement: `Rayon ${turn}` });
+  await settle(60);
+  assert.ok(home.itemOnServer('v1').revisions.length <= 8, String(home.itemOnServer('v1').revisions.length));
+  assert.equal(phone.store.getItem('v1').revisions, undefined);
+  assert.equal((await phone.store.getLibraryItems('moi'))[0].revisions, undefined);
+});
+
+test('Enregistrer sans rien changer n\'écrit rien', async () => {
+  const { home, phone } = await pair([volume('v1')]);
+  const writes = home.server.writes;
+  phone.store.saveItem({ ...phone.store.getItem('v1') });
+  await settle();
+  assert.equal(home.server.writes, writes);
+});
+
+test('Supprimer puis « Annuler » rend le volume, sa lecture et de quoi le modifier encore', async () => {
+  const { home, phone } = await pair([volume('v1')]);
+  phone.store.saveReading(setReadingStatus(phone.store.getItem('v1'), 'lu', DAY));
+  await settle();
+  const item = phone.store.getItem('v1');
+  phone.store.deleteItem('v1');
+  await settle();
+  phone.store.restoreItem(item);
+  await settle();
+  assert.equal(home.itemOnServer('v1').meta.titre, item.meta.titre);
+  assert.equal(home.readingOnServer('v1').lecture.statut, 'lu');
+  edit(phone, 'v1', { notes: 'Revenu' });
+  await settle();
+  assert.equal(home.itemOnServer('v1').manuel.notes, 'Revenu');
+});
+
+test('Restaurer une sauvegarde remet la fiche du fichier, champs en trop compris', async () => {
+  const { home, phone } = await pair([volume('v1')]);
+  const saved = JSON.parse(JSON.stringify(phone.store.getItems()));
+  edit(phone, 'v1', { titre: 'Changé', notes: 'En trop' });
+  await settle();
+  await phone.store.restoreBackup({ items: saved, lecteur: '' });
+  await settle();
+  const kept = home.itemOnServer('v1');
+  assert.equal(kept.meta.titre, 'La Horde du Contrevent');
+  assert.equal(kept.manuel?.notes, undefined);
+});
+
+test('Réglages : deux appareils ne s\'effacent pas leurs choix', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  phone.store.saveSettings({ ...phone.store.getSettings(), vue: 'mur' });
+  await settle();
+  phone.cut();
+  phone.store.saveSettings({ ...phone.store.getSettings(), raccourcis: ['à relire'] });
+  desk.store.saveSettings({ ...desk.store.getSettings(), vue: 'liste' });
+  await settle();
+  await phone.reconnect();
+  const kept = home.server.documents.get('users/moi/settings/ui');
+  assert.deepEqual([kept.vue, kept.raccourcis], ['liste', ['à relire']]);
+});
+
+test('Corriger à la main un champ resté avec deux versions vaut réponse ; « Annuler » rend la question', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  phone.cut();
+  edit(phone, 'v1', { titre: 'La Horde (téléphone)' });
+  edit(desk, 'v1', { titre: 'La Horde (ordinateur)' });
+  await settle();
+  await phone.reconnect();
+  assert.equal(conflictsOf(desk.store.getItem('v1')).length, 1);
+  const before = desk.store.getItem('v1');
+  edit(desk, 'v1', { emplacement: 'Salon' });
+  await settle();
+  assert.equal(conflictsOf(phone.store.getItem('v1')).length, 1, 'un autre champ ne répond pas à la question');
+  edit(desk, 'v1', { titre: 'La Horde du Contrevent, édition 2015' });
+  await settle();
+  assert.equal(home.itemOnServer('v1').conflits, undefined);
+  assert.equal(home.itemOnServer('v1').meta.titre, 'La Horde du Contrevent, édition 2015');
+  desk.store.saveItem(before);
+  await settle();
+  assert.equal(conflictsOf(home.itemOnServer('v1')).length, 1);
+});

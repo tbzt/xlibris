@@ -30,7 +30,7 @@ export function orderFields(prefix, known, { campaigns = [], today }) {
   });
   const field = (name, label) => el('div', { className: 'order-field' }, el('label', { htmlFor: inputs[name].id }, label), inputs[name]);
   const node = el('div', { className: 'order-fields' },
-    field('campagne', 'Campagne ou commande'),
+    field('campagne', 'Souscription ou commande'),
     el('datalist', { id: `${prefix}-campagnes` }, ...campaigns.map(({ campagne, livraison }) => el('option', { value: campagne }, livraison ? monthText(livraison) : ''))),
     field('livraison', 'Livraison prévue'),
     field('montant', 'Montant total (€)'),

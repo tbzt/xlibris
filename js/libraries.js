@@ -127,13 +127,13 @@ export const sameReading = (a, b) => a === b || (Boolean(a && b) && sameContent(
 /**
  * Volumes affichés (S86) : seuls ceux dont le volume ou la lecture a changé sont recréés, et current est rendu tel quel si rien
  * n'a changé. L'écho d'une lecture écrite ici ne redessine donc plus la Collection. personalOf(item) : sa lecture ;
- * cache : WeakMap gardée d'un appel à l'autre.
+ * cache : WeakMap gardée d'un appel à l'autre. mark(affiché, volume, lecture) : de quoi l'affiché vient (S129, js/store.js).
  */
-export function overlayItems(rawItems, personalOf, current, cache) {
+export function overlayItems(rawItems, personalOf, current, cache, mark = (result) => result) {
   const next = rawItems.map((item) => {
     const personal = personalOf(item);
     const known = cache.get(item);
-    const result = known && sameReading(known.personal, personal) ? known.result : overlayItem(item, personal);
+    const result = known && sameReading(known.personal, personal) ? known.result : mark(overlayItem(item, personal), item, personal);
     cache.set(item, { personal, result });
     return result;
   });

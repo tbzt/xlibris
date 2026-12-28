@@ -9,7 +9,7 @@ import { salleOf } from '../style.js';
 import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
 import { ACTIVITY_LABELS, activityOfType, categoryOf, categoryPath, formOf, peopleLabel, publisherLabel, statusChoicesFor, statusLabelsFor } from '../catalog.js';
 import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { SOURCE_LABELS, currentKeys, lookupGroups } from '../sources/index.js';
+import { SOURCE_LABELS, currentKeys, lookupReport } from '../sources/index.js';
 import { deducedStyles, disagreements, otherCovers, settleField, solidGenre, trustSummary } from '../evidence.js';
 import { settleAll } from '../choices.js';
 import { markNormal } from '../diagnosis.js';
@@ -38,7 +38,7 @@ import { WORD_MAX, canBeAsked, requestText } from '../requests.js';
 import { exlibris } from './plate.js';
 import { companions, headingOf, sameName } from '../companions.js';
 import { searchItems } from '../search.js';
-import { coverRatio, describeItem, spineTitle } from '../spine.js';
+import { coverRatio, describeItem, spineTitle, tileScale } from '../spine.js';
 import { choiceBoard } from './choice-board.js';
 import { coverImage, plate } from './cover.js';
 import { dailyPick, driftFrom } from '../drift.js';
@@ -52,8 +52,12 @@ import { alignCampaign, campaignMembers, deliveryText, isAwaited, isLate, knownC
 import { orderFields } from './order-form.js';
 import { attachPdf } from '../merge.js';
 import { cloudService } from '../pdf.js';
-import { capitalize, countOf, ofName } from '../words.js';
+import { isCampaignPage } from '../sources/campaign.js';
+import { capitalize, countOf, longestWord, ofName } from '../words.js';
 import { rangeHref, rangeSentence } from './range.js';
+import { nameHref, tiesOf } from '../names.js';
+import { ROLES, contributionsOf, othersOf } from '../roles.js';
+import { conflictBlock } from './conflict-block.js';
 import { formatDay } from './view-helpers.js';
 
 const wideScreen = window.matchMedia('(min-width: 64rem)');
@@ -95,8 +99,10 @@ const strate = (className, title, side, ...children) => el('section', { classNam
   el('div', { className: 'record-head' }, el('h3', { className: 'record-label' }, ...[title].flat()), side ? el('span', { className: 'note' }, ...[side].flat()) : ''),
   ...children);
 
+/** Souscription (S139) : la page est celle d'une campagne, ou, sans adresse, une campagne est nommée. Tout autre achat est une commande. */
+const isSubscription = (commande) => Boolean(commande?.lien ? isCampaignPage(commande.lien) : commande?.campagne);
 /** « Mon exemplaire », selon ce que l'on en a. */
-const ownTitle = ({ possession }) => ({ wishlist: 'En wishlist', emprunte: 'Mon emprunt', attendu: 'Ma commande' }[possession] ?? (sharedLibrary() ? 'L\'exemplaire' : 'Mon exemplaire'));
+const ownTitle = ({ possession, commande }) => ({ wishlist: 'En wishlist', emprunte: 'Mon emprunt', attendu: isSubscription(commande) ? 'Ma souscription' : 'Ma commande' }[possession] ?? (sharedLibrary() ? 'L\'exemplaire' : 'Mon exemplaire'));
 
 /** Texte long (plus de 260 caractères) : son premier paragraphe ou ses premières lignes, la suite repliée sous « Lire la suite ». */
 function longText(text) {
@@ -125,6 +131,31 @@ function names(values, criteriaOf, onBrowse, deduced = []) {
       ? el('button', { type: 'button', className: 'link name-link', title: `Voir les volumes : ${nom}`, onclick: () => onBrowse(criteria) }, nom) : nom, deduced.includes(nom) ? ' (déduit)' : ''];
   }));
 }
+/** S131 : un nom de personne, d'éditeur ou d'univers mène à sa page de l'Index, même s'il n'est que sur ce volume. */
+function indexed(kind, values, item = null) {
+  const list = [values].flat().filter(Boolean);
+  const known = item ? contributionsOf(item) : [];
+  return list.length ? el('span', {}, ...list.flatMap((nom, index) => [index ? ', ' : '', el('a', { className: 'name-link', href: nameHref(kind, nom, known.find((entry) => entry.nom === nom.trim())?.autorite) }, nom)])) : null;
+}
+/** Ce qu'un nom a fait ici, en un verbe ; sans verbe juste, son rôle. */
+const DID = { auteur: 'a écrit', scenariste: 'a écrit', dessinateur: 'a dessiné', illustrateur: 'a illustré', traducteur: 'a traduit', prefacier: 'a préfacé', postfacier: 'a postfacé', realisateur: 'a réalisé', adaptateur: 'a adapté' };
+/**
+ * Ce qui le relie (S134) : l'auteur, le traducteur, l'univers, chacun suivi des volumes d'ici qu'il amène. Le nom mène à sa page, un volume à sa fiche.
+ */
+function tiesBlock(ties, { colorOf, onOpen }) {
+  if (!ties.length || !onOpen) return null;
+  return strate('record-ties', 'Ce qui le relie', 'parmi vos volumes', ...ties.map(({ noms, volumes, total }) => (
+    el('div', { className: 'tie' },
+      el('p', { className: 'tie-name' }, ...noms.map(({ entry, role }) => el('span', { className: 'tie-who' }, el('a', { href: nameHref(entry.kind, entry.nom, entry.autorite) }, entry.nom), el('span', {}, role ? DID[role] ?? ROLES[role]?.mot ?? '' : 'même univers'))),
+        total > volumes.length ? el('span', {}, `${total.toLocaleString('fr')} volumes, dont ceux-ci`) : ''),
+      el('ul', {}, ...volumes.map((other) => {
+        const face = coverImage(other, { className: 'strip-cover', loading: 'lazy' }) ?? plate('strip-cover', colorOf(other), spineTitle(other));
+        face.style.setProperty('--ratio', coverRatio(other));
+        face.style.setProperty('--scale', tileScale(other));
+        return el('li', { 'data-salle': salleOf(other.type) }, el('button', { type: 'button', title: other.meta.titre, 'aria-label': describeItem(other), onclick: () => onOpen(other.id) }, face));
+      })))
+  )));
+}
 const byText = (nom) => ({ query: nom.replace(/(^|\s)-+/g, '$1') }); // un tiret en tête exclurait le mot
 const byFilter = (name) => (nom) => ({ [name]: nom });
 
@@ -137,12 +168,13 @@ function notice(item, onBrowse) {
   const parts = {
     'L\'œuvre': {
       Catégorie: categoryPath(item), // S27 : rayon et catégorie (« Livres › Roman »)
-      [peopleLabel(item)]: names(meta.auteurs, byText, onBrowse),
+      [peopleLabel(item)]: indexed('personne', meta.auteurs, item),
+      ...Object.fromEntries(othersOf(item).map(({ role, noms }) => [capitalize(ROLES[role].mot), indexed('personne', noms, item)])), // S131
       Série: names(meta.serie, byText, onBrowse),
       Tome: meta.tome,
       Gamme: names(meta.gamme, byText, onBrowse),
       'Titre original': meta.titreOriginal, // S50
-      Univers: univers?.valeur && el('span', {}, names(univers.valeur, byText, onBrowse), univers.deduit ? ' (déduit)' : ''),
+      Univers: univers?.valeur && el('span', {}, indexed('univers', univers.valeur), univers.deduit ? ' (déduit)' : ''),
       Forme: form && form.label !== 'Livre' && names(form.label, byFilter('type'), onBrowse, form.deduit ? [form.label] : []),
       Genre: !isForm && names(meta.genre, byFilter('genre'), onBrowse, meta.genre && !solidGenre(item) ? [meta.genre] : []), // S119
       Styles: names(meta.styles, byFilter('style'), onBrowse, deducedStyles(item)),
@@ -153,12 +185,13 @@ function notice(item, onBrowse) {
       Mécanismes: meta.mecanismes?.join(', '),
     },
     'Cette édition': {
-      [publisherLabel(item)]: names(meta.editeur, byFilter('editeur'), onBrowse),
-      'Collection de l\'éditeur': meta.collection,
+      [publisherLabel(item)]: indexed('editeur', meta.editeur),
+      'Collection de l\'éditeur': indexed('collection', meta.collection),
       [editionLabel(item.type)]: meta.edition,
       'Type d\'ouvrage': meta.typeOuvrage,
       Année: meta.annee,
       Pages: meta.pages,
+      Hauteur: meta.hauteur && `${meta.hauteur.toLocaleString('fr')} cm`, // S132
       Langue: meta.langue,
       ISBN: ids?.isbn,
       EAN: ids?.ean,
@@ -172,7 +205,7 @@ function notice(item, onBrowse) {
       'Vu chez': possession === 'wishlist' && souhait?.lien
         && el('a', { href: souhait.lien, target: '_blank', rel: 'noopener noreferrer' }, siteOf(souhait.lien) ?? souhait.lien),
       // S57 : d'où vient l'objet, une fois arrivé ; avant, « Ma commande » le dit en tête de fiche.
-      Campagne: commande?.campagne && (commande.lien
+      [isSubscription(commande) ? 'Souscription' : 'Commande']: commande?.campagne && (commande.lien
         ? el('a', { href: commande.lien, target: '_blank', rel: 'noopener noreferrer' }, commande.campagne) : commande.campagne),
       'Commandé le': commande?.recu && commande.commandeLe && formatDay(commande.commandeLe),
       'Arrivé le': commande?.recu && formatDay(commande.recu),
@@ -198,7 +231,7 @@ function notice(item, onBrowse) {
 // Noms des champs dans la provenance ; les identifiants techniques sont réunis sous « identifiant ».
 const PROVENANCE_LABELS = {
   ...FIELD_LABELS, titre: 'titre', sousTitre: 'sous-titre', edition: 'édition', prixInitial: 'prix', systeme: 'système', typeOuvrage: 'type d\'ouvrage',
-  forme: 'forme', titreOriginal: 'titre original', notes: 'notes', mecanismes: 'mécanismes', univers: 'univers', joueursMin: 'joueurs', joueursMax: 'joueurs', dureeMin: 'durée', dureeMax: 'durée', ageMin: 'âge',
+  contributions: 'rôles', hauteur: 'hauteur', forme: 'forme', titreOriginal: 'titre original', notes: 'notes', mecanismes: 'mécanismes', univers: 'univers', joueursMin: 'joueurs', joueursMax: 'joueurs', dureeMin: 'durée', dureeMax: 'durée', ageMin: 'âge',
 };
 const fieldNames = (champs = []) => [...new Set(champs.map((field) => PROVENANCE_LABELS[field] ?? 'identifiant'))].join(', ');
 
@@ -275,8 +308,8 @@ function trustBlock(item, rerender, editable) {
     compare.disabled = true;
     status.textContent = 'Les sources sont interrogées…';
     try {
-      const groups = await lookupGroups(code);
-      const outcome = compareToSources(item, groups, today());
+      const { groups, pannes } = await lookupReport(code);
+      const outcome = compareToSources(item, groups, today(), { pannes });
       const message = {
         none: 'Aucune source ne connaît ce code.',
         mismatch: `Les sources donnent un autre ouvrage pour ce code : « ${outcome.titre} ». Rien n'a été changé.`,
@@ -284,8 +317,8 @@ function trustBlock(item, rerender, editable) {
       }[outcome.status];
       compared = { id: item.id, groups, message, other: outcome.status === 'mismatch' };
       trustOpen = item.id;
-      if (outcome.item) saveItem(outcome.item);
-      rerender(outcome.item ?? item);
+      saveItem(outcome.item);
+      rerender(outcome.item);
     } catch (error) {
       status.textContent = `Comparaison impossible : ${error.message}.`;
       compare.disabled = false;
@@ -430,16 +463,17 @@ function circleToggle(item, rerender) {
 function loanBlock(item, rerender) {
   const loan = currentLoan(item);
   const block = el('div', { className: 'record-loan' });
-  const save = (next) => {
+  const save = (next, text) => { // S131 : un prêt et un retour s'annulent ; sans texte, rien à annuler
     saveItem(next);
     rerender(next);
+    if (text) offerUndo(text, () => saveItem(item));
   };
 
   if (!canEditLibrary()) return requestBlock(item, loan) ?? (loan ? el('p', { className: 'loan-current' }, loanText(loan)) : null);
   if (loan) {
     block.append(
       el('p', { className: 'loan-current' }, loanText(loan)),
-      el('button', { type: 'button', onclick: () => { save(giveBack(item, today())); clearGranted(item.id); } }, 'Marquer comme rendu'));
+      el('button', { type: 'button', onclick: () => save(giveBack(item, today()), clearGranted(item.id) ? '' : `Rendu par ${loan.a}.`) }, 'Marquer comme rendu'));
     return block;
   }
   if (item.possession !== 'possede') return null;
@@ -465,7 +499,7 @@ function loanBlock(item, rerender) {
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       try {
-        save(lend(item, who.value, since.value || today(), memberNamed(members, who.value)));
+        save(lend(item, who.value, since.value || today(), memberNamed(members, who.value)), `Prêté à ${who.value.trim()}.`);
       } catch (problem) {
         error.textContent = problem.message;
       }
@@ -519,15 +553,15 @@ function progressBlock(item, save, started) {
     const error = el('p', { className: 'note', role: 'alert' });
     const total = !percent && item.meta.pages ? ` (sur ${item.meta.pages.toLocaleString('fr')})` : '';
     const form = el('form', { className: 'progress-form' },
-      el('div', { className: 'field' }, el('label', { htmlFor: place.id }, percent ? 'Où j\'en suis, en %' : `Page${total}`), place),
+      el('div', { className: 'field' }, el('label', { htmlFor: place.id }, percent ? 'Signet, en %' : `Signet, à la page${total}`), place),
       el('div', { className: 'field' }, el('label', { htmlFor: thought.id }, 'Un passage, une pensée (facultatif)'), thought),
       el('div', { className: 'actions' }, el('button', { className: 'primary' }, 'Enregistrer'),
         el('button', { type: 'button', onclick: () => { show(); block.querySelector('.progress-add').focus(); } }, 'Annuler'),
-        item.suivi?.le ? el('button', { type: 'button', className: 'link', onclick: () => save(forgetPlace(item), percent ? 'Avancement oublié.' : 'Page oubliée.') }, percent ? 'Oublier l\'avancement' : 'Oublier la page') : ''), error);
+        item.suivi?.le ? el('button', { type: 'button', className: 'link', onclick: () => save(forgetPlace(item), 'Signet retiré.') }, 'Retirer le signet') : ''), error);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       try {
-        save(noteProgress(item, { place: place.value, texte: thought.value }, today()), thought.value.trim() ? 'Passage noté.' : percent ? 'Avancement noté.' : 'Page notée.');
+        save(noteProgress(item, { place: place.value, texte: thought.value }, today()), thought.value.trim() ? 'Passage noté.' : 'Signet placé.');
       } catch (problem) {
         error.textContent = problem.message;
         place.focus();
@@ -542,7 +576,7 @@ function progressBlock(item, save, started) {
     const ribbon = ribbonOf(item);
     const bar = ribbon ? ribbonField(item, ribbon, save) : at?.part != null ? el('div', { className: 'progress-bar', 'aria-hidden': 'true' }, el('span')) : '';
     if (bar && !ribbon) bar.firstChild.style.width = `${Math.min(100, at.part * 100)}%`;
-    const link = track ? el('button', { type: 'button', className: 'link progress-add', onclick: openForm }, at ? 'Mettre à jour' : inPercent(item) ? 'Noter où j\'en suis' : 'Noter ma page') : '';
+    const link = track ? el('button', { type: 'button', className: 'link progress-add', onclick: openForm }, at ? 'Déplacer le signet' : 'Placer un signet') : '';
     block.replaceChildren(
       track ? el('p', { className: 'note reading-dates' }, started ? `${started} ` : '', at ? `${capitalize(at.texte)}, le ${formatDay(item.suivi.le)}. ` : '', link) : '', bar,
       thoughts.length ? historyList(countOf(thoughts.length, 'passage noté', 'passages notés'), thoughts.map((note, index) => {
@@ -558,7 +592,7 @@ const RIBBON_KEYS = 800; // ms après la dernière flèche : une seule écriture
 
 /**
  * Le ruban (S109) : un curseur natif le long de la tranche ; la page s'enregistre au relâchement (ou après les flèches), par le
- * même noteProgress que le champ « Page », qui reste pour un numéro exact. Les passages notés sont des repères, sans plus.
+ * même noteProgress que le champ « Signet », qui reste pour un numéro exact. Les passages notés sont des repères, sans plus.
  */
 function ribbonField(item, { max, value, marks }, save) {
   const id = `ribbon-${item.id}`;
@@ -577,7 +611,7 @@ function ribbonField(item, { max, value, marks }, save) {
     const page = Number(input.value);
     if (page === value) return;
     const focused = document.activeElement === input;
-    save(noteProgress(item, { place: String(page) }, today()), 'Page notée.');
+    save(noteProgress(item, { place: String(page) }, today()), 'Signet placé.');
     if (focused) requestAnimationFrame(() => document.getElementById(id)?.focus()); // la fiche se redessine
   };
   input.addEventListener('input', () => say(Number(input.value)));
@@ -595,7 +629,7 @@ function ribbonField(item, { max, value, marks }, save) {
       mark.style.setProperty('--at', String((page - 1) / (max - 1)));
       return mark;
     }));
-  return el('div', { className: 'ribbon' }, el('label', { htmlFor: id }, 'Page lue'), edge, output);
+  return el('div', { className: 'ribbon' }, el('label', { htmlFor: id }, 'Signet'), edge, output);
 }
 
 /**
@@ -721,11 +755,11 @@ function folding(key, summary, ...content) {
  */
 /**
  * Dériver (S93) : trois voisins au plus parmi ce que l'on a, chacun avec sa raison vraie, puis un volume « au hasard », dit tel
- * (le même toute la journée). Toucher un voisin ouvre sa fiche : on passe de proche en proche. Sans voisin vrai, rien.
+ * (le même toute la journée). told (S134) : ceux que « Ce qui le relie » montre déjà ; Dériver dit autre chose. Toucher un voisin ouvre sa fiche : on passe de proche en proche. Sans voisin vrai, rien.
  */
-function driftBlock(item, { colorOf, onOpen, onMap }) {
+function driftBlock(item, { colorOf, onOpen, onMap }, told = []) {
   if (!onOpen) return null;
-  const { voisins, hasard } = driftFrom(item, getItems(), dailyPick(item.id, localDay()));
+  const { voisins, hasard } = driftFrom(item, told.length ? getItems().filter(({ id }) => !told.includes(id)) : getItems(), dailyPick(item.id, localDay()));
   if (!voisins.length) return null;
   const entry = (other, reason) => {
     const face = coverImage(other, { className: 'strip-cover', loading: 'lazy' }) ?? plate('strip-cover', colorOf(other), spineTitle(other));
@@ -964,7 +998,7 @@ function orderBlock(item, rerender) {
   const label = () => { button.textContent = arrived.size ? `C'est arrivé (${arrived.size + 1} objets)` : 'C\'est arrivé'; };
   label();
   const checklist = waiting.length ? el('fieldset', { className: 'order-members' },
-    el('legend', {}, 'Dans la même commande, arrivé aussi ?'),
+    el('legend', {}, `Dans la même ${isSubscription(item.commande) ? 'souscription' : 'commande'}, arrivé aussi ?`),
     ...waiting.map((other) => {
       const box = el('input', { type: 'checkbox', id: `arrived-${other.id}` });
       box.addEventListener('change', () => { arrived[box.checked ? 'add' : 'delete'](other.id); label(); });
@@ -974,7 +1008,7 @@ function orderBlock(item, rerender) {
   const fields = orderFields(`order-${item.id}`, item.commande ?? {}, { campaigns: knownCampaigns(getItems()), today: today() });
   const error = el('p', { className: 'note', role: 'status' });
   const form = el('form', {}, fields.node,
-    waiting.length ? el('p', { className: 'note' }, 'Lien, montant et dates valent pour tous les objets de la campagne.') : '',
+    waiting.length ? el('p', { className: 'note' }, `Lien, montant et dates valent pour tous les objets de la même ${isSubscription(item.commande) ? 'souscription' : 'commande'}.`) : '',
     el('div', { className: 'actions' }, el('button', {}, 'Enregistrer')), error);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -985,14 +1019,14 @@ function orderBlock(item, rerender) {
       const before = getItems().filter(({ id }) => id === item.id || changed.some((other) => other.id === id));
       putItems([next, ...changed]);
       rerender(next);
-      offerUndo('Commande modifiée.', () => putItems(before));
+      offerUndo(isSubscription(next.commande) ? 'Souscription modifiée.' : 'Commande modifiée.', () => putItems(before));
     } catch (problem) {
       error.textContent = problem.message;
     }
   });
   // S83 (F4) : le bouton avant la liste des autres objets de la campagne, qui peut être longue.
   return el('div', { className: 'record-order' }, ...lines, el('div', { className: 'actions' }, button), checklist,
-    el('details', {}, el('summary', {}, 'Modifier la commande'), form));
+    el('details', {}, el('summary', {}, `Modifier la ${isSubscription(item.commande) ? 'souscription' : 'commande'}`), form));
 }
 
 /** Wishlist : « Je l'ai acheté » passe le volume dans la bibliothèque, avec la date et le prix payé facultatif. */
@@ -1319,7 +1353,7 @@ function pdfLead(item, rerender, editable) {
   return lead;
 }
 
-/** S91 : « De main en main » et la fiche de dates, côte à côte sur grand écran ; rien s'il n'y a ni l'un ni l'autre. */
+/** S91 : « Ex-libris » et la fiche de dates, côte à côte sur grand écran ; rien s'il n'y a ni l'un ni l'autre. */
 function pagesOf(item, rerender) {
   const pages = [handsCard(item, rerender), stampCard(item)].filter(Boolean);
   return pages.length ? el('div', { className: 'record-pages' }, ...pages) : '';
@@ -1333,6 +1367,12 @@ function notesBlock({ manuel, sources = [] }) {
   return strate('record-notes', ['Notes', scopeTag('commun')], origin ? `d'après ${sourceLabel(origin.nom)}${gave((own) => own) ? ', retouchées par vous' : ''}` : '', longText(manuel.notes));
 }
 
+/** « Traduit par Jean Bonnefoy » : un seul rôle, le plus proche du texte ; les autres sont dans la notice. */
+function othersLine(item, prefix = 'Traduit par ') {
+  const translated = othersOf(item).find(({ role }) => role === 'traducteur');
+  return translated ? el('span', {}, prefix, indexed('personne', translated.noms, item)) : null;
+}
+
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
   const { meta } = item;
@@ -1341,41 +1381,50 @@ export function renderRecord(root, item, options) {
   root.dataset.finished = justFinished ? item.id : '';
   const rerender = (next, extra = {}) => renderRecord(root, next, { ...options, justFinished: false, ...extra });
   const { surtitre, titre, sousTitre } = headingOf(item, categoryOf(item).label);
-  const edition = meta.editeur ? el('span', {}, names(meta.editeur, byFilter('editeur'), options.onBrowse), meta.annee ? `, ${meta.annee}` : '') : meta.annee && String(meta.annee);
+  const edition = meta.editeur ? el('span', {}, indexed('editeur', meta.editeur), meta.annee ? `, ${meta.annee}` : '') : meta.annee && String(meta.annee);
   const works = worksBlocks(item, rerender);
+  const heading = el('h2', { tabIndex: -1, 'aria-describedby': 'record-place' }, titre);
+  heading.style.setProperty('--long', longestWord(titre)); // S137 : taille du titre au Rayonnage et au Classique
 
   const editable = canEditLibrary();
+  const ties = tiesOf(getItems(), item);
   const loan = loanBlock(item, rerender) ?? '';
+  const { style } = getSettings();
+  const staged = wideScreen.matches && (style === 'rayonnage' || style === 'classique'); // S137 : la fiche prend tout l'écran, en colonnes
+  const keyed = staged && style === 'rayonnage'; // « Auteur | William Gibson », sur le papier posé
   const lendingNow = Boolean(currentLoan(item)) || ['prete', 'rend'].includes(getMyRequest(item.id)?.etat);
   root.dataset.salle = salleOf(item.type); // S68 : couleur de la fiche au style Cabinet
   const restoreFocus = keepFocus(root);
   delete root.dataset.mode;
-  root.replaceChildren(
+  const top = [
     // S40 (D15) : poignée de la feuille (téléphone) : glisser vers le bas ferme la fiche (collection.js).
     el('div', { className: 'sheet-handle', 'aria-hidden': 'true' }),
     el('div', { className: 'record-summary' },
       cover(item, color),
       el('div', { className: 'record-text' },
         el('p', { className: 'record-label', id: 'record-place' }, capitalize(surtitre)),
-        el('h2', { tabIndex: -1, 'aria-describedby': 'record-place' }, titre),
+        heading,
         sousTitre && el('p', { className: 'record-subtitle' }, sousTitre),
-        ...[names(meta.auteurs, byText, options.onBrowse), edition, factsText(item)].filter(Boolean).map((line) => el('p', {}, line)),
+        ...[['who', indexed('personne', meta.auteurs, item)], ['others', othersLine(item, keyed ? '' : undefined)], ['edition', edition], ['facts', factsText(item)]].filter(([, line]) => line).map(([name, line]) => el('p', { className: `record-${name}` }, keyed ? el('span', { className: 'record-key' }, { who: peopleLabel(item).replace('(s)', ''), others: 'Traduction', edition: publisherLabel(item), facts: 'Format' }[name]) : '', line)), // S137 : la page de titre du Classique les met en scène
         pdfLead(item, rerender, editable),
         editable ? trustLink(item, root) : ''),
       el('div', { className: 'record-tools' },
         stepButtons(options.steps?.()),
         el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, icon('close')))),
+  ];
+  const first = [
+    editable ? conflictBlock(item, rerender) : '',
     editable ? '' : el('p', { className: 'note' }, `En consultation (« ${getLibrary()?.nom ?? ''} ») : seuls vos statuts de lecture sont modifiables.`),
     strate('record-own', [ownTitle(item), item.possession === 'wishlist' ? scopeTag('commun') : ''].filter(Boolean), '',
       // S83 (F4) : un prêt en cours (ou un livre qu'un ami vous prête) passe avant la lecture ; sa fin est l'action attendue.
-      lendingNow ? loan : '',
+      lendingNow && !staged ? loan : '',
       editable && wishlistBlock(item, rerender) || '',
       giftBlock(item, rerender) ?? '',
       borrowBlock(item, rerender) ?? '',
       orderBlock(item, rerender) ?? '',
       readingBlock(item, rerender) ?? '',
       listenBlock(item, rerender) ?? '',
-      pagesOf(item, rerender), // S91 : de main en main, en face de la fiche de dates (S90)
+      staged ? '' : pagesOf(item, rerender), // S91 : l'ex-libris, en face de la fiche de dates (S90)
       reviewBlock(item, rerender, { justFinished }),
       el('div', { className: 'record-actions' },
         editable ? el('button', {
@@ -1386,10 +1435,14 @@ export function renderRecord(root, item, options) {
           },
         }, 'Modifier') : '',
         lendingNow ? '' : loan)),
-    notesBlock(item),
+  ];
+  const verso = [
     companionsBlock(item, options) ?? '',
-    driftBlock(item, options) ?? '',
-    item.possession === 'possede' || item.possession === 'emprunte' ? beyondCard(item) ?? '' : '', // S95
+    tiesBlock(ties, options) ?? '',
+    driftBlock(item, options, ties.flatMap(({ volumes }) => volumes.map(({ id }) => id))) ?? '',
+    item.possession === 'possede' || item.possession === 'emprunte' ? beyondCard(item) ?? '' : '', // S95,
+  ];
+  const end = [
     editable && estimationBlock(item, rerender) || '',
     editable && manualEstimationBlock(item, rerender) || '',
     trustBlock(item, rerender, editable) ?? '',
@@ -1401,11 +1454,22 @@ export function renderRecord(root, item, options) {
       loanHistory(item) ?? '',
       circleToggle(item, rerender),
       works.links),
-  );
+  ];
+  // S137 : sur grand écran, au Rayonnage et au Classique, chaque groupe a sa colonne ; ailleurs, les blocs se suivent.
+  root.replaceChildren(...(staged ? [
+    keyed ? options.shelf?.() ?? '' : '',
+    ...top,
+    el('div', { className: 'record-side' }, el('div', { className: 'loan-paper' }, pagesOf(item, rerender), lendingNow ? loan : ''), notesBlock(item)),
+    el('div', { className: 'record-first' }, ...first),
+    el('div', { className: 'record-verso' }, ...verso),
+    el('div', { className: 'record-end' }, ...end),
+  ] : [...top, ...first, notesBlock(item), ...verso, ...end]));
+  const place = root.querySelector('.strip-place');
   // La bande s'ouvre sur ce volume, pas sur le tome 1.
   const strip = root.querySelector('.record-strip');
   const current = strip?.querySelector('.is-current');
   if (current) strip.scrollLeft = current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
   root.hidden = false;
+  if (place) place.parentElement.scrollLeft = place.offsetLeft - place.parentElement.clientWidth * .28;
   restoreFocus();
 }

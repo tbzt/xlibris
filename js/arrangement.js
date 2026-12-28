@@ -2,10 +2,11 @@
 
 import { RAYON_LABELS, categoryOf } from './catalog.js';
 import { READING_LABELS } from './schema.js';
+import { filingOf, sortItems } from './order.js';
 import { artistSortName, compareItems, familyOf, spineArtist } from './spine.js';
 import { compareWish } from './wish.js';
 
-export const VIEW_LABELS = { etagere: 'Étagère', mur: 'Mur', archipel: 'Archipel', liste: 'Liste' }; // archipel : S93
+export const VIEW_LABELS = { etagere: 'Étagère', mur: 'Mur', archipel: 'Archipel', liste: 'Liste', catalogue: 'Catalogue' }; // archipel : S93 ; catalogue (S137) : au Classique seulement (style.js, viewOf)
 // S27 : la valeur « type » est gardée dans les réglages ; elle range désormais par rayon, puis catégorie.
 export const ARRANGEMENT_LABELS = { type: 'Rayon', univers: 'Univers', genre: 'Genre', teinte: 'Teinte' };
 const NO_UNIVERSE = 'Sans univers';
@@ -46,7 +47,7 @@ function byName(items, nameOf, none) {
   }
   return [...groups.values()]
     .sort((a, b) => (a.name === none) - (b.name === none) || collator.compare(a.name, b.name))
-    .map(({ name, items: members }) => ({ name, items: members.sort(compareItems) }));
+    .map(({ name, items: members }) => ({ name, items: sortItems(members) }));
 }
 
 /**
@@ -77,7 +78,7 @@ function byCategory(items) {
     groups.get(key).items.push(item);
   }
   return [...groups.values()].sort((a, b) => a.rank - b.rank)
-    .map(({ name, rayon, items: members }) => ({ name, rayon, items: members.sort(compareItems) }));
+    .map(({ name, rayon, items: members }) => ({ name, rayon, items: sortItems(members) }));
 }
 
 /** Pour le mur : volumes consécutifs d'une même série ou gamme réunis en une pile, dans l'ordre reçu. */
@@ -88,19 +89,23 @@ function byCategory(items) {
  */
 export function shelfRuns(items) {
   const runs = [];
+  const files = filingOf(items);
   for (const item of items) {
     // Disques (S33, revue n° 2, R6) : suites d'un même artiste ; les autres volumes, d'une même série ou gamme.
     const artist = spineArtist(item);
-    const family = artist ? `artiste:${artistSortName(artist).toLocaleLowerCase('fr')}` : familyOf(item);
+    // Livres (S138) : suites d'un même auteur, qui disent l'ordre du rayon ; une série à plusieurs mains garde son propre nom.
+    const { tete, mixed } = files.get(item);
+    const family = artist ? `artiste:${artistSortName(artist).toLocaleLowerCase('fr')}` : tete && !mixed ? `auteur:${tete.famille}|${tete.prenom}`.toLocaleLowerCase('fr') : familyOf(item);
     const last = runs.at(-1);
     if (last && last.family === family) last.items.push(item);
     else runs.push({ family, items: [item] });
   }
   // Le titre d'un groupe dit la série, pas l'artiste (« Albums ») : un artiste garde sa plaque même seul dans le groupe.
-  if (runs.length < 2 && !runs[0]?.family.startsWith('artiste:')) return [{ name: null, items }];
+  if (runs.length < 2 && !/^(?:artiste|auteur):/.test(runs[0]?.family ?? '')) return [{ name: null, items }];
   return runs.map(({ family, items: members }) => {
     let name = null;
     if (members.length > 1 && family.startsWith('artiste:')) name = spineArtist(members[0]);
+    else if (members.length > 1 && family.startsWith('auteur:')) name = files.get(members[0]).tete.famille;
     else if (members.length > 1 && family.startsWith('famille:') && runs.length > 1) name = (members[0].meta.serie || members[0].meta.gamme).trim();
     return { name, items: members };
   });

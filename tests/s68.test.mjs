@@ -75,7 +75,7 @@ test('Contrastes des salles et des cadres : 4,5:1 au moins dans chaque ambiance'
 });
 
 test('Styles : aucune règle ne sort de son style, aucune couleur hors de themes.css', async () => {
-  for (const style of ['cabinet', 'rayonnage']) {
+  for (const style of ['cabinet', 'rayonnage', 'classique']) {
     const text = (await css(style)).replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(text, /#[\da-f]{3,8}\b(?!["\w-])(?=[;\s,)])/i);
     const stack = []; // sélecteurs ouverts : le premier qui n'est pas une condition (@media…) doit nommer le style

@@ -10,6 +10,7 @@ import { diagnose, incomplete, markNormal } from './diagnosis.js';
 import { findDuplicates, markWanted } from './duplicates.js';
 import { settleAll } from './choices.js';
 import { disagreements } from './evidence.js';
+import { conflictsOf } from './revision.js';
 import { parseCode } from './isbn.js';
 import { applyEdit } from './item-edit.js';
 import { localProposals } from './proposals.js';
@@ -89,6 +90,7 @@ export function buildPiles(items, upkeep, today, absents = new Set()) {
       if (anomalie === 'autre') card.lignes.push({ cle: 'autre', sorte: 'autre', texte: 'C\'est bien le bon ouvrage', sur: false });
     }
   }
+  for (const item of here) if (conflictsOf(item).length) cardOf(item).versions = true; // S129 : modifié sur deux appareils à la fois
   // Ce que la réponse des sources laisse vide se remplit sur la même carte.
   for (const [id, finding] of found) {
     const card = cards.get(id);
@@ -101,7 +103,7 @@ export function buildPiles(items, upkeep, today, absents = new Set()) {
     const problems = Object.fromEntries(card.problemes.map(({ anomalie }) => [anomalie, true]));
     const proposed = new Set(card.lignes.flatMap(({ field, proposal }) => proposal?.champs ?? [field]));
     card.champs = fieldsToFill(card.item, problems, proposed);
-    if (card.doublon || card.lignes.some(({ sorte }) => sorte !== 'autre')) piles.valider.push(card);
+    if (card.versions || card.doublon || card.lignes.some(({ sorte }) => sorte !== 'autre')) piles.valider.push(card);
   }
   const answered = new Set(piles.valider.map(({ item }) => item.id));
   const byCode = toSearch(here, today);
@@ -109,13 +111,13 @@ export function buildPiles(items, upkeep, today, absents = new Set()) {
   piles.chercher = [...byCode, ...toSharpen(here, today).filter((item) => !coded.has(item))].filter(({ id }) => !answered.has(id) && !absents.has(id));
   const searched = new Set(piles.chercher.map(({ id }) => id));
   piles.remplir = [...cards.values()].filter(({ item }) => !answered.has(item.id) && !searched.has(item.id));
-  const weight = ({ lignes }) => ['trouve', 'local', 'desaccord'].findIndex((sorte) => lignes.some((ligne) => ligne.sorte === sorte)) >>> 0; // doublon seul : à la fin
+  const weight = ({ lignes, versions }) => (versions ? -1 : ['trouve', 'local', 'desaccord'].findIndex((sorte) => lignes.some((ligne) => ligne.sorte === sorte)) >>> 0); // doublon seul : à la fin
   piles.valider.sort((a, b) => weight(a) - weight(b));
   return piles;
 }
 
 /** Un seul genre à trancher et rien d'autre : la carte peut se glisser (S110). */
-export const isSingleGenre = ({ lignes, champs, problemes, doublon }) => !doublon && !champs.length && !problemes.length && lignes.length === 1 && lignes[0].proposal?.kind === 'genre';
+export const isSingleGenre = ({ lignes, champs, problemes, doublon, versions }) => !versions && !doublon && !champs.length && !problemes.length && lignes.length === 1 && lignes[0].proposal?.kind === 'genre';
 
 /**
  * Applique une carte en une fois. coches : clés des lignes cochées ; choix : { champ: valeur } des désaccords ; saisies : { champ: texte },

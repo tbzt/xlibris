@@ -4,6 +4,7 @@
 
 import { lastBackupDay } from '../backup.js';
 import { ROLE_LABELS, mainLibraryId } from '../libraries.js';
+import { namesIndex } from '../names.js';
 import { rangesOf } from '../ranges.js';
 import { seriesDocId } from '../series.js';
 import {
@@ -30,6 +31,7 @@ export function shelves(title, { labels = false, guard = false } = {}) {
   const owned = items.filter(({ possession }) => possession === 'possede').length;
   return section('shelves', title, [
     guard && ['#/ex-libris', 'Page de garde', 'son ex-libris'],
+    ['#/index', 'Index', some([...namesIndex(items).values()].filter(({ kind }) => kind === 'personne').length, 'nom')], // S131
     ['#/gamme', 'Gammes', some(rangesOf(items).length, 'gamme')],
     ['#/serie', 'Séries', some(new Set(items.map(seriesDocId).filter(Boolean)).size, 'série')], // S106, et tomes manquants (S114)
     ['#/florileges', 'Florilèges', some(getAnthologies().length, 'florilège')],

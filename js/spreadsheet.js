@@ -89,7 +89,7 @@ const STATUS_WORDS = {
 };
 const WISH_WORDS = ['wishlist', 'souhait', 'envie', 'a acheter', 'liste d envies', 'non', 'wish', 'souhaite'];
 // S57 : commandés, pas encore arrivés ; la date et le montant se complètent sur la fiche.
-const ORDER_WORDS = ['attendu', 'commande', 'precommande', 'en commande', 'preorder', 'pre order'];
+const ORDER_WORDS = ['attendu', 'commande', 'precommande', 'en commande', 'souscription', 'preorder', 'pre order'];
 // S29 : emprunts à une médiathèque, importés comme déjà rendus (historique de lectures).
 const BORROW_WORDS = ['emprunte', 'emprunt', 'mediatheque', 'bibliotheque municipale', 'pret mediatheque'];
 
