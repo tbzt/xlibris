@@ -3,7 +3,7 @@
 
 import { localDay } from '../day.js';
 import { CATEGORY_LABELS, peopleLabel, publisherLabel } from '../catalog.js';
-import { compareAll, getSearch, holdItem, onSearch, pauseSearch, pilesNow, reviseAll, searchNow } from '../background-search.js';
+import { allowMobileData, compareAll, getSearch, holdItem, isMobileAllowed, onSearch, pauseSearch, pilesNow, readPages, reviseAll, searchNow } from '../background-search.js';
 import { FIELD_LABELS, codeOf } from '../completion.js';
 import { ANOMALIES, unmarkNormal } from '../diagnosis.js';
 import { markWanted, unmarkWanted } from '../duplicates.js';
@@ -12,7 +12,9 @@ import { PILES, isSingleGenre, leaveCard, putOffRest, settleCard } from '../pile
 import { detailsOf, headOf } from '../notice.js';
 import { markOf, questionOf } from '../question.js';
 import { POSSESSION_LABELS } from '../schema.js';
-import { canRevise, toCopyAgain } from '../reprise.js';
+import { canRevise } from '../reprise.js';
+import { toCopyAgain } from '../pages.js';
+import { bookmarkletHref, canReadClipboard } from '../pageclip.js';
 import { seriesDocId } from '../series.js';
 import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
 import { canEditLibrary, getItems, getUpkeep, putItems, saveItem, saveUpkeep, subscribe } from '../store.js';
@@ -27,6 +29,7 @@ import { choiceBoard } from './choice-board.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
+import { getPages, goOn, onPages, pastePage, startPages, stopPages } from './page-session.js';
 import { attachSwipe } from './swipe-card.js';
 import { deleteWithUndo, offerUndo } from './undo.js';
 import { formatDay, plural } from './view-helpers.js';
@@ -59,6 +62,9 @@ function searchSection({ onAnswers }) {
   const errors = el('details', {});
   const compareButton = el('button', { type: 'button', onclick: () => compareAll(!getSearch().comparing) });
   const compareLine = el('p', { className: 'note', role: 'status' });
+  // S153 : le navigateur ne dit pas toujours s'il est en Wi-Fi ; le réglage n'a de sens que là où il le dit (Chrome).
+  const mobileBox = el('input', { type: 'checkbox', id: 'search-mobile', checked: isMobileAllowed(), onchange: () => allowMobileData(mobileBox.checked) });
+  const mobileRow = navigator.connection ? el('p', { className: 'check' }, mobileBox, el('label', { htmlFor: mobileBox.id }, 'Chercher aussi hors Wi-Fi, sur cet appareil')) : '';
   main.addEventListener('click', () => {
     const { attente } = getSearch();
     if (!attente) pauseSearch(true);
@@ -69,7 +75,7 @@ function searchSection({ onAnswers }) {
   const WAITING = {
     pause: 'La recherche est en pause sur cet appareil.',
     horsLigne: 'La recherche demande une connexion ; elle reprendra d\'elle-même.',
-    mobile: 'La recherche attend le Wi-Fi, pour épargner vos données mobiles.',
+    mobile: 'La recherche attend le Wi-Fi, pour épargner vos données mobiles ; cochez « Chercher aussi hors Wi-Fi » pour ne plus l\'attendre.',
     ailleurs: 'La recherche avance dans un autre onglet.',
     appareil: 'La recherche avance sur un autre de vos appareils ; ses réponses arriveront ici.',
     panne: 'Les catalogues ne répondent pas ; nouvel essai dans quelques minutes.',
@@ -109,7 +115,6 @@ function searchSection({ onAnswers }) {
   const redoBar = el('progress', { 'aria-label': 'Fiches reprises' });
   const redoStart = el('button', { type: 'button', onclick: () => reviseAll() });
   const redoStop = el('button', { type: 'button', className: 'link', onclick: () => reviseAll(false) }, 'Arrêter la reprise');
-  const redoGrog = el('details', { className: 'why' });
   function drawReprise(reprise) {
     const items = getItems();
     const over = reprise && reprise.faites >= reprise.total;
@@ -124,26 +129,73 @@ function searchSection({ onAnswers }) {
     redoStart.hidden = !count || (reprise && (!over || reprise.depuis >= today()));
     redoStart.textContent = over ? 'Reprendre à nouveau' : `Tout reprendre : ${countOf(count, 'fiche')}`;
     redoStop.hidden = !reprise || over;
-    const old = toCopyAgain(items);
-    redoGrog.hidden = !old.length;
-    if (old.length && redoGrog.dataset.count !== String(old.length)) {
-      redoGrog.dataset.count = String(old.length);
-      redoGrog.replaceChildren(el('summary', {}, `${countOf(old.length, 'fiche')} du GRoG à recopier`),
-        el('p', { className: 'note' }, 'Traducteurs, illustrateurs et cartographes y étaient écrits, l\'application ne les lisait pas. Le GRoG ne se consulte pas en série : ouvrez la page, touchez le favori « Copier la fiche », puis collez dans « Modifier ».'),
-        el('ul', { className: 'aside-list' }, ...old.map((item) => el('li', {}, el('a', { href: '#/', onclick: () => queueRecordOpen(item.id) }, titleOf(item)),
-          el('a', { href: item.ids.pageUrl, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Page du GRoG : ${titleOf(item)}` }, 'Page du GRoG')))));
-    }
+    drawGrog(toCopyAgain(items));
+    drawShops(getSearch().pages);
+  }
+
+  // S153 : les pages des sites. Le GRoG, d'un clic par page ; les boutiques, toutes seules, par le relais.
+  const grogLine = el('p', { role: 'status' });
+  const grogStart = el('button', { type: 'button', onclick: () => startPages() });
+  const grogSkip = el('button', { type: 'button', onclick: () => goOn({ skip: true }) }, 'Passer cette page');
+  const grogPaste = canReadClipboard() ? el('button', { type: 'button', onclick: () => pastePage() }, 'Coller la fiche copiée') : null;
+  const grogStop = el('button', { type: 'button', className: 'link', onclick: () => stopPages() }, 'Terminer');
+  const grogList = el('ul', { className: 'aside-list' });
+  const grogMore = el('details', { className: 'why' }, el('summary', {}, 'Voir la liste'), grogList);
+  const favorite = el('a', { className: 'bookmarklet', href: bookmarkletHref(), onclick: (event) => event.preventDefault() }, 'Copier la fiche');
+  const grogBox = el('div', { className: 'pages-box' }, el('h3', {}, 'Compléter depuis le GRoG'),
+    el('p', { className: 'note' }, 'La page s\'ouvre dans un onglet. Cliquez-y sur le favori « Copier la fiche » : la fiche se complète et la page suivante arrive. Le GRoG ne se lit pas en série ; chaque page demande votre clic.'),
+    el('p', { className: 'note' }, 'Refaites d\'abord le favori, celui d\'avant ne sait que copier : faites glisser ', favorite, ' dans la barre de favoris. Sur téléphone, son code est dans Menu → Avancé.'),
+    grogLine, el('div', { className: 'actions' }, ...[grogStart, grogSkip, grogPaste, grogStop].filter(Boolean)), grogMore);
+  function drawGrog(old) {
+    const session = getPages()?.suite ? getPages() : null;
+    const current = session?.id && old.find(({ id }) => id === session.id);
+    grogBox.hidden = !old.length && !session;
+    const text = [session?.message, current ? `Page ouverte : ${titleOf(current)}.` : session ? 'Plus aucune page à ouvrir.' : ''].filter(Boolean).join(' ');
+    if (grogLine.textContent !== text) grogLine.textContent = text;
+    grogLine.hidden = !text;
+    grogStart.hidden = Boolean(session) || !old.length;
+    grogStart.textContent = `Compléter ${countOf(old.length, 'fiche')}`;
+    grogSkip.hidden = !current;
+    if (grogPaste) grogPaste.hidden = !current;
+    grogStop.hidden = !session;
+    grogMore.hidden = !old.length;
+    if (grogMore.dataset.count === String(old.length)) return;
+    grogMore.dataset.count = String(old.length);
+    grogList.replaceChildren(...old.map((item) => el('li', {}, el('a', { href: '#/', onclick: () => queueRecordOpen(item.id) }, titleOf(item)))));
+  }
+
+  const shopLine = el('p', { role: 'status' });
+  const shopBar = el('progress', { 'aria-label': 'Pages relues' });
+  const shopStart = el('button', { type: 'button', onclick: () => readPages() });
+  const shopStop = el('button', { type: 'button', className: 'link', onclick: () => readPages(false) }, 'Arrêter la lecture');
+  const shopErrors = el('details', {});
+  const shopBox = el('div', { className: 'pages-box' }, el('h3', {}, 'Relire les pages Philibert et Black Book'),
+    el('p', { className: 'note' }, 'Les pages dont vos fiches gardent l\'adresse, une toutes les quatre secondes, par votre relais de lecture. Illustrateurs ajoutés, champs vides à valider.'),
+    shopLine, shopBar, el('div', { className: 'actions' }, shopStart, shopStop), shopErrors);
+  function drawShops({ depuis, total, faites, nouvelles, relais, erreurs }) {
+    shopBox.hidden = !total;
+    const over = depuis && faites >= total;
+    const text = !relais ? 'Il faut d\'abord un relais de lecture : Menu → Avancé.' : over ? `${countOf(total, 'page')} : lecture terminée.` : depuis ? 'Lecture en cours. Fermer l\'application ne perd rien : elle continue à la prochaine ouverture, sur cet appareil.' : '';
+    if (shopLine.textContent !== text) shopLine.textContent = text;
+    shopLine.hidden = !text;
+    shopBar.hidden = !relais || !depuis || over;
+    Object.assign(shopBar, { max: Math.max(1, total), value: faites });
+    shopStart.hidden = !relais || (depuis && !over);
+    shopStart.textContent = nouvelles ? `Relire ${countOf(nouvelles, 'page')}` : 'Tout relire';
+    shopStop.hidden = !relais || !depuis || over;
+    shopErrors.hidden = !erreurs.length;
+    if (erreurs.length) shopErrors.replaceChildren(el('summary', {}, `${countOf(erreurs.length, 'page')} sans réponse utile`), el('ul', { className: 'record-list' }, ...erreurs.map((error) => el('li', {}, error))));
   }
   const redoBox = el('section', { className: 'reprise', 'aria-labelledby': 'reprise-title' }, el('h3', { id: 'reprise-title' }, 'Tout reprendre'),
     el('p', { className: 'note' }, 'Redemande chaque fiche à ses catalogues, et son univers à Wikidata. Traducteurs, illustrateurs et préfaciers s\'ajoutent aux fiches ; champs vides, univers et désaccords attendent dans « À valider ». Rien de ce que vous avez rempli n\'est remplacé.'),
-    redoLine, redoBar, el('div', { className: 'actions' }, redoStart, redoStop), redoGrog);
+    redoLine, redoBar, el('div', { className: 'actions' }, redoStart, redoStop), shopBox, grogBox);
 
   const compareBox = el('details', { className: 'why' }, el('summary', {}, 'Comparer aussi les fiches déjà remplies'),
     el('p', { className: 'note' }, 'Quand deux catalogues se contredisent (année, éditeur, titre…), la fiche garde la valeur du plus fiable et le désaccord vient dans « À valider ». Les traducteurs, illustrateurs et préfaciers que nomme la BnF rejoignent la fiche et l\'Index. Rien ne presse. La comparaison avance aussi en fond.'),
     el('div', { className: 'actions' }, compareButton), compareLine);
   const node = el('section', { className: 'upkeep-card', 'aria-labelledby': 'upkeep-task' }, heading, line,
     el('p', { className: 'note' }, 'Elle avance seule tant que l\'application est ouverte, même sur un autre écran.'),
-    el('div', { className: 'actions' }, main, answers), status, errors,
+    el('div', { className: 'actions' }, main, answers), mobileRow, status, errors,
     explain(`Une seule recherche par volume, d'après son ISBN ou son EAN, pour tout ce qui lui manque (${Object.entries(FIELD_LABELS).filter(([field]) => field !== 'univers').map(([, label]) => label).join(', ')}). Un livre dont le genre manque, ou n'est que « Roman », est aussi cherché dans ses autres éditions. Rien n'est enregistré dans la fiche sans votre validation, et un champ déjà rempli n'est jamais remplacé sans vous le dire ; un disque qui n'a qu'un style peut en recevoir d'autres. Un volume cherché n'est pas redemandé avant six mois, ou sept jours si une source était en panne. La recherche s'arrête quand Ajouter est ouvert.${currentKeys().discogs ? '' : ' Sans jeton Discogs (Menu → Avancé), le genre et les styles des disques ne viennent que de MusicBrainz, souvent incomplet.'}`, false),
     redoBox, compareBox);
   refresh();
@@ -556,9 +608,10 @@ export function renderMaintenance(root) {
   render();
   phoneScreen.addEventListener('change', render);
   const stopSearch = search ? onSearch(search.refresh) : () => {};
+  const stopPagesWatch = search ? onPages(search.refresh) : () => {};
   const stopStore = subscribe(() => {
     // Pas de redessin pendant une confirmation de suppression.
     if (!root.querySelector('[data-confirm]')) render();
   });
-  return () => { stopSearch(); stopStore(); phoneScreen.removeEventListener('change', render); holdItem(null); };
+  return () => { stopSearch(); stopPagesWatch(); stopStore(); phoneScreen.removeEventListener('change', render); holdItem(null); };
 }

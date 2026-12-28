@@ -2,7 +2,7 @@
 
 Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, mangas, comics, jeux de rôle (papier et PDF), CD et vinyles, films, jeux de société. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et quatre vues (étagère, mur de couvertures, liste, archipel).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.123.0.
+Site : https://tbzt.github.io/xlibris/ — version 1.124.0.
 
 ## Fonctions
 
@@ -22,7 +22,7 @@ Site : https://tbzt.github.io/xlibris/ — version 1.123.0.
 - **Séries et gammes** : l'album d'une série montre un emplacement par tome, présent ou manquant ; les listes de gammes de jeu de rôle se comparent à votre collection.
 - **Trophées** : des paliers calculés d'après vos fiches, sans score ni date inventée.
 - **Menu** (en haut à gauche) : changer de bibliothèque, et tout ce qui n'a pas d'onglet.
-- **Collation** (vérifier que chaque fiche est complète), dans le menu ; la Collection y invite quand des réponses sont prêtes : trois piles (à valider, à chercher, à remplir à la main), une carte par volume. Ce qui manque se cherche en fond tant que l'application est ouverte ; rien n'entre dans une fiche sans votre accord, et un refus est retenu. « Tout reprendre » (pile « À chercher ») redemande toute la bibliothèque à ses catalogues, pour y ajouter ce que l'application a appris à lire depuis.
+- **Collation** (vérifier que chaque fiche est complète), dans le menu ; la Collection y invite quand des réponses sont prêtes : trois piles (à valider, à chercher, à remplir à la main), une carte par volume. Ce qui manque se cherche en fond tant que l'application est ouverte ; rien n'entre dans une fiche sans votre accord, et un refus est retenu. « Tout reprendre » (pile « À chercher ») redemande toute la bibliothèque à ses catalogues, pour y ajouter ce que l'application a appris à lire depuis. « Relire les pages » fait de même pour les pages Philibert et Black Book que vos fiches gardent ; pour le GRoG, un clic sur le favori par page.
 - **Où j'en suis** : page ou pourcentage d'un livre en cours, passages notés ; facultatif, sans rappel.
 - **Bibliothèques** : plusieurs par compte (par exemple celle d'un enfant), choisies dans le menu ; statuts de lecture et états JdR personnels ; Colophon sur toutes les bibliothèques.
 - **Partage** : invitation par courriel Google, comme lecteur (consultation, statuts de lecture personnels) ou éditeur ; en boutique, Vérifier consulte toutes les bibliothèques accessibles.

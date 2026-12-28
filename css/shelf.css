@@ -1664,5 +1664,9 @@ button.twin-isle[aria-pressed="true"] { border-color: var(--accent); box-shadow:
 .name-facts .note, .name-facts a { color: inherit; }
 .reprise { margin-top: var(--s-4); padding-top: var(--s-3); border-top: 1px solid var(--rule); }
 .reprise h3 { margin: 0 0 .5rem; }
+/* S153 : pages des sites, sous « Tout reprendre » ; et sur une fiche. */
+.pages-box { margin-top: var(--s-4); }
+.reprise .actions > [hidden], .reprise details[hidden] { display: none; }
+.record-page .note:empty { display: none; }
 .reprise progress { display: block; width: 100%; height: .75rem; margin: .75rem 0; accent-color: var(--accent); }
 .reprise progress[hidden] { display: none; }

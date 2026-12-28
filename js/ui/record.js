@@ -15,6 +15,11 @@ import { deducedStyles, disagreements, otherCovers, settleField, solidGenre, tru
 import { settleAll } from '../choices.js';
 import { markNormal } from '../diagnosis.js';
 import { compareToSources, noticesOf, replaceNotice } from '../recheck.js';
+import { getRelay } from '../keys.js';
+import { gainText, isGrogPage, readInto, shopPageOf, speaksOf } from '../pages.js';
+import { SITE_LABELS, fromUrl } from '../sources/productpage.js';
+import { refusedFor } from '../upkeep.js';
+import { openPageFor } from './page-session.js';
 import { FIELD_LABELS, applyCompletion, completionFor, describeFields } from '../completion.js';
 import { correctionList, coverChoices, disagreementList, noticeList, trustSentence } from './trust-view.js';
 import { quoteTrend, refreshQuote } from '../market.js';
@@ -26,7 +31,7 @@ import {
 import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
   getReadings,
-  addItems, askToBorrow, cancelGift, cancelRequest, canEditLibrary, clearGranted, getMyRequest, getSharing, memberProfile, ownsLibrary, requestsOpen, setRequestState, deletePhoto, getItems, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
+  addItems, askToBorrow, cancelGift, cancelRequest, canEditLibrary, clearGranted, getMyRequest, getSharing, memberProfile, ownsLibrary, requestsOpen, setRequestState, deletePhoto, getItems, getUpkeep, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
 } from '../store.js';
 import { formatNumbers, seriesDocId, tomeNumber, wishlistTome } from '../series.js';
 import { seriesHref } from './series-album.js';
@@ -1253,6 +1258,44 @@ function manualEstimationBlock(item, rerender) {
 }
 
 /**
+ * Compléter depuis la page d'un site (S153). GRoG : la page s'ouvre, le favori l'envoie ici ; sans adresse, sa recherche s'ouvre d'abord.
+ * Philibert et Black Book : la page gardée est relue par le relais.
+ */
+function pageBlock(item, rerender) {
+  const shop = getRelay() ? shopPageOf(item) : null;
+  const grog = !shop && (isGrogPage(item.ids?.pageUrl) ? item.ids.pageUrl : item.type === 'jdr' && `https://www.legrog.org/recherche?q=${encodeURIComponent(item.meta.titre)}`);
+  if (!canEditLibrary() || (!shop && !grog)) return '';
+  const status = el('p', { className: 'note', role: 'status' }, pageRead?.id === item.id ? pageRead.texte : '');
+  const site = shop ? SITE_LABELS[new URL(shop).hostname.includes('philibert') ? 'philibert' : 'blackbook'] : 'le GRoG';
+  const button = el('button', { type: 'button' }, shop ? `Relire la page ${site}` : `Compléter depuis ${site}`);
+  const show = (next, texte) => {
+    pageRead = { id: item.id, texte };
+    if (status.isConnected) rerender(next);
+  };
+  button.addEventListener('click', async () => {
+    if (!shop) {
+      const blocked = openPageFor(item, grog, (next) => show(next, `Page du GRoG lue : ${gainText(item, next)}.`));
+      status.textContent = blocked ?? (isGrogPage(item.ids?.pageUrl) ? 'Dans l\'onglet ouvert, cliquez sur le favori « Copier la fiche » : cette fiche se complète.' : 'Dans l\'onglet ouvert, allez sur la page de l\'ouvrage, puis cliquez sur le favori « Copier la fiche ».');
+      return;
+    }
+    button.disabled = true;
+    status.textContent = 'Lecture de la page…';
+    try {
+      const [page] = await fromUrl(shop, getRelay());
+      if (!speaksOf(item, page, page.fields.ids?.pageUrl, { loose: true })) throw new Error(`La page parle maintenant de « ${page.fields.meta.titre} » : rien n'a été changé`);
+      const next = readInto(item, page, today(), { refused: refusedFor(getUpkeep(), item.id) });
+      saveItem(next);
+      show(next, `Page relue : ${gainText(item, next)}.`);
+    } catch (error) {
+      status.textContent = `${error.message}.`;
+      button.disabled = false;
+    }
+  });
+  return el('div', { className: 'record-page' }, button, status);
+}
+let pageRead = null; // { id, texte } : la phrase survit au redessin de la fiche
+
+/**
  * Liens vers le GRoG, RPGGeek ou la Bédéthèque et univers proposé, d'après Wikidata, chargés après l'affichage.
  * En attendant (ou sans réponse), un JdR garde le lien de recherche du GRoG. Retourne { links, proposal }.
  */
@@ -1487,7 +1530,7 @@ export function renderRecord(root, item, options) {
         el('summary', {}, el('span', {}, el('span', { className: 'record-label' }, 'Notice complète'), scopeTag('commun'))), notice(item, options.onBrowse)),
       loanHistory(item) ?? '',
       circleToggle(item, rerender),
-      works.links),
+      works.links, editable ? pageBlock(item, rerender) : ''),
   ];
   // S137 : sur grand écran, au Rayonnage et au Classique, chaque groupe a sa colonne ; ailleurs, les blocs se suivent.
   root.replaceChildren(...(staged ? [

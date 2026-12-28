@@ -9,6 +9,8 @@
 
 export const CLIP_PREFIX = 'XLIBRIS-PAGE ';
 const MAX_CHARS = 6 * 1024 * 1024;
+/** L'application où le favori a été fait : la seule à qui il envoie la page, quand c'est elle qui l'a ouverte (S153). */
+const HOME = globalThis.location?.origin ?? '';
 const IMAGE_SIDE = 480; // px, comme une photo de couverture (photo.js)
 const IMAGE_CHARS = 60000; // le presse-papiers d'Android coupe les textes trop longs
 
@@ -18,6 +20,9 @@ const IMAGE_CHARS = 60000; // le presse-papiers d'Android coupe les textes trop 
  *
  * Couverture (1.65.1) : l'image affichée est jointe, réduite, quand la page la sert elle-même. Certains sites (le GRoG) ne la montrent
  * pas depuis une autre adresse ; et ainsi l'application ne la leur redemande jamais. Venue d'ailleurs, elle est illisible : rien n'est joint.
+ *
+ * Page ouverte par l'application (« Compléter depuis le GRoG », S153) : envoyée à son onglet, sans passer par le presse-papiers ; sans réponse
+ * en une seconde et demie, copiée comme d'habitude.
  *
  * Copie : essayée tout de suite (ordinateur) ; si le navigateur la refuse — Chrome Android, favori lancé depuis la
  * barre d'adresse, donc sans geste sur la page (constaté par l'utilisateur le 2026-12-21) —, un panneau en bas de la
@@ -55,7 +60,12 @@ const c=b('Copier la fiche',()=>copy().then(o=>o?done():m.textContent='Copie ref
 p.append(m,c,b('Fermer',()=>p.remove()));
 m.textContent='Fiche de cette page prête ('+kb+' Ko) : touchez « Copier la fiche ».';
 document.body.append(p);
-copy().then(o=>{if(o)done();});
+const w=m.textContent;const end=()=>copy().then(o=>{if(o)done();else m.textContent=w;});
+const home=window.opener;let got=false;
+if(home&&'${HOME}'){window.addEventListener('message',e=>{if(e.origin!=='${HOME}'||e.data?.xlibris!=='recu')return;
+got=true;m.textContent=String(e.data.texte);c.remove();});
+m.textContent='Envoi à la Bibliothèque…';home.postMessage({xlibris:'page',texte:t},'${HOME}');
+setTimeout(()=>{if(!got)end();},1500);}else end();
 })()`;
 
 /** Adresse du favori : une ligne, encodée (« % », « # », espaces). */

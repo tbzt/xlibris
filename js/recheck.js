@@ -85,25 +85,31 @@ function withMoreRoles(item, picks, date, pannes) {
     const told = picks[giver]?.fields.meta?.contributions;
     if (!told?.length) continue;
     if (!next.meta.contributions && !own) { next = withRoles(next, { [giver]: picks[giver] }, date, pannes); continue; }
-    const had = next.meta.contributions ?? [];
-    const list = had.map((entry) => (own ? { ...entry } : { ...entry, nom: asListed(entry.nom, next.meta.auteurs) }));
-    for (const { nom: given, role, autorite } of told) {
-      const nom = asListed(given, next.meta.auteurs);
-      const same = list.find((entry) => entry.role === role && personKey(entry.nom) === personKey(nom));
-      if (same) {
-        const clash = Object.entries(autorite ?? {}).some(([scheme, number]) => same.autorite?.[scheme] && same.autorite[scheme] !== number);
-        if (autorite && !clash) same.autorite = { ...autorite, ...same.autorite };
-      } else if (!own) {
-        list.push({ nom, role, ...(autorite ? { autorite } : {}) });
-      }
-    }
-    if (JSON.stringify(list) === JSON.stringify(had)) continue;
-    const grown = list.length > had.length;
-    const entries = next.sources ?? [];
-    const credit = (entry) => (entry.nom === giver && grown ? { ...entry, champs: [...new Set([...(entry.champs ?? []), 'contributions'])] } : entry);
-    next = { ...next, meta: { ...next.meta, contributions: list }, sources: (grown && !entries.some(({ nom }) => nom === giver) ? [...entries, { nom: giver, date, champs: [] }] : entries).map(credit) };
+    next = addRoles(next, giver, told, date);
   }
   return rolesAsked(next, date, pannes);
+}
+/** Joint à la fiche les contributeurs nommés par giver ; la même fiche s'il n'apprend rien. Sert aussi aux pages relues (S153, js/pages.js). */
+export function addRoles(item, giver, told, date) {
+  if (!told?.length) return item;
+  const own = isOwnField(item, 'contributions');
+  const had = item.meta.contributions ?? [];
+  const list = had.map((entry) => (own ? { ...entry } : { ...entry, nom: asListed(entry.nom, item.meta.auteurs) }));
+  for (const { nom: given, role, autorite } of told) {
+    const nom = asListed(given, item.meta.auteurs);
+    const same = list.find((entry) => entry.role === role && personKey(entry.nom) === personKey(nom));
+    if (same) {
+      const clash = Object.entries(autorite ?? {}).some(([scheme, number]) => same.autorite?.[scheme] && same.autorite[scheme] !== number);
+      if (autorite && !clash) same.autorite = { ...autorite, ...same.autorite };
+    } else if (!own) {
+      list.push({ nom, role, ...(autorite ? { autorite } : {}) });
+    }
+  }
+  if (JSON.stringify(list) === JSON.stringify(had)) return item;
+  const grown = list.length > had.length;
+  const entries = item.sources ?? [];
+  const credit = (entry) => (entry.nom === giver && grown ? { ...entry, champs: [...new Set([...(entry.champs ?? []), 'contributions'])] } : entry);
+  return { ...item, meta: { ...item.meta, contributions: list }, sources: (grown && !entries.some(({ nom }) => nom === giver) ? [...entries, { nom: giver, date, champs: [] }] : entries).map(credit) };
 }
 const isOwnField = (item, field) => (item.sources ?? []).some(({ nom, champs }) => OWN.includes(nom) && champs?.includes(field));
 

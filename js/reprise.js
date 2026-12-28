@@ -64,6 +64,3 @@ export function reviseItem(item, { report = null, work = null, pannes = report?.
   }
   return done(next);
 }
-
-/** Jeux de rôle lus sur le GRoG avant S152 : la page disait traducteurs et illustrateurs, l'application les laissait. À recopier par le favori. */
-export const toCopyAgain = (items) => items.filter(({ ids, meta, sources }) => !meta.contributions && /^https?:\/\/www\.legrog\.org\//.test(ids?.pageUrl ?? '') && sources?.some(({ nom }) => nom === 'grog'));
