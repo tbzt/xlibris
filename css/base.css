@@ -449,7 +449,7 @@ details.settings-group:first-of-type, section > details.settings-group { margin-
 .circle-note p { margin: .5rem 0 0; }
 /* Signature (S81) */
 .signature { width: 7rem; margin: 2.5rem auto 1rem; }
-.labels-sheet { display: none; }
+.labels-sheet, .labels-page { display: none; }
 @page etiquettes { size: A4; margin: 10mm; }
 @media print {
   .signature { break-inside: avoid; }

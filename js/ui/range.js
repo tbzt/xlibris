@@ -22,6 +22,7 @@ import { createSheet } from './sheet.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { formatDay } from './view-helpers.js';
 
+const phoneScreen = window.matchMedia('(max-width: 40rem)');
 const today = () => localDay();
 const LANGUAGES = { fr: 'Français', en: 'Anglais', de: 'Allemand', es: 'Espagnol', it: 'Italien' };
 const SOURCE_NAMES = { philibert: 'Philibert', bnf: 'BnF' };
@@ -60,8 +61,9 @@ export function renderRange(root) {
   let message = ''; // résultat de la dernière lecture
   let address = null; // saisie en cours dans le champ d'adresse
   let busy = false;
-  const hung = () => getSettings().style === 'cabinet'; // S69 : la gamme accrochée par année, couvertures et vides
-  let view = hung() ? 'chronologie' : 'manques'; // (S62)
+  // S69 : la gamme accrochée par année, couvertures et vides ; S151 : au Rayonnage aussi, sur téléphone, où les années sont des tablettes
+  const hung = () => getSettings().style === 'cabinet' || (getSettings().style === 'rayonnage' && phoneScreen.matches);
+  let view = getSettings().style === 'cabinet' ? 'chronologie' : 'manques'; // (S62)
   const open = new Set(); // rubriques et lignes dépliées, gardées d'un dessin à l'autre
 
   const keepOpen = (key, node, byDefault = false) => {
@@ -406,8 +408,14 @@ export function renderRange(root) {
   }
 
   render();
-  return subscribe(() => {
+  const refresh = () => {
     if (root.querySelector('dialog[open]')) return; // saisie en cours (S62)
     if (!root.contains(document.activeElement) || !['INPUT', 'SELECT'].includes(document.activeElement.tagName)) render();
-  });
+  };
+  phoneScreen.addEventListener('change', refresh);
+  const unsubscribe = subscribe(refresh);
+  return () => {
+    phoneScreen.removeEventListener('change', refresh);
+    unsubscribe();
+  };
 }

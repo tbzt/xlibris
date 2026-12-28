@@ -12,7 +12,7 @@ export function renderAccess(root) {
     return undefined;
   }
   const status = el('p', { role: 'status' });
-  const requests = el('div');
+  const requests = el('div', { className: 'access-inbox' });
   const accounts = el('div');
   const email = el('input', { id: 'access-email', type: 'email', autocomplete: 'off', required: true });
   let shownKey = '';
@@ -38,7 +38,7 @@ export function renderAccess(root) {
   const row = (request) => {
     const { nom, email: address, mot, cree, etat } = request;
     return el('li', { className: 'access-request' },
-      el('p', {}, el('strong', {}, nom), `, ${address}`, el('span', { className: 'note' }, ` ${etat === 'refusee' ? 'refusée, demandée' : 'demandé'} le ${formatDay(cree.slice(0, 10))}`)),
+      el('p', { className: 'access-who' }, el('strong', {}, nom), el('span', { className: 'access-comma' }, ', '), el('span', { className: 'access-email' }, address), el('span', { className: 'note' }, ` ${etat === 'refusee' ? 'refusée, demandée' : 'demandé'} le ${formatDay(cree.slice(0, 10))}`)),
       mot ? el('p', { className: 'request-word' }, `« ${mot} »`) : '',
       el('div', { className: 'actions' },
         button('Accepter', nom, () => answerAccess(request, true), `${nom} peut entrer. Son application s'ouvre d'elle-même si elle est affichée.`, etat === 'demande' ? 'primary' : ''),
