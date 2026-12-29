@@ -1458,13 +1458,19 @@ export function renderRecord(root, item, options) {
   root.dataset.salle = salleOf(item.type); // S68 : couleur de la fiche au style Cabinet
   const restoreFocus = keepFocus(root);
   delete root.dataset.mode;
+  const steps = options.steps?.();
+  // S156 : au Classique, les tranches du livre, avant et après ce volume (css/classique.css), et son numéro au catalogue
+  root.style.setProperty('--before', steps?.before ?? 0);
+  root.style.setProperty('--after', steps?.after ?? 0);
+  const running = [categoryOf(item).plural, style === 'classique' && steps?.number && `n\u00b0\u00a0${steps.number}`].filter(Boolean).join(', ');
   const tools = el('div', { className: 'record-tools' },
-    stepButtons(options.steps?.()),
+    stepButtons(steps),
     el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, icon('close')));
   const top = [
     // S40 (D15) : poignée de la feuille (téléphone) : glisser vers le bas ferme la fiche (collection.js).
-    phone ? el('div', { className: 'record-top' }, el('p', { className: 'record-running', 'aria-hidden': 'true' }, categoryOf(item).plural), tools)
+    phone ? el('div', { className: 'record-top' }, el('p', { className: 'record-running', 'aria-hidden': 'true' }, running), tools)
       : el('div', { className: 'sheet-handle', 'aria-hidden': 'true' }),
+    staged && style === 'classique' ? el('p', { className: 'record-running', 'aria-hidden': 'true' }, running) : '',
     onLoan && style === 'classique' ? loan : '',
     phone && style === 'rayonnage' ? options.shelf?.() ?? '' : '',
     el('div', { className: 'record-summary' },

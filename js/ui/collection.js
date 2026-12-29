@@ -605,7 +605,7 @@ export function renderCollection(root) {
     const ids = shownIds();
     const index = ids.indexOf(id);
     if (index < 0) return null; // le volume a quitté l'affichage (filtre)
-    return { previous: shortTitle(ids[index - 1]), next: shortTitle(ids[index + 1]), go: stepRecord };
+    return { previous: shortTitle(ids[index - 1]), next: shortTitle(ids[index + 1]), go: stepRecord, before: index / ids.length, after: (ids.length - index - 1) / ids.length, number: markerFor(id)?.querySelector('.notice-number')?.textContent };
   }
   /** Rayonnage (S137) : les voisins du volume, dans l'ordre de l'écran ; s'il n'y est pas (liste filtrée, archipel), ceux de sa catégorie. */
   function shelfAround(item) {
@@ -848,7 +848,12 @@ export function renderCollection(root) {
 
   // S154 : au Rayonnage, un dos se prend (take.js) ; ailleurs, la fiche arrive par une transition (morph).
   const taking = createTaking(record);
-  const takes = (marker) => getSettings().style === 'rayonnage' && !calm() && Boolean(marker?.matches('.shelf .spine') && marker.getClientRects().length);
+  // S156 : au Classique, une ligne du Catalogue s'ouvre et devient la page (read.js), là où la fiche prend tout l'écran.
+  const takes = (marker) => {
+    if (calm() || !marker?.getClientRects().length) return false;
+    const { style } = getSettings();
+    return style === 'rayonnage' ? marker.matches('.shelf .spine') : style === 'classique' && marker.matches('.notice') && matchMedia('(max-width: 40rem), (min-width: 64rem)').matches;
+  };
   const focusRecord = () => {
     if (!record.querySelector('.record-first') && !isPage()) return; // S137 : la fiche couvre la page, le volume pressé n'est plus atteignable
     record.tabIndex = -1;
@@ -886,6 +891,10 @@ export function renderCollection(root) {
     const previous = selectedId && markerFor(selectedId);
     if (takes(previous)) {
       const id = selectedId;
+      if (previous.matches('.notice') && !taking.isBusy()) {
+        const { top, bottom } = previous.getBoundingClientRect(); // après « volume suivant », la ligne peut être loin : le catalogue s'ouvre à sa page
+        if (bottom < 64 || top > window.innerHeight - 64) previous.scrollIntoView({ block: 'center' });
+      }
       taking.close(id, previous, () => { if (selectedId === id) select(null); });
       previous.focus({ preventScroll: true });
       return;

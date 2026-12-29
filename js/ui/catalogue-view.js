@@ -7,6 +7,7 @@ import { detailsOf, leavesOf, orderText, signedBy, whereabouts } from '../notice
 import { countOf } from '../words.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
+import { foreEdge, lensEntry } from './loupe.js';
 import { byRayon, foldSection, foldTools, hasRayons, rayonTotal, repeatsRayon, syncFolds } from './fold-view.js';
 
 const THUMBS_MIN = 60; // notices : en deçà, une catégorie se parcourt sans onglets de lettres
@@ -74,6 +75,7 @@ function followLetters(tabs, nodes, leaves) {
 function category(group, ctx, level, bare) {
   const { name, rayon, items } = group;
   const leaves = leavesOf(items);
+  ctx.entries.push(...leaves.flatMap(({ notices }) => notices.map((entry) => lensEntry(entry, name))));
   const tabs = wideScreen.matches && items.length >= THUMBS_MIN ? thumbs(leaves, name, () => section) : '';
   const nodes = leaves.map((entry) => leaf(entry, name, ctx));
   if (tabs) followLetters(tabs, nodes, leaves);
@@ -87,7 +89,8 @@ function category(group, ctx, level, bare) {
 }
 
 /** Mêmes groupes et mêmes replis que l'étagère et le mur. */
-export function renderCatalogue(container, groups, ctx) {
+export function renderCatalogue(container, groups, options) {
+  const ctx = { ...options, entries: [] };
   const parts = hasRayons(groups)
     ? byRayon(groups).map(({ rayon, groups: members }) => foldSection({
       key: ctx.folding?.rayonKeyOf(rayon), className: 'rayon', level: 2, label: [rayon], count: rayonTotal(members, ctx),
@@ -96,5 +99,12 @@ export function renderCatalogue(container, groups, ctx) {
     : groups.map((group) => category(group, ctx, 2, false));
   const view = el('div', { className: 'folding-view catalogue-view' }, foldTools(groups, ctx), ...parts);
   if (ctx.folding) syncFolds(view, ctx.folding.folded);
-  container.replaceChildren(view);
+  const goTo = (id) => {
+    const target = view.querySelector(`.notice[data-id="${CSS.escape(id)}"]`);
+    view.querySelector('.notice.is-found')?.classList.remove('is-found');
+    target?.classList.add('is-found');
+    target?.scrollIntoView({ block: 'center' });
+    target?.focus({ preventScroll: true });
+  };
+  container.replaceChildren(view, foreEdge(view, ctx.entries, { goTo }) ?? '');
 }

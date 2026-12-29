@@ -32,6 +32,9 @@
   & .leaf-plate button { display: block; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; aspect-ratio: var(--ratio); }
   & .plate-cover { width: calc(7rem * var(--ratio)); }
   & .strip-plate { width: calc(5rem * var(--ratio)); }
+  & .leaf-plate .plate-cover { flex: none; }
+  & .leaf-strip { min-width: 0; }
+  & .leaf-strip .strip-plate { flex: 0 1 auto; min-width: 0; } /* des pochettes carrées : elles rapetissent, la page ne s'élargit pas */
   & .leaf-plate img { display: block; width: 100%; height: 100%; object-fit: cover; box-shadow: var(--object); }
 
   @container (min-width: 44rem) {
@@ -52,6 +55,30 @@
     & .leaf-plate .leaf-strip { justify-content: center; margin-top: 1.25rem; }
     & .leaf.is-short .leaf-strip { display: none; }
   }
+
+  /* ——— La loupe (S156, js/ui/loupe.js) : la tranche au bord de la page, un trait par volume ; sous la main, les lignes grossissent ——— */
+  & .notice.is-found cite { text-decoration: underline; text-decoration-color: var(--mark); text-decoration-thickness: 2px; text-underline-offset: .15em; }
+  & .fore-edge { position: fixed; z-index: 5; top: calc(var(--head, 0px) + 5.5rem); right: 0; bottom: 9.5rem; width: 1.375rem; box-sizing: border-box; padding-left: .375rem; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+  & .fore-edge input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+  & .fore-edge:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  & .edge-ticks { display: block; height: 100%; }
+  & .edge-ticks svg { display: block; width: 100%; height: 100%; transform: scaleX(-1); fill: var(--muted); }
+  & .edge-here { position: absolute; left: 0; right: 0; top: calc(var(--at, 0) * 100%); height: 3px; margin-top: -1.5px; background: var(--mark); pointer-events: none; }
+  & .lens { position: fixed; z-index: 6; right: 1.75rem; width: min(27rem, calc(100vw - 3.25rem)); height: 21rem; box-sizing: border-box; transform: translateY(-50%); overflow: hidden; contain: strict; pointer-events: none; background: var(--bg); border: 1px solid var(--ink); }
+  & .lens p { position: absolute; top: 50%; left: 1rem; width: max-content; margin: -.8em 0 0; font: 500 1.5rem/1.6 var(--serif); font-variant-numeric: oldstyle-nums; white-space: nowrap; transform-origin: 0 50%; will-change: transform; }
+  & .lens p.lens-rayon { z-index: 1; top: 0; left: 0; width: 100%; box-sizing: border-box; margin: 0; padding: .375rem 1rem; font: italic 500 1.0625rem/1.2 var(--serif); color: var(--muted); background: var(--bg); }
+  & #view:has(> .record:not([hidden])) .loupe { display: none; }
+
+  /* ——— La ligne devient la page (S156, js/ui/read.js) ——— */
+  & .is-read h2 { visibility: hidden; }
+  & .read-layer { position: fixed; z-index: 21; inset: 0; overflow: hidden; pointer-events: none; }
+  & .read-layer.is-under { z-index: 19; }
+  & .read-layer > * { position: absolute; }
+  & .read-layer > span { top: 0; left: 0; white-space: pre; line-height: 1; transform-origin: 0 50%; will-change: transform, opacity; }
+  & .read-layer cite { visibility: hidden; }
+  & .read-sheet, & .read-rule { top: 0; left: 0; width: 100px; transform-origin: 0 0; will-change: transform; }
+  & .read-sheet { height: 100px; background: var(--bg); }
+  & .read-rule { height: 1px; background: var(--ink); }
 
   /* Onglets de lettres, au bord de la page */
   & .thumbs { display: none; }
@@ -132,11 +159,17 @@
       & .thumbs [data-here] { color: var(--bg); background: var(--ink); }
     }
     & .notice cite { font-weight: 600; }
+    & .fore-edge { top: calc(var(--head) + 1rem); right: max(.75rem, calc(50vw - 44.75rem)); bottom: 1.5rem; width: 1.5rem; }
+    & .edge-ticks svg { transform: none; fill: var(--desk-soft); }
+    & .lens { right: calc(max(.75rem, 50vw - 44.75rem) + 2rem); }
 
     /* ——— La fiche en double page (S137) : le frontispice et ce qui s'y rattache à gauche, la page de titre à droite, l'urgent en marge ——— */
     & #view:has(> .record:not([hidden]) > .record-first) > .record {
       position: fixed; z-index: 20; inset: var(--head) 0 0; width: min(87rem, 100% - 5rem); max-height: none; margin: 0 auto; overflow: auto; box-sizing: border-box; border: 0; border-radius: 0; box-shadow: none;
-      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; gap: 0 5.5rem; padding: 0 3rem 3rem; background: var(--bg) var(--fold); background-attachment: local;
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; gap: 0 5.5rem; padding: 0 3rem 3rem;
+      /* Les tranches : à gauche ce qui précède dans le catalogue, à droite ce qui suit */
+      background: repeating-linear-gradient(to right, var(--muted) 0 1px, transparent 1px 3px) 0 0 / calc(var(--before, 0) * 1.75rem) 100% no-repeat scroll, repeating-linear-gradient(to left, var(--muted) 0 1px, transparent 1px 3px) 100% 0 / calc(var(--after, 0) * 1.75rem) 100% no-repeat scroll, var(--fold) local, var(--bg);
+      & > .record-running { position: absolute; top: 1.625rem; left: 3rem; margin: 0; font: italic 500 1.0625rem/1.2 var(--serif); color: var(--muted); }
       & > .record-summary { display: contents; }
       & .sheet-handle { display: none; }
       & .record-cover { grid-column: 1; grid-row: 1 / span 2; justify-self: center; width: min(66%, 27.5rem * var(--ratio, .66)); margin: 5rem 0 2rem; }

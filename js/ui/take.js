@@ -5,6 +5,7 @@
 import { spineTitle } from '../spine.js';
 import { calm, clamp, lerp, spring } from './gesture.js';
 import { el } from './dom.js';
+import { lineToPage } from './read.js';
 
 const PULL = 190; // px : course du doigt, du rayon à la main
 const KEEP = .32; // au-delà, le volume lâché vient ; en deçà, il rentre
@@ -17,6 +18,7 @@ const centre = (rect) => ({ x: rect.left + rect.width / 2, y: rect.top + rect.he
 
 /** Ce qu'il faut garder d'un dos pour en repartir après que la page a changé. */
 export function lift(marker) {
+  if (marker.matches('.notice')) return { line: marker }; // S156 : une ligne du Catalogue ne se soulève pas, elle s'ouvre
   const rect = marker.getBoundingClientRect();
   const node = marker.cloneNode(true);
   for (const name of ['data-id', 'aria-expanded', 'aria-controls', 'aria-label', 'id']) node.removeAttribute(name);
@@ -96,8 +98,8 @@ export function createTaking(record) {
   let held = null; // { id, box, closing, after }
   const passing = new Set(); // volumes d'un passage au voisin
   const paint = (p) => {
-    held?.box?.pose(p);
     record.style.opacity = String(clamp((p - .08) / .5));
+    held?.box?.pose(p); // une ligne règle elle-même la venue de la page
   };
   const hand = spring(0, paint);
 
@@ -114,7 +116,7 @@ export function createTaking(record) {
     for (const one of [...passing]) one();
   }
   const arrived = () => {
-    const cover = record.querySelector('.record-cover');
+    const cover = held?.line ? null : record.querySelector('.record-cover');
     const { boxShadow } = cover ? getComputedStyle(cover) : {};
     clean();
     if (cover && !calm()) cover.animate([{ boxShadow: '0 0 0 transparent' }, { boxShadow }], { duration: 160, easing: 'ease-out' });
@@ -123,9 +125,9 @@ export function createTaking(record) {
   function begin(id, from, p) {
     record.style.transform = '';
     const cover = record.querySelector('.record-cover');
-    held = { id, box: from && cover ? volume(from, cover) : null, closing: false, after: null };
+    held = { id, box: from?.line ? lineToPage(from.line, record) : from && cover ? volume(from, cover) : null, line: Boolean(from?.line), closing: false, after: null };
     root.classList.add('is-taking');
-    record.classList.toggle('is-taken', Boolean(held.box));
+    record.classList.toggle('is-taken', Boolean(held.box) && !held.line);
     hand.set(p);
   }
   function keep() {
@@ -154,7 +156,7 @@ export function createTaking(record) {
     open(id, marker, draw) {
       const from = marker.classList.contains('spine-ghost') ? null : lift(marker);
       draw();
-      if (from) from.at = centre(marker.getBoundingClientRect()); // la barre de défilement a pu disparaître
+      if (from && !from.line) from.at = centre(marker.getBoundingClientRect()); // la barre de défilement a pu disparaître
       begin(id, from, 0);
       keep();
     },

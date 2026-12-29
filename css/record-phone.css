@@ -35,6 +35,9 @@
   :root[data-style="classique"] .record[data-page]:not([data-mode="edit"]) {
     background: var(--bg);
     & .record-running { font: italic 500 1.0625rem/1.2 var(--serif); }
+    & > .record-top::after, & > .record-bar::before { content: ""; position: absolute; left: 0; right: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, var(--muted) 0 1px, transparent 1px 3px); }
+    & > .record-top::after { top: 100%; height: calc(var(--before, 0) * .875rem); }
+    & > .record-bar::before { bottom: 100%; height: calc(var(--after, 0) * .875rem); }
     & > .record-loan { display: block; align-self: flex-end; width: 9.5rem; margin: .25rem 0 0; }
     & > .record-loan button { min-height: 2.75rem; padding: 0; color: var(--mark); background: none; border: 0; font-size: .875rem; text-decoration: underline; text-underline-offset: .2em; }
     & > .record-summary { flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 0; padding: 1.75rem 0 2rem; text-align: center; }

@@ -48,8 +48,8 @@ export function detailsOf(item) {
 const LEAF = 18; // notices d'un feuillet : une page de deux colonnes
 
 /**
- * Feuillets d'une catégorie : [{ notices: [{ item, rang, lettre, tete }], lettres, planche, vignettes, de, a }]. lettre : donnée à la première notice
- * d'une lettre ; tete : null quand c'est celle de la notice d'avant, dans le même feuillet. planche : le plus grand volume du feuillet qui
+ * Feuillets d'une catégorie : [{ notices: [{ item, rang, lettre, tete, nom }], lettres, planche, vignettes, de, a }]. lettre : donnée à la première notice
+ * d'une lettre ; tete : null quand c'est celle de la notice d'avant, dans le même feuillet ; nom : toujours. planche : le plus grand volume du feuillet qui
  * a une couverture ; vignettes : d'autres, d'autres séries. Un dernier feuillet trop maigre rejoint le précédent.
  */
 export function leavesOf(items) {
@@ -69,7 +69,7 @@ export function leavesOf(items) {
       before = tete;
       const lettre = letterIn(item) === letter ? null : letterIn(item);
       letter = letterIn(item);
-      return { item, rang: start + index + 1, lettre, tete: same ? null : tete };
+      return { item, rang: start + index + 1, lettre, tete: same ? null : tete, nom: tete?.famille ?? '' };
     });
     const covered = members.filter(hasCover);
     const planche = covered.reduce((best, item) => (!best || tileScale(item) > tileScale(best) ? item : best), null);
