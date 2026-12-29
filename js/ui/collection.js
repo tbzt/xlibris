@@ -266,7 +266,7 @@ export function renderCollection(root) {
   const countOutput = el('output', { name: 'count' });
   for (const control of [queryInput, countOutput]) control.setAttribute('form', 'collection-search'); // propriété en lecture seule
   // Sélection de plusieurs volumes pour une action groupée (S28).
-  const pickToggle = el('button', { type: 'button', className: 'link pick-toggle', title: 'Ou maintenir l\'appui sur un volume (Ctrl+clic, Maj+clic sur ordinateur)' }, 'Sélectionner');
+  const pickToggle = el('button', { type: 'button', className: 'link pick-toggle', title: 'Ou tirer un volume, maintenir l\'appui, Ctrl+clic, Maj+clic' }, 'Prendre en main');
   // S84 (revue n° 3, F3) : champ vide et touché, quelques recherches prises dans la collection, et ce que « - » veut dire.
   const searchHints = el('p', { className: 'search-hints', id: 'search-hints', hidden: true });
   queryInput.setAttribute('aria-describedby', searchHints.id);
@@ -370,13 +370,19 @@ export function renderCollection(root) {
   let picking = null; // ids sélectionnés en mode sélection (S28), sinon null
   let found = [];
   const bulk = createBulkBar({
-    getSelected: () => (picking ? getItems().filter(({ id }) => picking.has(id)) : []),
+    getSelected: () => heldItems(),
     getVisible: () => found,
     onSelectAll: () => {
       for (const { id } of found) picking.add(id);
       markPicked();
     },
-    onDone: () => setPicking(false),
+    onDone: (place = null) => setPicking(false, [], { place }),
+    hand: {
+      styleOf: () => getSettings().style,
+      colorOf: (item) => colorOf(item),
+      placeOf: (id) => content.querySelector(`[data-id="${CSS.escape(id)}"]`),
+      onReturn: (id) => togglePick(id),
+    },
   });
   root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, readOnlyNote, backupNote, collationNote, reminder, nextRead, elsewhere, content, record, bulk.node);
 
@@ -389,21 +395,34 @@ export function renderCollection(root) {
       marker.setAttribute('aria-pressed', String(picking.has(marker.dataset.id)));
     }
     bulk.refresh();
+    bulk.hand.show(heldItems(), comesFrom);
+    comesFrom = null;
   }
+  /** Les volumes en main, dans l'ordre où on les a pris : celui du florilège (S159). */
+  function heldItems() {
+    if (!picking?.size) return [];
+    const held = new Map(getItems().filter(({ id }) => picking.has(id)).map((item) => [item.id, item]));
+    return [...picking].map((id) => held.get(id)).filter(Boolean);
+  }
+  let comesFrom = null; // rectangle d'où vient le prochain volume pris, s'il vient de sa fiche
 
   /** Entre en mode sélection (ids déjà cochés) ou en sort ; focus : rendre le focus au bouton ou à la barre. */
-  function setPicking(on, ids = [], { focus = true } = {}) {
+  function setPicking(on, ids = [], { focus = true, place = null } = {}) {
+    const away = !on && picking ? bulk.hand.lift() : null; // place : le lieu où on les pose ; sans lui, chacun retourne à la sienne
+    grip = null;
     picking = on ? new Set(ids) : null;
     if (!on) bulk.reset();
     lastPicked = ids.at(-1) ?? null;
     pickToggle.hidden = on; // « Terminer » est dans la barre de sélection
     root.classList.toggle('picking', on);
+    document.documentElement.classList.toggle('is-holding', on);
     bulk.node.hidden = !on;
     if (on) select(null);
     pickLayer.sync(on); // S45 : Retour termine la sélection
     update();
+    away?.(place);
     if (!focus) return;
-    if (on) bulk.node.querySelector('.bulk-action')?.focus();
+    if (on) (bulk.node.querySelector('.place') ?? bulk.node.querySelector('.bulk-close')).focus();
     else if (pickToggle.offsetParent) pickToggle.focus(); // téléphone : bouton absent, pas de focus sur la recherche (clavier)
   }
   pickToggle.addEventListener('click', () => setPicking(!picking));
@@ -436,6 +455,12 @@ export function renderCollection(root) {
   const pickables = () => [...content.querySelectorAll(MARKERS)];
 
   /** Coche ou décoche un volume ; la sélection vide referme le mode. */
+  /** « Prendre en main » dans la fiche (S159) : elle se referme, le volume vient de sa couverture. */
+  function takeFromRecord(id) {
+    comesFrom = record.querySelector('.record-cover')?.getBoundingClientRect() ?? null;
+    if (picking) togglePick(id);
+    else setPicking(true, [id]);
+  }
   function togglePick(id) {
     if (!picking) {
       setPicking(true, [id], { focus: false });
@@ -467,7 +492,14 @@ export function renderCollection(root) {
 
   const HOLD_MS = 450; // durée de l'appui maintenu
   let hold = null; // { timer, x, y }
+  let grip = null; // S159 : { pointer, x, y, id, taken, menu }, le doigt posé sur un volume, puis le geste qui l'emporte
   let swallowClick = false; // le clic qui suit un appui maintenu ne doit pas décocher
+  /** S159 : le dos a été redessiné sous le doigt ; le clic arrive sur l'ancien, hors de la page, et reposerait le volume. */
+  function staleClick() {
+    const stale = swallowClick;
+    swallowClick = false;
+    return stale;
+  }
   const cancelHold = () => {
     if (hold) clearTimeout(hold.timer);
     hold = null;
@@ -477,13 +509,18 @@ export function renderCollection(root) {
     swallowClick = true;
     navigator.vibrate?.(15);
     const { id } = marker.dataset;
-    if (picking) { // déjà en sélection : appui maintenu = plage depuis le dernier volume touché
-      pickRange(id);
+    if (picking) { // des volumes en main : appui maintenu = tous ceux depuis le dernier touché ; doigt déplacé, celui-ci seulement
+      if (grip) grip.range = id;
+      else pickRange(id);
       return;
     }
-    // Hors sélection : ce volume est coché et son menu rapide s'ouvre (statut, PDF, fiche) ; une entrée choisie
-    // n'agit que sur lui et referme la sélection, toucher d'autres volumes les ajoute.
+    // Hors sélection : le volume vient en main. Doigt levé sur place, son menu rapide s'ouvre (statut, PDF, fiche) : une entrée choisie n'agit
+    // que sur lui et le repose. Doigt déplacé, il le suit jusqu'à un lieu (S159).
     togglePick(id);
+    if (grip) grip.menu = id;
+    else openMenuFor(id);
+  }
+  function openMenuFor(id) {
     const anchor = pickables().find((candidate) => candidate.dataset.id === id); // l'étagère a été redessinée
     const item = getItems().find((candidate) => candidate.id === id);
     if (!anchor || !item) return;
@@ -492,7 +529,7 @@ export function renderCollection(root) {
       onChoose: () => {
         if (picking?.size === 1 && picking.has(id)) setPicking(false, [], { focus: false });
       },
-      hint: 'Touchez d\'autres volumes pour les sélectionner avec.',
+      hint: 'Touchez d\'autres volumes pour les prendre avec.',
     });
   }
   // S39 bis : enfoncement dès le contact du doigt (:active arrive en retard sur Android, le temps d'écarter un
@@ -512,8 +549,67 @@ export function renderCollection(root) {
       pressed = marker;
       marker.classList.add('is-pressed');
     }
-    hold = { x: event.clientX, y: event.clientY, timer: setTimeout(() => longPress(marker), HOLD_MS) };
+    hold = { x: event.clientX, y: event.clientY, timer: setTimeout(() => { if (grip) grip.taken = true; longPress(marker); }, HOLD_MS) };
+    grip = { pointer: event.pointerId, touch: event.pointerType === 'touch', x: event.clientX, y: event.clientY, id: marker.dataset.id, taken: false, menu: null };
+    if (grip.touch) marker.addEventListener('touchmove', holdStill, { passive: false }); // redessiné sous le doigt, il ne remonte plus jusqu'à content
   });
+  // S159 : les volumes en main suivent le doigt — après un appui maintenu, à la souris dès qu'on tire, ou repris depuis la main — jusqu'au
+  // lieu où on les lâche. Ailleurs, ils restent en main.
+  const holdStill = (event) => { if ((grip?.taken || bulk.hand.isCarried()) && event.cancelable) event.preventDefault(); }; // la page ne défile pas
+  content.addEventListener('touchmove', holdStill, { passive: false });
+  const canDrag = (marker) => !marker.closest('.isle-sea') && (picking || getSettings().style !== 'rayonnage'); // au Rayonnage, tirer un dos l'ouvre (S154)
+  content.addEventListener('dragstart', (event) => { if (event.target.closest?.(MARKERS)) event.preventDefault(); });
+  bulk.hand.node.addEventListener('dragstart', (event) => event.preventDefault());
+  bulk.hand.node.addEventListener('pointerdown', (event) => {
+    if (event.button === 0) grip = { pointer: event.pointerId, touch: event.pointerType === 'touch', x: event.clientX, y: event.clientY, id: null, taken: true, menu: null };
+  });
+  const onGripMove = (event) => {
+    if (grip?.pointer !== event.pointerId) return;
+    if (!bulk.hand.isCarried()) {
+      if (Math.hypot(event.clientX - grip.x, event.clientY - grip.y) < 8) return;
+      if (grip.range && !picking?.has(grip.range)) togglePick(grip.range);
+      if (!grip.taken) {
+        const marker = !grip.touch && markerFor(grip.id);
+        if (!marker || !canDrag(marker)) { if (!grip.touch) grip = null; return; }
+        cancelHold();
+        release();
+        const held = grip;
+        if (!picking?.has(grip.id)) togglePick(grip.id);
+        grip = { ...held, taken: true };
+      }
+      if (!grip) return;
+      Object.assign(grip, { menu: null, range: null });
+      document.documentElement.classList.add('is-carrying');
+    }
+    bulk.hand.carry(event.clientX, event.clientY);
+    bulk.placeAt(event.clientX, event.clientY);
+  };
+  const onGripEnd = (event) => {
+    if (grip?.pointer !== event.pointerId) return;
+    const { menu, range } = grip;
+    grip = null;
+    if (!bulk.hand.isCarried()) {
+      if (menu && event.type === 'pointerup') openMenuFor(menu);
+      if (range && event.type === 'pointerup') pickRange(range);
+      return;
+    }
+    document.documentElement.classList.remove('is-carrying');
+    swallowNext();
+    const place = event.type === 'pointerup' ? bulk.placeAt(event.clientX, event.clientY) : null;
+    bulk.placeAt(-1, -1);
+    if (place) bulk.drop(place);
+    bulk.hand.release(); // posés : il n'y a plus rien à rendre à la main
+  };
+  /** Le clic qui suit un geste ne doit ni ouvrir ni reposer un volume. */
+  function swallowNext() {
+    const swallow = (click) => { click.stopPropagation(); click.preventDefault(); };
+    window.addEventListener('click', swallow, { capture: true, once: true });
+    swallowClick = true;
+    setTimeout(() => { window.removeEventListener('click', swallow, true); swallowClick = false; }, 40);
+  }
+  window.addEventListener('pointermove', onGripMove);
+  window.addEventListener('pointerup', onGripEnd);
+  window.addEventListener('pointercancel', onGripEnd);
   content.addEventListener('pointermove', (event) => {
     if (hold && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 10) { // défilement
       cancelHold();
@@ -565,7 +661,7 @@ export function renderCollection(root) {
   const markerFor = (id) => (viaHero === id && content.querySelector(`[data-hero="${CSS.escape(id)}"]`)) || content.querySelector(`[data-id="${CSS.escape(id)}"]`);
 
   const recordOptions = (item) => ({
-    color: colorOf(item), colorOf: (other) => colorOf(other), onClose: close, steps: () => neighbours(item.id), onOpen: openCompanion, onBrowse: browse, onMap: showOnMap, shelf: () => shelfAround(item),
+    color: colorOf(item), colorOf: (other) => colorOf(other), onClose: close, steps: () => neighbours(item.id), onOpen: openCompanion, onBrowse: browse, onMap: showOnMap, shelf: () => shelfAround(item), onTake: takeFromRecord,
   });
 
   /** ready (S158) : la fiche de ce volume, déjà dessinée à côté de celle qu'on quitte. */
@@ -1162,6 +1258,7 @@ export function renderCollection(root) {
       expanded,
       sort,
       onHero: (id) => {
+        if (staleClick()) return;
         if (picking) togglePick(id);
         else if (id === selectedId) close();
         else {
@@ -1171,6 +1268,7 @@ export function renderCollection(root) {
       },
       onPile: () => setFilters(SHORTCUTS.find(({ values }) => values.statut === 'pile').values),
       onPick: (id) => {
+        if (staleClick()) return;
         viaHero = null;
         if (!picking) {
           if (taking.isClosing(id)) { taking.reopen(); focusRecord(); } // S154 : rattrapé en chemin
@@ -1817,5 +1915,9 @@ export function renderCollection(root) {
     phoneQuery.removeEventListener('change', onScreenChange);
     wideQuery.removeEventListener('change', onWideChange);
     document.removeEventListener('touchstart', onSwipeStart);
+    window.removeEventListener('pointermove', onGripMove);
+    window.removeEventListener('pointerup', onGripEnd);
+    window.removeEventListener('pointercancel', onGripEnd);
+    document.documentElement.classList.remove('is-holding', 'is-carrying');
   };
 }

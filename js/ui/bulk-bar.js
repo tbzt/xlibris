@@ -1,4 +1,5 @@
-// Barre de la sélection multiple (S28) : une ligne fine (fermer, compte, « Tout », actions) et, au-dessus, le panneau
+// Les volumes en main (S28 : la sélection ; S159 : hand.js) et les lieux où les poser : à lire, le dernier florilège, chez quelqu'un. Poser
+// vide la main. « Autre… » déplie les autres changements, où l'on garde les volumes en main ; au-dessus, le panneau
 // de l'action ouverte, où un geste suffit : un statut, une catégorie, une étiquette se touchent et s'appliquent.
 // Chaque changement est annulable (bandeau « Annuler », Ctrl+Z).
 
@@ -7,16 +8,19 @@ import { createLayer } from './back-stack.js';
 import { BULK_ACTIONS, applyBulk, sharedValue, statusWordsFor, tagCoverage } from '../bulk.js';
 import { isAtHome } from '../borrow.js';
 import { CATEGORIES, RAYON_LABELS, isMusicType } from '../catalog.js';
+import { familyMembers, memberNamed } from '../family.js';
 import { genreSuggestions, styleSuggestions } from '../genre.js';
 import { hasStyles } from '../media.js';
+import { canLend, knownBorrowers } from '../item-edit.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { knownPlaces, knownTags } from '../search.js';
 import { addToAnthology, newAnthology, removeFromAnthology } from '../anthology.js';
 import {
-  canEditLibrary, deleteAnthology, deleteItems, getAnthologies, getItems, getLibrary, getPhoto, newAnthologyId, putItems, restoreItems, saveAnthology, saveReadings,
+  canEditLibrary, deleteAnthology, deleteItems, getAnthologies, getItems, getLibraries, getLibrary, getPhoto, getUser, newAnthologyId, putItems, restoreItems, saveAnthology, saveReadings,
 } from '../store.js';
 import { el, icon } from './dom.js';
 import { departureForm } from './departure-form.js';
+import { createHand } from './hand.js';
 import { offerUndo } from './undo.js';
 import { plural } from './view-helpers.js';
 
@@ -32,10 +36,10 @@ const ACTIONS = [
   ['type', 'Catégorie'],
   ['place', 'Emplacement'],
   ['possession', 'Possession'],
-  ['florilege', 'Florilège'], // S66
   ['delete', 'Supprimer'],
 ];
-const READ_ONLY = ['statut', 'florilege']; // personnels : possibles dans une bibliothèque en consultation
+const PLACED = { florilege: 'Florilège', pret: 'Prêter' }; // S159 : lieux qui demandent un mot de plus
+const READ_ONLY = ['statut']; // personnel : possible dans une bibliothèque en consultation
 const SUGGESTIONS = 12; // genres, emplacements proposés d'un geste
 
 /** Option d'un panneau : pressée quand toute la sélection a déjà cette valeur, « mixed » quand une partie l'a. */
@@ -45,30 +49,93 @@ const option = (text, { pressed = false, onclick, className = '' }) => el('butto
 
 /**
  * Crée la barre. getSelected() rend les volumes sélectionnés (collection à jour), getVisible() ceux qu'affichent les
- * filtres ; onSelectAll() coche les affichés, onDone() referme la sélection. Retourne { node, refresh, reset }.
+ * filtres ; onSelectAll() prend les affichés, onDone(lieu) vide la main, vers ce lieu ou, sans lui, à leur place. hand : createHand.
+ * Retourne { node, hand, refresh, reset, placeAt, drop }.
  */
-export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) {
+export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone, hand: handOptions }) {
+  const hand = createHand(handOptions);
   const count = el('span', { className: 'bulk-count', role: 'status' });
   const selectAll = el('button', { type: 'button', className: 'link bulk-all', onclick: () => onSelectAll() });
-  const actions = el('div', { className: 'bulk-actions', role: 'toolbar', 'aria-label': 'Actions sur la sélection' });
+  const places = el('div', { className: 'places', role: 'group', 'aria-label': 'Les poser' });
+  const actions = el('div', { className: 'bulk-actions', id: 'bulk-actions', role: 'toolbar', 'aria-label': 'Autres changements', hidden: true });
   const panel = el('div', { className: 'bulk-panel', id: 'bulk-panel', role: 'group', hidden: true });
   const status = el('p', { className: 'bulk-status', role: 'status' });
-  const node = el('section', { className: 'bulk-bar', 'aria-label': 'Sélection', hidden: true },
+  const node = el('section', { className: 'bulk-bar', 'aria-label': 'En main', hidden: true },
     panel,
     status,
+    actions,
     el('div', { className: 'bulk-line' },
-      el('button', { type: 'button', className: 'bulk-close', 'aria-label': 'Terminer la sélection', title: 'Terminer (Échap)', onclick: () => onDone() }, icon('close')),
-      count, selectAll, actions));
+      hand.node,
+      el('div', { className: 'bulk-say' }, count, selectAll),
+      el('button', { type: 'button', className: 'bulk-close', 'aria-label': 'Tout reposer', title: 'Tout reposer (Échap)', onclick: () => onDone() }, icon('close')),
+      places));
+
+  let others = false; // « Autre… » déplié
+  let latest = null; // florilège proposé d'un geste : le dernier touché
+  /** Les lieux : poser y vide la main. Prêter et un autre florilège demandent un nom. */
+  function drawPlaces(selected) {
+    const editable = canEditLibrary();
+    [latest = null] = getAnthologies();
+    const words = statusWordsFor(selected);
+    const list = !selected.length ? [] : [
+      words && ['pile', words.pile],
+      latest && ['dernier', `« ${latest.titre} »`, 'florilège'],
+      ['florilege', latest ? 'Autre florilège' : 'Florilège'],
+      editable && selected.some(canLend) && ['pret', 'Prêter'],
+      ['autre', 'Autre…'],
+    ].filter(Boolean);
+    const focused = document.activeElement?.dataset?.place;
+    places.replaceChildren(...list.map(([key, label, kind]) => el('button', {
+      type: 'button', className: 'place', 'data-place': key, onclick: () => drop(key),
+      ...(key in PLACED ? { 'aria-expanded': String(open === key), 'aria-controls': 'bulk-panel' } : key === 'autre' ? { 'aria-expanded': String(others), 'aria-controls': 'bulk-actions' } : {}),
+    }, el('span', {}, label), kind ? el('small', {}, kind) : '')));
+    if (focused) places.querySelector(`[data-place="${focused}"]`)?.focus();
+  }
+  const placed = (key) => onDone(places.querySelector(`[data-place="${key}"]`)?.getBoundingClientRect() ?? null);
+  function drop(key) {
+    const selected = getSelected();
+    if (!selected.length) return;
+    if (key === 'pile') {
+      run('statut', 'pile');
+      if (!status.textContent) placed(key);
+    } else if (key === 'dernier') {
+      attempt(() => { if (keepIn(latest, selected.map(({ id }) => id))) placed(key); });
+    } else if (key === 'autre') {
+      others = !others;
+      if (!others || open in PLACED) open = null;
+      refresh();
+    } else toggle(key);
+  }
+  function attempt(action) {
+    try {
+      status.textContent = '';
+      action();
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+  /** Ajoute au florilège, annulable ; false s'ils y sont déjà tous. */
+  function keepIn(anthology, ids) {
+    const inside = ids.filter((id) => anthology.volumes.includes(id)).length;
+    if (inside === ids.length) {
+      status.textContent = `${ids.length > 1 ? 'Ils sont déjà tous' : 'Il est déjà'} dans « ${anthology.titre} ».`;
+      return false;
+    }
+    saveAnthology(addToAnthology(anthology, ids, now()));
+    offerUndo(`${plural(ids.length - inside, 'volume')} ajouté${ids.length - inside > 1 ? 's' : ''} à « ${anthology.titre} ».`, () => saveAnthology(anthology));
+    return true;
+  }
 
   let open = null; // action dont le panneau est ouvert
   let goneOpen = false; // S143 : « Ils sont partis » déplié
+  const opener = (action) => node.querySelector(`[data-action="${action}"], [data-place="${action}"]`);
   // S45 : Retour referme le panneau ouvert avant de terminer la sélection.
   const panelLayer = createLayer(() => {
     const action = open;
     open = null;
     status.textContent = '';
     refresh();
-    actions.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true });
+    opener(action)?.focus({ preventScroll: true });
   });
 
   // Hauteur de la barre, pour placer le bandeau « Annuler » au-dessus d'elle (CSS --bulk-height).
@@ -80,7 +147,7 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
     open = open === action ? null : action;
     status.textContent = '';
     refresh();
-    (open ? panel.querySelector('.bulk-option, button, input') : actions.querySelector(`[data-action="${action}"]`))?.focus();
+    (open ? panel.querySelector('.bulk-option, button, input') : opener(action))?.focus();
   }
 
   function refresh() {
@@ -88,15 +155,17 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
     const visible = getVisible();
     const visibleIds = new Set(visible.map(({ id }) => id));
     const hidden = selected.filter(({ id }) => !visibleIds.has(id)).length;
-    count.textContent = `${plural(selected.length, 'sélectionné')}${hidden ? ` (dont ${hidden} masqué${hidden > 1 ? 's' : ''} par les filtres)` : ''}`;
+    count.textContent = !selected.length ? 'Touchez les volumes à prendre' : `${plural(selected.length, 'volume')} en main${hidden ? ` (dont ${hidden} masqué${hidden > 1 ? 's' : ''} par les filtres)` : ''}`;
     const selectedIds = new Set(selected.map(({ id }) => id));
     selectAll.hidden = visible.every(({ id }) => selectedIds.has(id));
     selectAll.textContent = `Tout (${visible.length.toLocaleString('fr')})`;
-    selectAll.setAttribute('aria-label', `Tout sélectionner : ${plural(visible.length, 'volume')} ${visible.length > 1 ? 'affichés' : 'affiché'}`);
+    selectAll.setAttribute('aria-label', `Tout prendre : ${plural(visible.length, 'volume')} ${visible.length > 1 ? 'affichés' : 'affiché'}`);
 
     const allowed = canEditLibrary() ? ACTIONS : ACTIONS.filter(([key]) => READ_ONLY.includes(key));
     const usable = allowed.filter(([key]) => key !== 'statut' || statusWordsFor(selected)); // des disques seuls : pas de statut
-    if (open && !usable.some(([key]) => key === open)) open = null;
+    if (!selected.length || (open && !(open in PLACED) && !(others && usable.some(([key]) => key === open)))) open = null;
+    drawPlaces(selected);
+    actions.hidden = !others || !selected.length;
     const focused = document.activeElement?.dataset?.action;
     actions.replaceChildren(...usable.map(([key, label]) => el('button', {
       type: 'button',
@@ -113,7 +182,7 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
     const focusedOption = panel.contains(document.activeElement) ? document.activeElement.textContent : null;
     panel.hidden = !open || !selected.length;
     panelLayer.sync(!panel.hidden);
-    panel.setAttribute('aria-label', open ? ACTIONS.find(([key]) => key === open)[1] : '');
+    panel.setAttribute('aria-label', open ? PLACED[open] ?? ACTIONS.find(([key]) => key === open)[1] : '');
     panel.replaceChildren(...(open && selected.length ? panelFor(open, selected) : []));
     const input = panel.querySelector('input');
     if (input) input.value = typed;
@@ -143,11 +212,12 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
     status.textContent = '';
     const before = changed.map(({ before: item }) => item);
     const after = changed.map(({ after: item }) => item);
+    const lent = action === 'lend' ? ` à ${value.a.trim()}` : '';
     const named = ['genre', 'place', 'tagAdd', 'tagRemove', 'styleAdd', 'styleRemove'].includes(action) && value.trim() ? ` « ${value.trim()} »` : '';
     const undated = action === 'statut' ? after.filter(({ lecture }) => ['lu', 'abandonne'].includes(lecture.statut) && !lecture.fin).length
       : action === 'possession' && value === 'possede' ? after.filter(({ manuel }) => !manuel?.dateAchat).length
         : action === 'possession' && value === 'attendu' ? after.filter(({ commande }) => !commande?.commandeLe).length : 0;
-    const text = `${BULK_ACTIONS[action]}${named} : ${plural(after.length, 'volume')}${unchanged ? ` (${unchanged} déjà à jour)` : ''}${undated ? `, ${undated === after.length ? '' : `${undated} `}sans date${action === 'possession' ? (value === 'attendu' ? ' de commande' : ' d\'achat') : ''}` : ''}.`;
+    const text = `${action === 'statut' && value ? statusWordsFor(after)?.[value] ?? BULK_ACTIONS.statut : BULK_ACTIONS[action]}${lent}${named} : ${plural(after.length, 'volume')}${unchanged ? ` (${unchanged} ${lent ? `laissé${unchanged > 1 ? 's' : ''}` : 'déjà à jour'})` : ''}${undated ? `, ${undated === after.length ? '' : `${undated} `}sans date${action === 'possession' ? (value === 'attendu' ? ' de commande' : ' d\'achat') : ''}` : ''}.`;
     if (action === 'statut') {
       saveReadings(after); // lecture personnelle : possible aussi en consultation
       offerUndo(text, () => saveReadings(before));
@@ -273,19 +343,6 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
       }
       case 'florilege': {
         const ids = selected.map(({ id }) => id);
-        const keep = (before, after, text) => {
-          saveAnthology(after);
-          offerUndo(text, () => (before ? saveAnthology(before) : deleteAnthology(after.id)));
-          refresh();
-        };
-        const attempt = (action) => {
-          try {
-            status.textContent = '';
-            action();
-          } catch (error) {
-            status.textContent = error.message;
-          }
-        };
         const known = getAnthologies();
         return [
           known.length ? el('div', { className: 'bulk-options' }, ...known.map((anthology) => {
@@ -293,15 +350,36 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
             const every = inside === ids.length;
             return option(anthology.titre, {
               pressed: every ? true : inside ? 'mixed' : false,
-              onclick: () => attempt(() => keep(anthology, (every ? removeFromAnthology : addToAnthology)(anthology, ids, now()),
-                every ? `Retiré de « ${anthology.titre} ».` : `${plural(ids.length - inside, 'volume')} ajouté${ids.length - inside > 1 ? 's' : ''} à « ${anthology.titre} ».`)),
+              onclick: () => attempt(() => {
+                if (!every) { if (keepIn(anthology, ids)) placed('florilege'); return; }
+                saveAnthology(removeFromAnthology(anthology, ids, now()));
+                offerUndo(`Retiré de « ${anthology.titre} ».`, () => saveAnthology(anthology));
+                refresh();
+              }),
             });
           })) : el('p', { className: 'note' }, 'Un florilège réunit des volumes de tous rayons, dans l\'ordre et avec les mots que vous choisissez.'),
           freeEntry('Nouveau florilège', 'Pour découvrir le jeu de rôle…', 'Créer', (value) => attempt(() => {
             const anthology = { ...newAnthology(getLibrary().id, value, ids, now()), id: newAnthologyId() };
-            keep(null, anthology, `Florilège « ${anthology.titre} » créé.`);
+            saveAnthology(anthology);
+            offerUndo(`Florilège « ${anthology.titre} » créé, ${plural(ids.length, 'volume')}.`, () => deleteAnthology(anthology.id));
+            placed('florilege');
           })),
           known.length ? el('p', {}, el('a', { href: '#/florileges' }, 'Voir les florilèges')) : '',
+        ];
+      }
+      case 'pret': { // S159 : le même prêt pour tous, d'aujourd'hui
+        const able = selected.filter(canLend).length;
+        const members = familyMembers(getLibraries(), getUser()?.uid);
+        const names = [...new Set([...knownBorrowers(all), ...members.map(({ nom, email }) => nom || email)])].slice(0, SUGGESTIONS);
+        const give = (a) => {
+          run('lend', { a, member: memberNamed(members, a) });
+          if (!status.textContent) placed('pret');
+        };
+        const kept = selected.length - able;
+        return [
+          names.length ? el('div', { className: 'bulk-options' }, ...names.map((name) => option(name, { onclick: () => give(name) }))) : '',
+          freeEntry('Prêter à', 'Prêter à…', 'Prêter', give),
+          el('p', { className: 'note' }, `Prêt daté d'aujourd'hui.${kept ? ` ${plural(kept, 'volume')} ${kept > 1 ? 'restent' : 'reste'} : déjà prêté${kept > 1 ? 's' : ''}, numérique${kept > 1 ? 's' : ''} ou pas à vous.` : ''}`),
         ];
       }
       case 'delete':
@@ -328,10 +406,19 @@ export function createBulkBar({ getSelected, getVisible, onSelectAll, onDone }) 
 
   return {
     node,
+    hand,
+    /** Lieu sous le doigt (x, y), marqué ; null ailleurs. */
+    placeAt(x, y) {
+      const target = document.elementFromPoint(x, y)?.closest('.place') ?? null;
+      for (const button of places.children) button.classList.toggle('is-aimed', button === target);
+      return target?.dataset.place ?? null;
+    },
+    drop,
     refresh,
     /** Referme le panneau (sortie de la sélection). */
     reset: () => {
       open = null;
+      others = false;
       status.textContent = '';
       panelLayer.sync(false);
     },

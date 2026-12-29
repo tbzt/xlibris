@@ -196,6 +196,16 @@ export function markManual(sources, fields, date) {
 /** Prêt en cours (sans date de retour), ou null. */
 export const currentLoan = (item) => item.prets?.find(({ rendu }) => !rendu) ?? null;
 
+const DIGITAL = ['pdf', 'numerique'];
+/** Un volume possédé, chez soi, et pas seulement numérique (S33, R14) : il peut se prêter. */
+export const canLend = (item) => item.possession === 'possede' && !currentLoan(item) && !(item.supports?.length && item.supports.every((support) => DIGITAL.includes(support)));
+/** À qui l'on a déjà prêté, le dernier d'abord (S159). */
+export function knownBorrowers(items) {
+  const last = new Map();
+  for (const { a, depuis } of items.flatMap(({ prets }) => prets ?? [])) if (a && !((last.get(a) ?? '') > (depuis ?? ''))) last.set(a, depuis ?? '');
+  return [...last].sort((one, two) => two[1].localeCompare(one[1]) || one[0].localeCompare(two[0], 'fr')).map(([name]) => name);
+}
+
 /** Prête le volume ; member ({ uid }) relie le prêt au compte d'un membre de la famille (S15). */
 export function lend(item, to, date, member = null) {
   const a = String(to ?? '').trim();

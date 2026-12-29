@@ -143,7 +143,7 @@ Une session par ligne. Chacune se livre et se juge seule ; on peut s'arrêter ap
 | **3. Rayonnage, prendre** | Longer, tirer, reposer ; fantôme du prêt, ruban. *Fait, sans retourner le volume : la fiche montre déjà l'ex-libris.* | Prêter et rendre se voient sur le rayon. |
 | **4. Classique, lire** | La ligne devient la page ; loupe dans le Catalogue ; tranches. | On passe du Catalogue à la notice sans coupure. |
 | **5. Cabinet, disposer** | La fiche quitte le volet latéral et reste au mur ; voisins par série, auteur, univers. *Fait ; un volet demeure sur l'Archipel et sur tablette.* | La salle reste visible quand un volume est ouvert. |
-| **6. En main** | La sélection multiple devient une main ; lieux où poser. | Un florilège de cinq volumes se fait sans menu. |
+| **6. En main** | La sélection multiple devient une main ; lieux où poser. *Fait (S159).* | Un florilège de cinq volumes se fait sans menu. |
 | **7. États** | Vides, annulation, suppression sans `confirm()`. | Plus aucune fenêtre grise. |
 | **8. Typographie** | Une échelle par style ; retrait des inclinaisons, du pli et du losange. | Aucun corps hors échelle. |
 

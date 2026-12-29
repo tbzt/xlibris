@@ -165,7 +165,7 @@
   & .spine[data-status="pile"]::before { width: 8px; border: 0; background: var(--signal); top: 0; left: 0; margin: 0; width: 100%; height: 6px; }
   & .spine[data-status="en_cours"]::after { background: var(--signal); }
   & .spine[data-possession="attendu"] { background: var(--wrap); }
-  & .spine[aria-expanded="true"] { background: none; outline: 2px dashed var(--ink); outline-offset: -2px; } /* S109 : la place vide, filet noir */
+  & .spine:is([aria-expanded="true"], .picking [aria-pressed="true"]) { background: none; outline: 2px dashed var(--ink); outline-offset: -2px; } /* S109 : la place vide, filet noir */
   & .ribbon-edge::before { border: 2px solid var(--ink); border-radius: 0; background: repeating-linear-gradient(to bottom, var(--bg) 0 3px, var(--ink) 3px 4px); }
   & .ribbon-mark { width: 2px; background: var(--ink); }
   & .ribbon-edge input::-webkit-slider-thumb { width: .75rem; background: var(--room, var(--signal)); outline: 2px solid var(--ink); outline-offset: -2px; }
@@ -222,6 +222,10 @@
   /* S104 : une île prend la couleur de sa salle, comme une bande du Mur ; le rivage reste neutre */
   & .isle[data-salle] { --isle: var(--room); --isle-ink: var(--room-ink); }
   & .isle[data-salle] .isle-shore path { fill: var(--isle); stroke: var(--isle); }
+  /* S159 : la main, à l'encre de l'en-tête ; le lieu visé prend le jaune */
+  & .bulk-bar { --hand: var(--chrome); --hand-ink: var(--chrome-ink); --aim: var(--signal); --aim-ink: var(--signal-ink); border: 0; }
+  & .held-cover.plate { padding: .25rem; background: var(--room-ink) !important; color: var(--room); font-size: .625rem; }
+  & .bulk-bar > :is(.bulk-panel, .bulk-status, .bulk-actions) { --bg: var(--chrome); --card: var(--chrome); --ink: var(--chrome-ink); --muted: var(--chrome-muted); }
   & .isle-sea.is-overview .isle[data-salle] > .isle-name { color: var(--isle-ink); } /* S111 : de près, le nom est sur l'eau, à l'encre de la page */
   & .isle-sea.is-overview .isle[data-salle] > .isle-name { background: color-mix(in srgb, var(--isle) 82%, transparent); }
   & .isle-sea.is-overview .isle[data-salle] .isle-cell { background: var(--isle-ink); opacity: .8; }
@@ -390,7 +394,7 @@
     & nav a { min-height: 3.625rem; font-size: min(.8125rem, 3.5vw); letter-spacing: 0; }
     & nav a::before { content: none; }
     & nav a[href="#/scanner"] { order: 5; font-size: min(1.1875rem, 5vw); }
-    & .record, & .bulk-bar { bottom: calc(3.625rem + env(safe-area-inset-bottom)); }
+    & .record { bottom: calc(3.625rem + env(safe-area-inset-bottom)); }
     & .bulk-bar { margin-inline: 0; }
     & .search .shortcuts { margin: 0 -1.25rem; padding-left: 1.25rem; }
     & .search-line .filter-count { top: .125rem; }

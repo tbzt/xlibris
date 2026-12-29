@@ -174,7 +174,7 @@ export function renderAnthologies(root) {
           editing ? el('button', { type: 'button', className: 'danger', onclick: remove }, 'Supprimer le florilège') : ''),
         el('p', { className: 'anthology-status', role: 'status' })),
         shown.length ? el('ol', { className: 'anthology-list' }, ...shown.map((item, index) => row(item, index, shown, anthology, colorOf)))
-          : el('p', {}, 'Il est vide. Dans la ', el('a', { href: '#/' }, 'Collection'), ', maintenez l\'appui sur un volume (ou « Sélectionner »), cochez-en d\'autres, puis « Florilège ».'),
+          : el('p', {}, 'Il est vide. Dans la ', el('a', { href: '#/' }, 'Collection'), ', maintenez l\'appui sur un volume (ou « Prendre en main »), prenez-en d\'autres, puis posez-les sur « Florilège ».'),
         shown.length && !editing ? signature(getSignature()) : '',
         sharing && owner ? el('section', { 'aria-labelledby': 'anthology-online' }, el('h2', { id: 'anthology-online' }, 'Vitrine'),
           el('p', {}, 'Une page lisible sans compte par toute personne qui en a l\'adresse : titre, présentation, et pour chaque volume sa couverture (sauf vos photos), son titre, ses auteurs, son éditeur, son année et votre mot. Elle ne dit pas ce que vous possédez.'),

@@ -7,7 +7,7 @@ import { editionLabel, endWord, factsText } from '../media.js';
 import { ageText, durationText, playersText } from '../games.js';
 import { learnRatio, trueRatio } from '../cover-ratio.js';
 import { SALLES, salleOf, viewOf } from '../style.js';
-import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
+import { canLend, currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
 import { ACTIVITY_LABELS, activityOfType, categoryOf, categoryPath, formOf, peopleLabel, publisherLabel, statusChoicesFor, statusLabelsFor } from '../catalog.js';
 import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { SOURCE_LABELS, currentKeys, lookupReport } from '../sources/index.js';
@@ -532,9 +532,7 @@ function loanBlock(item, rerender) {
       el('button', { type: 'button', onclick: () => save(giveBack(item, today()), clearGranted(item.id) ? '' : `Rendu par ${loan.a}.`) }, 'Marquer comme rendu'));
     return block;
   }
-  if (item.possession !== 'possede') return null;
-  // S33 (revue n° 2, R14) : un volume seulement numérique (PDF, fichier) ne se prête pas.
-  if (item.supports?.length && item.supports.every((support) => ['pdf', 'numerique'].includes(support))) return null;
+  if (!canLend(item)) return null;
 
   const openForm = () => {
     // Membres de la famille proposés : un prêt à l'un d'eux est relié à son compte (il le voit dans son Bilan).
@@ -1616,7 +1614,8 @@ export function renderRecord(root, item, options) {
       reviewBlock(item, rerender, { justFinished }),
       el('div', { className: 'record-actions' },
         phone ? '' : edit,
-        lendingNow ? '' : loan)),
+        lendingNow ? '' : loan,
+        options.onTake ? el('button', { type: 'button', onclick: () => options.onTake(item.id) }, 'Prendre en main') : '')),
   ];
   const related = tiesBlock(ties.filter(({ volumes }) => !volumes.some(({ id }) => gathered.has(id))), options, { prose: phone && style === 'classique' }) ?? '';
   // S140 : au Classique et au Cabinet, ce qui relie le volume suit la page de titre ; ce qu'on attend, emprunte ou lit en ce moment passe avant.

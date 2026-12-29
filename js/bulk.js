@@ -2,7 +2,7 @@
 // Chaque action rend les volumes réellement changés ; un volume déjà dans l'état voulu est laissé tel quel.
 
 import { CATEGORIES, SUPPORTS_BY_RAYON, isMusicType, resolveKind, statusChoicesFor, statusLabelsFor } from './catalog.js';
-import { applyEdit, parseTags } from './item-edit.js';
+import { applyEdit, canLend, lend, parseTags } from './item-edit.js';
 import { markBought, setReadingStatus } from './reading.js';
 import { borrow, closeBorrow, giveBackBorrowed, isAtHome } from './borrow.js';
 import { isAwaited, placeOrder, receiveOrder } from './orders.js';
@@ -21,6 +21,7 @@ export const BULK_ACTIONS = {
   statut: 'Statut',
   possession: 'Possession',
   giveBack: 'Rendu',
+  lend: 'Prêt',
   delete: 'Supprimer',
 };
 
@@ -138,6 +139,8 @@ function applyOne(item, action, value, date, several) {
     }
     case 'giveBack':
       return isAtHome(item) ? giveBackBorrowed(item, date) : item; // emprunts rendus ensemble (S29)
+    case 'lend': // S159 : { a, member } ; ce qui ne peut pas se prêter reste tel quel
+      return canLend(item) ? lend(item, value.a, date, value.member) : item;
     default:
       throw new Error(`Action inconnue : ${action}.`);
   }

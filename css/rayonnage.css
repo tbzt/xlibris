@@ -26,6 +26,10 @@
   & .masthead { padding-inline: 1.25rem; }
   & :is(.invitations, .update-note) { margin-inline: 1.25rem; }
 
+  /* S159 : la main est une tablette du meuble ; les lieux, ses étiquettes */
+  & .bulk-bar { --hand: var(--case); --hand-ink: var(--case-ink); --aim: var(--card); --aim-ink: var(--ink); border-top: 6px solid var(--plank-top); }
+  & .bulk-bar > :is(.bulk-panel, .bulk-status, .bulk-actions) { --bg: var(--case); --card: var(--case); --ink: var(--case-ink); --muted: var(--case-soft); }
+
   /* ——— Le mur et la table ——— */
   & .search-line { margin: 0; padding: 0 1.25rem; }
   & .search { padding: 0 1.25rem; }
@@ -75,7 +79,7 @@
   & .spine-title { font-size: var(--title, min(.875rem, 17px)); font-weight: 550; }
   & .spine:is([data-possession="wishlist"], .spine-missing) { background: none; color: var(--case-soft); border-color: var(--case-soft); }
   & .spine[data-possession="attendu"] { background: var(--wrap); }
-  & .spine[aria-expanded="true"] { background: none; outline-color: var(--case-soft); } /* S109 : la place vide */
+  & .spine:is([aria-expanded="true"], .picking [aria-pressed="true"]) { background: none; outline-color: var(--case-soft); } /* S109 : la place vide */
   & .spine-face { padding: 0; background: none; border-radius: 0; margin: 0 .3125rem; }
   & .spine-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
   & .shelf-continuous [data-in] { max-width: 13rem; }
@@ -143,7 +147,7 @@
     & nav a::before, & nav a[href="#/scanner"]::before { display: block; height: 4px; background: var(--wood); }
     & nav a[aria-current="page"]::before { width: 100%; }
     & nav a[aria-current="page"] { color: var(--chrome-ink); font-weight: 600; }
-    & .record, & .bulk-bar { bottom: calc(3.625rem + env(safe-area-inset-bottom)); }
+    & .record { bottom: calc(3.625rem + env(safe-area-inset-bottom)); }
     & .bulk-bar { margin-inline: 0; }
     & #view[data-screen="collection"] :is(.list, .list-sort) { margin-inline: 1.25rem; width: calc(100% - 2.5rem); }
   }
@@ -310,7 +314,7 @@
 
 /* ——— Dos par maison d'édition (S154, js/house.js) : même maison, même dessin. Toile et encre du volume, rien d'autre. ——— */
 [data-style="rayonnage"] {
-  & .spine[data-look]:not([data-possession="wishlist"], [data-possession="attendu"], .spine-ghost) {
+  & .spine[data-look]:not([data-possession="wishlist"], [data-possession="attendu"], .spine-ghost, [aria-expanded="true"], .picking [aria-pressed="true"]) {
     --relief: linear-gradient(to right, var(--spine-light) 0 2px, transparent 2px calc(100% - 2px), var(--spine-shade) calc(100% - 2px));
     --trait: linear-gradient(var(--spine-ink), var(--spine-ink));
     &[data-sans] { font-family: var(--sans); }

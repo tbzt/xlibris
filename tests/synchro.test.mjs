@@ -1,5 +1,6 @@
 // Deux appareils, un compte (S129) : le vrai js/store.js, chargé deux fois, sur un double de Firebase dont on coupe le réseau.
 // Chaque essai rejoue une perte plausible ; les six premiers perdaient une donnée sans rien dire avant la 1.110.0.
+import { applyBulk } from '../js/bulk.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { household, settle, volume } from './outils/appareils.mjs';
@@ -89,6 +90,17 @@ test('« Annuler » ne défait que son propre geste', async () => {
   const kept = home.itemOnServer('v1');
   assert.equal(kept.manuel?.emplacement, undefined);
   assert.equal(kept.prets[0].a, 'Julien');
+});
+
+test('Prêter plusieurs volumes d\'un geste, puis « Annuler » : aucun ne reste prêté (S159)', async () => {
+  const { home, phone } = await pair([volume('v1'), volume('v2'), volume('v3')]);
+  const { changed } = applyBulk(['v1', 'v2', 'v3'].map((id) => phone.store.getItem(id)), 'lend', { a: 'Ambre' }, DAY);
+  phone.store.putItems(changed.map(({ after }) => after));
+  await settle();
+  assert.equal(home.itemOnServer('v2').prets[0].a, 'Ambre');
+  phone.store.putItems(changed.map(({ before }) => before));
+  await settle();
+  assert.deepEqual(['v1', 'v2', 'v3'].map((id) => home.itemOnServer(id).prets), [undefined, undefined, undefined]);
 });
 
 test('Le même champ, deux valeurs : la plus récente s\'affiche, l\'autre attend un choix, puis le conflit est levé partout', async () => {
