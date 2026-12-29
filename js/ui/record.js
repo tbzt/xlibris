@@ -480,7 +480,7 @@ function requestBlock(item, loan) {
   };
   // Sans serveur, rien ne prévient l'autre : son téléphone ne le saura qu'en ouvrant l'application.
   const tell = () => (navigator.share ? el('button', { type: 'button', onclick: () => navigator.share({
-    text: `J'aimerais t'emprunter « ${request.titre} ». La demande t'attend dans Bibliothèque : ${location.origin}${location.pathname}`,
+    text: `J'aimerais t'emprunter « ${request.titre} ». La demande t'attend dans Tlön : ${location.origin}${location.pathname}`,
   }).catch(() => {}) }, 'Prévenir par message') : '');
   function show() {
     if (!request) {

@@ -1,6 +1,6 @@
 # Brief : Tlön et son gardien
 
-**État : conçu avec l'utilisateur le 29 décembre 2026, puis relu face au code le même jour (commit `a983a43`). Codé : ses règles et son relevé (`js/guardian.js`), puis sa page, son dessin, son baptême, sa synchronisation et sa sauvegarde (`js/ui/guardian.js`, `guardian-figure.js`, `guardian-watch.js`, `css/guardian.css`). Pas encore : ses apparitions, le nom Tlön, les perles, le Récit.**
+**État : conçu avec l'utilisateur le 29 décembre 2026, puis relu face au code le même jour (commit `a983a43`). Codé : ses règles et son relevé (`js/guardian.js`), puis sa page, son dessin, son baptême, sa synchronisation et sa sauvegarde (`js/ui/guardian.js`, `guardian-figure.js`, `guardian-watch.js`, `css/guardian.css`). Ses apparitions, puis le nom Tlön et l'icône (30 décembre 2026). Pas encore : les perles, le Récit.**
 
 Relevé de la vraie collection fait le 29 décembre 2026 : coiffe de la science-fiction, surtout reconnue à une seule gamme de jeu ; objet, le dé ; deux caractères à égalité, l'aventureux et le tête en l'air. Chaque point est marqué **[décidé]** (par l'utilisateur) ou **[proposé]** (à valider ou à régler).
 
@@ -12,7 +12,7 @@ Dessin retenu : `docs/maquettes/gardien-recherche.html`, le livre rond **[décid
 
 L'application prend le nom de **Tlön**, le monde imaginaire de Borges, né d'une encyclopédie écrite à plusieurs. Un petit gardien céleste y vit et veille sur les livres.
 
-**Le gardien est le « ö »** : un corps rond, deux lunes au-dessus, qui sont ses yeux. La marque et l'habitant sont le même dessin. **[proposé, bien reçu]**
+**Le gardien est le « ö »** : un corps rond, deux lunes au-dessus, qui sont ses yeux. La marque le rappelle sans le dessiner : un « ö » stylisé, livre rond et deux lunes. **[décidé]**
 
 **C'est un livre rond**, échappé d'un atlas imaginaire : nerfs au dos, et une tranche de pages qui dessine un croissant, comme la phase d'une lune. **[décidé]** Ni bouche, ni joues : une étrangeté douce, pas une mascotte.
 
@@ -153,7 +153,7 @@ Parler, notifier, réclamer, faire un reproche, être triste, avoir faim, dépé
 - **Création originale** : ne pas le rapprocher d'un personnage existant.
 - **Un seul personnage dans les trois styles** : il vient d'un livre, pas de l'interface **[proposé]**. Couleurs dans `css/themes.css`, ambiances claires et sombres.
 - Ses lunes sont claires : vérifier qu'elles se détachent dans chaque ambiance claire.
-- **Icône** : le « ö » seul, lisible à 48 px, avec une version `maskable`.
+- **Icône** : le « ö » seul, lisible à 48 px, avec une version `maskable`. *Fait : un « ö » stylisé, et non le personnage (choix de l'utilisateur, 30 décembre 2026) : un livre rond, le plat à gauche et les pages à droite, sous deux lunes inégales. Deux pages au lieu de quatre à 48 px. Sources : `docs/maquettes/icone-tlon.svg` et `icone-tlon-petite.svg`.*
 - **Forme solennelle [proposée]** : le même être en constellation, dans l'esprit des atlas célestes gravés, en filigrane sur l'ex-libris et en tête du Récit.
 
 ## 9. Les influences

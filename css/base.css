@@ -112,7 +112,7 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
 
 .home-menu { position: fixed; inset: 0 auto 0 0; box-sizing: border-box; width: min(25rem, calc(100vw - 2.5rem)); height: 100dvh; max-height: none; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; color: var(--ink); background: var(--bg); border: 0; }
 .home-menu[open] { animation: menu-in var(--mid) var(--ease); }
-.home-menu::backdrop { background: color-mix(in srgb, var(--splash) 55%, transparent); }
+.home-menu::backdrop { background: color-mix(in srgb, var(--veil) 55%, transparent); }
 @keyframes menu-in { from { transform: translateX(-100%); } }
 @media (prefers-reduced-motion: reduce) { .home-menu[open] { animation: none; } }
 .menu-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: stretch; justify-content: space-between; color: var(--ex-ink); background: var(--ex-ground); }
@@ -602,16 +602,13 @@ a.bookmarklet {
   transition: opacity var(--mid), visibility var(--mid); animation: splash-give-up 1ms 15s forwards;
 }
 .splash.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
-.splash svg { width: min(12rem, 50vw); height: auto; }
-.splash .gild { fill: var(--gild); }
-.splash .paper { fill: var(--paper); }
-.splash .b0 { fill: var(--leather-0); } .splash .b1 { fill: var(--leather-1); } .splash .b2 { fill: var(--leather-2); } .splash .b3 { fill: var(--leather-3); } .splash .b6 { fill: var(--leather-6); }
-.splash g { animation: splash-lift 2.4s var(--ease) infinite; animation-delay: calc(.3s + var(--n) * .16s); }
-.splash g.leaning { transform-origin: 350px 407px; animation-name: splash-lean; }
-@keyframes splash-lift { 0%, 40%, 100% { transform: none; } 16% { transform: translateY(-26px); } }
-@keyframes splash-lean { 0%, 44%, 100% { transform: none; } 18% { transform: rotate(-4.5deg); } }
+.splash svg { grid-area: 1 / 1; width: min(15rem, 60vw); height: auto; }
+.splash :is(.cover, .moon) { fill: var(--splash-ink); } .splash .pages { fill: none; stroke: var(--splash-ink); stroke-width: 9; }
+.splash .moon { animation: splash-float 2.6s ease-in-out .3s infinite alternate; }
+.splash .moon.is-second { fill: var(--splash-moon); animation-duration: 3.4s; animation-delay: .7s; }
+@keyframes splash-float { to { transform: translateY(-4%); } }
 @keyframes splash-give-up { to { opacity: 0; visibility: hidden; } }
-@media (prefers-reduced-motion: reduce) { .splash g { animation: none; } .splash { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .splash .moon { animation: none; } .splash { transition: none; } }
 @media print { .splash { display: none; } }
 
 @media (max-width: 40rem) {

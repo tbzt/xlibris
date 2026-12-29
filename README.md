@@ -1,8 +1,8 @@
-# Bibliothèque
+# Tlön
 
 Application web personnelle pour gérer une bibliothèque physique et numérique : livres, BD, mangas, comics, jeux de rôle (papier et PDF), CD et vinyles, films, jeux de société. Scan des codes-barres au téléphone, fiches remplies par des sources ouvertes, wishlist, prêts, suivi de lecture, bilan annuel, estimation sourcée, et quatre vues (étagère, mur de couvertures, liste, archipel).
 
-Site : https://tbzt.github.io/xlibris/ — version 1.124.0.
+Site : https://tbzt.github.io/xlibris/ — version 1.133.0.
 
 ## Fonctions
 

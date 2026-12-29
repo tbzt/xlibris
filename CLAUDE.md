@@ -1,4 +1,6 @@
-# CLAUDE.md — Bibliothèque (cabinet de bibliophile)
+# CLAUDE.md — Tlön (cabinet de bibliophile)
+
+« Tlön » est le nom affiché de l'application ; `xlibris` (adresse, dépôt, Firebase, favori) et les clés `bibliotheque.*` ne changent pas. « Bibliothèque » reste le nom commun : un compte peut en avoir plusieurs.
 
 Application web personnelle de gestion d'une bibliothèque physique et numérique : jeux de rôle (papier et PDF), BD, comics, livres, CD et vinyles. Wishlist, statuts de lecture, estimation indicative de la valeur, quatre vues (cinq au Classique, avec le Catalogue), trois styles visuels.
 

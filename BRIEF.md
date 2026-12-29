@@ -1,4 +1,4 @@
-# BRIEF — Bibliothèque (cabinet de bibliophile)
+# BRIEF — Tlön (cabinet de bibliophile ; « Bibliothèque » jusqu'au 2026-12-30)
 
 ## 1. Objet et usages
 

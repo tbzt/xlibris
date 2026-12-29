@@ -102,7 +102,7 @@ export function parseBackup(text) {
     throw new Error('Ce fichier n\'est pas du JSON valide : il est peut-être incomplet.');
   }
   if (data?.format !== FORMAT || !Array.isArray(data.items)) {
-    throw new Error("Ce fichier n'est pas une sauvegarde de Bibliothèque.");
+    throw new Error("Ce fichier n'est pas une sauvegarde de Tlön.");
   }
   if (data.version !== VERSION) {
     throw new Error(`Version de sauvegarde non prise en charge : ${data.version}.`);

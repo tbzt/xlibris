@@ -79,7 +79,7 @@ function navigate({ moveFocus = true } = {}) {
   }
   const hash = screenOf(location.hash);
   const route = routes[hash];
-  document.title = `${route.title} — Bibliothèque`;
+  document.title = `${route.title} — Tlön`;
   for (const link of document.querySelectorAll('nav a')) {
     if (link.getAttribute('href') === hash) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
