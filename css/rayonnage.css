@@ -3,17 +3,17 @@
 
 :root[data-style="rayonnage"] {
   --serif: Literata, Georgia, serif; --sans: "Source Sans 3", system-ui, sans-serif;
-  --t-s: .9375rem; --t-name: 1.0625rem; --t-xl: 1.5rem; --t-2xl: 2.125rem;
-  --caps: lining-nums; --caps-space: 0; --label: 600 1.0625rem/1.3 var(--serif);
+  --t-xs: .8125rem; --t-s: .9375rem; --t-m: 1rem; --t-name: 1.125rem; --t-l: 1.375rem; --t-xl: 1.625rem; --t-2xl: 2rem; --t-3xl: 2.75rem; --t-4xl: 3.5rem;
+  --caps: lining-nums; --caps-space: 0; --label: 600 var(--t-m)/1.3 var(--serif);
   --r: 3px; --r-float: 6px; --object: none;
 }
 
 [data-style="rayonnage"] {
   & h1, & h2, & h3 { font-weight: 600; }
-  & #view:not([data-screen="collection"]) > h1 { font-size: clamp(1.875rem, 7vw, 2.75rem); }
-  & :is(#view :is(.circle-page > h1, .friend-head h1, .bookplate-page h1), #view[data-screen="serie"] .range-page > h1) { font-size: clamp(1.875rem, 7vw, 2.75rem); } /* S124 */
+  & #view:not([data-screen="collection"]) > h1 { font-size: clamp(var(--t-2xl), 7vw, var(--t-3xl)); }
+  & :is(#view :is(.circle-page > h1, .friend-head h1, .bookplate-page h1), #view[data-screen="serie"] .range-page > h1) { font-size: clamp(var(--t-2xl), 7vw, var(--t-3xl)); } /* S124 */
   & #view[data-screen="collection"]:not(:has(> .search-line)) { max-width: 72rem; margin-inline: auto; padding: 0 1.25rem 3rem; } /* connexion, refus, ouverture */
-  & #view:is([data-screen="florileges"], [data-screen="gamme"]) h1 { font-size: clamp(1.875rem, 7vw, 2.75rem); }
+  & #view:is([data-screen="florileges"], [data-screen="gamme"]) h1 { font-size: clamp(var(--t-2xl), 7vw, var(--t-3xl)); }
   & .brand { font: 600 var(--t-xl)/1 var(--serif); }
   & .record { --bg: var(--card); }
   & .choices.segmented { gap: 4px; padding: 0; background: none; }
@@ -36,7 +36,7 @@
   & :is(.save-search, .loan-reminder, .next-read, .search-elsewhere, .no-result, .empty-collection) { margin-inline: 1.25rem; }
   & .table { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 1rem; margin: .5rem 0 0; padding: .5rem 1.25rem 0; border-bottom: 14px solid var(--wood); box-shadow: 0 6px var(--wood-edge); }
   & .table-text { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; margin-bottom: 1rem; }
-  & .table-text h2 { margin: 0; font-size: 1.625rem; }
+  & .table-text h2 { margin: 0; font-size: var(--t-xl); }
   & .table-text p { margin: 0; color: var(--muted); }
   & .table ul { margin: 0; padding: 0; list-style: none; }
   & .table-covers { display: flex; align-items: flex-end; gap: .875rem; }
@@ -44,7 +44,7 @@
   & .table-cover { display: block; width: min(13rem * var(--ratio), 48vw); height: auto; aspect-ratio: var(--ratio); min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; }
   & .table-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
   & .table-pile { flex: 1 1 9rem; min-width: 0; max-width: 21rem; }
-  & .table-flat { display: block; width: 92%; min-height: 2.125rem; padding: 0 .625rem; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; border: 0; border-radius: 2px; color: var(--spine-ink); background: var(--cloth); font: 550 .9375rem/2.125rem var(--serif); }
+  & .table-flat { display: block; width: 92%; min-height: 2.125rem; padding: 0 .625rem; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; border: 0; border-radius: 2px; color: var(--spine-ink); background: var(--cloth); font: 550 var(--t-s)/2.125rem var(--serif); }
   & .table-pile li:nth-child(even) .table-flat { width: 97%; margin-left: -2%; }
   & .table-pile li:nth-child(3n) .table-flat { width: 86%; margin-left: 8%; }
   & .table-pile li + li { border-top: 2px solid var(--bg); }
@@ -58,9 +58,9 @@
   & .table + .folding-view { margin-top: 6px; }
   & .rayon { margin-bottom: 1.25rem; }
   & .rayon > .rayon-head { margin: 0; padding: .75rem .25rem .5rem; border: 0; }
-  & .rayon-head h2 { font: 600 1.4375rem/1.2 var(--serif); }
-  & .rayon-head span.fold-total { font-size: .9375rem; }
-  & .shelf-head h3 { font: 600 1rem/1.3 var(--serif); }
+  & .rayon-head h2 { font: 600 var(--t-l)/1.2 var(--serif); }
+  & .rayon-head span.fold-total { font-size: var(--t-s); }
+  & .shelf-head h3 { font: 600 var(--t-m)/1.3 var(--serif); }
   & .groups .shelf-head { padding: .25rem; }
   & .fold-inner { overflow-clip-margin: 0; }
   & .shelf ul, & .wall ul { padding: 0 .5rem; background-color: var(--niche); }
@@ -68,9 +68,9 @@
   /* S137 : sous la tablette, le bois peint du meuble ; l'étiquette y est posée */
   & .shelf ul { --plank: 9px; padding-top: 4px; }
   & .shelf ul { background: repeating-linear-gradient(to bottom, var(--niche-shade), transparent 18px, transparent var(--row)) 0 4px, repeating-linear-gradient(to bottom, var(--niche) 0 var(--foot), var(--plank-top) var(--foot) calc(var(--foot) + 4px), var(--case) calc(var(--foot) + 4px) var(--row)) 0 4px var(--niche); }
-  & .shelf .shelf-tag { border-color: transparent; background: var(--tag); color: var(--niche); font: 600 .9375rem/calc(1.5rem - 2px) var(--serif); }
+  & .shelf .shelf-tag { border-color: transparent; background: var(--tag); color: var(--niche); font: 600 var(--t-s)/calc(1.5rem - 2px) var(--serif); }
   & .shelf .shelf-tag .fold-count, & .shelf .shelf-tag .kicker { color: inherit; }
-  & .shelf .run-tag { color: var(--case-soft); background: var(--case); font: 500 .9375rem/calc(1.5rem - 2px) var(--serif); }
+  & .shelf .run-tag { color: var(--case-soft); background: var(--case); font: 500 var(--t-s)/calc(1.5rem - 2px) var(--serif); }
   & .shelf .shelf-tag.is-folded { background: var(--tag); opacity: .8; }
   & .fold-section.is-folded:not(.rayon) > .shelf-head { border-bottom: 5px solid var(--plank-top); }
 
@@ -93,7 +93,7 @@
   & .wall .tile, & .wall .tile > * { border-radius: 0; }
   & .caption { flex: none; }
   & .wall .fold { padding: 0 0 calc(var(--rail) + 1.75rem); justify-content: center; }
-  & .tile-missing { display: grid; place-items: center; width: 100%; height: calc(var(--tile-h) * var(--scale, 1)); min-height: 0; padding: 0; border: 1px dashed var(--muted); border-bottom: 0; border-radius: 0; background: none; color: var(--muted); font: 600 1.75rem/1 var(--serif); }
+  & .tile-missing { display: grid; place-items: center; width: 100%; height: calc(var(--tile-h) * var(--scale, 1)); min-height: 0; padding: 0; border: 1px dashed var(--muted); border-bottom: 0; border-radius: 0; background: none; color: var(--muted); font: 600 var(--t-xl)/1 var(--serif); }
 
   /* Sans couverture : une toile et son étiquette collée */
   & .plate { justify-content: flex-start; gap: 0; padding: 14% 5% 0; border-radius: 0; box-shadow: inset 5px 0 0 var(--spine-shade); font: 600 .8125rem/1.15 var(--serif); }
@@ -102,18 +102,19 @@
   & .plate::before { content: none; }
   & .plate > :is(span, small) { width: 100%; padding: .375rem .25rem; color: var(--niche); background: var(--tag); }
   & .plate small { padding-top: 0; font: 500 .8125rem/1.15 var(--sans); }
+  & .life-covers .plate { padding: .625rem .25rem 0; } /* S161 : en %, la marge suivait la colonne, large sur ordinateur, et l'étiquette sortait de la couverture */
   & [data-size="petite"] .tile-plate { padding: 12% 6% 0; font-size: .75rem; }
 
   /* ——— Fiche (S137) : le livre posé sur la table, et des papiers autour ; sa place reste marquée dans le meuble ——— */
   & .record { margin: 0; padding: 0 1.25rem 1rem; background: var(--card); border: 0; }
   & .record:not([data-mode="edit"]) { background: var(--wood); }
   & .record .record-summary { align-items: flex-start; padding: 2.75rem 0 1.25rem; gap: 1.25rem; }
-  & .record .record-summary .record-cover { width: 7.5rem; border-radius: 0; rotate: -2deg; box-shadow: -5px 4px 0 var(--book-edge); }
+  & .record .record-summary .record-cover { width: 7.5rem; border-radius: 0; box-shadow: -5px 4px 0 var(--book-edge); }
   & .record .record-text { flex: 1 1 8rem; padding: .875rem 1rem 1rem; background: var(--card); container-type: inline-size; }
-  & .record .record-text h2 { font: 600 clamp(1.125rem, calc(100cqi / (var(--long, 8) * .67)), 2.125rem)/1.08 var(--serif); } /* --long : le mot le plus long tient sur sa ligne */
+  & .record .record-text h2 { font: 600 clamp(var(--t-name), calc(100cqi / (var(--long, 8) * .67)), var(--t-2xl))/1.08 var(--serif); } /* --long : le mot le plus long tient sur sa ligne */
   & .record .record-text p:is(.record-who, .record-others, .record-edition, .record-facts) { margin: 0; padding: .3125rem 0; color: var(--ink); border-top: 1px solid var(--rule); }
   & .record .record-text h2 + p, & .record .record-subtitle + p { margin-top: .625rem; }
-  & .record .record-subtitle { font: 500 1.0625rem/1.25 var(--serif); }
+  & .record .record-subtitle { font: 500 var(--t-m)/1.25 var(--serif); }
   & .record .record-tools { top: .25rem; right: -.5rem; }
   & .record .record-tools button { color: var(--wood-ink); background: none; }
   & .record .sheet-handle { margin: 0 -1.25rem; top: 0; background: var(--wood); height: 1rem; }
@@ -122,13 +123,12 @@
   & .record .choices.segmented button { background: var(--rule); color: var(--ink); }
   & .record .choices.segmented button[aria-pressed="true"] { color: var(--card); background: var(--accent); }
   /* La fiche de prêt, en carton réglé */
-  & .hands-card { padding: 0 0 .5rem; background: var(--loan); border: 0; border-radius: 0; rotate: .6deg; }
+  & .hands-card { padding: 0 0 .5rem; background: var(--loan); border: 0; border-radius: 0; }
   & .hands-card > * { margin-inline: .875rem; }
   & .hands-card .record-label { margin: 0 0 .25rem; padding: .625rem .875rem .5rem; color: var(--ink); text-align: center; border-bottom: 3px double var(--ink); }
   & .hands-card .hands-list { margin-inline: 0; }
   & .hands-card .hands-list li { padding: .4375rem .875rem; border-top: 0; border-bottom: 1px solid var(--muted); }
   /* Les notes, un papier glissé dans le livre */
-  & .record > .record-part.record-notes { width: 92%; margin-left: 4%; rotate: -.5deg; }
   & .record-strip { margin-inline: -1rem; padding-inline: 1rem; }
   & .record-own { border: 0; }
   & .edit-form .save-bar { margin-inline: -1.25rem; }
@@ -142,7 +142,7 @@
     & .search-line { margin: 0 1.25rem; padding: 0 .25rem 0 .75rem; background: var(--card); border: 0; border-radius: var(--r); }
     & .search .shortcuts { margin: 0 -1.25rem; padding-left: 1.25rem; }
     & nav { background: var(--chrome); border: 0; }
-    & nav a, & nav a[href="#/scanner"] { min-height: 3.625rem; color: var(--chrome-muted); font-size: min(.875rem, 3.6vw); }
+    & nav a, & nav a[href="#/scanner"] { min-height: 3.625rem; color: var(--chrome-muted); font-size: min(var(--t-xs), 3.6vw); }
     & nav .nav-icon { display: none; }
     & nav a::before, & nav a[href="#/scanner"]::before { display: block; height: 4px; background: var(--wood); }
     & nav a[aria-current="page"]::before { width: 100%; }
@@ -196,7 +196,7 @@
     & .shelf ul, & .wall ul { padding-inline: var(--edge); }
     & .rayon { margin: 0; }
     & .rayon > .rayon-head { padding-block: .125rem; min-height: 0; }
-    & .rayon-head h2 { font-size: 1.125rem; }
+    & .rayon-head h2 { font-size: var(--t-name); }
     & .spine-face { margin-inline: .75rem; }
     & .shelf, & .wall { margin-bottom: 0; }
     & .groups { column-gap: 0; }
@@ -208,10 +208,10 @@
 
 /* ——— L'Index (S131) : un fichier à tiroirs ; la page d'un nom : les fiches sorties du tiroir, sur la tablette ——— */
 [data-style="rayonnage"] {
-  & #view[data-screen="index"] h1 { font-size: clamp(2rem, 8vw, 3.25rem); line-height: 1.05; }
+  & #view[data-screen="index"] h1 { font-size: clamp(var(--t-2xl), 8vw, var(--t-4xl)); line-height: 1.05; }
   & .index-columns { columns: 19rem; column-gap: 1rem; }
   & .index-columns section { margin: 0 0 1rem; padding: 0 1rem .875rem; background: var(--card); border-top: 8px solid var(--plank-top); break-inside: avoid-column; }
-  & .index-columns h2 { width: max-content; min-width: 2.5rem; margin: -.25rem auto .625rem; padding: .25rem .75rem; text-align: center; font: 600 1.375rem/1 var(--serif); color: var(--case-ink); background: var(--niche); }
+  & .index-columns h2 { width: max-content; min-width: 2.5rem; margin: -.25rem auto .625rem; padding: .25rem .75rem; text-align: center; font: 600 var(--t-l)/1 var(--serif); color: var(--case-ink); background: var(--niche); }
   & .index-columns a { font-family: var(--serif); }
   & .name-years { background: var(--niche); color: var(--case-ink); }
   & .name-years > li { padding: .875rem 1rem .875rem; border: 0; border-bottom: 8px solid var(--plank-top); }
@@ -222,7 +222,7 @@
 
 /* ——— L'Entretien (S137) : un chariot de retour. Chaque volume attend, un signet dit ce qui lui manque ——— */
 [data-style="rayonnage"] {
-  & .cart h2 { margin-bottom: 0; font: 700 1.875rem/1.2 var(--serif); }
+  & .cart h2 { margin-bottom: 0; font: 700 var(--t-2xl)/1.2 var(--serif); }
   & .cart > .note { margin: 0 0 1rem; }
   & .cart { --plank: 14px; --row: 17rem; margin-bottom: 1rem; }
   & .cart ul {
@@ -231,7 +231,7 @@
   }
   & .cart li { display: flex; align-items: flex-end; height: var(--row); padding: 0 .5rem var(--plank); }
   & .cart button { display: flex; flex-direction: column; align-items: center; border-radius: 0; }
-  & .cart-tag { padding: .25rem .5rem; color: var(--ink); background: var(--card); font: 600 .875rem/1.25 var(--sans); white-space: nowrap; }
+  & .cart-tag { padding: .25rem .5rem; color: var(--ink); background: var(--card); font: 600 var(--t-xs)/1.25 var(--sans); white-space: nowrap; }
   & .cart-spine { display: grid; place-items: center; overflow: hidden; padding: 6px 0; color: var(--spine-ink); background: linear-gradient(to right, var(--spine-light) 0 2px, transparent 2px calc(100% - 2px), var(--spine-shade) calc(100% - 2px)), var(--leather); }
   & .cart-spine > span { max-height: 100%; overflow: hidden; writing-mode: vertical-rl; rotate: 180deg; white-space: nowrap; text-overflow: ellipsis; font: 550 .875rem/1 var(--serif); }
   & .cart-volume[aria-current] { translate: 0 -.875rem; }
@@ -250,16 +250,16 @@
   [data-style="rayonnage"] #view:has(> .record:not([hidden])) > .record:has(> .record-first) {
     position: fixed; z-index: 20; inset: var(--head) 0 0; width: auto; max-height: none; overflow: auto; background: var(--wood);
     display: grid; grid-template-columns: minmax(16rem, 1.05fr) minmax(24rem, 1.5fr) minmax(16rem, .95fr); grid-template-rows: auto auto auto 1fr; align-items: start; gap: 0 3rem; padding: 0 0 4rem;
-    & > .record-shelf { grid-column: 1 / -1; grid-row: 1; margin: 0; padding: 0; background: var(--case); border-bottom: 12px solid var(--wood-edge); rotate: none; }
+    & > .record-shelf { grid-column: 1 / -1; grid-row: 1; margin: 0; padding: 0; background: var(--case); border-bottom: 12px solid var(--wood-edge); }
     & > .record-shelf ul { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 13.5rem; margin: 0; padding: 0 2.5rem; overflow: hidden; list-style: none; background: linear-gradient(to bottom, var(--niche-shade), transparent 18px) var(--niche); border-bottom: 4px solid var(--plank-top); }
     & > .record-shelf li { flex: none; }
-    & .strip-place > span { display: grid; place-items: center; box-sizing: border-box; margin-inline: .5rem; color: var(--case-soft); border: 2px dashed var(--case-soft); border-bottom: 0; font: 400 .875rem/1 var(--sans); }
-    & .strip-tag { width: max-content; margin: 0 0 .5rem 2.5rem; padding: .25rem .75rem .375rem; color: var(--niche); background: var(--tag); font: 600 .9375rem/1.2 var(--serif); }
+    & .strip-place > span { display: grid; place-items: center; box-sizing: border-box; margin-inline: .5rem; color: var(--case-soft); border: 2px dashed var(--case-soft); border-bottom: 0; font: 400 var(--t-xs)/1 var(--sans); }
+    & .strip-tag { width: max-content; margin: 0 0 .5rem 2.5rem; padding: .25rem .75rem .375rem; color: var(--niche); background: var(--tag); font: 600 var(--t-s)/1.2 var(--serif); }
     & > .record-summary { display: contents; }
-    & .record-cover { grid-column: 1; grid-row: 2 / span 3; justify-self: center; width: min(82%, 30rem * var(--ratio, .66)); margin: 3rem 0 2rem 2.5rem; rotate: -2deg; box-shadow: -9px 7px 0 var(--book-edge); }
+    & .record-cover { grid-column: 1; grid-row: 2 / span 3; justify-self: center; width: min(82%, 30rem * var(--ratio, .66)); margin: 3rem 0 2rem 2.5rem; box-shadow: -9px 7px 0 var(--book-edge); }
     & .record-text { grid-column: 2; grid-row: 2; margin-top: 2.75rem; padding: 1.75rem 2rem .5rem; }
-    & .record-text h2 { font-size: clamp(1.75rem, calc(100cqi / (var(--long, 8) * .68)), 3.25rem); font-weight: 700; margin-bottom: 1rem; }
-    & .record-text p:is(.record-who, .record-others, .record-edition, .record-facts) { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); padding: .625rem 0; font-size: 1.0625rem; }
+    & .record-text h2 { font-size: clamp(var(--t-xl), calc(100cqi / (var(--long, 8) * .68)), var(--t-4xl)); font-weight: 700; margin-bottom: 1rem; }
+    & .record-text p:is(.record-who, .record-others, .record-edition, .record-facts) { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); padding: .625rem 0; font-size: var(--t-m); }
     & .record-text h2 + p, & .record-subtitle + p { margin-top: 0; }
     & .record-key { color: var(--muted); }
     & .record-tools { position: absolute; top: 13.25rem; right: 2rem; }
@@ -272,15 +272,15 @@
     & > :is(.record-first, .record-verso, .record-end, .record-side) > :not(:empty, .loan-paper) { margin: 0 0 1.25rem; padding: 1rem 1.25rem 1.25rem; background: var(--card); border: 0; }
     & > :is(.record-first, .record-end) > :not(:empty) { padding-inline: 2rem; }
     & > .record-first > .record-own { padding-top: .5rem; padding-bottom: 1.75rem; }
-    & .loan-paper:not(:empty) { margin: 0 0 1.5rem; padding: 0 0 1.25rem; background: var(--loan); rotate: 1.4deg; }
+    & .loan-paper:not(:empty) { margin: 0 0 1.5rem; padding: 0 0 1.25rem; background: var(--loan); }
     & .loan-paper .record-pages { display: block; margin: 0; }
-    & .loan-paper .hands-card { padding: 0; background: none; rotate: none; }
-    & .loan-paper .hands-card .record-label { font-size: 1.375rem; padding-block: 1.125rem .875rem; }
-    & .loan-paper .hands-list li { padding-block: .625rem; font-size: 1rem; }
+    & .loan-paper .hands-card { padding: 0; background: none; }
+    & .loan-paper .hands-card .record-label { font-size: var(--t-l); padding-block: 1.125rem .875rem; }
+    & .loan-paper .hands-list li { padding-block: .625rem; font-size: var(--t-m); }
     & .loan-paper > :not(.record-pages) { margin: 1rem 1rem 0; }
     & .loan-paper:has(.loan-current) .hand-loan.is-out { display: none; } /* le prêt en cours est écrit juste dessous, avec sa durée */
     & .loan-paper button { width: 100%; color: var(--card); background: var(--accent); border: 0; }
-    & .record-notes { rotate: -1deg; width: auto; margin-left: 0; }
+    & .record-notes { width: auto; margin-left: 0; }
   }
   :root[data-style="rayonnage"]:has(.record:not([hidden]) > .record-first), :root[data-style="classique"]:has(.record:not([hidden]) > .record-first) { overflow: hidden; }
   :is([data-style="rayonnage"], [data-style="classique"]):not(.is-taking) #view:has(> .record:not([hidden]) > .record-first) > :not(.record) { visibility: hidden; } /* sous la fiche : rien à lire ni à atteindre */
@@ -288,7 +288,7 @@
   /* L'Entretien : un chariot à deux tablettes, et la question en grand */
   [data-style="rayonnage"] {
     & #view[data-screen="entretien"] { max-width: 80rem; padding-inline: 2.5rem; }
-    & #view[data-screen="entretien"] > h1 { font-size: 2rem; margin-block: .25rem .5rem; }
+    & #view[data-screen="entretien"] > h1 { font-size: var(--t-2xl); margin-block: .25rem .5rem; }
     & .cart ul { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-height: calc(var(--row) * 2); align-content: start; }
     & .cart { --row: 15.75rem; }
     & .cart > .note { max-width: none; }
@@ -297,16 +297,16 @@
     & .cart-tag { overflow: hidden; max-width: 6.25rem; text-overflow: ellipsis; }
     & .cart-spine > span { font-size: 1.0625rem; }
     & #view[data-screen="entretien"] .upkeep-card { max-width: none; padding: 1.75rem; }
-    & .upkeep-card .upkeep-head h2 { font: 700 1.875rem/1.12 var(--serif); text-wrap: balance; }
+    & .upkeep-card .upkeep-head h2 { font: 700 var(--t-2xl)/1.12 var(--serif); text-wrap: balance; }
     & form.upkeep-card:has(> .upkeep-volume) { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); column-gap: 1.375rem; align-items: start; }
     & form.upkeep-card > * { grid-column: 1 / -1; }
     & form.upkeep-card > .upkeep-volume { display: contents; }
     & form.upkeep-card > .upkeep-volume > .upkeep-cover { grid-column: 1; grid-row: 1 / span 2; width: 100%; }
     & form.upkeep-card > .upkeep-head { grid-column: 2; grid-row: 1; }
     & form.upkeep-card > .upkeep-volume > div { grid-column: 2; grid-row: 2; }
-    & .upkeep-card .upkeep-volume strong { font: 600 1.25rem/1.2 var(--serif); }
+    & .upkeep-card .upkeep-volume strong { font: 600 var(--t-name)/1.2 var(--serif); }
     & .upkeep-card .choice-field .choice-option { margin: 0 0 .625rem; padding: .625rem 1.125rem; border: 2px solid var(--accent); }
-    & .upkeep-card .choice-field .choice-value { font: 700 1.75rem/1.2 var(--serif); }
+    & .upkeep-card .choice-field .choice-value { font: 700 var(--t-xl)/1.2 var(--serif); }
     & .upkeep-card .choice-field .choice-option:not(.is-other):has(input:checked) { --muted: var(--card); --ink: var(--card); color: var(--card); background: var(--accent); box-shadow: none; }
     & .upkeep-card .choice-field .choice-option:has(input:checked) input { accent-color: var(--card); }
   }
@@ -351,5 +351,5 @@
   & .question .question-note { color: var(--ink); }
   & .empty-mark { display: block; height: 5.5rem; background: var(--niche); border-bottom: 12px solid var(--plank-top); }
   & .empty-label { width: fit-content; max-width: min(30rem, calc(100% - 2rem)); box-sizing: border-box; margin: -6px auto 0; padding: .75rem 1rem; position: relative; background: var(--card); border-radius: var(--r); }
-  & .empty-says { font: 600 1.125rem/1.3 var(--serif); }
+  & .empty-says { font: 600 var(--t-name)/1.3 var(--serif); }
 }

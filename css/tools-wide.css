@@ -36,23 +36,23 @@
     /* Ajouter : le meuble à gauche, ses dos en code-barres ; le geste est sur la table, devant */
     & #view[data-screen="scanner"]:has(> .viewfinder) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; min-height: calc(100vh - var(--head)); padding: 0; }
     & #view[data-screen="scanner"]:has(> .viewfinder) > :not(.viewfinder) { grid-column: 2; margin-inline: 3.5rem; min-width: 0; justify-self: start; }
-    & #view[data-screen="scanner"] > h1 { margin-block: 3.5rem 1.25rem; font-size: 3.5rem; line-height: 1; }
+    & #view[data-screen="scanner"] > h1 { margin-block: 3.5rem 1.25rem; font-size: var(--t-4xl); line-height: 1; }
     & #view[data-screen="scanner"] > .viewfinder {
       grid-column: 1; grid-row: 1 / span 20; position: sticky; top: var(--head); align-items: stretch; grid-template-rows: minmax(0, 1fr) 11.5rem;
       height: calc(100vh - var(--head)); margin: 0; border: 0; box-shadow: none; background: linear-gradient(var(--wood-edge) 0 0) 0 calc(100% - 11.5rem) / 100% 10px no-repeat, linear-gradient(var(--wood) 0 0) 0 100% / 100% 11.5rem no-repeat, linear-gradient(to bottom, var(--niche-shade), transparent 24px) var(--niche);
       & > .barcode, & > .scan-video { grid-area: 1 / 1; }
       & > .scan-video { height: 100%; }
       & > .barcode { gap: 5px; padding: 5rem 2.5rem 0; }
-      & > .primary { grid-area: 2 / 1; place-self: start; min-height: 3.75rem; margin: 1.75rem 0 0 2.5rem; padding: 0 2rem; font-size: 1.375rem; }
+      & > .primary { grid-area: 2 / 1; place-self: start; min-height: 3.75rem; margin: 1.75rem 0 0 2.5rem; padding: 0 2rem; font-size: var(--t-l); }
     }
     & main:has(.scan-result > .proposal) .viewfinder .barcode { display: flex; }
     & main .viewfinder:has(> video:not([hidden])) .barcode { display: none; }
 
     /* Colophon : l'année est un meuble de douze cases */
-    & #view[data-screen="bilan"] > h1 { margin-bottom: 1rem; font-size: 3.5rem; line-height: 1; }
+    & #view[data-screen="bilan"] > h1 { margin-bottom: 1rem; font-size: var(--t-4xl); line-height: 1; }
     & #view[data-screen="bilan"] .year-lead { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0 4rem; align-items: start; margin: 1rem 0 2rem; }
     & .year-lead > * { grid-column: 2; margin-block: 0 1rem; }
-    & .year-lead > .story { grid-column: 1; grid-row: 1 / span 4; max-width: 24ch; margin: 0; font: 600 2.5rem/1.12 var(--serif); }
+    & .year-lead > .story { grid-column: 1; grid-row: 1 / span 4; max-width: 24ch; margin: 0; font: 600 var(--t-3xl)/1.12 var(--serif); }
     & .year-case { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px; margin: 0 calc(-1 * var(--edge)); padding: 8px max(8px, calc(var(--edge) - 1rem)) 8px; list-style: none; background: var(--case); }
     @media (min-width: 78rem) { & .year-case { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
     & .year-case > li { display: flex; flex-direction: column; min-width: 0; background: linear-gradient(to bottom, var(--niche-shade), transparent 18px) var(--niche); }
@@ -61,11 +61,11 @@
     & .year-case .shelf { flex: 1; margin: 0; }
     & .year-case .shelf ul { padding-inline: 1rem; }
     & .year-case > .is-bare { justify-content: flex-end; min-height: 9rem; }
-    & .year-case > .is-bare > p { margin: 0; padding: .25rem 1rem; border-top: 9px solid var(--plank-top); font: 600 .9375rem/1.5rem var(--serif); color: var(--case-soft); }
+    & .year-case > .is-bare > p { margin: 0; padding: .25rem 1rem; border-top: 9px solid var(--plank-top); font: 600 var(--t-s)/1.5rem var(--serif); color: var(--case-soft); }
 
     /* Séries : elles se partagent les tablettes, chacune son étiquette sur le chant */
     & #view[data-screen="serie"] .range-page { max-width: none; }
-    & #view[data-screen="serie"] .range-page > h1 { font-size: 3.5rem; line-height: 1; }
+    & #view[data-screen="serie"] .range-page > h1 { font-size: var(--t-4xl); line-height: 1; }
     & .series-shelves { display: flex; flex-wrap: wrap; margin: 1.5rem calc(-1 * var(--edge)); padding: 0 var(--edge); background: var(--case); --muted: var(--case-soft); --accent: var(--case-ink); --bg: var(--case); --ink: var(--case-ink); --rule: var(--plank-top); color: var(--case-ink); }
     & .series-shelves > li { flex: 1 1 auto; display: flex; flex-direction: column; box-sizing: border-box; min-width: 17rem; max-width: 100%; padding: 0 0 1.25rem; border: 0; }
     & .series-shelves > li > a { display: flex; flex-direction: column; color: inherit; }
@@ -73,18 +73,18 @@
       background: repeating-linear-gradient(to bottom, var(--niche-shade), transparent 18px, transparent calc(12.5rem + 12px)), repeating-linear-gradient(to bottom, var(--niche) 0 12.5rem, var(--plank-top) 12.5rem calc(12.5rem + 12px)); }
     & .series-shelves .series-strip :is(img, .plate), & .series-shelves .series-strip > .is-empty { height: 11rem; }
     & .series-shelves .is-complete .series-strip { column-gap: 0; }
-    & .series-shelves .series-name { contain: none; align-self: flex-start; max-width: calc(100% - 2.5rem); box-sizing: border-box; margin: -12px 1.25rem 0; padding: .25rem .75rem .375rem; font: 600 1.1875rem/1.2 var(--serif); color: var(--niche); background: var(--tag); }
+    & .series-shelves .series-name { contain: none; align-self: flex-start; max-width: calc(100% - 2.5rem); box-sizing: border-box; margin: -12px 1.25rem 0; padding: .25rem .75rem .375rem; font: 600 var(--t-name)/1.2 var(--serif); color: var(--niche); background: var(--tag); }
     & .series-shelves > li > .actions { contain: inline-size; }
     & .series-shelves > li > :is(.note, .actions) { margin: .5rem 1.25rem 0; }
     /* l'album : les tomes debout sur la tablette, le numéro sur le chant */
-    & .album-band h1 { margin-top: .5rem; font-size: 3.5rem; line-height: 1; }
-    & .album-line { font-size: 1.125rem; }
+    & .album-band h1 { margin-top: .5rem; font-size: var(--t-4xl); line-height: 1; }
+    & .album-line { font-size: var(--t-name); }
     & .album-slots { grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0; align-items: end; margin: 0 calc(-1 * var(--edge)); padding: 0 var(--edge); background: var(--case); }
     & .album-slot { display: flex; flex-direction: column; justify-content: flex-end; align-self: stretch; padding-top: 1.75rem; background: linear-gradient(to bottom, var(--niche-shade), transparent 18px) var(--niche); }
     & .album-slot > :is(a, .album-silhouette) { margin: 0 .75rem; width: auto; max-width: 11rem; }
     & .album-slot :is(img, .plate) { border-radius: 0; }
     & .album-slot > .album-silhouette { --muted: var(--case-soft); --ink: var(--case-ink); }
-    & .album-number { margin: 0; padding: .25rem .75rem; min-height: 1.5rem; font-size: 1.0625rem; line-height: 1.5rem; color: var(--case-ink); background: var(--plank-top); }
+    & .album-number { margin: 0; padding: .25rem .75rem; min-height: 1.5rem; font-size: var(--t-m); line-height: 1.5rem; color: var(--case-ink); background: var(--plank-top); }
     & .album-slot.is-empty::after { content: ""; min-height: 2rem; background: var(--plank-top); }
     & .album-slot .status-word { left: .75rem; top: 1.75rem; }
     & .album-offer-row { margin: 1rem 0; padding: 0 .75rem; }
@@ -92,17 +92,17 @@
     & .album-extra h2 { margin-bottom: 1rem; }
 
     /* Florilèges : la table du libraire, un titre sur un carton devant chaque pile */
-    & #view[data-screen="florileges"] > h1 { font-size: 3.5rem; line-height: 1; margin-bottom: .75rem; }
+    & #view[data-screen="florileges"] > h1 { font-size: var(--t-4xl); line-height: 1; margin-bottom: .75rem; }
     & .anthology-index { --face: 12rem; display: flex; flex-wrap: wrap; gap: 2.5rem 3.5rem; margin: 2rem calc(-1 * var(--edge)) 0; padding: 2.5rem var(--edge) 3rem; background: var(--wood); border-bottom: 14px solid var(--wood-edge); }
     & .anthology-index > li { flex: 0 1 auto; max-width: 100%; }
     & .anthology-index a { flex-direction: column; align-items: stretch; gap: 0; color: var(--ink); }
     & .anthology-faces { gap: .5rem; }
     & .anthology-index a > div { box-sizing: border-box; width: 0; min-width: max(100%, 17rem); margin-top: .75rem; padding: .75rem 1rem .875rem; background: var(--card); }
-    & .anthology-index h2 { font: 700 1.5rem/1.15 var(--serif); }
+    & .anthology-index h2 { font: 700 var(--t-xl)/1.15 var(--serif); }
     & #view[data-screen="florileges"]:has(> .anthology-about):not(:has(.anthology-index)) { min-height: calc(100vh - var(--head)); padding: 0; grid-template-columns: 1fr 1fr; gap: 0; align-content: center; background: linear-gradient(to right, transparent 50%, var(--wood-edge) 50% calc(50% + 12px), var(--wood) 0); }
     & #view[data-screen="florileges"]:not(:has(.anthology-index)) > :is(h1, .anthology-about) { margin-inline: var(--edge) 3rem; }
     & #view[data-screen="florileges"]:not(:has(.anthology-index)) > .anthology-new { align-self: center; margin: 0 var(--edge) 0 4rem; padding: 2rem; background: var(--card); }
-    & .anthology-sheet .anthology-head h1 { margin: .5rem 0 1rem; font-size: 3.5rem; line-height: 1; }
+    & .anthology-sheet .anthology-head h1 { margin: .5rem 0 1rem; font-size: var(--t-4xl); line-height: 1; }
     & .anthology-sheet .shelf { margin-inline: calc(-1 * var(--edge)); }
     & .anthology-sheet .shelf ul { padding-inline: var(--edge); }
     & .anthology-sheet .anthology-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: 1.25rem; }
@@ -114,7 +114,7 @@
     /* Ajouter : la planche à gauche, le bulletin à droite */
     & #view[data-screen="scanner"]:has(> .viewfinder) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 5.5rem; align-content: start; background: var(--bg) var(--fold); }
     & #view[data-screen="scanner"]:has(> .viewfinder) > :not(.viewfinder) { grid-column: 2; min-width: 0; justify-self: start; }
-    & #view[data-screen="scanner"] > h1 { margin: 2rem 0 1rem; font: 500 3.5rem/1 var(--serif); }
+    & #view[data-screen="scanner"] > h1 { margin: 2rem 0 1rem; font: 500 var(--t-3xl)/1 var(--serif); }
     & #view[data-screen="scanner"] > .viewfinder {
       grid-column: 1; grid-row: 1 / span 20; position: sticky; top: calc(var(--head) + 1.5rem); grid-template-rows: minmax(0, 1fr) auto; height: calc(100vh - var(--head) - 10rem); margin: 0; border-width: 6px; align-items: stretch;
       & > .barcode, & > .scan-video { grid-area: 1 / 1; }
@@ -126,58 +126,58 @@
     & main .viewfinder:has(> video:not([hidden])) .barcode { display: none; }
 
     /* Colophon : à gauche, la notice composée au centre ; à droite, la table des lectures */
-    & #view[data-screen="bilan"] > h1 { margin: 1rem 0 .75rem; font: 500 3.5rem/1 var(--serif); }
+    & #view[data-screen="bilan"] > h1 { margin: 1rem 0 .75rem; font: 500 var(--t-3xl)/1 var(--serif); }
     & .year-spread { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5.5rem; align-items: start; margin-inline: -3rem; padding: 1.5rem 3rem 2.5rem; background: var(--fold); border-block: 1px solid var(--rule); }
     & .year-spread + .shelf { margin-top: 2rem; }
     & .year-spread > .year-lead { position: sticky; top: calc(var(--head) + 1.5rem); padding: 1.5rem 0; text-align: center; }
-    & .year-spread > .year-lead > .story { max-width: 22ch; margin: 0 auto 1.25rem; font: 500 2.5rem/1.15 var(--serif); text-wrap: balance; }
-    & .year-spread > .year-lead > .story-more { max-width: 34ch; margin-inline: auto; font: italic 500 1.1875rem/1.4 var(--serif); }
+    & .year-spread > .year-lead > .story { max-width: 22ch; margin: 0 auto 1.25rem; font: 500 var(--t-2xl)/1.15 var(--serif); text-wrap: balance; }
+    & .year-spread > .year-lead > .story-more { max-width: 34ch; margin-inline: auto; font: italic 500 var(--t-name)/1.4 var(--serif); }
     & .year-spread > .year-lead > .story-more::after { content: ""; display: block; width: 6rem; margin: 1.5rem auto 0; border-top: 3px double var(--ink); }
     & .year-lead .doubtful { width: fit-content; margin-inline: auto; text-align: left; }
     & .year-contents { padding-top: .75rem; }
-    & .year-contents h3 { margin: 1.25rem 0 .25rem; font: 500 1.75rem/1.1 var(--serif); color: var(--accent); }
+    & .year-contents h3 { margin: 1.25rem 0 .25rem; font: 500 var(--t-xl)/1.1 var(--serif); color: var(--accent); }
     & .year-contents ol { margin: 0; padding: 0; list-style: none; }
     & .year-contents li { display: flex; align-items: baseline; gap: 1rem; padding: .3125rem 0; border-top: 1px solid var(--rule); }
-    & .contents-title { flex: 1; min-width: 0; font: italic 500 1.25rem/1.3 var(--serif); overflow-wrap: anywhere; }
+    & .contents-title { flex: 1; min-width: 0; font: italic 500 var(--t-name)/1.3 var(--serif); overflow-wrap: anywhere; }
     & .contents-title a { display: inline-block; padding-block: .125rem; color: inherit; text-decoration: none; }
     & .contents-title a:hover { text-decoration: underline; text-underline-offset: .15em; }
     & .contents-title small { font: 400 var(--t-s)/1.3 var(--sans); color: var(--muted); }
-    & .contents-day { flex: none; font: 500 1rem/1.3 var(--serif); font-variant-numeric: oldstyle-nums; }
+    & .contents-day { flex: none; font: 500 var(--t-m)/1.3 var(--serif); font-variant-numeric: oldstyle-nums; }
 
     /* Séries : une double page de suites */
     & #view[data-screen="serie"] .range-page { max-width: none; }
-    & #view[data-screen="serie"] .range-page > h1 { margin: 1rem 0; font: 500 3.5rem/1 var(--serif); }
+    & #view[data-screen="serie"] .range-page > h1 { margin: 1rem 0; font: 500 var(--t-3xl)/1 var(--serif); }
     & #view[data-screen="serie"]:has(.series-shelves) { background: var(--bg) var(--fold); }
     & .series-shelves { display: block; columns: 2; column-gap: 5.5rem; margin-top: 1.5rem; }
     & .series-shelves > li { break-inside: avoid; padding: 1.25rem 0 1.75rem; border-top: 1px solid var(--rule); }
-    & .series-shelves .series-name { font: italic 500 1.875rem/1.1 var(--serif); }
+    & .series-shelves .series-name { font: italic 500 var(--t-xl)/1.1 var(--serif); }
     & .series-shelves .series-strip { gap: .75rem; row-gap: 1rem; margin: 1rem 0 .75rem; border: 0; overflow: visible; }
     & .series-shelves .is-complete .series-strip { gap: 0; }
     & .series-shelves .series-strip :is(img, .plate) { height: 10rem; box-shadow: var(--object); }
     & .series-shelves .series-strip > .is-empty { height: 10rem; border-bottom: 1px dashed var(--muted); }
     & .album-page { text-align: center; }
     & .album-page .range-back { text-align: left; }
-    & .album-band h1 { margin: 1rem 0 .5rem; font: 500 4rem/1 var(--serif); }
+    & .album-band h1 { margin: 1rem 0 .5rem; font: 500 var(--t-4xl)/1 var(--serif); }
     & .album-band .name-facts { margin-inline: auto; }
-    & .album-line { margin-bottom: 1.5rem; font: italic 500 1.1875rem/1.4 var(--serif); }
+    & .album-line { margin-bottom: 1.5rem; font: italic 500 var(--t-name)/1.4 var(--serif); }
     & .album-line::after { content: ""; display: block; width: 6rem; margin: 1.25rem auto 0; border-top: 3px double var(--ink); }
     & .album-slots { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 2.5rem 2rem; }
     & .album-slot { width: 9.5rem; }
     & .album-offer-row { flex: 0 0 min(36rem, 100%); }
     & .album-slot :is(img, .plate) { box-shadow: var(--object); }
-    & .album-number { margin-top: .75rem; font: 500 1.25rem/1 var(--serif); }
+    & .album-number { margin-top: .75rem; font: 500 var(--t-name)/1 var(--serif); }
     & .album-slot.is-empty { padding-bottom: 2rem; }
     & .album-total { justify-content: center; }
 
     /* Florilèges : autant de faux-titres */
-    & #view[data-screen="florileges"] > h1 { margin: 1rem 0 .75rem; font: 500 3.5rem/1 var(--serif); }
+    & #view[data-screen="florileges"] > h1 { margin: 1rem 0 .75rem; font: 500 var(--t-3xl)/1 var(--serif); }
     & #view[data-screen="florileges"]:has(> .anthology-about) { grid-template-columns: 1fr 1fr; gap: 0 5.5rem; background: var(--bg) var(--fold); }
-    & #view[data-screen="florileges"] > .anthology-about { font: italic 500 1.1875rem/1.45 var(--serif); }
+    & #view[data-screen="florileges"] > .anthology-about { font: italic 500 var(--t-name)/1.45 var(--serif); }
     & .anthology-index { --face: 11rem; grid-template-columns: 1fr 1fr; gap: 0 5.5rem; margin: 2.5rem 0 0; }
     & .anthology-index > li { padding: 2.25rem 0 2.5rem; text-align: center; border-top: 3px double var(--ink); }
     & .anthology-index a { flex-direction: column-reverse; align-items: center; gap: 1.5rem; }
-    & .anthology-index h2 { font: 500 2.25rem/1.05 var(--serif); font-variant: normal; letter-spacing: 0; text-wrap: balance; }
-    & .anthology-index h2 + .note { margin-top: .5rem; font: italic 500 1.0625rem/1.3 var(--serif); }
+    & .anthology-index h2 { font: 500 var(--t-2xl)/1.05 var(--serif); font-variant: normal; letter-spacing: 0; text-wrap: balance; }
+    & .anthology-index h2 + .note { margin-top: .5rem; font: italic 500 var(--t-m)/1.3 var(--serif); }
     & .anthology-faces { flex-wrap: wrap; justify-content: center; gap: .75rem; }
     & .anthology-faces .strip-cover { box-shadow: var(--object); }
     & #view[data-screen="florileges"]:not(:has(.anthology-index)) > .anthology-new { align-self: center; padding: 4rem 2.5rem; border: 6px double var(--ink); }
@@ -187,21 +187,21 @@
     & .anthology-sheet > * { grid-column: 2; min-width: 0; }
     & .anthology-sheet > .anthology-head { grid-column: 1; grid-row: 1 / span 6; position: sticky; top: calc(var(--head) + 1rem); text-align: center; }
     & .anthology-head .range-back { text-align: left; }
-    & .anthology-head h1 { margin: 2.5rem 0 1rem; font: 500 3.5rem/1.02 var(--serif); text-wrap: balance; }
-    & .anthology-head .anthology-intro { max-width: 34ch; margin: 0 auto 2rem; font: italic 500 1.25rem/1.45 var(--serif); }
+    & .anthology-head h1 { margin: 2.5rem 0 1rem; font: 500 var(--t-3xl)/1.02 var(--serif); text-wrap: balance; }
+    & .anthology-head .anthology-intro { max-width: 34ch; margin: 0 auto 2rem; font: italic 500 var(--t-name)/1.45 var(--serif); }
     & .anthology-head .actions { justify-content: center; }
     & .anthology-head .anthology-form { text-align: left; }
     & .anthology-sheet .anthology-list { margin-top: 1rem; }
     & .anthology-sheet .anthology-list > li:first-child { border-top: 0; }
-    & .anthology-sheet .anthology-list h3 { font: italic 500 1.5rem/1.15 var(--serif); }
-    & .anthology-word { font: 500 1.1875rem/1.4 var(--serif); }
+    & .anthology-sheet .anthology-list h3 { font: italic 500 var(--t-xl)/1.15 var(--serif); }
+    & .anthology-word { font: 500 var(--t-name)/1.4 var(--serif); }
   }
 
   /* ═════ Cabinet ═════ */
   :root[data-style="cabinet"] {
     & #view:is([data-screen="serie"], [data-screen="florileges"]) { --gut: max(2.5rem, calc(50vw - 42rem)); }
     /* Ajouter : le bouton de la caméra reste au-dessus du pli, même sous un bandeau */
-    & .viewfinder .primary { margin-bottom: 6rem; min-height: 3.75rem; padding: 0 1.75rem; font-size: 1.375rem; }
+    & .viewfinder .primary { margin-bottom: 6rem; min-height: 3.75rem; padding: 0 1.75rem; font-size: var(--t-l); }
     & .viewfinder .barcode { margin-block: 3.5rem 11.5rem; }
 
     /* Séries : un mur d'affiches, chacune à la largeur de ses tomes */
@@ -211,23 +211,23 @@
       flex: 1 1 auto; display: flex; flex-direction: column; box-sizing: border-box; min-width: 20rem; max-width: 100%; padding: 1.75rem 2.5rem 1.75rem; border: 0; color: var(--room-ink); background: var(--room);
     }
     & .series-shelves > li > a { display: flex; flex: 1; flex-direction: column; color: inherit; }
-    & .series-shelves .series-name { font-size: clamp(2.25rem, 3.6vw, 3.5rem); line-height: .95; overflow-wrap: anywhere; }
+    & .series-shelves .series-name { font-size: clamp(var(--t-2xl), 3.6vw, var(--t-3xl)); line-height: .95; overflow-wrap: anywhere; }
     & .series-shelves .series-strip { gap: .75rem; margin: auto 0 .875rem; padding: 1.5rem 0 0; }
     & .series-shelves .is-complete .series-strip { gap: 0; }
     & .series-shelves .series-strip :is(img, .plate), & .series-shelves .series-strip > .is-empty { height: 11rem; }
-    & .series-shelves .series-strip > .is-empty { border-bottom: 2px solid var(--room-soft); font-size: 2.75rem; }
+    & .series-shelves .series-strip > .is-empty { border-bottom: 2px solid var(--room-soft); font-size: var(--t-2xl); }
     & .series-shelves > li > .note { color: var(--room-ink); }
     & .album-band { padding-block: 2.5rem 3.5rem; }
-    & .album-band h1 { font-size: clamp(4.5rem, 8vw, 8rem); }
+    & .album-band h1 { font-size: clamp(var(--t-3xl), 8vw, var(--t-5xl)); }
     & .album-slots { grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); }
 
     /* Florilèges : des affiches dans la couleur de la salle de leur couverture */
-    & #view[data-screen="florileges"] > .anthology-about { font-size: 1.125rem; }
+    & #view[data-screen="florileges"] > .anthology-about { font-size: var(--t-name); }
     & .anthology-index { --face: 12rem; display: flex; flex-wrap: wrap; gap: 6px; margin: 2rem calc(-1 * var(--gut)) 0; }
     & .anthology-index > li { flex: 1 1 26rem; box-sizing: border-box; min-width: 0; --muted: var(--room-soft); color: var(--room-ink); background: var(--room); }
     & .anthology-index a { flex-direction: column-reverse; justify-content: space-between; align-items: stretch; gap: 2rem; box-sizing: border-box; height: 100%; padding: 2rem 2.5rem 2.25rem; color: inherit; }
-    & .anthology-index h2 { font: 850 clamp(2.5rem, 4vw, 4rem)/.92 var(--serif); letter-spacing: -.03em; word-spacing: .08em; overflow-wrap: anywhere; }
-    & .anthology-index h2 + .note { margin-top: .75rem; font: 700 1.0625rem/1.2 var(--sans); color: var(--room-ink); }
+    & .anthology-index h2 { font: 850 clamp(var(--t-2xl), 4vw, var(--t-3xl))/.92 var(--serif); letter-spacing: -.03em; word-spacing: .08em; overflow-wrap: anywhere; }
+    & .anthology-index h2 + .note { margin-top: .75rem; font: 700 var(--t-m)/1.2 var(--sans); color: var(--room-ink); }
     & .anthology-faces { flex-wrap: wrap; gap: .75rem; }
     & #view[data-screen="florileges"]:not(:has(.anthology-index)) > .anthology-new { align-self: center; margin: 0 var(--gut) 0 4rem; --bg: var(--signal); --card: var(--signal); --ink: var(--signal-ink); --muted: var(--signal-ink); --rule: var(--signal-ink); color: var(--signal-ink); }
     & #view[data-screen="florileges"]:has(> .anthology-about):not(:has(.anthology-index)) { min-height: calc(100vh - var(--head)); padding: 0; grid-template-columns: 1fr 1fr; gap: 0; align-content: center; background: linear-gradient(to right, transparent 50%, var(--signal) 0); }
@@ -238,12 +238,12 @@
       grid-column: 1; grid-row: 1 / span 6; box-sizing: border-box; min-height: calc(100vh - var(--head)); margin: 0 0 -3rem calc(-1 * var(--gut)); padding: 1.5rem 2.5rem 3rem var(--gut); color: var(--room-ink); background: var(--room);
       --bg: var(--room); --ink: var(--room-ink); --muted: var(--room-soft); --accent: var(--room-ink); --rule: var(--room-soft); --card: var(--room);
     }
-    & .anthology-head h1 { margin: 1.5rem 0 1.25rem; font: 850 clamp(3.25rem, 5vw, 5.5rem)/.9 var(--serif); letter-spacing: -.035em; word-spacing: .08em; overflow-wrap: anywhere; }
+    & .anthology-head h1 { margin: 1.5rem 0 1.25rem; font: 850 clamp(var(--t-2xl), 5vw, var(--t-4xl))/.9 var(--serif); letter-spacing: -.035em; word-spacing: .08em; overflow-wrap: anywhere; }
     & .anthology-head .shelf .shelf-tag { color: inherit; background: none; }
     & .anthology-sheet .anthology-list { margin-top: 1rem; counter-reset: place; }
     & .anthology-sheet .anthology-list > li { counter-increment: place; border-top: 2px solid var(--ink); }
     & .anthology-sheet .anthology-list > li:first-child { border-top: 0; }
-    & .anthology-sheet .anthology-list h3 { font: 800 1.75rem/1.05 var(--serif); letter-spacing: -.015em; }
+    & .anthology-sheet .anthology-list h3 { font: 800 var(--t-xl)/1.05 var(--serif); letter-spacing: -.015em; }
     & .anthology-sheet .anthology-list h3::before { content: counter(place) " " / ""; color: var(--muted); }
   }
 }

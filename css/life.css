@@ -13,14 +13,14 @@
 .life-year { position: relative; min-height: 6.5rem; padding: 1.5rem 0 2.5rem; }
 .life-when { position: absolute; inset: .875rem auto auto 0; width: calc(var(--trunk) - 11rem); }
 .life-when :is(h2, p) { margin: 0; }
-.life-when h2 { font: 600 2.5rem/1 var(--serif); font-variant-numeric: lining-nums; }
+.life-when h2 { font: 600 var(--t-2xl)/1 var(--serif); font-variant-numeric: lining-nums; }
 .life-when button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; box-shadow: none; }
 .life-when button:hover { text-decoration: underline; text-underline-offset: .15em; }
 .life-when p { font-size: var(--t-s); }
 .life-facts, .life-more { margin-left: var(--text) !important; }
 .life-head .life-facts { margin: 1rem 0 0 !important; }
 .life-facts > .life-fact { padding-block: .75rem 1.25rem; max-width: 40rem; }
-.life-fact.is-big > .life-title { font-size: clamp(1.5rem, 3vw, 2.125rem); line-height: 1.1; }
+.life-fact.is-big > .life-title { font-size: clamp(var(--t-xl), 3vw, var(--t-2xl)); line-height: 1.1; }
 .life-tree blockquote { margin: .375rem 0 0; padding: 0; border: 0; max-width: 34ch; font: italic 500 var(--t-l)/1.35 var(--serif); white-space: pre-line; overflow-wrap: anywhere; }
 .life-covers { display: flex; align-items: flex-end; gap: .5rem; margin-top: .75rem; }
 .life-covers :is(img, .plate) { width: auto; height: 6.5rem; aspect-ratio: var(--ratio, .7); object-fit: cover; }
@@ -54,8 +54,8 @@
 
 /* Étroit : l'année passe au-dessus de ses faits, à droite du tronc. */
 .life-tree.is-small .life-when { position: static; width: auto; margin-left: var(--text); }
-.life-tree.is-small .life-when h2 { font-size: 1.875rem; }
-.life-tree.is-small .life-fact.is-big > .life-title { font-size: 1.375rem; }
+.life-tree.is-small .life-when h2 { font-size: var(--t-xl); }
+.life-tree.is-small .life-fact.is-big > .life-title { font-size: var(--t-l); }
 .life-tree.is-small .life-covers :is(img, .plate) { height: 5rem; }
 .life-tree.is-small .life-panel { margin-left: calc(20px - var(--text)); position: relative; }
 
@@ -66,8 +66,8 @@
 [data-style="cabinet"] {
   & #view[data-screen="bilan"] > .colophon-tabs { margin-top: .25rem; }
   & .life-title { font-weight: 750; letter-spacing: -.01em; }
-  & .life-when h2 { font-weight: 850; font-size: 3.25rem; letter-spacing: -.04em; }
-  & .life-tree.is-small .life-when h2 { font-size: 2.25rem; }
+  & .life-when h2 { font-weight: 850; font-size: var(--t-2xl); letter-spacing: -.04em; }
+  & .life-tree.is-small .life-when h2 { font-size: var(--t-2xl); }
   & .life-fact.is-big > .life-title { font-weight: 850; letter-spacing: -.025em; }
   & .life-panel { border: 2px solid var(--ink); }
 }

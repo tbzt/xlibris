@@ -53,7 +53,7 @@
 /* L'aperçu montre la page des visiteurs, toujours au Classique, quel que soit le style de l'application (S70). */
 .showcase-preview {
   --serif: "Cormorant Garamond", Garamond, Georgia, serif; --sans: Inter, system-ui, sans-serif;
-  --caps: small-caps lining-nums; --caps-space: .06em; --label: 600 1.125rem/1.25 var(--serif); --r: 2px; --object: 0 6px 10px -6px var(--shadow);
+  --caps: small-caps lining-nums; --caps-space: .06em; --label: 600 var(--t-name)/1.25 var(--serif); --r: 2px; --object: 0 6px 10px -6px var(--shadow);
   font-family: var(--sans); color: var(--ink); background: var(--bg);
 }
 .showcase-preview .showcase :is(header h2, h3) { letter-spacing: normal; word-spacing: normal; }
