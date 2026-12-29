@@ -190,13 +190,13 @@
   --vie-livres: #F0808C; --vie-bd: #86B2F0; --vie-jdr: #7CC9A4; --vie-musique: #E5B13C; --vie-films: #C3C9C4; --vie-jeux: #F28A5C;
 }
 
-/* Le gardien : un corps de nuit dans toutes les ambiances, plus clair sur les fonds sombres ; ses lunes, claires, sont cernées. */
+/* Le gardien : encre bleue, ivoire, ocre et rose dans toutes les ambiances ; sur les fonds sombres, un corps plus clair et des pattes ivoire. */
 :root {
-  --gardien-corps: #1E2A52; --gardien-aile: #4A5C94; --gardien-bord: #1E2A52; --gardien-lune: #FFF6DC; --gardien-pupille: #0F1630; --gardien-joue: #D58BA8;
-  --gardien-objet: #E9A15B; --gardien-pli: #7A3F14;
+  --gardien-corps: #26355F; --gardien-lune: #F4EAD0; --gardien-paupiere: #DDCFA9; --gardien-objet: #CB9140; --gardien-ruban: #C9858B;
+  --gardien-trait: #1C1E30; --gardien-patte: #1C1E30; --gardien-nuit: #0E1430;
   --gardien-livres: #F0808C; --gardien-bd: #86B2F0; --gardien-jdr: #7CC9A4; --gardien-musique: #E5B13C; --gardien-films: #C3C9C4; --gardien-jeux: #F28A5C;
 }
-:root:is([data-theme="acajou"], [data-theme="nuit"], [data-theme="cabinet-nuit"], [data-theme="rayonnage-nuit"]) { --gardien-corps: #3E4F8C; --gardien-aile: #7F92CC; }
+:root:is([data-theme="acajou"], [data-theme="nuit"], [data-theme="cabinet-nuit"], [data-theme="rayonnage-nuit"]) { --gardien-corps: #43568F; --gardien-trait: #0C0D18; --gardien-patte: #E9DDBF; }
 
 /* Impression (inventaire, S16) : encre noire sur papier blanc, quel que soit le thème. */
 @media print {

@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createBackup, parseBackup } from '../js/backup.js';
-import { suggestExlibris, tastes, tastesOf } from '../js/exlibris-ideas.js';
+import { GENRE_TASTES, suggestExlibris, tastes, tastesOf } from '../js/exlibris-ideas.js';
 import { cleanGuardian, dueTraits, guardianPatch, guardianSurveyText, mergeGuardian, shownTraits, stageOf, temperament, THRESHOLDS, withName, withTraits, withoutTrait } from '../js/guardian.js';
+import { SALLES } from '../js/style.js';
+import { hasSatellite, objectText, satelliteText } from '../js/ui/guardian-figure.js';
 
 const vol = (id, genre = '', more = {}) => ({ id: String(id), type: 'livre', possession: 'possede', sources: [], lecture: { statut: null }, dates: { ajout: '2020-01-01T10:00:00Z' }, ...more, meta: { titre: `Titre ${id}`, genre, ...more.meta } });
 const many = (count, genre, more) => Array.from({ length: count }, (_, index) => vol(`${genre}${index}`, genre, more));
@@ -107,8 +109,8 @@ test('Un disque ne dit rien des genres ; un mot trop large non plus. L\'ex-libri
 test('Relevé : des nombres et des goûts, aucun titre ni gamme', () => {
   const items = many(120, 'Fantasy', { meta: { gamme: 'Gamme secrète', auteurs: ['Autrice Secrète'] } });
   const text = guardianSurveyText(items, { version: '1' });
-  assert.match(text, /Coiffe \(à 40 volumes\) : la fantasy/);
-  assert.match(text, /Ailes \(à 750 volumes\) : pas encore, 630 volumes à venir/);
+  assert.match(text, /Premier satellite \(à 40 volumes\) : la fantasy/);
+  assert.match(text, /Ailes et second satellite \(à 750 volumes\) : pas encore, 630 volumes à venir/);
   assert.match(text, /- la fantasy 120 \(livres 120\u00a0; fantasy 120\)/);
   assert.doesNotMatch(text, /Titre|secrète|undefined|NaN/i);
   assert.doesNotMatch(guardianSurveyText([]), /undefined|NaN/);
@@ -138,4 +140,10 @@ test('Sauvegarde : le gardien revient, un ancien fichier s\'en passe', () => {
   const gardien = cleanGuardian({ suivi: '2027-01-01', nom: 'Orbis', baptise: '2027-01-02', rencontre: '2027-01-02', traits: { coiffe: { fusee: null } } });
   assert.deepEqual(parseBackup(createBackup([], {}, {}, null, { gardien })).gardien, gardien);
   assert.equal(parseBackup(createBackup([], {})).gardien, null);
+});
+
+test('Chaque goût a son satellite et chaque salle son objet, dits en toutes lettres', () => {
+  assert.deepEqual(GENRE_TASTES.filter((motif) => !hasSatellite(motif)), []);
+  for (const salle of Object.keys(SALLES)) assert.match(objectText(salle), /^une? /);
+  assert.equal(new Set(GENRE_TASTES.map(satelliteText)).size, GENRE_TASTES.length, 'deux goûts ne se confondent pas');
 });

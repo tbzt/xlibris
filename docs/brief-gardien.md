@@ -4,7 +4,7 @@
 
 Relevé de la vraie collection fait le 29 décembre 2026 : coiffe de la science-fiction, surtout reconnue à une seule gamme de jeu ; objet, le dé ; deux caractères à égalité, l'aventureux et le tête en l'air. Chaque point est marqué **[décidé]** (par l'utilisateur) ou **[proposé]** (à valider ou à régler).
 
-Maquette : `docs/maquettes/maquette-gardien.html`. Elle montre l'intention, pas le dessin final.
+Dessin retenu : `docs/maquettes/gardien-recherche.html`, le livre rond **[décidé le 29 décembre 2026]**. La première maquette (`maquette-gardien.html`) et les pistes écartées (`gardien-pistes.html`, `gardien-pistes-2.html`) restent pour mémoire.
 
 À lire avant de coder : `CLAUDE.md`, `BRIEF.md`, `docs/brief-recit.md`, puis `js/trophies.js`, `js/ui/trophy-watch.js`, `js/exlibris-ideas.js`, `js/ui/bookplate.js`, `js/ui/plate.js` et `js/threads.js`.
 
@@ -12,7 +12,9 @@ Maquette : `docs/maquettes/maquette-gardien.html`. Elle montre l'intention, pas 
 
 L'application prend le nom de **Tlön**, le monde imaginaire de Borges, né d'une encyclopédie écrite à plusieurs. Un petit gardien céleste y vit et veille sur les livres.
 
-**Le gardien est le « ö »** : un corps rond, deux lunes au-dessus. La marque et l'habitant sont le même dessin. **[proposé, bien reçu]**
+**Le gardien est le « ö »** : un corps rond, deux lunes au-dessus, qui sont ses yeux. La marque et l'habitant sont le même dessin. **[proposé, bien reçu]**
+
+**C'est un livre rond**, échappé d'un atlas imaginaire : nerfs au dos, et une tranche de pages qui dessine un croissant, comme la phase d'une lune. **[décidé]** Ni bouche, ni joues : une étrangeté douce, pas une mascotte.
 
 L'ex-libris dit **à qui** sont les livres ; le gardien veille sur **ce qu'ils contiennent**. Ce sont deux êtres distincts. **[décidé]**
 
@@ -36,12 +38,14 @@ Il se révèle avec la collection, **garde ses premiers traits à vie et en ajou
 |---|---|---|
 | premiers | ses deux lunes, puis lui, sans trait | |
 | 12 | il est entier : on peut le baptiser | |
-| 40 | la coiffe | goût dominant, parmi les genres |
-| 100 | l'objet tenu | rayon principal (une des six salles) |
-| 750 | les ailes | deuxième goût, parmi les genres |
+| 40 | l'orbite et son premier satellite | goût dominant, parmi les genres |
+| 100 | l'objet du médaillon | rayon principal (une des six salles) |
+| 750 | des ailes de papier, un second satellite, un ciel | deuxième goût, parmi les genres |
 | ensuite | une perle sur sa queue de comète | chaque nouveau goût durable |
 
-Ailes à 750 **[décidé le 29 décembre 2026, après le premier relevé]** : à 250 ou à 500, elles arriveraient avec la première rencontre ou presque ; elles restent ainsi à gagner. Les autres seuils sont **[proposés]**, à régler sur le relevé de la vraie collection. Les volumes se comptent comme pour le trophée Catalogue. Sur son corps, des étoiles teintées par rayon évoquent les volumes : un nombre plafonné, pas une par volume.
+Ailes à 750 **[décidé le 29 décembre 2026, après le premier relevé]** : à 250 ou à 500, elles arriveraient avec la première rencontre ou presque ; elles restent ainsi à gagner. Les autres seuils sont **[proposés]**, à régler sur le relevé de la vraie collection. Les volumes se comptent comme pour le trophée Catalogue. Dans son médaillon, des étoiles teintées par rayon évoquent les volumes : un nombre plafonné, pas une par volume. Sur l'orbite, un grain par autre rayon garni.
+
+**Il ne grandit pas : son univers se peuple.** Même taille, même corps à chaque étape. Dans le code et les données, la place du premier satellite s'appelle toujours `coiffe` (il portait d'abord un chapeau) ; ce texte aussi, plus bas.
 
 - **Goûts** : `tastes` (`js/exlibris-ideas.js`) rend tout le classement, partagé avec l'ex-libris. Le gardien ne compte **rien de déduit** (genre, style, gamme, univers) ; un disque ne lui dit rien des genres (« Space Rock » n'est pas de la science-fiction), et quelques mots trop larges sont resserrés (`sur`, dans `THEMES`). L'ex-libris, lui, n'a pas changé. Sans goût reconnu, la coiffe attend.
 - **Une perle** : goût absent jusque-là de ses traits, porté par assez de volumes pendant assez longtemps. **[Proposé]** : 12 volumes sûrs, le douzième arrivé depuis 90 jours, une perle par mois au plus (la collection a été cataloguée d'un coup : elles tomberaient sinon toutes ensemble). La toucher dit le goût et sa date : « Jazz, depuis 2029 ».
@@ -94,6 +98,7 @@ La surprise gratuite est **[décidée]** ; les nombres sont **[proposés]**.
 - **Sa page** : sur « Chez vous » (`#/chez-vous`), à côté de l'ex-libris, il est toujours visible et réagit au toucher.
 - **Réglage** : « Le gardien : passe de temps en temps / reste chez lui ».
 - **Mouvement réduit** : aucune apparition ; il est immobile sur sa page.
+- **Écartés, bien que proposés pendant la recherche** : s'endormir après une longue inactivité (un reproche muet), suivre du regard une recherche, refléter la bibliothèque en continu (il changerait sans cesse de forme).
 - **Lecteurs d'écran** : décoratif, donc `aria-hidden`. Un nouveau trait se dit en toutes lettres sur sa page.
 
 ### Ses autres gestes
@@ -130,9 +135,13 @@ Parler, notifier, réclamer, faire un reproche, être triste, avoir faim, dépé
 
 ## 8. Dessin
 
-- SVG écrit à la main et animations CSS, sans image ni dépendance. Pièces séparées : corps, lunes, yeux, queue, coiffe, ailes, objet.
+- SVG écrit à la main et animations CSS, sans image ni dépendance.
+- **Crayonné [décidé]** : trait tremblé et gouache grenue, par filtres SVG. Ils coûtent cher à recalculer : chaque pièce qui bouge est un calque dessiné une fois, et l'on n'anime que les calques.
+- **De petites vies séparées [décidé]** : chaque lune flotte à son rythme, un pied tapote, le ruban ondule, les satellites font le tour de l'anneau en une minute et passent derrière lui. Les durées ne tombent jamais ensemble.
+- **Expression** : une paupière, un regard, la hauteur des lunes. Rien d'autre.
+- **Palette** : encre bleue, ivoire, ocre, un peu de rose.
 - **Création originale** : ne pas le rapprocher d'un personnage existant.
-- **Trois styles** : Cabinet, aplats (la maquette) ; Rayonnage et Classique restent à dessiner, le second au trait gravé. Couleurs dans `css/themes.css`, ambiances claires et sombres.
+- **Un seul personnage dans les trois styles** : il vient d'un livre, pas de l'interface **[proposé]**. Couleurs dans `css/themes.css`, ambiances claires et sombres.
 - Ses lunes sont claires : vérifier qu'elles se détachent dans chaque ambiance claire.
 - **Icône** : le « ö » seul, lisible à 48 px, avec une version `maskable`.
 - **Forme solennelle [proposée]** : le même être en constellation, dans l'esprit des atlas célestes gravés, en filigrane sur l'ex-libris et en tête du Récit.

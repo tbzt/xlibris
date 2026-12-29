@@ -10,7 +10,7 @@ import { getGuardian, getItems, saveGuardian, subscribe } from '../store.js';
 import { SALLES } from '../style.js';
 import { capitalize } from '../words.js';
 import { bound, el } from './dom.js';
-import { guardianFigure, hatText, objectText } from './guardian-figure.js';
+import { guardianFigure, objectText, satelliteText } from './guardian-figure.js';
 import { growsHere } from './guardian-watch.js';
 import { formatDay } from './view-helpers.js';
 
@@ -18,9 +18,9 @@ const GREETING = 1200; // ms
 
 /** Ce qu'il porte : [{ quoi, pour, date }]. */
 const worn = ({ coiffe, objet, ailes }) => [
-  coiffe && { quoi: hatText(coiffe.motif), pour: `pour ${TASTE_NAMES[coiffe.motif]}`, date: coiffe.date },
-  objet && { quoi: objectText(objet.motif), pour: `pour le rayon « ${SALLES[objet.motif]} »`, date: objet.date },
-  ailes && { quoi: 'des ailes', pour: `pour ${TASTE_NAMES[ailes.motif]}`, date: ailes.date },
+  coiffe && { quoi: `${satelliteText(coiffe.motif)} sur son orbite`, pour: `pour ${TASTE_NAMES[coiffe.motif]}`, date: coiffe.date },
+  objet && { quoi: `${objectText(objet.motif)} dans son médaillon`, pour: `pour le rayon « ${SALLES[objet.motif]} »`, date: objet.date },
+  ailes && { quoi: `des ailes de papier et ${satelliteText(ailes.motif)}`, pour: `pour ${TASTE_NAMES[ailes.motif]}`, date: ailes.date },
 ].filter(Boolean);
 
 const UNFINISHED = {

@@ -1,5 +1,9 @@
-// Le dessin du gardien (docs/brief-gardien.md § 8) : un corps rond, deux lunes, et les traits acquis, en pièces séparées. SVG écrit à la
-// main, décoratif : ce qu'il porte est toujours dit à côté. Couleurs dans css/themes.css (--gardien-*), mouvements dans css/guardian.css.
+// Le dessin du gardien (docs/brief-gardien.md § 8) : un livre rond, dont la tranche dessine un croissant ; deux lunes, qui sont ses yeux
+// et les points du « ö ». SVG écrit à la main, décoratif : ce qu'il porte est toujours dit à côté. Couleurs dans css/themes.css (--gardien-*).
+//
+// Le crayonné vient de filtres SVG, coûteux à recalculer. Chaque pièce qui bouge est donc un calque, dessiné une fois : on n'anime que
+// les calques (transform, opacity ; css/guardian.css, et orbiter ici), jamais ce qu'ils contiennent. Seules les graduations de l'anneau,
+// sans filtre, se redessinent.
 
 import { SALLES } from '../style.js';
 
@@ -7,74 +11,235 @@ const SVG = 'http://www.w3.org/2000/svg';
 function shape(tag, attrs, ...children) {
   const node = document.createElementNS(SVG, tag);
   for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
-  node.append(...children);
+  node.append(...children.flat().filter(Boolean));
   return node;
 }
 const path = (className, d) => shape('path', { class: className, d });
 const disc = (className, cx, cy, r) => shape('circle', { class: className, cx, cy, r });
 const oval = (className, cx, cy, rx, ry) => shape('ellipse', { class: className, cx, cy, rx, ry });
-
-/** Coiffes, sur le sommet du corps (y 103) : [ce qu'on en dit, derrière le corps, devant]. Un goût sans dessin à lui a la houppe. */
-const HATS = {
-  fusee: ['un anneau de planète', () => [path('g-ring', 'M135 122C126 96 246 90 246 116')], () => [path('g-ring', 'M135 122C142 140 250 134 246 116'), disc('g-gem', 243, 111, 6)]],
-  navire: ['un bateau de papier', () => [], () => [path('g-paper g-line', 'M152 105L163 121Q190 112 217 121L228 105L207 107L190 84L173 107Z'), path('g-crease', 'M173 107Q190 102 207 107M190 84V104')]],
-  lune: ['un bonnet de nuit', () => [], () => [path('g-wing g-line', 'M152 121C156 96 182 84 206 90C228 95 240 108 238 126C228 114 222 112 218 121Q186 106 152 121Z'), disc('g-paper', 238, 130, 6)]],
-  tentacule: ['deux tentacules', () => [path('g-wing', 'M158 122C140 108 150 92 138 82C130 76 122 84 128 90C116 86 122 68 138 72C160 78 158 98 174 108ZM222 122C240 108 230 92 242 82C250 76 258 84 252 90C264 86 258 68 242 72C220 78 222 98 206 108Z')], () => []],
-  dragon: ['deux cornes', () => [path('g-wing', 'M158 118C140 104 146 90 132 76C152 78 170 92 176 108ZM222 118C240 104 234 90 248 76C228 78 210 92 204 108Z')], () => []],
-  loupe: ['une casquette de détective', () => [], () => [path('g-wing g-line', 'M156 118C156 92 224 92 224 118Q190 106 156 118Z'), path('g-object g-line', 'M156 118Q140 116 132 126Q150 130 166 115ZM224 118Q240 116 248 126Q230 130 214 115Z')]],
+const group = (transform, ...children) => shape('g', { transform }, ...children);
+const at = (x, y, scale, ...children) => group(`translate(${x} ${y}) scale(${scale})`, ...children);
+const round = (number) => Number(number.toFixed(1));
+const star = (className, x, y, r) => {
+  const near = r * 0.22;
+  const points = [[0, -r], [near, -near], [r, 0], [near, near], [0, r], [-near, near], [-r, 0], [-near, -near]];
+  return path(className, `M${points.map(([dx, dy]) => `${round(x + dx)} ${round(y + dy)}`).join('L')}Z`);
 };
-const TUFT = ['une houppe', () => [path('g-body', 'M178 110C168 96 176 88 170 78C184 82 188 90 188 98C192 88 200 86 208 88C200 94 202 104 200 112Z')], () => []];
-const hatOf = (motif) => HATS[motif] ?? TUFT;
-export const hatText = (motif) => hatOf(motif)[0];
 
-/** L'objet tenu, un par salle : [ce qu'on en dit, son dessin entre les pattes]. */
+let drawn = 0; // plusieurs dessins dans une page : chacun ses filtres et ses découpes
+/** Trait tremblé (trait) et, pour le corps, gouache grenue (matiere) ; leurs teintes viennent du thème. */
+function filters(id, painted, zone) {
+  // Une petite pièce donne sa zone, [x, y, largeur, hauteur] : en pourcentage, le tremblé déborderait et serait rogné.
+  const area = zone ? { filterUnits: 'userSpaceOnUse', x: zone[0], y: zone[1], width: zone[2], height: zone[3] } : { x: '-5%', y: '-5%', width: '110%', height: '110%' };
+  const noise = (baseFrequency, seed, result) => shape('feTurbulence', { type: 'fractalNoise', baseFrequency, numOctaves: 2, seed, result });
+  const tint = (from, gain, offset, className, result) => [
+    shape('feColorMatrix', { in: from, type: 'matrix', values: `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${gain} ${offset}`, result: `${result}-alpha` }),
+    shape('feFlood', { class: className }),
+    shape('feComposite', { in2: `${result}-alpha`, operator: 'in', result }),
+  ];
+  return shape('defs', {},
+    shape('filter', { id: `${id}-trait`, ...area }, noise('.028', 7, 'bruit'),
+      shape('feDisplacementMap', { in: 'SourceGraphic', in2: 'bruit', scale: 4.2, xChannelSelector: 'R', yChannelSelector: 'G' })),
+    painted && shape('filter', { id: `${id}-matiere`, ...area }, noise('.62', 4, 'fin'), tint('fin', 2.6, -1.62, 'g-grain', 'grain'), noise('.022', 9, 'large'), tint('large', 2.6, -1.05, 'g-lavis', 'lavis'),
+      shape('feMerge', { result: 'tout' }, ...['SourceGraphic', 'lavis', 'grain'].map((from) => shape('feMergeNode', { in: from }))),
+      shape('feComposite', { in: 'tout', in2: 'SourceAlpha', operator: 'in' })));
+}
+
+/** Une tige : ocre cernée, pour rester visible devant le corps de nuit. */
+const stick = (d) => [path('g-tige-bord', d), path('g-tige', d)];
+/** Un satellite par goût, autour de (0, 0) : [ce qu'on en dit, son dessin]. */
+const SATELLITES = {
+  fusee: ['une petite sonde à antennes', () => [...stick('M-5-4L-15-10M-6 0L-17-2M-4 5L-13 11'), disc('g-ivoire g-trait', 0, 0, 6.5), path('g-fin', 'M1 6Q5 3 5-3'), disc('g-ruban', -1.5, -1.5, 1.6)]],
+  navire: ['un bateau de papier', () => [path('g-ivoire g-trait', 'M-12 1L-8 9H8L12 1L5 2L0-10L-5 2Z'), path('g-fin', 'M0-10V8M2-3L4 1')]],
+  lune: ['un croissant et son étoile', () => [path('g-ocre g-trait', 'M4-11A11 11 0 1 0 4 11A13 13 0 0 1 4-11Z'), path('g-fin', 'M-6-5L-3-4M-7 0H-4M-6 5L-3 4'), star('g-ocre', 8, 0, 4)]],
+  tentacule: ['un tentacule', () => [path('g-corps g-trait', 'M-7 11C-9 2-4-1-2-6C0-12 9-12 9-5C9 0 3 0 3-4C3-6 5-7 6-5C5-8 2-6 2-3C2 2 7 4 5 11Z'), disc('g-ivoire', -3, 6, 1.4), disc('g-ivoire', -1, 1, 1.2), disc('g-ivoire', 1, -4, 0.9)]],
+  dragon: ['un œuf de dragon', () => [path('g-ruban g-trait', 'M0-12C7-10 10-2 9 4C8 10 4 12 0 12C-4 12-8 10-9 4C-10-2-7-10 0-12Z'), path('g-fin', 'M-7-3Q-4 1 0-3Q4 1 7-3M-9 3Q-5 7-1 3Q4 7 8 3M-3-8Q0-5 4-8')]],
+  loupe: ['une loupe', () => [...stick('M4 4L11 12'), disc('g-ivoire g-trait', -2, -3, 8), path('g-trait', 'M-6-5Q-4-8-1-8')]],
+  crane: ['un petit crâne', () => [path('g-ivoire g-trait', 'M-5 10V5C-11 3-11-11 0-11C11-11 11 3 5 5V10Z'), disc('g-encre', -4, -2, 2.4), disc('g-encre', 4, -2, 2.4), path('g-trait', 'M0 2V4M-2 7V10M2 7V10')]],
+  epee: ['une épée', () => [path('g-ivoire g-trait', 'M-2 4L-2-9L0-13L2-9L2 4Z'), path('g-ocre g-trait', 'M-7 4H7V7H-7Z'), ...stick('M0 8V13')]],
+  hibou: ['une chouette', () => [path('g-ocre g-trait', 'M-8-11L-3-8H3L8-11V3C8 9 4 12 0 12C-4 12-8 9-8 3Z'), disc('g-ivoire g-trait', -3.5, -3, 3), disc('g-ivoire g-trait', 3.5, -3, 3), path('g-fin', 'M-1 1L0 3L1 1M-4 6Q-2 8 0 6Q2 8 4 6')]],
+  plume: ['une plume', () => [path('g-ivoire g-trait', 'M-8 11C-10-1-2-11 9-12C10-3 4 7-6 8Z'), path('g-fin', 'M-9 13C-5 4 0-4 7-10M-4 4L2 3M-2 0L5-2')]],
+  chat: ['un chat', () => [path('g-corps g-trait', 'M-9-11L-4-7H4L9-11V2C9 8 5 11 0 11C-5 11-9 8-9 2Z'), disc('g-ivoire', -4, 0, 1.7), disc('g-ivoire', 4, 0, 1.7), path('g-fin g-clair', 'M-8 5L-3 5M8 5L3 5')]],
+  masque: ['un masque', () => [path('g-ivoire g-trait', 'M-9-10Q0-6 9-10V0C9 7 4 11 0 11C-4 11-9 7-9 0Z'), path('g-trait', 'M-6-3Q-4-5-2-3M2-3Q4-5 6-3M-4 3Q0 8 4 3')]],
+  fleur: ['une fleur', () => [...[0, 1, 2, 3, 4].map((turn) => disc('g-ruban g-trait', round(6.5 * Math.sin(turn * 1.2566)), round(-6.5 * Math.cos(turn * 1.2566)), 4.4)), disc('g-ocre g-trait', 0, 0, 3.6)]],
+  livre: ['un petit livre', () => [path('g-ruban g-trait', 'M-8-10H8V10H-8Z'), path('g-ivoire g-trait', 'M8-10L11-8V11L8 10Z'), path('g-fin', 'M-5-10V10M-2-5H5M-2-2H5')]],
+};
+const satelliteOf = (motif) => SATELLITES[motif] ?? ['une petite lune', () => [disc('g-ivoire g-trait', 0, 0, 7)]];
+export const satelliteText = (motif) => satelliteOf(motif)[0];
+export const hasSatellite = (motif) => Object.hasOwn(SATELLITES, motif);
+
+/** L'objet du médaillon, un par salle, autour de (0, 0) : [ce qu'on en dit, son dessin]. */
 const OBJECTS = {
-  livres: ['un livre ouvert', () => [path('g-object g-line', 'M190 178L160 170V196L190 204L220 196V170Z'), path('g-paper', 'M190 181L165 174V192L190 199L215 192V174Z'), path('g-crease', 'M190 181V199')]],
-  bd: ['une bulle', () => [path('g-paper g-line', 'M168 170H212Q220 170 220 178V190Q220 198 212 198H196L186 208L186 198H168Q160 198 160 190V178Q160 170 168 170Z'), path('g-crease', 'M169 180H211M169 188H200')]],
-  jdr: ['un dé', () => [path('g-object g-line', 'M190 169L207 178V198L190 207L173 198V178Z'), path('g-crease', 'M190 169L179 192H201ZM179 192L173 178M201 192L207 178M190 207L179 192M190 207L201 192')]],
-  musique: ['un disque', () => [disc('g-pupil g-rim', 190, 188, 19), disc('g-groove', 190, 188, 13), disc('g-object', 190, 188, 6.5), disc('g-pupil', 190, 188, 1.5)]],
-  films: ['une bobine', () => [disc('g-object g-line', 190, 188, 19), ...[0, 1, 2, 3, 4].map((turn) => disc('g-pupil', 190 + 11 * Math.sin(turn * 1.2566), 188 - 11 * Math.cos(turn * 1.2566), 4)), disc('g-pupil', 190, 188, 2)]],
-  jeux: ['un pion', () => [path('g-object g-line', 'M190 168A8 8 0 0 1 195 182Q197 194 205 200V206H175V200Q183 194 185 182A8 8 0 0 1 190 168Z')]],
+  livres: ['un livre ouvert', () => [path('g-ivoire g-trait', 'M0-7C-5-11-13-11-17-9V9C-12 7-5 7 0 11C5 7 12 7 17 9V-9C13-11 5-11 0-7Z'), path('g-fin', 'M0-7V11M-14-5Q-8-6-3-3M-14 0Q-8-1-3 2M3-3Q8-6 14-5M3 2Q8-1 14 0')]],
+  bd: ['une bulle', () => [path('g-ivoire g-trait', 'M-12-13H12Q17-13 17-8V3Q17 8 12 8H2L-6 16L-5 8H-12Q-17 8-17 3V-8Q-17-13-12-13Z'), path('g-fin', 'M-11-6H11M-11-1H5')]],
+  jdr: ['un dé', () => [path('g-ocre g-trait', 'M0-18L16-9V9L0 18L-16 9V-9Z'), path('g-trait', 'M0-18L-10 5H10ZM-10 5L-16-9M10 5L16-9M0 18L-10 5M0 18L10 5'), path('g-fin', 'M11 8L14 6M8 12L13 9M-12 4L-14 2')]],
+  musique: ['un disque', () => [disc('g-ruban g-trait', 0, 0, 17), shape('circle', { class: 'g-fin', r: 13 }), shape('circle', { class: 'g-fin', r: 10 }), disc('g-ivoire g-trait', 0, 0, 5.5), disc('g-encre', 0, 0, 1.4)]],
+  films: ['une bobine', () => [disc('g-ocre g-trait', 0, 0, 17), ...[0, 1, 2, 3, 4].map((turn) => disc('g-nuit', round(10 * Math.sin(turn * 1.2566)), round(-10 * Math.cos(turn * 1.2566)), 3.8)), disc('g-encre', 0, 0, 2)]],
+  jeux: ['un pion', () => [path('g-ocre g-trait', 'M0-17A7.5 7.5 0 0 1 5-4Q6 6 12 11V16H-12V11Q-6 6-5-4A7.5 7.5 0 0 1 0-17Z'), path('g-fin', 'M4 0Q5 7 9 12M-11 13H11')]],
 };
 export const objectText = (salle) => OBJECTS[salle][0];
 
-const MOST_STARS = 26;
-/** Étoiles de son corps, teintées par salle : leur nombre évoque les volumes, il ne les compte pas. rooms : [{ salle, nombre }]. */
-function stars(rooms) {
+const BODY = 'M118 88C152 84 173 108 172 139C173 170 151 190 121 190C90 191 67 170 68 139C67 110 87 91 118 88Z';
+/** Un trait de page, du plat de couverture (0) au bord du corps (1) : ensemble, ils font le croissant. */
+const leaf = (t) => {
+  const [a, b, c, d] = [[152, 181], [108, 97], [155, 186], [168, 178]].map(([from, to]) => round(from + (to - from) * t));
+  return `M134 89C${a} ${b} ${c} ${d} 138 189`;
+};
+const LEAVES = Array.from({ length: 8 }, (_, index) => leaf((index + 0.7) / 8.4)).join('');
+const HATCHES = Array.from({ length: 17 }, (_, index) => {
+  const y = 104 + index * 5;
+  return `M${round(121.5 - 52 * Math.sqrt(1 - ((y - 139) / 52) ** 2 || 0))} ${y}q${5 + ((index * 5) % 4)} 3 ${9 + ((index * 7) % 6)} 2`;
+}).join('');
+
+const MOST_STARS = 14;
+/** Étoiles du médaillon, teintées par salle : leur nombre évoque les volumes, il ne les compte pas. Elles laissent le centre à l'objet. */
+function stars(rooms, held) {
   const total = rooms.reduce((sum, { nombre }) => sum + nombre, 0);
   if (!total) return [];
-  const count = Math.min(MOST_STARS, Math.ceil(Math.sqrt(total) * 1.15));
+  const count = Math.min(MOST_STARS, Math.ceil(Math.sqrt(total) * 0.6));
   // Une part à chaque salle, la plus fournie d'abord ; les salles s'entremêlent.
   const left = rooms.map(({ salle, nombre }) => ({ salle, share: nombre / total, given: 0 }));
   return Array.from({ length: count }, (_, index) => {
     const next = left.reduce((best, room) => (room.share * (index + 1) - room.given > best.share * (index + 1) - best.given ? room : best));
     next.given += 1;
     const angle = index * 2.4;
-    const away = 14 + 27 * Math.sqrt((index + 1) / (count + 1));
-    return shape('circle', { class: `g-star is-${next.salle}`, cx: (190 + away * Math.cos(angle)).toFixed(1), cy: (148 + away * 0.94 * Math.sin(angle)).toFixed(1), r: 1.1 + (index % 3) * 0.5 });
+    const away = held ? 17.5 : 17 * Math.sqrt((index + 0.4) / count);
+    return star(`g-star is-${next.salle}`, 107 + away * Math.cos(angle), 128 + away * 1.1 * Math.sin(angle), 2 + (index % 3) * 0.6);
   });
 }
 
-/** stage : 'lunes', 'silhouette' ou 'entier' (stageOf) ; traits : { coiffe, objet, ailes }, chacun { motif } ou null. */
+// --- L'anneau : une ellipse vue de biais. Ce qui le parcourt part de la gauche, passe devant, puis revient derrière le corps. ---
+
+const RING = { x: 120, y: 152, rx: 86, ry: 17, tilt: (-9 * Math.PI) / 180 };
+const LAP = 60000; // ms pour un tour
+const STEPS = 72;
+/** Points de l'anneau : [{ x, y, part }], part : le chemin déjà fait, de 0 à 1. Tout y avance à la même allure que les graduations. */
+const LOOP = (() => {
+  const flat = Array.from({ length: STEPS + 1 }, (_, index) => {
+    const turn = Math.PI - (index * 2 * Math.PI) / STEPS;
+    return [RING.rx * Math.cos(turn), RING.ry * Math.sin(turn)];
+  });
+  let done = 0;
+  const lengths = flat.map(([x, y], index) => (done += index ? Math.hypot(x - flat[index - 1][0], y - flat[index - 1][1]) : 0));
+  return flat.map(([x, y], index) => ({
+    x: RING.x + x * Math.cos(RING.tilt) - y * Math.sin(RING.tilt), y: RING.y + x * Math.sin(RING.tilt) + y * Math.cos(RING.tilt), part: lengths[index] / done,
+  }));
+})();
+const HALF = STEPS / 2;
+
+const ring = (half, ...classNames) => group(`rotate(-9 ${RING.x} ${RING.y})`, ...classNames.map((className) => shape('path', {
+  class: className, d: `M34 152A86 17 0 0 ${half === 'fond' ? 1 : 0} 206 152`, pathLength: 240,
+})));
+
+const SMALL = 44; // côté du calque d'un satellite
+const place = ({ x, y }) => `translate(${round(((x - SMALL / 2) / SMALL) * 100)}%, ${round(((y - 22 - SMALL / 2) / SMALL) * 100)}%)`;
+/** Fait tourner un satellite, parti à start (0 à 1) : une copie devant le corps, une derrière, chacune visible sur sa moitié du tour. */
+function orbiter(node, start, half) {
+  const seen = (index) => ((index < HALF) === (half === 'devant') ? 1 : 0);
+  const now = LOOP.findLastIndex(({ part }) => part <= start);
+  node.style.transform = place(LOOP[now]);
+  node.style.opacity = seen(now);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const frame = (index, opacity) => ({ transform: place(LOOP[index]), opacity, offset: LOOP[index].part });
+  node.animate([
+    ...LOOP.slice(0, HALF + 1).map((_, index) => frame(index, seen(0))),
+    ...LOOP.slice(HALF).map((_, index) => frame(HALF + index, seen(HALF))),
+  ], { duration: LAP, iterations: Infinity, delay: -start * LAP });
+}
+/** Départ, sur l'anneau, des grains : un par autre salle garnie, à sa teinte. Les satellites partent des deux bouts. */
+const BEADS = [0.1, 0.62, 0.2, 0.84, 0.36];
+
+const WING = () => [path('g-ivoire g-trait', 'M76 122C62 90 34 72 6 74C10 82 15 87 20 90C12 91 8 94 4 98C12 104 19 106 26 107C20 110 17 114 16 119C27 123 36 122 43 121C40 126 40 130 41 134C54 138 66 136 76 134Z'),
+  path('g-fin', 'M72 122C58 101 36 86 14 79M71 126C54 112 34 104 13 99M71 129C56 121 40 118 24 117M72 132C62 129 54 129 47 131')];
+const sky = (points) => [path('g-lien', `M${points.map((point) => point.join(' ')).join('L')}`), ...points.map(([x, y], index) => star('g-ocre', x, y, index % 2 ? 3 : 5))];
+
+const RIBBON = () => [path('g-ruban g-trait', 'M139 184C157 191 151 204 166 210C181 216 184 230 181 246L173 239L165 245C167 234 166 226 158 221C143 213 146 199 131 190Z'), path('g-fin', 'M148 195Q152 206 164 214M170 219Q175 227 174 236')];
+const LEGS_ZONE = [84, 180, 70, 66];
+const LEGS = { gauche: ['M104 187L100 206L104 230', 'M104 230l-12 3M104 230l-5 6M104 230l7 5'], droite: ['M133 187L138 207L133 230', 'M133 230l-7 5M133 230l5 6M133 230l12 3'] };
+
+/** Le livre rond, sans rien de ce qui bouge autour de lui. */
+const body = (id, { whole, traits, rooms }) => [
+  shape('g', { filter: `url(#${id}-matiere)` }, path('g-corps', BODY)),
+  whole ? [
+    shape('clipPath', { id: `${id}-corps` }, path('', BODY)),
+    shape('g', { 'clip-path': `url(#${id}-corps)` }, path('g-ivoire', 'M134 86C152 108 155 168 138 192L200 200V80Z'), path('g-fin', LEAVES), path('g-trait', leaf(0)), path('g-fin g-clair', HATCHES),
+      [111, 141, 171].flatMap((y) => [path('g-nerf', `M64 ${y - 3}Q76 ${y + 3} 87 ${y + 3}`), path('g-dore', `M66 ${y - 7}Q77 ${y - 2} 87 ${y - 2}M66 ${y + 2}Q77 ${y + 7} 87 ${y + 7}`)])),
+  ] : [],
+  path('g-trait', BODY),
+  whole ? [
+    path('g-trait', 'M133 86Q140 85 146 88M137 191Q144 191 149 187'),
+    group('rotate(-7 107 128)', oval('g-corps g-dore-bord', 107, 128, 24.5, 26.5), oval('g-nuit g-trait', 107, 128, 20.5, 22.5), path('g-dore', 'M107 97L110 101L107 104L104 101ZM107 152L110 155L107 159L104 155Z')),
+    ...stars(rooms, traits.objet),
+    traits.objet ? at(107, 128, 0.82, ...OBJECTS[traits.objet.motif][1]()) : null,
+  ] : [],
+].flat();
+
+const MOONS = { gauche: { x: 97, y: 58, r: 18, side: -1 }, droite: { x: 141, y: 53, r: 15, side: 1 } };
+/** Une lune : 'calme' (paupière à mi-hauteur), 'close' ou 'ouverte'. */
+function moon(id, { x, y, r, side }, look) {
+  const hatches = Array.from({ length: 6 }, (_, index) => {
+    const line = y - r * 0.55 + index * r * 0.24;
+    const half = Math.sqrt(r * r - (line - y) ** 2);
+    return `M${round(x + side * half)} ${round(line)}L${round(x + side * half * 0.66)} ${round(line + 1)}`;
+  }).join('');
+  const lid = round(y - r * 0.32);
+  return [
+    disc('g-ivoire g-trait', x, y, r),
+    ...(look === 'close'
+      ? [path('g-trait', `M${round(x - r * 0.62)} ${y + 1}Q${x} ${round(y + r * 0.55)} ${round(x + r * 0.62)} ${y + 1}`), path('g-fin', `M${round(x - r * 0.4)} ${round(y + r * 0.3)}l-1.5 3M${x} ${round(y + r * 0.36)}v3.4M${round(x + r * 0.4)} ${round(y + r * 0.3)}l1.5 3`)]
+      : [disc('g-encre', x, round(y + r * 0.16), round(r * (look === 'calme' ? 0.27 : 0.2))),
+        look === 'calme' ? [shape('clipPath', { id: `${id}-lune` }, disc('', x, y, r)),
+          shape('g', { 'clip-path': `url(#${id}-lune)` }, path('g-paupiere g-trait', `M${x - r - 3} ${y - r - 4}H${x + r + 3}V${lid}Q${x} ${round(lid + r * 0.22)} ${x - r - 3} ${lid}Z`))] : []].flat()),
+    path('g-fin', hatches),
+    shape('circle', { class: 'g-trait', cx: x, cy: y, r }),
+    path('g-fin', `M${round(x - side * r * 0.55)} ${round(y + r * 0.5)}a2 1.6 0 1 0 3 0`),
+  ];
+}
+
+/** stage : 'lunes', 'silhouette' ou 'entier' (stageOf) ; traits : { coiffe, objet, ailes }, chacun { motif } ou null ; rooms : [{ salle, nombre }]. */
 export function guardianFigure({ stage, traits, rooms = [] }) {
+  drawn += 1;
+  let layers = 0;
+  const box = (className, ...children) => {
+    const node = document.createElement('div');
+    node.className = className;
+    node.append(...children.flat().filter(Boolean));
+    return node;
+  };
+  /** Un calque ; draw rend ses pièces, au trait tremblé sauf si rough est faux. */
+  const layer = (name, draw, { viewBox = '0 22 240 232', painted = false, rough = true, zone = null } = {}) => {
+    layers += 1;
+    const id = `gardien-${drawn}-${layers}`;
+    return shape('svg', { viewBox, class: `g-calque ${name}`, 'aria-hidden': 'true', focusable: 'false' },
+      rough && filters(id, painted, zone), shape('g', rough ? { filter: `url(#${id}-trait)` } : {}, draw(id)));
+  };
+
   const whole = stage === 'entier';
-  const hat = whole && traits.coiffe ? hatOf(traits.coiffe.motif) : null;
-  const moons = shape('g', { class: `g-moons${hat ? ' is-high' : ''}` }, shape('g', { class: 'g-moons-float' }, disc('g-moon', 176, 87, 9.5), disc('g-moon', 204, 87, 9.5)));
-  const body = stage === 'lunes' ? [] : [
-    whole ? path('g-body g-tail', 'M226 158C262 176 274 150 294 160C316 171 304 196 322 200C296 208 288 186 270 190C246 196 228 188 216 174Z') : '',
-    ...(whole && traits.ailes ? [path('g-wing is-left', 'M150 142C124 104 98 112 92 132C104 130 104 144 116 146C116 156 132 160 150 156Z'), path('g-wing is-right', 'M230 142C256 104 282 112 288 132C276 130 276 144 264 146C264 156 248 160 230 156Z')] : []),
-    ...(hat ? hat[1]() : []),
-    oval('g-body', 190, 148, 47, 45),
-    ...(whole ? [
-      ...stars(rooms.filter(({ salle }) => Object.hasOwn(SALLES, salle))),
-      shape('g', { class: 'g-eyes' }, oval('g-eye', 173, 142, 11, 13), oval('g-eye', 207, 142, 11, 13),
-        shape('g', { class: 'g-look' }, disc('g-pupil', 175, 143, 6), disc('g-pupil', 205, 143, 6), disc('g-eye', 177, 140, 2), disc('g-eye', 207, 140, 2))),
-      oval('g-cheek', 158, 160, 6, 3.5), oval('g-cheek', 222, 160, 6, 3.5), path('g-smile', 'M184 160Q190 166 196 160'),
-      ...(hat ? hat[2]() : []),
-      ...(traits.objet ? OBJECTS[traits.objet.motif][1]() : []),
-      oval('g-paw', 166, 189, 8, 6), oval('g-paw', 214, 189, 8, 6),
-    ] : []),
-  ].filter(Boolean);
-  return shape('svg', { viewBox: '84 46 246 170', class: `guardian-figure is-${stage}`, 'aria-hidden': 'true', focusable: 'false' },
-    shape('g', { class: 'g-hop' }, shape('g', { class: 'g-float' }, ...body, moons)));
+  const known = rooms.filter(({ salle }) => Object.hasOwn(SALLES, salle));
+  const travellers = !whole || !traits.coiffe ? [] : [
+    ...known.slice(1, 1 + BEADS.length).map(({ salle }, index) => [BEADS[index], () => [disc(`g-star is-${salle} g-trait`, 0, 0, 4.4)]]),
+    [0, satelliteOf(traits.coiffe.motif)[1]],
+    ...(traits.ailes ? [[0.5, satelliteOf(traits.ailes.motif)[1]]] : []),
+  ];
+  const orbit = (half) => (travellers.length ? [
+    layer('', () => ring(half, 'g-orbe-bord', 'g-orbe')),
+    layer(`g-tourne is-${half}`, () => ring(half, 'g-orbe-degres'), { rough: false }),
+    ...travellers.map(([start, draw]) => {
+      const node = layer('g-satellite', draw, { viewBox: `${-SMALL / 2} ${-SMALL / 2} ${SMALL} ${SMALL}`, zone: [-SMALL / 2, -SMALL / 2, SMALL, SMALL] });
+      orbiter(node, start, half);
+      return node;
+    }),
+  ] : []);
+  const being = stage === 'lunes' ? null : box('g-etre',
+    whole && traits.ailes ? [
+      layer('g-ciel', () => [[[14, 40], [34, 26], [52, 36], [44, 56]], [[190, 40], [208, 28], [226, 38], [216, 58]], [[14, 196], [34, 212], [24, 236]]].flatMap(sky)),
+      layer('g-aile is-gauche', WING), layer('g-aile is-droite', () => group('translate(240 -8) scale(-1 1)', ...WING())),
+    ] : [],
+    orbit('fond'),
+    whole ? layer('g-signet', RIBBON) : null,
+    ...Object.entries(LEGS).map(([side, [leg, foot]]) => box(`g-jambe is-${side}`, layer('g-pied', () => path('g-patte is-fine', foot), { zone: LEGS_ZONE }), layer('', () => path('g-patte', leg), { zone: LEGS_ZONE }))),
+    layer('', (id) => body(id, { whole, traits, rooms: known }), { painted: true }),
+    orbit('devant'));
+  const eyes = Object.entries(MOONS).map(([side, where]) => box(`g-lune is-${side}`, ['calme', 'close', 'ouverte'].map((look) => layer(`is-${look}`, (id) => moon(id, where, look), { zone: [where.x - 26, where.y - 26, 52, 52] }))));
+  return box(`guardian-figure is-${stage}`, being, ...eyes);
 }

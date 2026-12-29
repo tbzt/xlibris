@@ -20,7 +20,8 @@ import { countOf } from './words.js';
 
 /** Volumes sur l'étagère (comme le trophée Catalogue) à partir desquels il est entier, puis gagne chaque trait. */
 export const THRESHOLDS = { silhouette: 3, entier: 12, coiffe: 40, objet: 100, ailes: 750 };
-export const PLACES = { coiffe: 'la coiffe', objet: 'l\'objet tenu', ailes: 'les ailes' };
+/** Les places enregistrées, et leur nom dans le relevé. coiffe : le premier satellite de son orbite (il portait d'abord un chapeau). */
+export const PLACES = { coiffe: 'Premier satellite', objet: 'Objet du médaillon', ailes: 'Ailes et second satellite' };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Motifs possibles à chaque place : la salle principale pour l'objet, un genre pour le reste (sinon « le jeu » se dirait deux fois). */
@@ -207,7 +208,7 @@ export function guardianSurveyText(items, { main = true, version = '' } = {}) {
   return [
     `Relevé du gardien${version ? `, version ${version}` : ''} — ${main ? 'votre bibliothèque principale' : 'une autre bibliothèque : le gardien n\'y grandira pas'}`,
     `Volumes sur l'étagère : ${shelf.length}. Il est ${shelf.length >= THRESHOLDS.entier ? 'entier' : `encore incomplet (entier à ${THRESHOLDS.entier})`}.`,
-    ...Object.keys(PLACES).map((place) => `${place.charAt(0).toUpperCase()}${place.slice(1)} (à ${THRESHOLDS[place]} volumes) : ${due[place] ? named(place)
+    ...Object.keys(PLACES).map((place) => `${PLACES[place]} (à ${THRESHOLDS[place]} volumes) : ${due[place] ? named(place)
       : shelf.length < THRESHOLDS[place] ? `pas encore, ${countOf(THRESHOLDS[place] - shelf.length, 'volume')} à venir` : 'en attente d\'un goût reconnu'}`),
     'Goûts sûrs, et ce qui les fait reconnaître :',
     ...genreTastes(shelf).map((taste) => originText(taste, shelf)),
