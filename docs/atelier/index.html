@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr" data-style="rayonnage" data-theme="rayonnage">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Xlibris, atelier de direction</title>
+  <link rel="stylesheet" href="../../css/fonts.css">
+  <link rel="stylesheet" href="../../css/themes.css">
+  <link rel="stylesheet" href="atelier.css">
+</head>
+<body>
+  <header class="regie">
+    <h1>Atelier</h1>
+    <fieldset data-choix="p"><legend>Proposition</legend></fieldset>
+    <fieldset data-choix="s"><legend>Style</legend></fieldset>
+    <fieldset data-choix="a"><legend>Ambiance</legend></fieldset>
+    <label class="option grand"><input type="checkbox" id="grand"> 390 volumes</label>
+    <label class="option"><input type="checkbox" id="calme"> Sans mouvement</label>
+  </header>
+  <main id="plateau"></main>
+  <div class="annonce" role="status" hidden></div>
+  <script src="donnees.js"></script>
+  <script src="prendre.js"></script>
+  <script src="lire.js"></script>
+  <script src="disposer.js"></script>
+  <script src="regie.js"></script>
+</body>
+</html>

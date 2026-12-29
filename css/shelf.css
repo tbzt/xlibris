@@ -1670,3 +1670,19 @@ button.twin-isle[aria-pressed="true"] { border-color: var(--accent); box-shadow:
 .record-page .note:empty { display: none; }
 .reprise progress { display: block; width: 100%; height: .75rem; margin: .75rem 0; accent-color: var(--accent); }
 .reprise progress[hidden] { display: none; }
+
+/* Longer le rayon (S154) : le titre entier du dos désigné */
+.spine-say { position: fixed; z-index: 12; max-width: min(28rem, calc(100vw - 1rem)); box-sizing: border-box; margin: 0; padding: .3125rem .625rem .375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--niche, var(--ink)); background: var(--tag, var(--card)); font: 400 .9375rem/1.25 var(--sans); pointer-events: none; }
+.spine-say strong { font: 600 1.0625rem/1.25 var(--serif); }
+
+/* ——— Prendre (S154, js/ui/take.js) : le volume entre le rayon et la fiche ——— */
+.is-taken .record-cover { visibility: hidden; }
+.take-layer { position: fixed; z-index: 21; inset: 0; overflow: hidden; pointer-events: none; }
+.take-box { position: absolute; top: 0; left: 0; transform-style: preserve-3d; will-change: transform; }
+.take-box > * { position: absolute; inset: 0; box-sizing: border-box; backface-visibility: hidden; }
+.take-box > .take-front { width: 100%; height: 100%; margin: 0; border-radius: 0; rotate: none; object-fit: cover; box-shadow: none; transform: translateZ(calc(var(--thick) / 2)); }
+.take-box > .take-back { background: var(--tag); transform: rotateY(180deg) translateZ(calc(var(--thick) / 2)); }
+.take-box > :is(.take-spine, .take-edge) { inset: 0 auto 0 50%; width: var(--thick); margin-left: calc(var(--thick) / -2); background: var(--tag); }
+.take-box > .take-spine { transform: rotateY(-90deg) translateZ(var(--half, 0)); }
+.take-box > .take-edge { transform: rotateY(90deg) translateZ(var(--half, 0)); }
+.take-spine > .spine { position: absolute; top: 0; left: 0; min-width: 0; transform: none; transform-origin: 0 0; transition: none; }

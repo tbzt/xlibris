@@ -5,7 +5,10 @@
 // de l'écran, elle est réunie à ses premiers dos dans une travée (.bay) qui ne se coupe pas et fait au moins sa largeur.
 
 import { shelfRuns } from '../arrangement.js';
-import { describeItem, spineName, spineSize, spineTitle } from '../spine.js';
+import { spineLook } from '../house.js';
+import { currentLoan } from '../item-edit.js';
+import { progressOf } from '../progress.js';
+import { describeItem, spineHeight, spineName, spineSize, spineTitle } from '../spine.js';
 import { normalize } from '../search.js';
 import { seriesId, withReserved } from '../series.js';
 import { el } from './dom.js';
@@ -14,7 +17,7 @@ import { facesOf, spineCloth, toCloth } from '../style.js';
 import { coverImage } from './cover.js';
 import { bandTotal, byRayon, foldSection, foldTag, foldTools, hasRayons, rayonTotal, repeatsRayon, syncFolds } from './fold-view.js';
 import { tableTop } from './showpiece.js';
-import { plural, transitionName } from './view-helpers.js';
+import { plural } from './view-helpers.js';
 
 const SPINE_GAP = 3; // px, comme column-gap de .shelf ul
 const RUN_GAP = 10; // px, comme .run-end
@@ -25,31 +28,60 @@ const BAY_MAX = 240; // px : une travée tient sur un téléphone
 const CASE_SCALE = 1.25; // S137 : le meuble du Rayonnage, sur grand écran, montre des dos plus grands
 const wideScreen = window.matchMedia('(min-width: 64rem)');
 /** Taille d'un dos dans cette vue. ctx.scale : posé par renderShelves, 1 ailleurs. */
-const sized = (item, ctx) => { const { width, height } = spineSize(item); return { width: Math.round(width * (ctx.scale ?? 1)), height: Math.round(height * (ctx.scale ?? 1)) }; };
+const sized = (item, ctx) => { const { width, height: usual } = spineSize(item); const height = ctx.style === 'rayonnage' ? spineHeight(item) : usual; return { width: Math.round(width * (ctx.scale ?? 1)), height: Math.round(height * (ctx.scale ?? 1)) }; };
+
+const TITLE_MIN = 11; // px
+const TITLE_MAX = 21;
+const CHAR = .54; // largeur moyenne d'un caractère, en corps
+const LOOK_ROOM = { filets: .2, bande: .1, pied: .1, piece: .32, cadre: .12 }; // part de la hauteur prise par le dessin
+
+/** Rayonnage (S154) : le dessin de la maison, le titre au corps qui tient dans le dos (deux lignes s'il est épais), le ruban à la page lue. */
+function dress(node, item, { width, height, named }) {
+  const { look, sans } = spineLook(item);
+  Object.assign(node.dataset, { look, ...(sans ? { sans: '' } : {}) });
+  const room = (height - 22) * (1 - (LOOK_ROOM[look] ?? 0)) - (item.meta.tome ? 22 : 0);
+  const cap = Math.min(TITLE_MAX, look === 'cadre' ? width - 14 : width * .66); // dans le cadre, pas dessus
+  let length = spineTitle(item).length;
+  const name = named ? spineName(item).length : 0;
+  if (name && (room * (width >= 34 ? 1.6 : 1)) / ((length + name + 3) * CHAR) >= TITLE_MIN) length += name + 3;
+  else if (name) node.querySelector('.spine-title').replaceChildren(spineTitle(item)); // le nom ferait couper le titre
+  let size = Math.min(cap, room / (length * CHAR));
+  if (size < Math.min(cap, 15) && width >= 34) {
+    const two = Math.min(cap, width * .36, (room * 2 * .82) / (length * CHAR)); // .82 : une ligne ne se remplit jamais tout à fait
+    if (two > size) { size = two; node.dataset.lignes = '2'; }
+  }
+  node.style.setProperty('--dos', `${width}px`);
+  node.style.setProperty('--title', `${Math.max(TITLE_MIN, size).toFixed(1)}px`);
+  const part = item.lecture?.statut === 'en_cours' ? progressOf(item)?.part : null;
+  if (part != null) node.style.setProperty('--lu', part.toFixed(2));
+}
 
 /** Un dos (S89 : exporté pour la scène « Ranger » du Scanner, dessiné à l'identique). */
 export function spine(item, ctx, { withArtist = true } = {}) {
-  const isFace = Boolean(ctx.faces?.has(item.id)); // S68 : tourné de face, comme chez un libraire
+  const loan = ctx.style === 'rayonnage' ? currentLoan(item) : null; // S154 : prêté, une fiche garde sa place, le « fantôme » des bibliothèques
+  const isFace = !loan && Boolean(ctx.faces?.has(item.id)); // S68 : tourné de face, comme chez un libraire
   const { width: thickness, height } = sized(item, ctx);
   const width = isFace ? Math.round(height * trueRatio(item)) : thickness;
-  const common = { className: isFace ? 'spine spine-face' : 'spine', 'aria-label': describeItem(item), 'data-status': item.lecture?.statut ?? '', 'data-possession': item.possession ?? '' };
+  const common = { className: loan ? 'spine spine-ghost' : isFace ? 'spine spine-face' : 'spine', 'aria-label': describeItem(item), 'data-status': item.lecture?.statut ?? '', 'data-possession': item.possession ?? '' };
   const button = el(...(ctx.hrefOf // Bilan : le dos mène à la fiche, ou à rien si le volume n'est pas dans la bibliothèque affichée
     ? (ctx.hrefOf(item) ? ['a', { ...common, href: ctx.hrefOf(item), onclick: () => ctx.onPick(item.id) }] : ['span', { ...common, role: 'img' }])
     : ['button', {
       ...common, type: 'button', 'aria-expanded': String(item.id === ctx.selectedId), 'aria-controls': 'record', 'data-id': item.id, onclick: () => ctx.onPick(item.id),
     }]),
-  ...(isFace ? [coverImage(item, { loading: 'lazy' })] : [
+  ...(isFace ? [coverImage(item, { loading: 'lazy' })] : loan ? [el('span', { className: 'spine-title' }, el('strong', {}, `Chez ${loan.a}`), ` ${spineTitle(item)}`)] : [
     // Disque, livre (S138) : l'artiste ou l'auteur est sur l'étiquette de sa suite ; seul, il précède le titre, en plus petit (S33, R6).
     el('span', { className: 'spine-title' },
-      ...(withArtist && spineName(item) ? [el('span', { className: 'spine-artist' }, spineName(item)), ' — '] : []), spineTitle(item)),
+      ...(withArtist && spineName(item) ? [el('span', { className: 'spine-artist' }, spineName(item)), '\u00a0— '] : []), spineTitle(item)),
     el('span', { className: 'spine-volume' }, item.meta.tome),
   ]));
   if (ctx.style === 'rayonnage') {
     const { cloth, clair } = spineCloth(item, ctx.colorOf(item));
     button.style.setProperty('--leather', cloth);
     if (clair) button.style.setProperty('--spine-ink', 'var(--cloth-ink)');
+    if (!isFace) dress(button, item, { width: thickness, height, named: withArtist });
   } else button.style.setProperty('--leather', ctx.style === 'cabinet' ? toCloth(ctx.colorOf(item)) : ctx.colorOf(item));
-  Object.assign(button.style, { width: `${width}px`, height: `${height}px`, viewTransitionName: transitionName(item.id, ctx.animate, 'dos') });
+  Object.assign(button.style, { width: `${width}px`, height: `${height}px` });
+  button.dataset.morph = `dos:${item.id}`;
   return { node: button, width };
 }
 
@@ -138,11 +170,13 @@ function board(nodes, items, ctx) {
 
 /** Au-dessus de la fiche du Rayonnage (S137) : le rayon d'où vient le volume, et sa place laissée vide. */
 export function shelfStrip(items, currentId, label, ctx) {
-  const strip = { scale: 1.2, ...ctx, faces: null, animate: false, selectedId: null };
+  const strip = { scale: 1.2, ...ctx, faces: null, selectedId: null };
+  const tallest = Math.max(...items.map((item) => sized(item, { ...strip, scale: 1 }).height));
+  strip.scale = Math.min(strip.scale, (strip.scale < 1 ? 118 : 200) / tallest); // la bande a une hauteur fixe : le plus grand y tient debout
   const list = el('ul', {}, ...items.map((item) => {
     if (item.id !== currentId) return el('li', {}, spine(item, strip).node);
     const { width, height } = sized(item, strip);
-    const place = el('li', { className: 'strip-place' }, el('span', {}, 'sa place'));
+    const place = el('li', { className: 'strip-place' }, el('span', {}, currentLoan(item) ? `chez ${currentLoan(item).a}` : 'sa place'));
     Object.assign(place.firstChild.style, { width: `${Math.max(strip.scale < 1 ? 64 : 88, width)}px`, height: `${height}px` });
     return place;
   }));

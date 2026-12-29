@@ -3,7 +3,7 @@
 @media (max-width: 40rem) {
   :root:has(.record[data-page]:not([hidden])) { overflow: hidden; }
   :root:has(.record[data-page]:not([hidden])) nav { display: none; }
-  #view:has(> .record[data-page]:not([hidden])) > :not(.record) { visibility: hidden; } /* sous la page : rien à lire ni à atteindre */
+  :root:not(.is-taking) #view:has(> .record[data-page]:not([hidden])) > :not(.record) { visibility: hidden; } /* sous la page : rien à lire ni à atteindre */
 
   :root[data-style] .record[data-page] {
     position: fixed; z-index: 20; inset: 0; height: 100dvh; max-height: none; box-sizing: border-box; margin: 0; overflow-y: auto; border: 0; box-shadow: none;

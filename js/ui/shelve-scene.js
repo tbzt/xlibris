@@ -49,7 +49,7 @@ export function playShelving(shelved, look) {
   cutShelving();
   if (!shelved?.place) return;
   const { item, place } = shelved;
-  const ctx = { style: look.style, colorOf: look.colorOf, hrefOf: () => null, onPick: () => {}, animate: false };
+  const ctx = { style: look.style, colorOf: look.colorOf, hrefOf: () => null, onPick: () => {} };
   const draw = (volume) => spine(volume, ctx).node;
   const left = place.before.map(draw);
   const right = place.after.map(draw);

@@ -72,7 +72,7 @@
 
   /* Dos : la toile du livre, sans dorure */
   & .spine { border-radius: 2px 2px 0 0; background: linear-gradient(to right, var(--spine-light) 0 2px, transparent 2px calc(100% - 2px), var(--spine-shade) calc(100% - 2px)), var(--leather); padding-top: 10px; }
-  & .spine-title { font-size: min(.875rem, 17px); font-weight: 550; }
+  & .spine-title { font-size: var(--title, min(.875rem, 17px)); font-weight: 550; }
   & .spine:is([data-possession="wishlist"], .spine-missing) { background: none; color: var(--case-soft); border-color: var(--case-soft); }
   & .spine[data-possession="attendu"] { background: var(--wrap); }
   & .spine[aria-expanded="true"] { background: none; outline-color: var(--case-soft); } /* S109 : la place vide */
@@ -190,7 +190,6 @@
     & .folding-view { --edge: 2.5rem; padding: 0 0 1.5rem; margin: 0; }
     & .folding-view .shelf-head { padding-inline: var(--edge); }
     & .shelf ul, & .wall ul { padding-inline: var(--edge); }
-    & .spine-title { font-size: min(1.0625rem, 20px); }
     & .rayon { margin: 0; }
     & .rayon > .rayon-head { padding-block: .125rem; min-height: 0; }
     & .rayon-head h2 { font-size: 1.125rem; }
@@ -280,7 +279,7 @@
     & .record-notes { rotate: -1deg; width: auto; margin-left: 0; }
   }
   :root[data-style="rayonnage"]:has(.record:not([hidden]) > .record-first), :root[data-style="classique"]:has(.record:not([hidden]) > .record-first) { overflow: hidden; }
-  :is([data-style="rayonnage"], [data-style="classique"]) #view:has(> .record:not([hidden]) > .record-first) > :not(.record) { visibility: hidden; } /* sous la fiche : rien à lire ni à atteindre */
+  :is([data-style="rayonnage"], [data-style="classique"]):not(.is-taking) #view:has(> .record:not([hidden]) > .record-first) > :not(.record) { visibility: hidden; } /* sous la fiche : rien à lire ni à atteindre */
 
   /* L'Entretien : un chariot à deux tablettes, et la question en grand */
   [data-style="rayonnage"] {
@@ -307,4 +306,36 @@
     & .upkeep-card .choice-field .choice-option:not(.is-other):has(input:checked) { --muted: var(--card); --ink: var(--card); color: var(--card); background: var(--accent); box-shadow: none; }
     & .upkeep-card .choice-field .choice-option:has(input:checked) input { accent-color: var(--card); }
   }
+}
+
+/* ——— Dos par maison d'édition (S154, js/house.js) : même maison, même dessin. Toile et encre du volume, rien d'autre. ——— */
+[data-style="rayonnage"] {
+  & .spine[data-look]:not([data-possession="wishlist"], [data-possession="attendu"], .spine-ghost) {
+    --relief: linear-gradient(to right, var(--spine-light) 0 2px, transparent 2px calc(100% - 2px), var(--spine-shade) calc(100% - 2px));
+    --trait: linear-gradient(var(--spine-ink), var(--spine-ink));
+    &[data-sans] { font-family: var(--sans); }
+    &[data-sans] .spine-title { font-weight: 700; }
+    &[data-look="filets"] { padding-top: 22px; background: var(--relief), var(--trait) 0 12px / 100% 1px no-repeat, var(--trait) 0 16px / 100% 1px no-repeat, var(--trait) 0 calc(100% - 12px) / 100% 1px no-repeat, var(--leather); padding-bottom: 18px; }
+    &[data-look="bande"] { padding-top: 22px; background: var(--relief), var(--trait) 0 0 / 100% 14px no-repeat, var(--leather); }
+    &[data-look="pied"] { padding-bottom: 22px; background: var(--relief), var(--trait) 0 100% / 100% 14px no-repeat, var(--leather); }
+    &[data-look="tete"] .spine-title { text-align: end; }
+    &[data-look="cadre"] { padding-block: 14px; outline: 1px solid var(--spine-ink); outline-offset: -5px; }
+    &[data-look="piece"] .spine-title { flex: 0 1 auto; width: 100%; max-height: 84%; margin: auto 0; padding: .6em 0; box-sizing: border-box; line-height: var(--dos); color: var(--leather); background: var(--spine-ink); }
+    &[data-look="piece"][data-lignes] .spine-title { line-height: calc(var(--dos) / 2.4); padding: .6em calc(var(--dos) / 12); }
+  }
+  & .spine[data-lignes] .spine-title { max-width: 100%; white-space: normal; text-wrap: balance; }
+  & .spine[data-lignes]:not([data-look="piece"]) .spine-title { line-height: 1.12; }
+  /* Le ruban sort là où l'on en est dans l'épaisseur du livre */
+  & .spine[style*="--lu"][data-status="en_cours"]::after { right: auto; left: calc(var(--lu) * (100% - 6px)); }
+  /* Prêté : la fiche mise à la place du livre */
+  & .spine.spine-ghost { width: 1.75rem; color: var(--case-soft); background: none; border: 1px solid var(--case-soft); border-bottom: 0; padding-block: 8px; }
+  & .spine.spine-ghost .spine-title { font: 400 .8125rem/1 var(--sans); text-align: end; }
+  & .spine.spine-ghost strong { font-weight: 700; color: var(--case-ink); }
+  & .spine.spine-ghost::before, & .spine.spine-ghost::after { content: none; }
+  & .record-shelf .is-out { opacity: 0; }
+
+  /* Longer le rayon : le dos désigné s'avance, l'étiquette dit son titre entier */
+  & .shelf ul { touch-action: pan-y; }
+  & .spine.is-near:not([aria-expanded="true"]) { transform: translateY(-4px); }
+  & .spine.is-aimed:not([aria-expanded="true"]) { transform: translateY(-11px); transition-duration: 60ms; }
 }

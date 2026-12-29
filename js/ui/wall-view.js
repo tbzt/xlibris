@@ -17,7 +17,7 @@ import { hungOf, toCloth } from '../style.js';
 import { RESERVE_MIN } from '../reserve.js';
 import { reserveStrip } from './reserve.js';
 import { heroLabel, statusWord, tableTop } from './showpiece.js';
-import { pdfLink, plural, transitionName } from './view-helpers.js';
+import { pdfLink, plural } from './view-helpers.js';
 
 const TILE_GAP = 14; // px, comme column-gap de .wall ul
 const HUNG = 4; // couvertures accrochées en tête d'une salle, sur grand écran
@@ -76,7 +76,7 @@ function tile(item, ctx) {
     'data-music': String(isMusicType(item.type)),
     onclick: () => ctx.onPick(item.id),
   }, cover);
-  button.style.viewTransitionName = transitionName(item.id, ctx.animate, 'mur');
+  button.dataset.morph = `mur:${item.id}`;
   return place(item, button, captionOf(item, cover.tagName === 'IMG'), ctx, pdfLink(item));
 }
 
@@ -100,7 +100,7 @@ function stack({ family, items }, ctx) {
     'data-family': family,
     onclick: () => ctx.onToggle(family),
   }, face(first, ctx, name, null));
-  button.style.viewTransitionName = transitionName(first.id, ctx.animate, 'mur');
+  button.dataset.morph = `mur:${first.id}`;
   return place(first, button, count, ctx);
 }
 
@@ -140,7 +140,7 @@ function salleContent(members, ctx) {
   const places = hung.map((hero) => {
     const li = tile(hero, ctx);
     const button = li.querySelector('.tile');
-    if (!alone.has(hero)) button.style.viewTransitionName = ''; // sa pile, dépliée ou non, peut porter le même nom : l'animation avorterait
+    if (!alone.has(hero)) delete button.dataset.morph; // sa pile, dépliée ou non, peut porter le même nom : l'animation avorterait
     if (!alone.has(hero) && ctx.expanded.has(familyOf(hero))) {
       delete button.dataset.id;
       button.dataset.hero = hero.id;

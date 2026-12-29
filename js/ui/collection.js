@@ -42,7 +42,9 @@ import { createSheet } from './sheet.js';
 import { renderCatalogue } from './catalogue-view.js';
 import { renderShelves, shelfStrip } from './shelf-view.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
-import { canTransition, formatDay, plural, withTransition } from './view-helpers.js';
+import { createTaking, shelfGestures } from './take.js';
+import { calm } from './gesture.js';
+import { canTransition, formatDay, nameVisible, plural, withTransition } from './view-helpers.js';
 import { renderWall } from './wall-view.js';
 import { followArchipelago, leaveArchipelago, renderArchipelago, revealOnMap } from './archipelago-view.js';
 import { showcaseLink } from './showcase.js';
@@ -135,9 +137,6 @@ const SHORTCUTS = [
   // S33 (R1) : tous les emprunts, chez soi et rendus (lus sur place compris) ; ceux de la maison sont aussi sur l'étagère.
   { label: 'Médiathèque', values: { possession: 'emprunte' }, onlyIfAlert: true },
 ];
-
-// Au-delà, les volumes ne sont plus animés un à un (coût de la capture) : simple fondu.
-const MAX_ANIMATED = 300;
 
 const attemptedCovers = new Set(); // évite de redemander une couverture illisible
 
@@ -627,12 +626,18 @@ export function renderCollection(root) {
     isles.reveal = id;
     saveSettings(withView(getSettings(), 'archipel'));
   }
-  function openCompanion(id) {
+  /** Dessine la fiche d'un autre volume, l'une ouverte ; au Rayonnage, l'un rentre et l'autre sort (S154). Retourne true si le volume a bougé. */
+  function swapRecord(id) {
     const { sheet } = record.dataset;
-    select(id);
-    if (sheet) record.dataset.sheet = sheet;
-    record.scrollTop = 0;
-    keepInView(id);
+    return taking.pass(selectedId, id, () => {
+      select(id);
+      if (sheet) record.dataset.sheet = sheet; // la feuille garde sa hauteur
+      record.scrollTop = 0;
+      keepInView(id);
+    });
+  }
+  function openCompanion(id) {
+    swapRecord(id);
   }
   /** Ouvre la fiche du volume voisin ; false s'il n'y en a pas. */
   function stepRecord(direction) {
@@ -641,12 +646,7 @@ export function renderCollection(root) {
     const index = ids.indexOf(selectedId);
     const target = index < 0 ? null : ids[index + direction];
     if (!target) return false;
-    const { sheet } = record.dataset;
-    select(target);
-    if (sheet) record.dataset.sheet = sheet; // la feuille garde sa hauteur
-    record.scrollTop = 0;
-    keepInView(target);
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!swapRecord(target) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       record.animate([{ translate: `${direction * 2.5}rem 0`, opacity: 0.4 }, { translate: '0 0', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
     }
     return true;
@@ -725,14 +725,15 @@ export function renderCollection(root) {
    * volumes glissent vers leur nouvelle place au lieu de sauter. Sans nom (grande collection, liste) : ouverture simple.
    */
   function morph(marker, change, { closing = false } = {}) {
-    const name = marker?.style.viewTransitionName;
-    if (!name || !canTransition()) {
+    if (!marker?.dataset.morph || !canTransition()) {
       change();
       return;
     }
+    let clear = nameVisible(content, marker);
+    const name = marker.style.viewTransitionName; // '' : hors champ, la fiche bouge seule
     const cover = () => record.querySelector('.record-cover');
     // Un dos (étroit et haut) ne se change pas en couverture : il sort du rang, la fiche arrive seule.
-    const flies = marker.classList.contains('tile');
+    const flies = Boolean(name) && marker.classList.contains('tile');
     const swap = (toCover) => {
       if (!flies) return;
       marker.style.viewTransitionName = toCover ? '' : name;
@@ -744,10 +745,14 @@ export function renderCollection(root) {
     document.documentElement.classList.add('record-motion');
     const transition = withTransition(() => {
       change();
+      swap(false);
+      clear();
+      clear = nameVisible(content, marker);
       swap(!closing && !record.hidden);
     });
     transition?.finished.finally(() => {
       swap(false);
+      clear();
       document.documentElement.classList.remove('record-motion');
     });
   }
@@ -841,14 +846,32 @@ export function renderCollection(root) {
     }, reduced ? 0 : 220);
   }
 
+  // S154 : au Rayonnage, un dos se prend (take.js) ; ailleurs, la fiche arrive par une transition (morph).
+  const taking = createTaking(record);
+  const takes = (marker) => getSettings().style === 'rayonnage' && !calm() && Boolean(marker?.matches('.shelf .spine') && marker.getClientRects().length);
+  const focusRecord = () => {
+    if (!record.querySelector('.record-first') && !isPage()) return; // S137 : la fiche couvre la page, le volume pressé n'est plus atteignable
+    record.tabIndex = -1;
+    record.focus({ preventScroll: true });
+  };
+  const gestures = shelfGestures(content, {
+    enabled: () => getSettings().style === 'rayonnage' && !picking && !selectedId,
+    itemOf: (id) => getItems().find((item) => item.id === id),
+    onPull: (id, marker) => { cancelHold(); release(); taking.finish(); return taking.pull(id, marker, () => select(id)); },
+    onRelease: (cancelled) => { if (taking.release(cancelled, () => select(null))) focusRecord(); },
+  });
   function openRecord(id) {
     const marker = markerFor(id);
+    gestures.quiet();
+    taking.finish();
+    if (takes(marker)) {
+      taking.open(id, marker, () => { select(id); keepInView(id, { instant: true }); });
+      focusRecord();
+      return;
+    }
     morph(marker, () => {
       select(id);
-      if (record.querySelector('.record-first') || isPage()) { // S137 : la fiche couvre la page, le volume pressé n'est plus atteignable
-        record.tabIndex = -1;
-        record.focus({ preventScroll: true });
-      }
+      focusRecord();
       keepInView(id, { instant: true });
       // S109 : pris sur l'étagère, le volume se retourne — sa couverture arrive dans la fiche depuis la tranche
       if (marker?.classList.contains('spine')) {
@@ -861,6 +884,13 @@ export function renderCollection(root) {
 
   function close() {
     const previous = selectedId && markerFor(selectedId);
+    if (takes(previous)) {
+      const id = selectedId;
+      taking.close(id, previous, () => { if (selectedId === id) select(null); });
+      previous.focus({ preventScroll: true });
+      return;
+    }
+    taking.finish();
     morph(previous, () => {
       select(null);
       (previous ?? content).focus({ preventScroll: !previous }); // S44 : le volume a pu quitter la vue (filtre) ; S137 : la page n'est de nouveau atteignable qu'une fois la fiche fermée
@@ -1001,7 +1031,6 @@ export function renderCollection(root) {
       style: getSettings().style, // S68
       colorOf,
       selectedId,
-      animate: found.length <= MAX_ANIMATED,
       continuous: meuble === 'continues',
       // S48 : tomes manquants et souhaités à leur place, quand rien n'est filtré ; par teinte, une série n'est pas réunie.
       reserved: queryInput.value.trim() || active || rangement === 'teinte' ? null : reservedPlaces(all),
@@ -1033,7 +1062,8 @@ export function renderCollection(root) {
       onPick: (id) => {
         viaHero = null;
         if (!picking) {
-          if (id === selectedId) close();
+          if (taking.isClosing(id)) { taking.reopen(); focusRecord(); } // S154 : rattrapé en chemin
+          else if (id === selectedId) close();
           else openRecord(id);
           return;
         }
@@ -1044,7 +1074,7 @@ export function renderCollection(root) {
         else expanded.add(family);
         update();
         content.querySelector(`[data-family="${CSS.escape(family)}"]`)?.focus();
-      }),
+      }, content),
       onSort: (column) => {
         sort.descending = sort.column === column ? !sort.descending : Boolean(LIST_COLUMNS[column].newestFirst);
         sort.column = column;
@@ -1650,7 +1680,7 @@ export function renderCollection(root) {
       withTransition(() => {
         update();
         if (focused) form.querySelector(`[data-setting="${focused}"][aria-pressed="true"]`)?.focus();
-      });
+      }, content);
     } else if (items !== shown.items) {
       update();
       computeMissingColors();
@@ -1664,6 +1694,8 @@ export function renderCollection(root) {
   });
   return () => {
     kept = { library, fields: Object.fromEntries(new FormData(form)), expanded: [...expanded], sort: { ...sort }, scrollY: window.scrollY };
+    taking.finish();
+    gestures.end();
     unsubscribe();
     stopMenuButton();
     stopBack();

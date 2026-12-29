@@ -52,6 +52,18 @@ export function spineSize(item) {
 }
 
 const LIVRE = HEIGHTS.livre;
+const SHELF_CM = { cd: 12.5, vinyle: 31.5, cassette: 11, dvd: 19, bluray: 17, jeu: 25, jeuvideo: 17 }; // hauteur courante, hors des livres
+/**
+ * Hauteur d'un dos au Rayonnage (S154) : celle du volume si une notice l'a donnée (S132), sinon la hauteur courante de son format. Une seule
+ * échelle pour tous, adoucie : le plus grand volume est toujours le plus haut, et le titre d'un poche garde sa place.
+ */
+export function spineHeight(item) {
+  if (item.dos?.hauteur) return item.dos.hauteur;
+  const key = sizeKey(item);
+  const { hauteur } = item.meta;
+  const cm = hauteur >= 8 && hauteur <= 45 ? hauteur : USUAL_CM[key] ?? SHELF_CM[key] ?? USUAL_CM.livre;
+  return Math.round(60 + 4.9 * cm);
+}
 const USUAL_CM = { jdr: 28, bd: 31, comics: 26, livre: 19, manga: 18, livrejeu: 18 }; // hauteur courante du format, en centimètres
 /**
  * Taille d'une couverture parmi les autres (S68), 1 pour un livre : celle de son format, puis, si une notice a donné sa hauteur (S132), celle
