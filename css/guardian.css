@@ -84,4 +84,7 @@
 @keyframes g-tourne { to { stroke-dashoffset: -10; } }
 @keyframes g-etonne { 25%, 60% { transform: translateY(-6%); } }
 @keyframes g-sursaut { 20% { transform: rotate(-3deg); } 45% { transform: rotate(2deg); } }
-@media print { .guardian { display: none; } }
+/* Il passe dans la Collection : une fenêtre sans fond, que tout toucher traverse ; il y monte de derrière ce qui est dessous. */
+.guardian-visit { position: fixed; z-index: 3; overflow: hidden; pointer-events: none; }
+#guardian-setting { margin-top: 1rem; } #guardian-setting-title { margin: 0 0 .25rem; }
+@media print { :is(.guardian, .guardian-visit) { display: none; } }

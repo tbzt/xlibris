@@ -101,6 +101,16 @@ La surprise gratuite est **[décidée]** ; les nombres sont **[proposés]**.
 - **Écartés, bien que proposés pendant la recherche** : s'endormir après une longue inactivité (un reproche muet), suivre du regard une recherche, refléter la bibliothèque en continu (il changerait sans cesse de forme).
 - **Lecteurs d'écran** : décoratif, donc `aria-hidden`. Un nouveau trait se dit en toutes lettres sur sa page.
 
+### Ce qui est fait (29 décembre 2026)
+
+`js/visits.js` (les règles), `js/ui/guardian-visit.js` (le passage), `js/ui/free-spot.js` (où), `js/ui/calm.js` (quand, partagé avec les trophées).
+
+- **Où** : il sort de derrière un livre, un titre ou le bas de l'écran, dans un vide sans texte, ni image, ni bouton. Entier si la place le permet, sinon ses deux yeux seuls ; aucun vide, il ne vient pas.
+- **Ses gestes** : aventureux, il grimpe en trois fois ; tête en l'air, il flotte à l'envers ; les autres caractères se penchent. Pour un moment rare, il salue, les yeux grands ouverts. Il alterne avec « guetter », ses seuls yeux qui dépassent.
+- **L'attente** : une occasion patiente cinq minutes que l'écran soit calme, puis s'oublie. Une surprise, quarante-cinq secondes. Rouvrir la Collection ne retente pas sa chance avant une demi-heure.
+- **Seulement nos gestes** : ce qui arrive d'un autre appareil, ou au démarrage, ne le fait pas venir. Il ne passe pas avant la première rencontre, et le réglage reste caché jusque-là.
+- **Pas encore** : attraper une étoile, planter un drapeau, s'écarter pour un prêt qui part.
+
 ### Ses autres gestes
 
 - **Doublon** : une de ses lunes se dédouble. C'est le hrön de Borges, l'objet perdu que deux personnes retrouvent. À montrer sur la carte « Doublon ? » de la Collation.

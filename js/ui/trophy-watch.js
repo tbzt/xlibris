@@ -12,6 +12,7 @@
 import { localDay } from '../day.js';
 import { getItems, getLibrary, getLibraryReader, getSeriesTotals, getStatus, getTrophies, getUser, saveTrophies, subscribe } from '../store.js';
 import { announceText, cleanTrophies, levelOf, newLevels, progress, withLevel } from '../trophies.js';
+import { busy, idleFor } from './calm.js';
 import { el } from './dom.js';
 
 const SETTLE = 1500; // ms sans changement avant de compter : la collection a fini d'arriver
@@ -21,7 +22,6 @@ const RETRY = 1000;
 
 let timer = 0;
 let pump = 0;
-let lastGesture = 0;
 const queue = []; // [{ id, text, link, href? }] ; href : une autre annonce que celle d'un trophée, seule à son tour
 const recent = new Map(); // id → { before, niveau, at }
 
@@ -82,11 +82,11 @@ export function announce(entry) {
   if (!pump) pump = setInterval(show, RETRY);
 }
 
-/** Caméra ouverte, bandeau « Annuler », menu ou fiche ouverte : on attend. */
-const busy = () => Boolean(document.querySelector('.undo-bar, dialog[open], .record:not([hidden])'))
-  || [...document.querySelectorAll('video')].some((video) => !video.hidden && video.srcObject);
+/** Une annonce affichée ou en attente : le gardien ne passe pas en même temps. */
+export const announcing = () => queue.length > 0 || !document.getElementById('trophy-note').hidden;
+
 /** L'écran vient de changer, ou l'on est en haut de page sans rien toucher. */
-const calm = () => window.scrollY < 8 && Date.now() - lastGesture > CALM;
+const calm = () => window.scrollY < 8 && idleFor() > CALM;
 
 function show({ arriving = false } = {}) {
   if (!queue.length) {
@@ -115,8 +115,6 @@ function hide() {
 
 /** Lancé une fois par l'application. */
 export function watchTrophies() {
-  const gesture = () => { lastGesture = Date.now(); };
-  for (const type of ['pointerdown', 'keydown', 'wheel', 'touchmove']) window.addEventListener(type, gesture, { passive: true, capture: true });
   window.addEventListener('hashchange', () => {
     hide(); // elle a été vue sur l'écran qu'on quitte
     setTimeout(() => show({ arriving: true })); // après le dessin du nouvel écran

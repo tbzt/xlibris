@@ -13,7 +13,7 @@ import { announce } from './trophy-watch.js';
 
 const SETTLE = 1500; // ms sans changement avant de compter : la collection a fini d'arriver
 const UNDO_WINDOW = 12000; // ms : un trait tout juste acquis se retire si le geste est annulé
-const SEEN_KEY = 'bibliotheque.gardien'; // { invite: true }, propre à l'appareil
+export const SEEN_KEY = 'bibliotheque.gardien'; // propre à l'appareil : { invite: true }, et ses derniers passages (js/visits.js)
 
 let timer = 0;
 const recent = new Map(); // « place~motif » → { place, motif, at }
@@ -23,8 +23,9 @@ export const growsHere = () => getStatus() === 'ready' && Boolean(getUser()) && 
 
 function invite() {
   try {
-    if (JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}').invite) return;
-    localStorage.setItem(SEEN_KEY, JSON.stringify({ invite: true }));
+    const memory = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}');
+    if (memory.invite) return;
+    localStorage.setItem(SEEN_KEY, JSON.stringify({ ...memory, invite: true }));
   } catch { return; } // sans mémoire, il attend sur sa page plutôt que de se répéter
   announce({ id: 'gardien', text: 'Quelqu\'un veille sur vos livres.', link: 'Le rencontrer', href: '#/chez-vous?gardien' });
 }

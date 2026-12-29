@@ -80,6 +80,7 @@ const SETTING_VALUES = {
   // S48 : continues par défaut. Nouvelle clé : « tablettes » (S34) valait « separees » sans qu'on l'ait choisi.
   meuble: ['continues', 'separees'],
   murTaille: ['moyenne', 'petite', 'grande'], // taille des couvertures
+  gardien: ['passe', 'reste'], // il passe de temps en temps dans la Collection, ou reste chez lui (js/ui/guardian-visit.js)
   scan: ['ajouter', 'verifier', 'rafale'],
   ajoutType: ['livre', 'bd', 'comics', 'jdr', 'manga', 'livrejeu'],
 };

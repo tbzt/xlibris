@@ -9,8 +9,9 @@ import { renderBackupPanel } from './backup-panel.js';
 import { KEY_SERVICES, getKey, getRelay, setKey, setRelay } from '../keys.js';
 import { bookmarkletHref } from '../pageclip.js';
 import { countOf } from '../words.js';
+import { cleanGuardian } from '../guardian.js';
 import {
-  canEditLibrary, deleteItems, getItems, getSettings, getStatus, putItems, setReadingSharing,
+  canEditLibrary, deleteItems, getGuardian, getItems, getSettings, getStatus, putItems, saveSettings, setReadingSharing,
 } from '../store.js';
 
 const DEMO_PREFIX = 'demo-';
@@ -29,6 +30,14 @@ const template = `
 
   <h2 id="apparence" tabindex="-1">Apparence</h2>
   <div id="theme-choices"></div>
+  <div id="guardian-setting" hidden>
+    <p id="guardian-setting-title">Le gardien</p>
+    <div class="choices segmented" role="group" aria-labelledby="guardian-setting-title">
+      <button type="button" data-guardian="passe">Passe de temps en temps</button>
+      <button type="button" data-guardian="reste">Reste chez lui</button>
+    </div>
+    <p class="note"></p>
+  </div>
 
   <!-- S40 (revue design n° 3, D13) : Apparence ouverte ; le reste replié, titre et flèche seulement. -->
   <section id="libraries-section" aria-labelledby="libraries-title" hidden>
@@ -128,6 +137,24 @@ function removeDemo() {
 /** S115 : « #/reglages?ouvrir=… » ouvre le réglage nommé ; les identifiants sont ceux du gabarit. */
 const OPENABLE = ['apparence', 'bibliotheques', 'famille', 'sauvegarde', 'tableur', 'fictif', 'avance'];
 
+/** Le gardien passe ou reste chez lui ; caché tant qu'on ne l'a pas rencontré, pour ne pas le dévoiler. */
+function mountGuardianSetting(node) {
+  node.hidden = getStatus() !== 'ready' || !cleanGuardian(getGuardian()).rencontre;
+  const show = () => {
+    const chosen = getSettings().gardien;
+    for (const button of node.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.guardian === chosen));
+    node.querySelector('.note').textContent = chosen === 'reste' ? 'Vous le trouverez sur sa page, sous votre ex-libris.'
+      : matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Les animations sont réduites sur cet appareil : il y reste chez lui.' : 'Quelques secondes dans la Collection, rarement, et jamais sur un bouton.';
+  };
+  for (const button of node.querySelectorAll('button')) {
+    button.addEventListener('click', () => {
+      saveSettings({ ...getSettings(), gardien: button.dataset.guardian });
+      show();
+    });
+  }
+  show();
+}
+
 export function renderSettings(root) {
   root.innerHTML = template;
   const find = (selector) => root.querySelector(selector);
@@ -143,6 +170,7 @@ export function renderSettings(root) {
   }
 
   mountThemePicker(find('#theme-choices'));
+  mountGuardianSetting(find('#guardian-setting'));
   const ready = getStatus() === 'ready';
   find('#libraries-section').hidden = !ready;
   find('#family-section').hidden = !ready;

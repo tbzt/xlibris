@@ -27,6 +27,7 @@ import { renderRange } from './ui/range.js';
 import { renderSeriesAlbum } from './ui/series-album.js';
 import { renderNames } from './ui/names.js';
 import { renderTrophies } from './ui/trophies.js';
+import { watchVisits } from './ui/guardian-visit.js';
 import { watchGuardian } from './ui/guardian-watch.js';
 import { watchTrophies } from './ui/trophy-watch.js';
 import { watchSearch } from './background-search.js';
@@ -138,6 +139,7 @@ subscribe(() => {
 watchSearch(); // S123 : ce qui manque aux fiches se cherche en fond
 watchTrophies(); // S107 : un palier gagné s'annonce après le geste
 watchGuardian(); // un trait acquis par le gardien se note avec sa date
+watchVisits(); // il passe de temps en temps dans la Collection
 
 // S74 : ouvert par « Partager » depuis une autre application ; l'adresse reçue quitte aussitôt celle de la page.
 const shared = sharedContent(location.search);
