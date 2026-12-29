@@ -145,7 +145,7 @@ Une session par ligne. Chacune se livre et se juge seule ; on peut s'arrêter ap
 | **5. Cabinet, disposer** | La fiche quitte le volet latéral et reste au mur ; voisins par série, auteur, univers. *Fait ; un volet demeure sur l'Archipel et sur tablette.* | La salle reste visible quand un volume est ouvert. |
 | **6. En main** | La sélection multiple devient une main ; lieux où poser. *Fait (S159).* | Un florilège de cinq volumes se fait sans menu. |
 | **7. États** | Vides, annulation, suppression sans `confirm()`. *Fait (S160).* | Plus aucune fenêtre grise. |
-| **8. Typographie** | Une échelle par style ; retrait des inclinaisons, du pli et du losange. | Aucun corps hors échelle. |
+| **8. Typographie** | Une échelle par style ; retrait des inclinaisons, du pli et du losange. *Fait (S161).* | Aucun corps hors échelle. |
 
 Commencer par 1, 2 et 3 : la vraie collection verra le changement dès la première, et le Rayonnage est le style où il se sent le plus. **À juger sur le téléphone avant de passer aux deux autres.**
 

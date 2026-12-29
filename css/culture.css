@@ -100,8 +100,8 @@
 .culture-path { margin-bottom: 1rem; }
 .culture-detail { min-width: 0; outline: 0; }
 .culture-detail :is(h3, h4, p) { margin: 0 0 .5rem; }
-.culture-detail h3 { font-size: 1.375rem; line-height: 1.2; }
-.culture-detail h4 { margin-top: 1.25rem; font-size: 1rem; }
+.culture-detail h3 { font-size: var(--t-l); line-height: 1.2; }
+.culture-detail h4 { margin-top: 1.25rem; font-size: var(--t-m); }
 .culture-detail button.link { min-height: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
 .culture-detail h3 button.link { font: inherit; }
 .culture-near, .culture-ways, .culture-covers, .culture-route { margin: 0; padding: 0; list-style: none; }
@@ -110,7 +110,7 @@
 .culture-near .culture-shared { flex: none; margin: 0 0 0 auto; font-size: var(--t-s); }
 .culture-ways a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .culture-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); gap: .875rem .75rem; margin: .5rem 0; }
-.culture-covers :is(a, li > span) { display: grid; gap: .375rem; color: var(--ink); font-size: .8125rem; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
+.culture-covers :is(a, li > span) { display: grid; gap: .375rem; color: var(--ink); font-size: var(--t-xs); line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
 .culture-covers a:hover > span:last-child { text-decoration: underline; }
 .culture-cover { display: flex; align-items: flex-end; height: 7.5rem; }
 .culture-cover > :is(img, .plate) { width: auto; max-width: 100%; height: auto; max-height: 100%; }
@@ -185,8 +185,8 @@ html:has(.culture.is-full) { overflow: hidden; }
   & .culture-canvas .culture-node.is-editeur { font-size: .9375rem; font-variant-caps: small-caps; }
   & .culture-canvas .culture-node[aria-current="true"] { font-size: 1.5rem; font-weight: 600; }
   & .culture-line:not(.is-minor) { opacity: .62; }
-  & .culture-detail h3 { font: italic 500 1.75rem/1.15 var(--serif); }
-  & .culture-detail h4 { font: italic 500 1.25rem/1.2 var(--serif); }
+  & .culture-detail h3 { font: italic 500 var(--t-xl)/1.15 var(--serif); }
+  & .culture-detail h4 { font: italic 500 var(--t-name)/1.2 var(--serif); }
   & .culture.is-full .culture-board::before { display: none; }
   & .culture.is-full .culture-canvas { border: 1px solid var(--carte-ink); outline: 1px solid var(--carte-ink); outline-offset: -5px; }
 }
@@ -199,7 +199,7 @@ html:has(.culture.is-full) { overflow: hidden; }
   & .culture-node.is-ensemble .culture-name { padding: .0625rem .375rem .125rem; color: var(--niche); background: var(--tag); text-shadow: none; }
   & .culture-node.is-ensemble .culture-gauge { background: none; }
   & .culture-line:not(.is-minor) { opacity: .7; }
-  & .culture-detail h3 { font: 700 1.5rem/1.2 var(--serif); }
+  & .culture-detail h3 { font: 700 var(--t-xl)/1.2 var(--serif); }
 }
 
 /* ═════ Cabinet : une affiche noire, des traits francs ═════ */
@@ -210,7 +210,7 @@ html:has(.culture.is-full) { overflow: hidden; }
   & .culture-canvas .culture-node[aria-current="true"] { font: 800 1.75rem/1.05 var(--serif); }
   & .culture-line { stroke-linecap: butt; }
   & .culture-line:not(.is-minor) { opacity: .75; }
-  & .culture-detail h3 { font: 800 1.75rem/1.1 var(--serif); }
+  & .culture-detail h3 { font: 800 var(--t-xl)/1.1 var(--serif); }
 }
 
 @media (max-width: 40rem) {
