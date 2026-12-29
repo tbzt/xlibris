@@ -152,6 +152,8 @@ export function createPassage(record, { besideOf, commit, style, spread }) {
     landing = false;
     for (const node of [record, beside]) Object.assign(node.style, { transform: '', zIndex: '', willChange: '' });
     beside.classList.add('is-waiting');
+    // Remise en place prise en compte avant de rendre à la fiche sa transition de tiroir : sinon elle revient du bord de l'écran (1.128.1)
+    void getComputedStyle(record).transform;
     record.classList.remove('is-passing');
   }
   const land = () => {
