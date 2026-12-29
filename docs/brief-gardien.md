@@ -1,6 +1,6 @@
 # Brief : Tlön et son gardien
 
-**État : conçu avec l'utilisateur le 29 décembre 2026, puis relu face au code le même jour (commit `a983a43`). Codé : ses règles et son relevé (`js/guardian.js`), puis sa page, son dessin, son baptême, sa synchronisation et sa sauvegarde (`js/ui/guardian.js`, `guardian-figure.js`, `guardian-watch.js`, `css/guardian.css`). Ses apparitions, puis le nom Tlön et l'icône (30 décembre 2026). Les perles et le Récit (S164). Pas encore : ses autres gestes et caractères.**
+**État : conçu avec l'utilisateur le 29 décembre 2026, puis relu face au code le même jour (commit `a983a43`). Codé : ses règles et son relevé (`js/guardian.js`), puis sa page, son dessin, son baptême, sa synchronisation et sa sauvegarde (`js/ui/guardian.js`, `guardian-figure.js`, `guardian-watch.js`, `css/guardian.css`). Ses apparitions, puis le nom Tlön et l'icône (30 décembre 2026). Les perles et le Récit (S164). Ses gestes, un par caractère (S165).**
 
 Relevé de la vraie collection fait le 29 décembre 2026 : coiffe de la science-fiction, surtout reconnue à une seule gamme de jeu ; objet, le dé ; deux caractères à égalité, l'aventureux et le tête en l'air. Chaque point est marqué **[décidé]** (par l'utilisateur) ou **[proposé]** (à valider ou à régler).
 
@@ -76,7 +76,7 @@ Son tempérament suit les genres des **lectures terminées**. **[décidé dans l
 - Moins de trois lectures reconnues : il est simplement curieux.
 - `lecture.fin` manque souvent, et `doubtfulReadings` signale des dates issues du catalogage. `doubtfulReadings` ne regarde qu'une année et la lecture en place : l'appeler année par année. Sans date sûre, une lecture compte, mais pas comme récente.
 - Un genre déduit ne compte pas (règle des trophées, `shown`).
-- Commencer par **trois tempéraments** et mesurer l'effet avant de dessiner les autres.
+- Trois tempéraments d'abord (S162), **tous depuis S165**, à la demande de l'utilisateur. Un ancien caractère revient une fois sur cinq, s'il a compté trois lectures.
 
 ## 5. Ses apparitions : un effet, pas une présence
 
@@ -85,7 +85,7 @@ Son tempérament suit les genres des **lectures terminées**. **[décidé dans l
 | Sorte | Quand | Fréquence |
 |---|---|---|
 | Moment rare | nouveau trait, série complète, livre lu après une longue attente | toujours, sauf si le geste est annulé |
-| Geste ordinaire | ajout, lecture terminée, retour de prêt | une fois par jour au plus |
+| Geste ordinaire | ajout, lecture terminée, prêt qui part ou revient | une fois par jour au plus |
 | Surprise | sans raison, à l'ouverture de la Collection | environ 1 chance sur 15, trois jours d'écart au moins |
 
 La surprise gratuite est **[décidée]** ; les nombres sont **[proposés]**.
@@ -107,15 +107,15 @@ La surprise gratuite est **[décidée]** ; les nombres sont **[proposés]**.
 `js/visits.js` (les règles), `js/ui/guardian-visit.js` (le passage), `js/ui/free-spot.js` (où), `js/ui/calm.js` (quand, partagé avec les trophées).
 
 - **Où** : il sort de derrière un livre, un titre ou le bas de l'écran, dans un vide sans texte, ni image, ni bouton. Entier si la place le permet, sinon ses deux yeux seuls ; aucun vide, il ne vient pas.
-- **Ses gestes** : aventureux, il grimpe en trois fois ; tête en l'air, il flotte à l'envers ; les autres caractères se penchent. Pour un moment rare, il salue, les yeux grands ouverts. Il alterne avec « guetter », ses seuls yeux qui dépassent.
+- **Ses gestes** (`js/ui/guardian-gestures.js`) : aventureux, il grimpe en trois fois et plante un drapeau ; tête en l'air, il flotte à l'envers ; enquêteur, il regarde à la loupe ; craintif, il se cache ; farceur, il fait tomber un livre et le remet ; ordonné, il redresse trois volumes ; dormeur, il somnole sur un livre ouvert ; curieux, il se penche. Un ajout : il attrape une étoile. Un prêt qui part : il se baisse. Ces deux-là passent avant son caractère, jamais deux fois de suite. Pour un moment rare, il salue, les yeux grands ouverts. Il alterne avec « guetter », ses seuls yeux qui dépassent.
 - **L'attente** : une occasion patiente cinq minutes que l'écran soit calme, puis s'oublie. Une surprise, quarante-cinq secondes. Rouvrir la Collection ne retente pas sa chance avant une demi-heure.
 - **Seulement nos gestes** : ce qui arrive d'un autre appareil, ou au démarrage, ne le fait pas venir. Il ne passe pas avant la première rencontre, et le réglage reste caché jusque-là.
-- **Pas encore** : attraper une étoile, planter un drapeau, s'écarter pour un prêt qui part.
+- **Ses accessoires ne touchent pas la page** : le livre qu'il renverse est dessiné, jamais un vrai dos.
 
 ### Ses autres gestes
 
-- **Doublon** : une de ses lunes se dédouble. C'est le hrön de Borges, l'objet perdu que deux personnes retrouvent. À montrer sur la carte « Doublon ? » de la Collation.
-- **Prêt** : il s'écarte pour laisser partir le livre.
+- **Doublon** : une de ses lunes se dédouble. C'est le hrön de Borges, l'objet perdu que deux personnes retrouvent. **Fait (S165)** sur la carte « Doublon ? » de la Collation, sauf s'il « reste chez lui ».
+- **Prêt** : il s'écarte pour laisser partir le livre. **Fait (S165).**
 
 ### Ce qu'il ne fait jamais
 

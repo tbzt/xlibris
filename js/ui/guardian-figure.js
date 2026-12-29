@@ -221,8 +221,29 @@ function moon(id, { x, y, r, side }, look) {
   ];
 }
 
-/** stage : 'lunes', 'silhouette' ou 'entier' (stageOf) ; traits : { coiffe, objet, ailes }, chacun { motif } ou null ; rooms : [{ salle, nombre }] ; perles : leur nombre. */
-export function guardianFigure({ stage, traits, rooms = [], perles = 0 }) {
+// --- Ses accessoires, quand il passe (js/ui/guardian-gestures.js) : un calque chacun, dans le même repère que lui ; le sol est à 254 ---
+
+const tome = (x, top, wide, className) => () => [path(`${className} g-trait`, `M${x} ${top}H${x + wide}V258H${x}Z`), path('g-dore', `M${x + 3} ${top + 9}H${x + wide - 3}M${x + 3} ${top + 13}H${x + wide - 3}M${x + 3} 246H${x + wide - 3}`)];
+const PROPS = {
+  drapeau: () => [...stick('M214 258V166'), path('g-ruban g-trait', 'M215 168Q224 164 236 173Q226 178 236 187Q224 184 215 189Z')],
+  livre: tome(12, 194, 18, 'g-ruban'),
+  tome1: tome(24, 200, 12, 'g-ruban'), tome2: tome(38, 192, 14, 'g-ivoire'), tome3: tome(54, 206, 11, 'g-ocre'),
+  ouvert: () => [path('g-ivoire g-trait', 'M120 236C104 224 82 224 66 230V262H174V230C158 224 136 224 120 236Z'), path('g-fin', 'M120 236V260M76 236Q94 232 112 240M76 243Q94 239 112 247M128 240Q146 232 164 236M128 247Q146 239 164 243')],
+  loupe: () => [...stick('M159 71L180 95'), path('g-verre', 'M117 53a24 24 0 1 0 48 0a24 24 0 1 0-48 0'), shape('circle', { class: 'g-tige-bord', cx: 141, cy: 53, r: 24 }), shape('circle', { class: 'g-tige is-large', cx: 141, cy: 53, r: 24 })],
+  oeil: () => [disc('g-ivoire g-trait', 141, 53, 20), disc('g-encre', 141, 57, 7.5), disc('g-ivoire', 138, 54, 2), path('g-fin', 'M126 42Q140 32 156 42')],
+  etoile: () => [star('g-ocre g-trait', 204, 134, 17), star('g-ivoire', 204, 134, 7)],
+  partant: () => [path('g-ruban g-trait', 'M84 118H158V142H84Q78 130 84 118Z'), path('g-ivoire g-trait', 'M90 122H158V138H90Q86 130 90 122Z'), path('g-fin', 'M92 127H157M91 131H157M92 135H157'), path('g-ocre g-trait', 'M136 137V154L140 150L144 154V137Z')],
+};
+export const PROP_NAMES = Object.keys(PROPS);
+export function guardianProp(name) {
+  drawn += 1;
+  const id = `gardien-${drawn}-${name}`;
+  return shape('svg', { viewBox: '0 22 240 232', class: 'g-calque g-objet-tenu', 'aria-hidden': 'true', focusable: 'false' }, filters(id, false, [0, 22, 240, 240]), shape('g', { filter: `url(#${id}-trait)` }, PROPS[name]()));
+}
+
+/** stage : 'lunes', 'silhouette' ou 'entier' (stageOf) ; traits : { coiffe, objet, ailes }, chacun { motif } ou null ; rooms : [{ salle, nombre }] ; perles : leur nombre ;
+    hron : une de ses lunes se dédouble (brief § 5, le hrön de Borges : la copie n'est pas tout à fait pareille). */
+export function guardianFigure({ stage, traits, rooms = [], perles = 0, hron = false }) {
   drawn += 1;
   let layers = 0;
   const box = (className, ...children) => {
@@ -266,5 +287,6 @@ export function guardianFigure({ stage, traits, rooms = [], perles = 0 }) {
     layer('', (id) => body(id, { whole, traits, rooms: known }), { painted: true }),
     orbit('devant'));
   const eyes = Object.entries(MOONS).map(([side, where]) => box(`g-lune is-${side}`, ['calme', 'close', 'ouverte'].map((look) => layer(`is-${look}`, (id) => moon(id, where, look), { zone: [where.x - 26, where.y - 26, 52, 52] }))));
-  return box(`guardian-figure is-${stage}`, being, ...eyes);
+  const twin = hron ? layer('g-hron', (id) => moon(id, { x: 178, y: 58, r: 17, side: 1 }, 'calme'), { zone: [150, 30, 56, 56] }) : null;
+  return box(`guardian-figure is-${stage}`, being, twin, ...eyes);
 }

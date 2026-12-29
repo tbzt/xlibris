@@ -22,6 +22,8 @@
 .g-calque:is(.is-close, .is-ouverte) { opacity: 0; }
 .is-greeted .is-ouverte { opacity: 1; }
 .is-greeted :is(.is-calme, .is-close) { opacity: 0; animation: none; }
+/* Il somnole : les paupières closes. */
+.is-dozing .is-close { opacity: 1; animation: none; } .is-dozing :is(.is-calme, .is-ouverte) { opacity: 0; animation: none; }
 /* Points d'attache : les hanches, les chevilles, les épaules et la racine du ruban. */
 .g-etre { transform-origin: 49% 91%; }
 .g-jambe.is-gauche { transform-origin: 43.3% 71%; } .g-jambe.is-droite { transform-origin: 55.4% 71%; }
@@ -47,6 +49,10 @@
 .g-star.is-livres { fill: var(--gardien-livres); } .g-star.is-bd { fill: var(--gardien-bd); } .g-star.is-jdr { fill: var(--gardien-jdr); }
 .g-star.is-musique { fill: var(--gardien-musique); } .g-star.is-films { fill: var(--gardien-films); } .g-star.is-jeux { fill: var(--gardien-jeux); }
 
+/* Ses accessoires, et la lune en double devant un doublon (js/ui/upkeep.js). */
+.g-verre { fill: var(--gardien-lune); opacity: .3; } .g-tige.is-large { stroke-width: 2.4; }
+.card-hron { float: right; width: 6rem; margin: 0 0 .5rem 1rem; }
+
 /* Ses perles : le fil, et l'éclat de chacune. */
 .g-fil { stroke-width: 1.1; } .g-eclat { fill: var(--gardien-lune); opacity: .8; }
 .guardian-pearls { margin: .25rem 0 0; padding: 0; list-style: none; } .guardian-pearls li { padding: 0; border: 0; }
@@ -66,6 +72,7 @@
   .is-droite > .g-pied { animation: g-tape 12.1s ease-in-out -7s infinite; }
   .g-aile.is-gauche { animation: g-aile 4.7s ease-in-out infinite; }
   .g-aile.is-droite { animation: g-aile-droite 4.7s ease-in-out infinite; }
+  .g-hron { animation: g-hron 6.1s ease-in-out infinite; }
   .g-ciel { animation: g-ciel 5.9s ease-in-out infinite; }
   /* Une graduation (10) en 1/48 de tour, comme les satellites ; devant vers la droite, derrière vers la gauche. */
   .g-tourne .g-orbe-degres { animation: g-tourne 1.25s steps(8) infinite; }
@@ -84,6 +91,7 @@
 @keyframes g-tape { 0%, 40%, 46%, 52%, 58%, 100% { transform: none; } 43%, 49%, 55% { transform: rotate(-13deg); } }
 @keyframes g-aile-droite { 50% { transform: rotate(-3.5deg); } }
 @keyframes g-aile { 50% { transform: rotate(3.5deg); } }
+@keyframes g-hron { 0%, 12%, 100% { transform: translate(-15.4%, -2.2%); } 38%, 78% { transform: none; } }
 @keyframes g-ciel { 50% { opacity: .55; } }
 @keyframes g-tourne { to { stroke-dashoffset: -10; } }
 @keyframes g-etonne { 25%, 60% { transform: translateY(-6%); } }

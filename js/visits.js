@@ -12,13 +12,17 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export function signsOf(items, totals, stored) {
   const { integrale, endormie, catalogue, lecteur, passeur } = progress(items, totals);
   const traits = Object.values(cleanGuardian(stored).traits).reduce((sum, dates) => sum + Object.keys(dates).length, 0);
-  return { rare: { traits, integrale, endormie }, ordinaire: { catalogue, lecteur, passeur } };
+  const prets = items.reduce((sum, item) => sum + (item.prets ?? []).filter(({ rendu }) => !rendu).length, 0);
+  return { rare: { traits, integrale, endormie }, ordinaire: { catalogue, lecteur, passeur, prets } };
 }
-/** 'rare' (trait nouveau, série complète, livre lu après une longue attente), 'ordinaire' (ajout, lecture terminée, retour de prêt) ou null. */
+/** 'rare' (trait nouveau, série complète, livre lu après une longue attente), 'ordinaire' (ajout, lecture terminée, prêt qui part ou revient) ou null. */
 export function occasionOf(before, after) {
   const grew = (kind) => Object.keys(after[kind]).some((name) => after[kind][name] > before[kind][name]);
   return grew('rare') ? 'rare' : grew('ordinaire') ? 'ordinaire' : null;
 }
+
+/** Ce qui l'amène, quand un geste y répond : 'ajout' (l'étoile), 'depart' (un prêt), ou null. */
+export const causeOf = (before, after) => (after.ordinaire.catalogue > before.ordinaire.catalogue ? 'ajout' : after.ordinaire.prets > before.ordinaire.prets ? 'depart' : null);
 
 /** Mémoire de l'appareil : { invite, passage: dernier jour, ordinaire: jour, surprise: jour, geste }. */
 export function cleanMemory(raw) {
@@ -33,11 +37,21 @@ export const comes = (occasion, memory, today) => occasion === 'rare' || (occasi
 export const surprises = (memory, today, random) => memory.passage !== today && random < SURPRISE_ODDS
   && (!memory.surprise || Math.abs(daysBetween(memory.surprise, today)) >= SURPRISE_GAP);
 
-/** Son geste à lui, selon son caractère ; les autres caractères ont celui du curieux en attendant le leur. */
-const OWN = { aventureux: 'grimper', reveur: 'flotter' };
-/** Jamais deux fois de suite le même : il alterne avec « guetter », ses seuls yeux qui dépassent. */
-export function gestureFor(occasion, temper, last) {
-  const own = occasion === 'rare' ? 'saluer' : OWN[temper] ?? 'pencher';
-  return own === last ? 'guetter' : own;
+/** Son geste à lui, selon son caractère (js/ui/guardian-gestures.js). */
+export const OWN = {
+  curieux: 'pencher', aventureux: 'grimper', reveur: 'flotter', enqueteur: 'inspecter', craintif: 'cacher', farceur: 'renverser', ordonne: 'redresser', dormeur: 'somnoler',
+};
+const ANSWERS = { ajout: 'attraper', depart: 'ecarter' };
+/** Jamais deux fois de suite le même : ce qui vient de se passer d'abord, puis son caractère, puis « guetter », ses seuls yeux. */
+export function gestureFor(occasion, temper, last, cause = null) {
+  const choices = occasion === 'rare' ? ['saluer'] : [occasion === 'ordinaire' && ANSWERS[cause], OWN[temper] ?? OWN.curieux];
+  return choices.find((geste) => geste && geste !== last) ?? 'guetter';
+}
+const RETURNS = 1 / 5;
+const LEAST = 3; // lectures : en dessous, ce n'est pas un caractère
+/** Le caractère du jour : le sien, et parfois un ancien. mood : temperament() ; random : un nombre de 0 à 1. */
+export function moodOf({ id, comptes }, random) {
+  const others = Object.keys(comptes).filter((other) => other !== id && comptes[other] >= LEAST).sort();
+  return random < RETURNS && others.length ? others[Math.floor((random / RETURNS) * others.length)] : id;
 }
 export const remember = (memory, occasion, geste, today) => ({ ...memory, passage: today, geste, ...(occasion === 'rare' ? {} : { [occasion]: today }) });

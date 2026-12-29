@@ -1,7 +1,10 @@
 // Les passages du gardien (js/visits.js, docs/brief-gardien.md § 5) : rares, jamais deux fois de suite le même, effacés par « Annuler ».
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cleanMemory, comes, gestureFor, occasionOf, remember, signsOf, surprises } from '../js/visits.js';
+import { TEMPERAMENTS } from '../js/guardian.js';
+import { GESTURES } from '../js/ui/guardian-gestures.js';
+import { PROP_NAMES } from '../js/ui/guardian-figure.js';
+import { OWN, causeOf, moodOf, cleanMemory, comes, gestureFor, occasionOf, remember, signsOf, surprises } from '../js/visits.js';
 
 const book = (id, more = {}) => ({ id: String(id), type: 'livre', possession: 'possede', meta: { titre: `Livre ${id}` }, ...more });
 const signs = (items, stored = null, totals = new Map()) => signsOf(items, totals, stored);
@@ -65,4 +68,41 @@ test('La mémoire de l\'appareil se relit même abîmée', () => {
   const empty = { invite: false, passage: null, ordinaire: null, surprise: null, geste: '' };
   for (const raw of [null, 3, 'x', [], { passage: 'hier', geste: 4 }]) assert.deepEqual(cleanMemory(raw), empty);
   assert.equal(remember(cleanMemory({ invite: true }), 'rare', 'saluer', today).invite, true, 'l\'invitation reste vue');
+});
+
+test('Un prêt qui part est une occasion ; ce qui l\'amène choisit d\'abord le geste, jamais pour une surprise', () => {
+  const before = signs([book(1)]);
+  const lent = signs([book(1, { prets: [{ a: 'Léa', depuis: today }] })]);
+  const back = signs([book(1, { prets: [{ a: 'Léa', depuis: '2027-01-01', rendu: today }] })]);
+  assert.deepEqual([occasionOf(before, lent), causeOf(before, lent)], ['ordinaire', 'depart']);
+  assert.deepEqual([occasionOf(lent, back), causeOf(lent, back)], ['ordinaire', null]);
+  assert.equal(occasionOf(lent, before), null, 'annulé');
+  assert.equal(causeOf(before, signs([book(1), book(2)])), 'ajout');
+  assert.equal(gestureFor('ordinaire', 'ordonne', '', 'depart'), 'ecarter');
+  assert.deepEqual(['', 'attraper', 'redresser'].map((last) => gestureFor('ordinaire', 'ordonne', last, 'ajout')), ['attraper', 'redresser', 'attraper']);
+  assert.equal(gestureFor('surprise', 'ordonne', '', 'ajout'), 'redresser');
+  assert.equal(gestureFor('rare', 'ordonne', '', 'ajout'), 'saluer');
+});
+
+test('Un ancien caractère revient parfois, s\'il a compté', () => {
+  const mood = { id: 'reveur', comptes: { reveur: 9, dormeur: 4, farceur: 3, ordonne: 2 } };
+  assert.deepEqual([0, 0.09, 0.11, 0.19, 0.2, 0.9].map((random) => moodOf(mood, random)), ['dormeur', 'dormeur', 'farceur', 'farceur', 'reveur', 'reveur']);
+  assert.equal(moodOf({ id: 'curieux', comptes: { ordonne: 1 } }, 0), 'curieux');
+});
+
+test('Chaque caractère a son geste ; chaque geste dure trois secondes environ, commence et finit caché', () => {
+  assert.deepEqual(Object.keys(OWN).sort(), ['curieux', ...Object.keys(TEMPERAMENTS)].sort());
+  assert.equal(new Set(Object.values(OWN)).size, Object.keys(OWN).length);
+  for (const name of [...Object.values(OWN), 'guetter', 'saluer', 'attraper', 'ecarter']) assert.ok(GESTURES[name], name);
+  for (const [name, { duration, poses, props = [], looks = [] }] of Object.entries(GESTURES)) {
+    assert.ok(duration >= 2000 && duration <= 3200, name);
+    for (const steps of [poses, ...props.map((prop) => prop.poses)]) {
+      const offsets = steps.slice(1, -1).map(({ offset }) => offset);
+      assert.deepEqual(offsets, offsets.toSorted((a, b) => a - b), name);
+      assert.ok(offsets.every((offset) => offset > 0 && offset < 1), name);
+    }
+    for (const pose of [poses[0], poses.at(-1)]) assert.match(pose.transform, /translateY\(104%\)/, name);
+    for (const prop of props) assert.ok(PROP_NAMES.includes(prop.name), prop.name);
+    for (const [when, look] of looks) assert.ok(when < 1 && ['is-greeted', 'is-dozing', ''].includes(look), name);
+  }
 });

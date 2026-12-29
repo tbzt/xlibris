@@ -6,10 +6,11 @@ import { localDay } from '../day.js';
 import { isOnShelf } from '../finds.js';
 import { cleanGuardian, rooms, shownPearls, shownTraits, temperament } from '../guardian.js';
 import { getGuardian, getItems, getLibrary, getSeriesTotals, getSettings, getStatus, subscribe } from '../store.js';
-import { cleanMemory, comes, gestureFor, occasionOf, remember, signsOf, surprises } from '../visits.js';
+import { causeOf, cleanMemory, comes, gestureFor, moodOf, occasionOf, remember, signsOf, surprises } from '../visits.js';
 import { busy, idleFor, onGesture } from './calm.js';
 import { findSpot } from './free-spot.js';
-import { guardianFigure } from './guardian-figure.js';
+import { guardianFigure, guardianProp } from './guardian-figure.js';
+import { GESTURES } from './guardian-gestures.js';
 import { SEEN_KEY, growsHere } from './guardian-watch.js';
 import { announcing } from './trophy-watch.js';
 
@@ -21,26 +22,12 @@ const RETRY = 1000;
 const WAIT = { rare: 300000, ordinaire: 300000, surprise: 45000 }; // ms : passé ce délai, l'occasion est oubliée
 const REOPEN = 1800000; // ms entre deux tirages : rouvrir l'écran ne retente pas sa chance
 const FIGURE = 232 / 240;
-const EYES = 0.42; // part du dessin que montrent ses seuls yeux
-
-const rise = (percent, turn = 0) => `translateY(${percent}%) rotate(${turn}deg)`;
-const OUT = { transform: rise(104) };
-/** Chaque geste : durée, part du dessin à montrer, et ses poses (offset, transform). */
-const GESTURES = {
-  guetter: { duration: 2600, shown: EYES, poses: [OUT, { offset: 0.16, transform: rise(60) }, { offset: 0.3, transform: rise(64) }, { offset: 0.5, transform: rise(60, -2) }, { offset: 0.84, transform: rise(60, 2) }, OUT] },
-  pencher: { duration: 2900, shown: 1, poses: [OUT, { offset: 0.2, transform: rise(2) }, { offset: 0.42, transform: rise(2, -7) }, { offset: 0.62, transform: rise(2, 6) }, { offset: 0.82, transform: rise(2) }, OUT] },
-  grimper: { duration: 3000, shown: 1, poses: [OUT, { offset: 0.1, transform: rise(66, 6) }, { offset: 0.17, transform: rise(70, 4) }, { offset: 0.27, transform: rise(34, -6) }, { offset: 0.34, transform: rise(38, -4) }, { offset: 0.44, transform: rise(2) },
-    { offset: 0.72, transform: rise(2) }, { offset: 0.78, transform: rise(8) }, { offset: 0.84, transform: rise(0) }, OUT] },
-  flotter: { duration: 3000, shown: 1, poses: [OUT, { offset: 0.28, transform: rise(4) }, { offset: 0.52, transform: rise(0, 180) }, { offset: 0.72, transform: rise(3, 186) }, OUT] },
-  saluer: { duration: 3000, shown: 1, greets: true, poses: [OUT, { offset: 0.16, transform: rise(0) }, { offset: 0.24, transform: rise(4) }, { offset: 0.84, transform: rise(3) }, OUT] },
-};
-
 let signs = null; // état d'avant le geste ; null : rien à comparer
 let ours = false;
 let library = null; // { id, at } : celle qui est ouverte, et depuis quand
 let settling = 0;
 let pump = 0;
-let occasion = null; // { kind, until }
+let occasion = null; // { kind, cause, until }
 let present = null; // de quoi le faire partir
 let scrolledAt = 0;
 let drawnAt = -Infinity;
@@ -60,8 +47,8 @@ function quiet() {
     && idleFor() > STILL && Date.now() - scrolledAt > STILL;
 }
 
-function expect(kind) {
-  occasion = { kind, until: Date.now() + WAIT[kind] };
+function expect(kind, cause = null) {
+  occasion = { kind, cause, until: Date.now() + WAIT[kind] };
   pump ||= setInterval(attempt, RETRY);
 }
 function forget() {
@@ -79,8 +66,8 @@ function attempt() {
   }
   if (present || !quiet()) return;
   const memory = readMemory();
-  const { kind } = occasion;
-  const geste = visit(gestureFor(kind, temperament(getItems()).id, memory.geste));
+  const { kind, cause } = occasion;
+  const geste = visit(gestureFor(kind, moodOf(temperament(getItems()), Math.random()), memory.geste, cause));
   if (!geste) return; // pas de vide ici : peut-être plus loin
   try { localStorage.setItem(SEEN_KEY, JSON.stringify(remember(memory, kind, geste, localDay()))); } catch { /* sans mémoire, il viendra un peu plus souvent */ }
   forget();
@@ -104,7 +91,7 @@ export function visit(geste) {
 }
 
 function perform(name, { left, top, width, height }) {
-  const { duration, shown, poses, greets } = GESTURES[name];
+  const { duration, shown, poses, looks = [], props = [] } = GESTURES[name];
   const clean = cleanGuardian(getGuardian());
   const figure = guardianFigure({ stage: 'entier', traits: shownTraits(clean), perles: shownPearls(clean).length, rooms: rooms(getItems().filter(isOnShelf)) });
   const whole = Math.round(width * FIGURE);
@@ -118,12 +105,24 @@ function perform(name, { left, top, width, height }) {
   const lift = shown < 1 ? (transform) => transform.replace(/translateY\(([\d.]+)%\)/, (_, percent) => `translateY(${Number(percent) >= 100 ? 45 : Number(percent) - 58}%)`) : (transform) => transform;
   body.append(figure);
   box.append(body);
+  const timing = { duration, delay: 60, fill: 'both' };
+  const move = (node, steps) => node.animate(steps.map((pose) => ({ ...pose, easing: 'ease-in-out' })), timing);
+  for (const { name: prop, carried, origin = '50% 50%', poses: steps } of props) {
+    const node = guardianProp(prop);
+    node.style.transformOrigin = origin;
+    (carried ? body : box).append(node);
+    move(node, steps);
+  }
   document.body.append(box);
-  const play = body.animate(poses.map((pose) => ({ ...pose, transform: lift(pose.transform), easing: 'ease-in-out' })), { duration, delay: 60, fill: 'both' });
-  if (greets) setTimeout(() => box.classList.add('is-greeted'), duration * 0.2);
+  const play = move(body, poses.map((pose) => ({ ...pose, transform: lift(pose.transform) })));
+  const eyes = looks.map(([when, look]) => setTimeout(() => {
+    box.classList.remove('is-greeted', 'is-dozing');
+    if (look) box.classList.add(look);
+  }, 60 + duration * when));
 
   let leaving = false;
   const gone = () => {
+    eyes.forEach(clearTimeout);
     stop();
     window.removeEventListener('scroll', leave, true);
     window.removeEventListener('hashchange', gone);
@@ -156,7 +155,7 @@ function look() {
   }
   ours = false;
   const kind = occasionOf(signs, now);
-  if (kind && comes(kind, readMemory(), localDay())) expect(kind);
+  if (kind && comes(kind, readMemory(), localDay())) expect(kind, causeOf(signs, now));
   else {
     if (occasion?.kind !== 'surprise') forget();
     signs = now;
