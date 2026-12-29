@@ -11,6 +11,7 @@
     &:not([data-mode="edit"]) { padding: 0 1.25rem; }
     &[data-mode="edit"] { padding-top: calc(1rem + env(safe-area-inset-top)); }
     & > * { flex: none; }
+    touch-action: pan-y pinch-zoom; /* S158 : de côté, le geste est à nous (volume voisin) */
     & > .record-top {
       position: sticky; z-index: 3; top: 0; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; min-height: 3rem;
       margin: 0 -1.25rem; padding: env(safe-area-inset-top) .5rem 0 1.25rem; background: var(--bg); touch-action: none;

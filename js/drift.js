@@ -28,7 +28,18 @@ const NEIGHBOURS = 3;
 const WIDE_STYLE = 6; // îles : au-delà, un style partagé relierait tout à tout
 const BROAD = 30; // un genre, un éditeur ou une année partagés par plus de volumes ne disent rien de deux d'entre eux (S99 : éditeur et année aussi)
 
-const keyOf = (text) => normalize(String(text ?? '')).replace(/\s+/g, ' ').trim();
+// S158 : gardées d'un appel à l'autre ; « Dériver » les redemandait par milliers à chaque fiche (69 ms sur 90)
+const keys = new Map();
+function keyOf(text) {
+  const raw = String(text ?? '');
+  let key = keys.get(raw);
+  if (key === undefined) {
+    if (keys.size > 20000) keys.clear();
+    key = normalize(raw).replace(/\s+/g, ' ').trim();
+    keys.set(raw, key);
+  }
+  return key;
+}
 const shown = (item, field) => {
   const value = item.meta?.[field];
   const filled = Array.isArray(value) ? value.some((entry) => String(entry ?? '').trim()) : value != null && String(value).trim() !== '';

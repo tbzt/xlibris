@@ -34,7 +34,8 @@ import { el, icon } from './dom.js';
 import { renderList } from './list-view.js';
 import { closeQuickMenu, openQuickMenu } from './quick-menu.js';
 import { queueScanSearch } from './scan.js';
-import { renderRecord } from './record.js';
+import { createPassage } from './leaf.js';
+import { adoptRecord, renderRecord, settleRecord } from './record.js';
 import { companionsKey } from '../companions.js';
 import { countOf } from '../words.js';
 import { mountMenuButton } from './home-menu.js';
@@ -563,7 +564,12 @@ export function renderCollection(root) {
   let viaHero = null; // S68 : volume ouvert depuis sa grande couverture ou la table, et non depuis sa place
   const markerFor = (id) => (viaHero === id && content.querySelector(`[data-hero="${CSS.escape(id)}"]`)) || content.querySelector(`[data-id="${CSS.escape(id)}"]`);
 
-  function select(id) {
+  const recordOptions = (item) => ({
+    color: colorOf(item), colorOf: (other) => colorOf(other), onClose: close, steps: () => neighbours(item.id), onOpen: openCompanion, onBrowse: browse, onMap: showOnMap, shelf: () => shelfAround(item),
+  });
+
+  /** ready (S158) : la fiche de ce volume, déjà dessinée à côté de celle qu'on quitte. */
+  function select(id, ready = null) {
     const before = selectedId;
     if (selectedId) markerFor(selectedId)?.setAttribute('aria-expanded', 'false');
     const item = id && getItems().find((candidate) => candidate.id === id);
@@ -572,6 +578,7 @@ export function renderCollection(root) {
     if (!item) {
       if (before) followArchipelago(content, null);
       recordItem = null;
+      dropBesides();
       delete record.dataset.mode;
       delete record.dataset.sheet; // S42 : la fiche suivante s'ouvre à mi-hauteur
       record.hidden = true;
@@ -582,13 +589,16 @@ export function renderCollection(root) {
     if (selectedId !== before) followArchipelago(content, selectedId); // S94 : voisins éclairés, un pas sur le chemin
     if (record.dataset.mode === 'edit') return; // pas de redessin pendant une saisie
     const companionsNow = companionsKey(getItems(), item) + requestKey(item.id) + (viewOf(getSettings()) === 'archipel'); // S78 : ou sa demande d'emprunt
-    if (item === recordItem && companionsNow === recordCompanions) return;
+    if (item === recordItem && companionsNow === recordCompanions) {
+      prepareBesides(); // le magasin a pu changer autour
+      return;
+    }
     recordCompanions = companionsNow;
     if (recordItem?.id !== id) delete record.dataset.sheet; // autre volume : mi-hauteur
     recordItem = item;
-    renderRecord(record, item, {
-      color: colorOf(item), colorOf: (other) => colorOf(other), onClose: close, steps: () => neighbours(id), onOpen: openCompanion, onBrowse: browse, onMap: showOnMap, shelf: () => shelfAround(item),
-    });
+    if (ready) adoptRecord(record, ready);
+    else renderRecord(record, item, recordOptions(item));
+    prepareBesides();
   }
 
   // ——— S45 : d'un volume à l'autre sans fermer la fiche ———
@@ -637,15 +647,79 @@ export function renderCollection(root) {
     });
   }
   function openCompanion(id) {
+    passage.finish();
     swapRecord(id);
   }
-  /** Ouvre la fiche du volume voisin ; false s'il n'y en a pas. */
-  function stepRecord(direction) {
-    if (!selectedId || record.dataset.mode === 'edit') return false;
+  // ——— S158 : les fiches voisines, dessinées d'avance quand rien ne presse, pour suivre le doigt sans attendre (leaf.js) ———
+
+  const besides = new Map(); // -1 et 1 → { id, node, items, settings }
+  let preparing = 0;
+  const whenIdle = window.requestIdleCallback ? (work) => requestIdleCallback(work, { timeout: 1500 }) : (work) => setTimeout(work, 200);
+  const stopWaiting = window.cancelIdleCallback ? (one) => cancelIdleCallback(one) : clearTimeout;
+  /** Sur téléphone, partout ; sur grand écran, la double page du Classique (les deux autres styles y ont déjà leur passage, take.js). */
+  const leafs = () => Boolean(selectedId) && record.dataset.mode !== 'edit' && (isPage() || (getSettings().style === 'classique' && Boolean(record.querySelector(':scope > .record-first'))));
+  function neighbourId(direction) {
     const ids = shownIds();
     const index = ids.indexOf(selectedId);
-    const target = index < 0 ? null : ids[index + direction];
+    return index < 0 ? null : ids[index + direction] ?? null;
+  }
+  function besideOf(direction) {
+    const id = leafs() ? neighbourId(direction) : null;
+    const known = besides.get(direction);
+    if (known && known.id === id && known.items === getItems() && known.settings === getSettings() && known.page === isPage()) return known.node;
+    known?.node.remove();
+    besides.delete(direction);
+    const item = id && getItems().find((one) => one.id === id);
+    if (!item) return null;
+    const node = el('section', { className: 'record is-beside is-waiting', inert: true, 'aria-hidden': 'true' });
+    renderRecord(node, item, { ...recordOptions(item), ahead: true });
+    record.after(node);
+    settleRecord(node); // mise en page tout de suite, pendant que rien ne presse : au départ du geste, il n'y a plus qu'à la montrer
+    besides.set(direction, { id, node, items: getItems(), settings: getSettings(), page: isPage() });
+    return node;
+  }
+  function dropBesides() {
+    stopWaiting(preparing);
+    for (const { node } of besides.values()) node.remove();
+    besides.clear();
+  }
+  function prepareBesides() {
+    stopWaiting(preparing);
+    if (!leafs()) return;
+    const next = (directions) => {
+      preparing = whenIdle(() => {
+        if (taking.isBusy() || passage.isBusy()) { next(directions); return; }
+        besideOf(directions[0]);
+        if (directions.length > 1) next(directions.slice(1)); // une à la fois : un geste ne doit pas attendre les deux
+      });
+    };
+    next([1, -1]);
+  }
+  const passage = createPassage(record, {
+    style: () => getSettings().style,
+    spread: () => !isPage(),
+    besideOf(direction) {
+      if (taking.isBusy()) taking.finish();
+      return besideOf(direction);
+    },
+    commit(direction) {
+      const { id, node } = besides.get(direction);
+      besides.delete(direction);
+      viaHero = null;
+      select(id, node);
+      node.remove();
+      record.scrollTop = 0;
+      keepInView(id, { instant: true });
+    },
+  });
+
+  /** Ouvre la fiche du volume voisin ; false s'il n'y en a pas. */
+  function stepRecord(direction) {
+    passage.finish();
+    if (!selectedId || record.dataset.mode === 'edit') return false;
+    const target = neighbourId(direction);
     if (!target) return false;
+    if (leafs() && passage.go(direction)) return true;
     if (!swapRecord(target) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       record.animate([{ translate: `${direction * 2.5}rem 0`, opacity: 0.4 }, { translate: '0 0', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' });
     }
@@ -658,7 +732,7 @@ export function renderCollection(root) {
   let swipe = null;
   const scrollsSideways = (node) => {
     for (let current = node; current && current !== record; current = current.parentElement) {
-      if (current.scrollWidth > current.clientWidth + 1 && getComputedStyle(current).overflowX !== 'visible') return true;
+      if (current.scrollWidth > current.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(current).overflowX)) return true;
     }
     return false;
   };
@@ -666,46 +740,72 @@ export function renderCollection(root) {
     swipe = null;
     record.classList.remove('is-swiping');
     record.style.translate = '';
-    record.style.opacity = '';
   };
-  record.addEventListener('touchstart', (event) => {
+  const onSwipeStart = (event) => {
+    const { target } = event;
+    if (!record.contains(target) && !passage.isBusy()) return; // en plein passage, le doigt peut tomber à côté de la fiche
+    passage.finish(); // un nouveau geste n'attend pas la fin du précédent
     resetSwipe();
     if (event.touches.length !== 1 || record.dataset.mode === 'edit') return;
     const { clientX: x, clientY: y } = event.touches[0];
     if (x < EDGE || x > window.innerWidth - EDGE) return;
-    if (event.target.closest('input, textarea, select, [contenteditable]') || scrollsSideways(event.target)) return;
-    swipe = { x, y, t: performance.now(), axis: null };
-  }, { passive: true });
-  record.addEventListener('touchmove', (event) => {
+    if (target.closest('input, textarea, select, [contenteditable]') || scrollsSideways(target)) return;
+    swipe = { x, y, axis: null, trail: [] };
+    if (!record.contains(target)) followFinger(target); // la fiche touchée vient de céder la place : ses gestes ne remontent plus jusqu'ici
+  };
+  document.addEventListener('touchstart', onSwipeStart, { passive: true });
+  const onSwipeMove = (event) => {
     if (!swipe) return;
-    const dx = event.touches[0].clientX - swipe.x;
-    const dy = event.touches[0].clientY - swipe.y;
+    const { clientX, clientY } = event.touches[0];
     if (!swipe.axis) {
-      if (Math.hypot(dx, dy) < 12) return;
-      swipe.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? 'x' : 'y';
+      const [dx, dy] = [clientX - swipe.x, clientY - swipe.y];
+      if (Math.hypot(dx, dy) < 10) return;
+      swipe.axis = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'x' : 'y';
       if (swipe.axis === 'y') {
         swipe = null; // défilement, ou feuille tirée vers le haut ou le bas
         return;
       }
-      swipe.edges = neighbours(selectedId) ?? {};
+      swipe.x = clientX; // la fiche part d'où le doigt est reconnu : pas de saut
       record.classList.add('is-swiping');
     }
-    // Vers un côté sans voisin : la fiche résiste.
-    const free = dx < 0 ? swipe.edges.next : swipe.edges.previous;
-    record.style.translate = `${free ? dx * 0.5 : dx * 0.15}px 0`;
-    record.style.opacity = String(free ? Math.max(0.5, 1 - Math.abs(dx) / 600) : 1);
-  }, { passive: true });
-  record.addEventListener('touchend', (event) => {
+    const dx = clientX - swipe.x;
+    swipe.trail.push({ x: clientX, t: event.timeStamp });
+    while (swipe.trail.length > 2 && event.timeStamp - swipe.trail[0].t > 90) swipe.trail.shift();
+    if (leafs()) passage.drag(dx);
+    else record.style.translate = `${dx * (neighbourId(dx < 0 ? 1 : -1) ? .5 : .15)}px 0`;
+  };
+  const onSwipeEnd = (event) => {
     if (swipe?.axis !== 'x') {
       resetSwipe();
       return;
     }
+    const { trail } = swipe;
     const dx = event.changedTouches[0].clientX - swipe.x;
-    const speed = Math.abs(dx) / Math.max(1, performance.now() - swipe.t);
+    // La vitesse des derniers instants : un doigt qui s'arrête avant de se lever ne lance rien
+    const span = trail.at(-1).t - trail[0].t;
+    const speed = span > 0 && event.timeStamp - trail.at(-1).t < 60 ? (trail.at(-1).x - trail[0].x) / Math.max(8, span) : 0;
+    swipe = null;
+    record.classList.remove('is-swiping');
+    if (!trail.length) return;
+    if (leafs()) {
+      passage.release(speed);
+      return;
+    }
     resetSwipe();
-    if (Math.abs(dx) > 72 || (Math.abs(dx) > 32 && speed > 0.5)) stepRecord(dx < 0 ? 1 : -1);
-  });
-  record.addEventListener('touchcancel', resetSwipe);
+    if (Math.abs(dx) > 72 || (Math.abs(dx) > 24 && speed * Math.sign(dx) > .35)) stepRecord(dx < 0 ? 1 : -1);
+  };
+  const onSwipeCancel = () => {
+    if (passage.isBusy()) passage.release(0, true);
+    resetSwipe();
+  };
+  const followFinger = (node) => {
+    const once = node === record ? null : new AbortController(); // hors de la fiche : le temps de ce geste
+    const { signal } = once ?? {};
+    node.addEventListener('touchmove', onSwipeMove, { passive: true, signal });
+    node.addEventListener('touchend', (event) => { once?.abort(); onSwipeEnd(event); }, { signal });
+    node.addEventListener('touchcancel', () => { once?.abort(); onSwipeCancel(); }, { signal });
+  };
+  followFinger(record);
 
   /**
    * S34 (revue n° 2, R13) : sur grand écran, la fiche ouverte resserre l'étagère et peut pousser le dos touché hors
@@ -866,6 +966,7 @@ export function renderCollection(root) {
     onRelease: (cancelled) => { if (taking.release(cancelled, () => select(null))) focusRecord(); },
   });
   function openRecord(id) {
+    passage.finish();
     const marker = markerFor(id);
     gestures.quiet();
     taking.finish();
@@ -888,6 +989,7 @@ export function renderCollection(root) {
   }
 
   function close() {
+    passage.finish();
     const previous = selectedId && markerFor(selectedId);
     if (takes(previous)) {
       const id = selectedId;
@@ -1702,6 +1804,8 @@ export function renderCollection(root) {
     }
   });
   return () => {
+    passage.finish();
+    dropBesides();
     kept = { library, fields: Object.fromEntries(new FormData(form)), expanded: [...expanded], sort: { ...sort }, scrollY: window.scrollY };
     taking.finish();
     gestures.end();
@@ -1712,5 +1816,6 @@ export function renderCollection(root) {
     window.removeEventListener('beforeunload', onBeforeUnload);
     phoneQuery.removeEventListener('change', onScreenChange);
     wideQuery.removeEventListener('change', onWideChange);
+    document.removeEventListener('touchstart', onSwipeStart);
   };
 }

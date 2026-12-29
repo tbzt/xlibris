@@ -183,8 +183,10 @@ function sceneGroup({ raison, href, volumes, total }, { colorOf, onOpen }, class
 }
 /** Voisins qui ne tiennent pas dans la largeur : retirés, plutôt que coupés ou hors d'atteinte. Celui du bord peut dépasser d'un tiers. */
 function trimScene(group) {
+  const list = [...group.querySelectorAll('li')];
+  for (const li of list) li.hidden = false; // déjà réglée, elle peut l'être de nouveau (adoptRecord)
   const box = group.getBoundingClientRect();
-  const all = [...group.querySelectorAll('li')].map((li) => ({ li, rect: li.getBoundingClientRect() }));
+  const all = list.map((li) => ({ li, rect: li.getBoundingClientRect() }));
   for (const { li, rect } of all.slice(1)) li.hidden = rect.left < box.left - rect.width / 3 || rect.right > box.right + rect.width / 3;
 }
 
@@ -303,7 +305,7 @@ let choosing = null; // { id, draft } : désaccords en train d'être tranchés (
 let trustOpen = null; // volume dont le bloc « Sources » est ouvert
 
 /** « 1 désaccord entre sources · 2 autres couvertures » : lien discret vers le bloc « Sources », rien s'il n'y a rien à voir. */
-function trustLink(item, root) {
+function trustLink(item, home) {
   const conflicts = disagreements(item).length;
   const covers = otherCovers(item).length;
   if (!conflicts && !covers) return '';
@@ -311,7 +313,7 @@ function trustLink(item, root) {
     type: 'button',
     className: 'link trust-link',
     onclick: () => {
-      const block = root.querySelector('.record-trust');
+      const block = home().querySelector('.record-trust');
       const details = block.querySelector('details');
       if (covers && !conflicts) details.open = true; // S117 : avec un désaccord, les couvertures sont parmi les choix
       block.scrollIntoView({ block: 'start' });
@@ -1491,13 +1493,38 @@ function statusesOf(reading, item, line) {
   return buttons;
 }
 
+/** Ce qui se règle une fois la fiche en page : la largeur des rangées, l'endroit où chaque bande s'ouvre. */
+export function settleRecord(root) {
+  root.querySelectorAll('page' in root.dataset ? '.scene.is-near' : '.scene').forEach(trimScene); // au téléphone, les rangées du bas défilent
+  // La bande s'ouvre sur ce volume, pas sur le tome 1.
+  const strip = root.querySelector('.record-strip');
+  const current = strip?.querySelector('.is-current');
+  if (current) strip.scrollLeft = current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
+  const place = root.querySelector('.strip-place');
+  if (place) place.parentElement.scrollLeft = place.offsetLeft - place.parentElement.clientWidth * .28;
+}
+
+/** La fiche dessinée d'avance (beside) devient la fiche ouverte (root), sans la redessiner (S158). */
+export function adoptRecord(root, beside) {
+  const restoreFocus = keepFocus(root);
+  beside.adoptedBy = root;
+  for (const name of Object.keys(root.dataset)) if (name !== 'sheet') delete root.dataset[name];
+  Object.assign(root.dataset, beside.dataset);
+  for (const name of ['--before', '--after']) root.style.setProperty(name, beside.style.getPropertyValue(name));
+  root.replaceChildren(...beside.childNodes);
+  settleRecord(root);
+  restoreFocus();
+}
+
 export function renderRecord(root, item, options) {
   const { color, onClose } = options;
   const { meta } = item;
   // Invitation à noter gardée quand la collection redessine la fiche (synchronisation), effacée au geste suivant.
   const justFinished = options.justFinished ?? (root.dataset.finished === item.id && FINISHED.includes(item.lecture?.statut));
   root.dataset.finished = justFinished ? item.id : '';
-  const rerender = (next, extra = {}) => renderRecord(root, next, { ...options, justFinished: false, ...extra });
+  // S158 : dessinée d'avance à côté de la fiche ouverte, puis passée dans celle-ci (adoptRecord) : ses boutons redessinent la bonne
+  const home = () => root.adoptedBy ?? root;
+  const rerender = (next, extra = {}) => renderRecord(home(), next, { ...options, ahead: false, justFinished: false, ...extra });
   const { surtitre, titre, sousTitre } = headingOf(item, categoryOf(item).label);
   const edition = meta.editeur ? el('span', {}, indexed('editeur', meta.editeur), meta.annee ? `, ${meta.annee}` : '') : meta.annee && String(meta.annee);
   const works = worksBlocks(item, rerender);
@@ -1555,7 +1582,7 @@ export function renderRecord(root, item, options) {
         sousTitre && el('p', { className: 'record-subtitle' }, sousTitre),
         ...[['who', indexed('personne', meta.auteurs, item)], ['others', othersLine(item, keyed ? '' : undefined)], ['edition', edition], ['facts', factsText(item)]].filter(([, line]) => line).map(([name, line]) => el('p', { className: `record-${name}` }, keyed ? el('span', { className: 'record-key' }, { who: peopleLabel(item).replace('(s)', ''), others: 'Traduction', edition: publisherLabel(item), facts: 'Format' }[name]) : '', line)), // S137 : la page de titre du Classique les met en scène
         pdfLead(item, rerender, editable),
-        editable ? trustLink(item, root) : ''),
+        editable ? trustLink(item, home) : ''),
       others.length ? el('div', { className: 'scene-others' }, ...others) : '',
       phone ? '' : tools),
     phone && style === 'rayonnage' ? el('div', { className: 'loan-paper' }, pagesOf(item, rerender), onLoan ? loan : '') : '',
@@ -1564,8 +1591,8 @@ export function renderRecord(root, item, options) {
     type: 'button',
     className: 'record-edit',
     onclick: () => {
-      root.dataset.mode = 'edit';
-      renderEditForm(root, item, { onDone: rerender, onDeleted: onClose });
+      home().dataset.mode = 'edit';
+      renderEditForm(home(), item, { onDone: rerender, onDeleted: onClose });
     },
   }, 'Modifier') : '';
   const reading = readingBlock(item, rerender) ?? '';
@@ -1623,13 +1650,8 @@ export function renderRecord(root, item, options) {
     el('div', { className: 'record-end' }, ...end),
   ] : [...top, ...urgent, tiesFirst ? related : '', ...first, notesBlock(item), ...verso, ...end,
     phone && (statuses || edit) ? el('div', { className: 'record-bar' }, statuses, edit) : '']));
-  const place = root.querySelector('.strip-place');
-  root.querySelectorAll(phone ? '.scene.is-near' : '.scene').forEach(trimScene); // au téléphone, les rangées du bas défilent
-  // La bande s'ouvre sur ce volume, pas sur le tome 1.
-  const strip = root.querySelector('.record-strip');
-  const current = strip?.querySelector('.is-current');
-  if (current) strip.scrollLeft = current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
+  if (options.ahead) return; // S158 : d'avance, elle n'est pas encore dans la page ; qui la pose la règle (settleRecord)
   root.hidden = false;
-  if (place) place.parentElement.scrollLeft = place.offsetLeft - place.parentElement.clientWidth * .28;
+  settleRecord(root);
   restoreFocus();
 }

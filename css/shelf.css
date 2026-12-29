@@ -288,7 +288,19 @@ a.spine { text-decoration: none; }
   .record-tools { position: static; order: -1; flex-basis: 100%; justify-content: flex-end; }
   .record .record-text { padding-top: 0; }
 }
-.record.is-swiping { transition: none; }
+.record:is(.is-swiping, .is-passing, .is-beside) { transition: none; }
+/* S158 : d'un volume à l'autre (leaf.js) ; la fiche voisine attend à côté, cachée */
+.record.is-beside { view-transition-name: none; }
+.record.is-waiting { visibility: hidden; }
+.record.is-passing, .is-passing ~ .record.is-beside { overflow: hidden; }
+.record.is-leaf { transform-origin: 0 50%; backface-visibility: hidden; }
+.record.is-half { pointer-events: none; transform-origin: 50% 50%; backface-visibility: hidden; overflow: hidden; }
+.leaf-shade { position: fixed; inset: 0; pointer-events: none; background: var(--fold-shade, transparent); }
+/* Au Rayonnage, deux fiches sur la même table : seuls le rayon et les bords se fondent l'un dans l'autre */
+:root[data-style] .record.is-over { background: transparent; }
+.record.is-over > .record-shelf { opacity: var(--seen, 0); }
+.record.is-over:not(.is-half-way) { clip-path: inset(0 0 calc(3.5rem + 4px + env(safe-area-inset-bottom)) 0); }
+.record.is-over:not(.is-half-way) > .record-top { opacity: 0; }
 /* S45 : la fiche défile seule ; arrivée en haut, elle ne passe pas le geste à la page (pas de « tirer pour actualiser »). */
 .record, .quick-menu, .bulk-panel { overscroll-behavior: contain; }
 .record dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .25rem 1.5rem; }

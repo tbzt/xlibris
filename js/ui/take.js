@@ -62,8 +62,8 @@ function frontOf(cover, from, onReady) {
 }
 const titleBy = (cover) => cover.closest('.record')?.querySelector('h2')?.textContent ?? '';
 
-/** Le volume dessiné entre le dos (from) et la couverture : { pose(p), end() }. */
-function volume(from, cover) {
+/** Le volume dessiné entre le dos (from) et la couverture : { pose(p), shift(x), end() } ; shift l'écarte de côté (leaf.js). */
+export function volume(from, cover) {
   let width; let height; let scale; let to; let at = 0;
   const tilt = parseFloat(getComputedStyle(cover).rotate) || 0;
   const back = from.face ? '' : el('div', { className: 'take-spine' }, from.node);
@@ -92,7 +92,7 @@ function volume(from, cover) {
   box.append(frontOf(cover, from, () => { if (cover.isConnected) { fit(); pose(at); } }));
   const layer = el('div', { className: 'take-layer', 'aria-hidden': 'true', inert: true }, box);
   document.body.append(layer);
-  return { pose, end: () => layer.remove() };
+  return { pose, shift: (x) => { layer.style.transform = `translateX(${x}px)`; }, end: () => layer.remove() };
 }
 
 /** La prise en main d'une fiche : ouvrir, tirer, reposer, passer au voisin. record : la fiche (« .record »). */
