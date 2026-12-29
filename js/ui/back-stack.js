@@ -102,11 +102,11 @@ export function dropStep(n) {
 }
 
 let leaveGuard = null;
-/** Garde posée par la vue affichée : false si l'on ne doit pas la quitter (saisie en cours refusée d'abandonner). */
+/** Garde posée par la vue affichée : false si l'on ne doit pas la quitter tout de suite (saisie en cours) ; elle pose alors la question, et appelle proceed() si l'on abandonne (S160). */
 export function setLeaveGuard(guard) {
   leaveGuard = guard;
 }
-export const mayLeave = () => !leaveGuard || leaveGuard();
+export const mayLeave = (proceed) => !leaveGuard || leaveGuard(proceed);
 
 /** Nombre de couches ouvertes. */
 export const openLayers = () => stack.length;

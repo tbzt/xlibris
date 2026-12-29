@@ -14,6 +14,8 @@ import { SALLES, salleOf, toCloth } from '../style.js';
 import { countOf } from '../words.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
+import { emptyPlace } from './empty.js';
+import { ask } from './question.js';
 import { bookplate, exlibris } from './plate.js';
 import { formatDay } from './view-helpers.js';
 
@@ -68,7 +70,7 @@ function renderIndex(root) {
         const shown = catalogues.filter(({ de }) => de === friend.uid).reduce((sum, { volumes }) => sum + volumes.length, 0);
         return el('li', {}, el('a', { href: friendHref(friend.uid) }, bookplate(friend.profil), el('span', {}, friend.profil.nom)),
           el('span', { className: 'note' }, shown ? countOf(shown, 'volume montré', 'volumes montrés') : 'Ne montre rien pour l\'instant'));
-      })) : el('p', {}, 'Votre cercle est vide. Invitez un ami par son courriel Google : une fois d\'accord, chacun choisit ce qu\'il montre.'),
+      })) : emptyPlace('Votre cercle est vide. Invitez un ami par son courriel Google : une fois d\'accord, chacun choisit ce qu\'il montre.', { label: 'Amis' }),
       envoyees.length ? el('ul', { className: 'record-list' }, ...envoyees.map((link) => el('li', {}, `${link.vers}, invitation en attente `,
         el('button', { type: 'button', className: 'link', onclick: () => act(() => dropLink(link), 'Invitation retirée.') }, 'Retirer')))) : '');
   }
@@ -153,8 +155,8 @@ function renderFriend(root, uid) {
     head.replaceChildren(el('div', { className: 'friend-head' }, bookplate(who.profil),
       el('div', {}, el('h1', {}, who.profil.nom),
         el('p', {}, count ? `${countOf(count, 'volume montré', 'volumes montrés')}, à jour du ${formatDay(catalogues.map(({ publie }) => publie).sort().at(-1))}.` : `${who.profil.nom} ne montre rien pour l'instant.`),
-        el('button', { type: 'button', className: 'link', onclick: () => {
-          if (!confirm(`Retirer ${who.profil.nom} de votre cercle ? Chacun cessera aussitôt de voir ce que l'autre montre.`)) return;
+        el('button', { type: 'button', className: 'link', onclick: async ({ currentTarget: from }) => {
+          if (!await ask(`Retirer ${who.profil.nom} de votre cercle ?`, { from, yes: 'Retirer', note: 'Chacun cessera aussitôt de voir ce que l\'autre montre.' })) return;
           act(async () => {
             await removeFriend(who);
             location.hash = '#/cercle';

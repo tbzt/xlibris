@@ -8,6 +8,7 @@ import {
   saveAllowedEmails, selectLibrary, setMemberRole, subscribe,
 } from '../store.js';
 import { el } from './dom.js';
+import { ask } from './question.js';
 import { exlibris } from './plate.js';
 import { peopleList, readerPanel, readersKey } from './readers-settings.js';
 
@@ -55,10 +56,10 @@ function libraryRow(library, uid, status) {
     }, 'Renommer') : '',
     owner && !main ? el('button', {
       type: 'button',
-      onclick: () => run(status, async () => {
+      onclick: ({ currentTarget: from }) => run(status, async () => {
         const count = await countLibraryItems(library.id);
         const what = count ? `ses ${countOf(count, 'volume')}, leurs photos et vos lectures` : 'cette bibliothèque vide';
-        if (!confirm(`Supprimer définitivement « ${library.nom} » et ${what} ? C'est irréversible ; exportez-la d'abord si besoin.`)) return 'Suppression annulée.';
+        if (!await ask(`Supprimer définitivement « ${library.nom} » et ${what} ?`, { from, yes: 'Supprimer', note: 'C\'est irréversible ; exportez-la d\'abord si besoin.' })) return 'Suppression annulée.';
         await deleteLibrary(library.id);
         return `« ${library.nom} » supprimée.`;
       }),
@@ -67,8 +68,8 @@ function libraryRow(library, uid, status) {
   if (!owner) {
     actions.append(el('button', {
       type: 'button',
-      onclick: () => run(status, async () => {
-        if (!confirm(`Quitter « ${library.nom} » ? Vous ne la verrez plus, sauf nouvelle invitation. Vos statuts de lecture restent les vôtres.`)) return 'Annulé.';
+      onclick: ({ currentTarget: from }) => run(status, async () => {
+        if (!await ask(`Quitter « ${library.nom} » ?`, { from, yes: 'Quitter', no: 'Rester', note: 'Vous ne la verrez plus, sauf nouvelle invitation. Vos statuts de lecture restent les vôtres.' })) return '';
         await leaveLibrary(library.id);
         return `Vous avez quitté « ${library.nom} ».`;
       }),
@@ -94,8 +95,8 @@ function sharePanel(library, uid, status) {
     }));
     return el('li', {}, exlibris(memberProfile(library.id, member.uid, who(member)), 'is-small'), ' ', who(member), ' ', select, ' ', el('button', {
       type: 'button',
-      onclick: () => run(status, async () => {
-        if (!confirm(`Retirer ${who(member)} de « ${library.nom} » ?`)) return 'Annulé.';
+      onclick: ({ currentTarget: from }) => run(status, async () => {
+        if (!await ask(`Retirer ${who(member)} de « ${library.nom} » ?`, { from, yes: 'Retirer' })) return '';
         await removeMember(library.id, member.uid);
         return `${who(member)} retiré(e).`;
       }),
@@ -174,8 +175,8 @@ function legacySection() {
       }
       result.replaceChildren(el('div', { className: 'actions' }, el('button', {
         type: 'button',
-        onclick: () => run(status, async () => {
-          if (!confirm(`Supprimer définitivement l'ancienne copie (${countOf(volumes, 'volume', 'volumes', { none: 'aucun volume' })}, ${countOf(photos, 'photo', 'photos', { none: 'aucune photo' })}) ? Vérifiez d'abord que votre bibliothèque principale est complète.`)) return 'Suppression annulée.';
+        onclick: ({ currentTarget: from }) => run(status, async () => {
+          if (!await ask(`Supprimer définitivement l'ancienne copie (${countOf(volumes, 'volume', 'volumes', { none: 'aucun volume' })}, ${countOf(photos, 'photo', 'photos', { none: 'aucune photo' })}) ?`, { from, yes: 'Supprimer', note: 'Vérifiez d\'abord que votre bibliothèque principale est complète.' })) return 'Suppression annulée.';
           const count = await deleteLegacyCopy();
           result.replaceChildren();
           return `Ancienne copie supprimée (${countOf(count, 'document', 'documents', { none: 'aucun document' })}).`;

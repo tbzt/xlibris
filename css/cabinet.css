@@ -706,3 +706,19 @@
     & .record-reading .choices.segmented { width: auto; margin-inline: 0; padding-inline: 1rem; }
   }
 }
+
+/* S160 : la question est un cartel ; le vide, un clou, l'emplacement clair qu'il laisse et son cartel */
+[data-style="cabinet"] {
+  & .question { padding: 1rem; border: 2px solid var(--ink); background: var(--bg); }
+  & .question-text { font: 800 1.375rem/1.1 var(--serif); }
+  & .edit-form > .question { margin-inline: -1.25rem; padding: .75rem 1.25rem 1rem; border-width: 2px 0 0; background: var(--card); }
+  & .empty-place { display: grid; grid-template-columns: auto minmax(0, 24rem); align-items: start; gap: 0 1.25rem; margin-block: 2.5rem; }
+  & .empty-mark { position: relative; width: 6.5rem; height: 9rem; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  & .empty-mark::before { content: ""; position: absolute; left: calc(50% - .25rem); top: .75rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--ink); }
+  & .empty-label { padding: .75rem 0 0; border-top: 2px solid var(--ink); }
+  & .empty-says { font: 750 1.25rem/1.15 var(--serif); }
+  @media (prefers-reduced-motion: no-preference) {
+    & .tile[data-just="set"] ~ .status-word { animation: mark-stick .26s var(--ease) both; }
+    & .status-word.is-leaving { animation: mark-peel .3s ease-in both; }
+  }
+}

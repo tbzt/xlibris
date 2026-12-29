@@ -20,7 +20,7 @@ export function mountUpdateNote(root, registering) {
     if (root.hidden === !show) return;
     root.hidden = !show;
     root.replaceChildren(...(show ? [el('p', {}, ready ? 'Une nouvelle version est prête. ' : 'Un autre de vos appareils a une version plus récente. ',
-      el('button', { type: 'button', className: 'link', onclick: () => { if (mayLeave()) location.reload(); } }, 'Recharger'), ' · ',
+      el('button', { type: 'button', className: 'link', onclick: () => { if (mayLeave(() => location.reload())) location.reload(); } }, 'Recharger'), ' · ',
       el('button', { type: 'button', className: 'link', onclick: () => { dismissed = true; render(); } }, 'Plus tard'))] : []));
   }
   render();

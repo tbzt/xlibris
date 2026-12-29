@@ -4,6 +4,7 @@ import { accessInbox } from '../access.js';
 import { answerAccess, dropAccessRequest, forbidEmail, allowEmail, getAccess, isAdmin, subscribe } from '../store.js';
 import { countOf } from '../words.js';
 import { el } from './dom.js';
+import { ask } from './question.js';
 import { formatDay } from './view-helpers.js';
 
 export function renderAccess(root) {
@@ -60,8 +61,8 @@ export function renderAccess(root) {
       refusees.length ? el('details', {}, el('summary', {}, countOf(refusees.length, 'demande refusée', 'demandes refusées')), el('ul', { className: 'record-list' }, ...refusees.map(row))) : '',
     ].filter(Boolean));
     accounts.replaceChildren(!comptes ? el('p', { className: 'note' }, 'Lecture des comptes…') : comptes.length ? el('ul', { className: 'record-list' }, ...comptes.map((address) => {
-      const remove = el('button', { type: 'button', 'aria-label': `Retirer ${address}`, onclick: () => {
-        if (confirm(`Retirer l'accès de ${address} ? Ses données ne sont pas effacées.`)) act(() => forbidEmail(address), `${address} ne peut plus entrer.`, remove);
+      const remove = el('button', { type: 'button', 'aria-label': `Retirer ${address}`, onclick: async () => {
+        if (await ask(`Retirer l'accès de ${address} ?`, { from: remove, yes: 'Retirer', note: 'Ses données ne sont pas effacées.' })) act(() => forbidEmail(address), `${address} ne peut plus entrer.`, remove);
       } }, 'Retirer');
       return el('li', { className: 'access-account' }, el('span', {}, address), remove);
     })) : el('p', { className: 'note' }, 'Aucun autre compte que le vôtre.'));

@@ -13,6 +13,7 @@ import { countOf } from '../words.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
+import { emptyPlace } from './empty.js';
 import { signature } from './plate.js';
 import { periodShelf } from './shelf-view.js';
 import { createShowcasePanel } from './showcase.js';
@@ -56,7 +57,7 @@ function renderIndex(root) {
       const faces = cover ? [cover, ...volumes.filter(({ id }) => id !== cover.id)].slice(0, faceCount()) : [];
       return el('li', cover ? { 'data-salle': salleOf(cover.type) } : {}, el('a', { href: hrefOf(anthology.id) }, faces.length ? el('span', { className: 'anthology-faces' }, ...faces.map((item) => faceOf(item, colorOf))) : '',
         el('div', {}, el('h2', {}, anthology.titre), el('p', { className: 'note' }, `${countOf(volumes.length, 'volume', 'volumes', { none: 'Vide' })}${getShowcase(anthologyShowcaseKey(anthology.id)) ? ' · en ligne' : ''}`))));
-    })) : '');
+    })) : emptyPlace('Aucun florilège pour l\'instant.', { label: 'Florilèges', same: true }));
   }
   const shown = () => (wideScreen.matches ? [form, problem, list] : [list, form, problem]); // en grand, « Nouveau florilège » est à côté du titre
   const compose = () => root.replaceChildren(el('h1', {}, 'Florilèges'),
@@ -174,7 +175,7 @@ export function renderAnthologies(root) {
           editing ? el('button', { type: 'button', className: 'danger', onclick: remove }, 'Supprimer le florilège') : ''),
         el('p', { className: 'anthology-status', role: 'status' })),
         shown.length ? el('ol', { className: 'anthology-list' }, ...shown.map((item, index) => row(item, index, shown, anthology, colorOf)))
-          : el('p', {}, 'Il est vide. Dans la ', el('a', { href: '#/' }, 'Collection'), ', maintenez l\'appui sur un volume (ou « Prendre en main »), prenez-en d\'autres, puis posez-les sur « Florilège ».'),
+          : emptyPlace('Il est vide.', { label: 'Volumes', same: true }, el('p', {}, 'Dans la ', el('a', { href: '#/' }, 'Collection'), ', maintenez l\'appui sur un volume (ou « Prendre en main »), prenez-en d\'autres, puis posez-les sur « Florilège ».')),
         shown.length && !editing ? signature(getSignature()) : '',
         sharing && owner ? el('section', { 'aria-labelledby': 'anthology-online' }, el('h2', { id: 'anthology-online' }, 'Vitrine'),
           el('p', {}, 'Une page lisible sans compte par toute personne qui en a l\'adresse : titre, présentation, et pour chaque volume sa couverture (sauf vos photos), son titre, ses auteurs, son éditeur, son année et votre mot. Elle ne dit pas ce que vous possédez.'),

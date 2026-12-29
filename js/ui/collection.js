@@ -31,6 +31,9 @@ import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, s
 import { lastBackups } from './backup-panel.js';
 import { createBulkBar } from './bulk-bar.js';
 import { el, icon } from './dom.js';
+import { emptyPlace } from './empty.js';
+import { showChanges } from './marks.js';
+import { ask, dropQuestion } from './question.js';
 import { renderList } from './list-view.js';
 import { closeQuickMenu, openQuickMenu } from './quick-menu.js';
 import { queueScanSearch } from './scan.js';
@@ -202,8 +205,7 @@ function choiceField(label, setting, labels) {
 /** Collection vide (S20) : le premier geste est de scanner ; import et jeu fictif en second. */
 function emptyCollection() {
   const editable = canEditLibrary();
-  return el('div', { className: 'empty-collection' },
-    el('p', { className: 'empty-title' }, 'Les rayonnages attendent leur premier volume.'),
+  return emptyPlace('Les rayonnages attendent leur premier volume.', { label: 'Volumes', className: 'empty-collection' },
     editable ? el('p', {}, el('a', { className: 'button primary', href: '#/scanner' }, 'Ajouter un premier livre')) : '',
     editable ? el('p', { className: 'note' }, 'Code-barres, titre, ou PDF. Vous avez déjà une liste ? ',
       el('a', { href: '#/reglages?ouvrir=tableur' }, 'Importer un tableur'), ' ou ', el('a', { href: '#/reglages?ouvrir=sauvegarde' }, 'une sauvegarde'), '.') : el('p', { className: 'note' }, 'Cette bibliothèque est encore vide.'),
@@ -381,7 +383,7 @@ export function renderCollection(root) {
       styleOf: () => getSettings().style,
       colorOf: (item) => colorOf(item),
       placeOf: (id) => content.querySelector(`[data-id="${CSS.escape(id)}"]`),
-      onReturn: (id) => togglePick(id),
+      onReturn: (id) => { if (!staleClick()) togglePick(id); }, // S160 : le volume part de sous le doigt ; levé pendant le trajet, le clic tombait sur sa copie en main et la reposait
     },
   });
   root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, readOnlyNote, backupNote, collationNote, reminder, nextRead, elsewhere, content, record, bulk.node);
@@ -561,6 +563,7 @@ export function renderCollection(root) {
   content.addEventListener('dragstart', (event) => { if (event.target.closest?.(MARKERS)) event.preventDefault(); });
   bulk.hand.node.addEventListener('dragstart', (event) => event.preventDefault());
   bulk.hand.node.addEventListener('pointerdown', (event) => {
+    swallowClick = false;
     if (event.button === 0) grip = { pointer: event.pointerId, touch: event.pointerType === 'touch', x: event.clientX, y: event.clientY, id: null, taken: true, menu: null };
   });
   const onGripMove = (event) => {
@@ -1111,8 +1114,20 @@ export function renderCollection(root) {
   function leaveEdit() {
     if (record.dataset.mode !== 'edit') return false;
     const form = record.querySelector('form');
-    if (!form?.dataset.dirty || confirm('Abandonner les modifications de cette fiche ?')) record.querySelector('.edit-cancel')?.click();
+    if (!form?.dataset.dirty) record.querySelector('.edit-cancel')?.click();
+    else if (!dropQuestion()) askLeave(() => record.querySelector('.edit-cancel')?.click()); // redemandé : on reste
     return true;
+  }
+  /** S160 : la question prend la place de la barre d'enregistrement ; Retour y est suivi par la fiche elle-même. */
+  function askLeave(proceed) {
+    const form = record.querySelector('form');
+    // Après le geste en cours : le menu, s'il était ouvert, se referme d'abord et rend le focus.
+    setTimeout(async () => {
+      if (!form.isConnected) return;
+      const last = form.contains(document.activeElement) ? document.activeElement : form.querySelector('.edit-cancel');
+      const gone = await ask('Abandonner les modifications ?', { from: last, place: form.querySelector('.save-bar'), yes: 'Abandonner', no: 'Continuer la saisie', back: false });
+      if (gone && form.isConnected) proceed();
+    });
   }
   for (const type of ['input', 'change']) {
     record.addEventListener(type, (event) => {
@@ -1133,7 +1148,14 @@ export function renderCollection(root) {
   const stopBack = onUserBack(onPopState);
   /** S45 (revue UX n° 6, C10) : une saisie commencée n'est pas perdue sans prévenir (autre onglet, rechargement). */
   const dirtyEdit = () => record.dataset.mode === 'edit' && Boolean(record.querySelector('form')?.dataset.dirty);
-  setLeaveGuard(() => !dirtyEdit() || confirm('Abandonner les modifications de cette fiche ?'));
+  setLeaveGuard((proceed) => {
+    if (!dirtyEdit()) return true;
+    askLeave(() => {
+      record.querySelector('form')?.removeAttribute('data-dirty');
+      proceed?.();
+    });
+    return false;
+  });
   const onBeforeUnload = (event) => {
     if (!dirtyEdit()) return;
     event.preventDefault();
@@ -1154,7 +1176,7 @@ export function renderCollection(root) {
     const { rangement: chosen, meuble, murTaille, style } = getSettings();
     const vue = viewOf(getSettings());
     const rangement = vue === 'catalogue' && chosen === 'teinte' ? 'type' : chosen; // S137 : un catalogue ne se range pas par teinte
-    shown = { items: all, vue, rangement: chosen, meuble, murTaille, theme: themeOf(getSettings()), folds: foldSignature(getSettings().etageresRepliees) };
+    shown = { items: all, library: getLibrary()?.id, vue, rangement: chosen, meuble, murTaille, theme: themeOf(getSettings()), folds: foldSignature(getSettings().etageresRepliees) };
 
     for (const button of form.querySelectorAll('[data-setting]')) {
       button.setAttribute('aria-pressed', String({ ...getSettings(), vue, rangement }[button.dataset.setting] === button.dataset.value));
@@ -1399,10 +1421,10 @@ export function renderCollection(root) {
     }
     const suggestion = text ? suggestQuery(all, text) : null;
     const everywhere = text && active ? searchItems(all, { query: text }).length : 0;
-    return el('div', { className: 'no-result' },
-      elsewhere.hidden ? el('p', {}, text ? `Aucun volume pour « ${text} »${active ? ' avec ces filtres' : ''}.`
+    const says = elsewhere.hidden ? (text ? `Aucun volume pour « ${text} »${active ? ' avec ces filtres' : ''}.`
         : form.elements.emprunt.value === 'a_rendre' && getBorrowedFromFriends().length ? 'Rien de vos rayons à rendre ; ce que vos amis vous ont prêté est au-dessus.'
-          : 'Aucun volume ne correspond à ces filtres.') : '',
+          : 'Aucun volume ne correspond à ces filtres.') : '';
+    return emptyPlace(says, { label: text ? `« ${text} »${active ? ' avec ces filtres' : ''}` : 'Avec ces filtres', className: 'no-result', same: !form.elements.emprunt.value },
       suggestion && el('p', {}, 'Vouliez-vous dire ', el('button', { type: 'button', className: 'link', onclick: () => search(suggestion) }, suggestion), '\u00a0?'),
       el('div', { className: 'actions' },
         everywhere ? el('button', { type: 'button', onclick: () => setFilters({ possession: '' }) }, `Chercher sans les filtres (${everywhere.toLocaleString('fr')})`) : '',
@@ -1891,7 +1913,9 @@ export function renderCollection(root) {
         if (focused) form.querySelector(`[data-setting="${focused}"][aria-pressed="true"]`)?.focus();
       }, content);
     } else if (items !== shown.items) {
+      const before = shown.library === getLibrary()?.id ? shown.items : null;
       update();
+      showChanges(content, before, items, getSettings().style); // S160
       computeMissingColors();
     } else if (foldSignature(getSettings().etageresRepliees) !== shown.folds) {
       update(); // S37 : étagère repliée ou dépliée sur un autre appareil (ici, applyFolds a déjà tout fait)

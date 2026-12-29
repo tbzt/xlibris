@@ -12,5 +12,8 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+/** Guillemets et ponctuation double liés à leur mot : jamais seuls au bout d'une ligne (S160). */
+export const bound = (text) => text.replace(/« /g, '«\u00a0').replace(/ ([»?!:;])/g, '\u00a0$1');
+
 /** Icône au trait (S46), décorative : le nom accessible est porté par le bouton. Dessins : css/base.css, --i-*. */
 export const icon = (name) => el('span', { className: `icon icon-${name}`, 'aria-hidden': 'true' });

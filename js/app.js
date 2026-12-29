@@ -164,7 +164,7 @@ document.addEventListener('click', (event) => {
     window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     return;
   }
-  if (target !== current && !mayLeave()) event.preventDefault();
+  if (target !== current && !mayLeave(() => { location.hash = target; })) event.preventDefault();
 });
 
 window.addEventListener('hashchange', () => navigate());

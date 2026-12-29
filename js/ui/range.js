@@ -18,6 +18,7 @@ import { capitalize, countOf } from '../words.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
+import { emptyPlace } from './empty.js';
 import { factsBlock } from './facts.js';
 import { findForItem } from '../sources/wikidata.js';
 import { createSheet } from './sheet.js';
@@ -50,7 +51,7 @@ function renderIndex(root) {
     ranges.length ? el('ul', { className: 'range-index' }, ...ranges.map(({ nom, volumes }) => el('li', {},
       el('a', { href: rangeHref(nom) }, nom),
       el('span', { className: 'note' }, `${countOf(volumes.filter(({ possession }) => possession === 'possede').length, 'possédé', 'possédés', { none: 'aucun possédé' })}. ${rangeSentence(nom)}`))))
-      : el('p', {}, 'Aucune gamme : le champ « Gamme » des fiches est vide. La ', el('a', { href: '#/entretien' }, 'Collation'), ' peut le chercher.'));
+      : emptyPlace('Aucune gamme : le champ « Gamme » des fiches est vide.', { label: 'Gammes' }, el('p', {}, 'La ', el('a', { href: '#/entretien' }, 'Collation'), ' peut le chercher.')));
 }
 
 export function renderRange(root) {

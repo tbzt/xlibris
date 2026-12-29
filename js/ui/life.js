@@ -7,7 +7,7 @@ import { localDay } from '../day.js';
 import { PHRASE_MAX, phraseOn } from '../phrases.js';
 import { searchItems } from '../search.js';
 import {
-  canEditLibrary, getDepartures, getItemsReadBy, getLibrary, getLifeKey, getPhrases, getSeriesTotals, getSettings, getTrophies, removeDepartures, saveItem, savePhrase, subscribe,
+  canEditLibrary, getDepartures, getItemsReadBy, getLibrary, getLifeKey, getPhrases, getSeriesTotals, getSettings, getTrophies, removeDepartures, restoreDeparture, saveItem, savePhrase, subscribe,
 } from '../store.js';
 import { ME } from '../readers.js';
 import { SALLES } from '../style.js';
@@ -195,7 +195,7 @@ export function renderLife(root, { reader = ME, collection = true } = {}) {
     const list = collection ? getDepartures() : [];
     return list.length ? el('details', { className: 'life-gone' }, el('summary', {}, countOf(list.length, 'volume parti', 'volumes partis')),
       el('ul', {}, ...list.toSorted((a, b) => b.le.localeCompare(a.le)).map((departure) => el('li', {}, nameOf(departure.fiche), ' ',
-        el('button', { type: 'button', className: 'link', 'aria-label': `Oublier ${nameOf(departure.fiche)}`, onclick: () => { if (confirm(`Oublier « ${nameOf(departure.fiche)} » ? Son histoire et ses lectures disparaîtront du Récit et des Chiffres.`)) removeDepartures([departure.id]); } }, 'Oublier'))))) : '';
+        el('button', { type: 'button', className: 'link', 'aria-label': `Oublier ${nameOf(departure.fiche)}`, onclick: () => { removeDepartures([departure.id]); offerUndo(`« ${nameOf(departure.fiche)} » oublié : son histoire et ses lectures quittent le Récit et les Chiffres.`, () => restoreDeparture(departure)); } }, 'Oublier'))))) : '';
   }
 
   function render() {

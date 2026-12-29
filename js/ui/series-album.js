@@ -18,6 +18,7 @@ import { explain, leave, lineButton, putOff } from './answers.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
+import { emptyPlace } from './empty.js';
 import { factsBlock } from './facts.js';
 import { findForItem } from '../sources/wikidata.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
@@ -75,7 +76,7 @@ function renderIndex(root) {
     counts.trous || counts.completes ? el('div', { className: 'choices segmented', role: 'group', 'aria-label': 'Séries montrées' }, ...Object.entries(WANTED).filter(([name]) => counts[name]).map(([name, label]) => el('button', {
       type: 'button', id: `series-${name}`, 'aria-pressed': String(name === wanted), onclick: () => { wanted = name; renderIndex(root); document.getElementById(`series-${name}`)?.focus(); },
     }, `${label} ${counts[name].toLocaleString('fr')}`))) : '',
-    list.length ? el('ul', { className: 'range-index series-shelves' }, ...list.filter(kept[wanted]).map(row)) : el('p', {}, 'Aucune série : le champ « Série » des fiches est vide.'),
+    list.length ? el('ul', { className: 'range-index series-shelves' }, ...list.filter(kept[wanted]).map(row)) : emptyPlace('Aucune série : le champ « Série » des fiches est vide.', { label: 'Séries' }),
     counts.trous ? explain('Un vide est un tome absent entre le premier et le dernier que vous avez, d\'après les champs « Série » et « Tome ». Ce qui a paru après votre dernier tome n\'est pas connu de l\'application : dites dans l\'album en combien de tomes la série est finie.', true) : ''));
 }
 

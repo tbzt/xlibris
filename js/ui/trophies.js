@@ -9,6 +9,7 @@ import { MOTIFS } from '../exlibris.js';
 import { FAMILIES, LEVEL_NAMES, MEDAL_MOTIFS, TROPHIES, cleanTrophies, nextStep, progress, stepText } from '../trophies.js';
 import { getItems, getLibrary, getLibraryReader, getSeriesTotals, getTrophies, getUser, saveTrophies, subscribe } from '../store.js';
 import { el } from './dom.js';
+import { emptyPlace } from './empty.js';
 import { draw } from './plate.js';
 import { formatDay } from './view-helpers.js';
 
@@ -84,7 +85,7 @@ export function renderTrophies(root) {
       el('h1', { tabIndex: -1 }, 'Trophées'),
       stored === undefined ? el('p', {}, 'Lecture…')
         : total ? el('p', { className: 'trophies-total' }, total > 1 ? `${total} trophées` : 'Un trophée')
-          : el('p', {}, 'Aucun trophée pour l\'instant.'),
+          : emptyPlace('Aucun trophée pour l\'instant.', { label: 'Trophées', same: true }),
       ...FAMILIES.map((famille) => {
         const here = won.filter((trophy) => trophy.famille === famille);
         return here.length ? el('section', { className: 'trophy-family', 'aria-label': famille },

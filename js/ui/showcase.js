@@ -5,6 +5,7 @@ import { TITLE_MAX, buildShowcase, fingerprint, readShowcase, wishes } from '../
 import { getItems, getLibrary, getShowcase, getSignature, getUser, publishShowcase, revokeShowcase, subscribe } from '../store.js';
 import { countOf } from '../words.js';
 import { el } from './dom.js';
+import { ask } from './question.js';
 import { showcaseView } from './showcase-view.js';
 import { formatDay } from './view-helpers.js';
 
@@ -61,8 +62,8 @@ export function createShowcasePanel({ key, build, choices = () => ({}), changed 
       }
     }) }, 'Copier l\'adresse');
     const share = navigator.share ? el('button', { type: 'button', onclick: () => navigator.share({ title: record.titre, url: address }).catch(() => {}) }, 'Envoyer…') : '';
-    const close = el('button', { type: 'button', className: 'danger', onclick: () => {
-      if (!confirm('Fermer la vitrine ? L\'adresse ne s\'ouvrira plus. Si vous en publiez une autre, elle aura une nouvelle adresse.')) return;
+    const close = el('button', { type: 'button', className: 'danger', onclick: async () => {
+      if (!await ask('Fermer la vitrine ?', { from: close, yes: 'Fermer la vitrine', no: 'La laisser ouverte', note: 'L\'adresse ne s\'ouvrira plus. Si vous en publiez une autre, elle aura une nouvelle adresse.' })) return;
       run('Fermeture…', async () => {
         await revokeShowcase(key);
         return 'Vitrine fermée : son adresse ne s\'ouvre plus.';

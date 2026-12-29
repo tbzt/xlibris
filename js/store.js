@@ -1021,6 +1021,11 @@ export function removeDepartures(ids) {
   update({ departs: new Map([...state.departs].filter(([id]) => !ids.includes(id))) });
   return commitInBatches(ids.map((id) => (batch) => batch.delete(departureRef(id))));
 }
+/** Remet un souvenir oublié (S160), tel que getDepartures l'a donné. */
+export function restoreDeparture({ id, ...departure }) {
+  update({ departs: new Map([...state.departs, [id, departure]]) });
+  return commitInBatches([weighed((batch) => batch.set(departureRef(id), departure), departure)]);
+}
 
 // --- Phrases du Récit (S142) ---
 
