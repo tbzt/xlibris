@@ -10,6 +10,7 @@ const PULL = 190; // px : course du doigt, du rayon à la main
 const KEEP = .32; // au-delà, le volume lâché vient ; en deçà, il rentre
 const START = 14; // px vers soi avant de tirer
 const DEPTH = 1500; // px : profondeur de champ à mi-chemin ; nulle aux deux bouts, où la boîte recouvre exactement le dos et la couverture
+const TURN_AT = .32; // part du chemin faite de dos, avant de se tourner
 
 const root = document.documentElement;
 const centre = (rect) => ({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
@@ -24,35 +25,70 @@ export function lift(marker) {
   return { node, face: marker.classList.contains('spine-face'), at: centre(rect), width: marker.offsetWidth, height: marker.offsetHeight };
 }
 
+/**
+ * Le plat du volume. Une photo ou une image arrive après la fiche : en attendant, la toile du dos et le titre, jamais un plat vide
+ * (on ne voyait alors que le dos s'amincir). onReady : l'image est là, ses vraies proportions aussi.
+ */
+function frontOf(cover, from, onReady) {
+  const front = el('div', { className: 'take-front' });
+  const copy = () => {
+    const node = cover.cloneNode(true);
+    node.className = `${cover.className.replace('is-turning', '')} take-cover`;
+    node.loading = 'eager';
+    return node;
+  };
+  if (cover.tagName !== 'IMG' || (cover.complete && cover.naturalWidth)) {
+    front.append(copy());
+    return front;
+  }
+  const cloth = from.node.style.getPropertyValue('--leather') || 'var(--leather-4)';
+  front.style.background = cloth;
+  front.style.color = from.node.style.getPropertyValue('--spine-ink') || 'var(--spine-ink)';
+  front.append(el('span', { className: 'take-title' }, titleBy(cover)));
+  cover.style.backgroundColor = cloth; // posé avant son image, le volume garde sa toile
+  cover.addEventListener('load', () => {
+    cover.style.backgroundColor = '';
+    if (!front.isConnected) return;
+    const image = copy();
+    front.append(image);
+    image.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 });
+    onReady();
+  }, { once: true });
+  return front;
+}
+const titleBy = (cover) => cover.closest('.record')?.querySelector('h2')?.textContent ?? '';
+
 /** Le volume dessiné entre le dos (from) et la couverture : { pose(p), end() }. */
 function volume(from, cover) {
-  const width = cover.offsetWidth;
-  const height = cover.offsetHeight;
-  const scale = from.height / height;
-  const thick = from.face ? 14 : from.width / scale;
+  let width; let height; let scale; let to; let at = 0;
   const tilt = parseFloat(getComputedStyle(cover).rotate) || 0;
-  const to = centre(cover.getBoundingClientRect());
-  const front = cover.cloneNode(true);
-  front.removeAttribute('id');
-  front.className = `${cover.className.replace('is-turning', '')} take-front`;
-  front.loading = 'eager';
-  Object.assign(from.node.style, { width: `${from.width}px`, height: `${from.height}px`, scale: String(1 / scale) });
-  const box = el('div', { className: 'take-box' }, el('div', { className: 'take-back' }), el('div', { className: 'take-edge' }), from.face ? '' : el('div', { className: 'take-spine' }, from.node), front);
-  Object.assign(box.style, { width: `${width}px`, height: `${height}px` });
-  box.style.setProperty('--thick', `${thick}px`);
-  box.style.setProperty('--half', `${width / 2}px`);
+  const back = from.face ? '' : el('div', { className: 'take-spine' }, from.node);
+  const box = el('div', { className: 'take-box' }, el('div', { className: 'take-back' }), el('div', { className: 'take-edge' }), back);
+  const fit = () => {
+    width = cover.offsetWidth;
+    height = cover.offsetHeight;
+    scale = from.height / height;
+    to = centre(cover.getBoundingClientRect());
+    Object.assign(from.node.style, { width: `${from.width}px`, height: `${from.height}px`, scale: String(1 / scale) });
+    Object.assign(box.style, { width: `${width}px`, height: `${height}px` });
+    box.style.setProperty('--thick', `${from.face ? 14 : from.width / scale}px`);
+    box.style.setProperty('--half', `${width / 2}px`);
+  };
+  const pose = (p) => {
+    at = p;
+    const out = clamp(p / .3); // d'abord il s'avance, ensuite il vient
+    const go = clamp((p - .12) / .88, 0, 1.04);
+    const near = clamp((go - TURN_AT) / (1 - TURN_AT));
+    const turned = near * near * (3 - 2 * near); // de dos sur le premier tiers du chemin, puis il se tourne franchement
+    const [x, y] = [lerp(from.at.x, to.x, go), lerp(from.at.y - 18 * out * (1 - go), to.y, go)];
+    const depth = DEPTH / Math.max(.001, 4 * turned * (1 - turned));
+    box.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${tilt * go}deg) scale(${lerp(scale, 1, go)}) perspective(${depth}px) rotateY(${from.face ? 0 : lerp(90, 0, turned)}deg)`;
+  };
+  fit();
+  box.append(frontOf(cover, from, () => { if (cover.isConnected) { fit(); pose(at); } }));
   const layer = el('div', { className: 'take-layer', 'aria-hidden': 'true', inert: true }, box);
   document.body.append(layer);
-  return {
-    pose(p) {
-      const out = clamp(p / .3); // d'abord il s'avance, ensuite il se tourne et vient
-      const go = clamp((p - .12) / .88, 0, 1.04);
-      const [x, y] = [lerp(from.at.x, to.x, go), lerp(from.at.y - 18 * out * (1 - go), to.y, go)];
-      const depth = DEPTH / Math.max(.001, 4 * go * (1 - go));
-      box.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${tilt * go}deg) scale(${lerp(scale, 1, go)}) perspective(${depth}px) rotateY(${from.face ? 0 : lerp(90, 0, go)}deg)`;
-    },
-    end: () => layer.remove(),
-  };
+  return { pose, end: () => layer.remove() };
 }
 
 /** La prise en main d'une fiche : ouvrir, tirer, reposer, passer au voisin. record : la fiche (« .record »). */
