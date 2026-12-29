@@ -1,0 +1,102 @@
+// Le gardien, premier temps (docs/brief-gardien.md) : ses traits, son caractère, et ce qui s'enregistrera.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { suggestExlibris, tastes } from '../js/exlibris-ideas.js';
+import { cleanGuardian, dueTraits, guardianPatch, guardianSurveyText, mergeGuardian, shownTraits, temperament, THRESHOLDS } from '../js/guardian.js';
+
+const vol = (id, genre = '', more = {}) => ({ id: String(id), type: 'livre', possession: 'possede', sources: [], lecture: { statut: null }, dates: { ajout: '2020-01-01T10:00:00Z' }, ...more, meta: { titre: `Titre ${id}`, genre, ...more.meta } });
+const many = (count, genre, more) => Array.from({ length: count }, (_, index) => vol(`${genre}${index}`, genre, more));
+const deduced = { sources: [{ nom: 'vos-volumes', champs: ['genre'], deduit: true }] };
+const read = (id, genre, fin, more = {}) => vol(id, genre, { lecture: { statut: 'lu', debut: fin ? '2020-02-01' : null, fin }, ...more });
+
+test('Ajouté volume par volume, il ne change qu\'aux étapes prévues', () => {
+  const genres = ['Fantasy', 'Science-fiction', 'Policier', 'Horreur', 'Roman', ''];
+  let stored = null;
+  const steps = [];
+  const items = [];
+  for (let index = 1; index <= 800; index += 1) {
+    items.push(vol(index, genres[(index * 7 + Math.floor(index / 90)) % genres.length], { type: index % 3 ? 'livre' : 'jdr' }));
+    for (const { place, motif } of dueTraits(items, stored)) {
+      steps.push([place, index]);
+      stored = mergeGuardian(stored, { traits: { [place]: { [motif]: '2026-12-29' } } });
+    }
+  }
+  assert.deepEqual(steps, [['coiffe', THRESHOLDS.coiffe], ['objet', THRESHOLDS.objet], ['ailes', THRESHOLDS.ailes]]);
+  const { coiffe, ailes } = shownTraits(stored);
+  assert.notEqual(coiffe.motif, ailes.motif);
+});
+
+test('Rien de déduit ne lui donne un trait ; l\'ex-libris, lui, propose comme avant', () => {
+  const items = [...many(45, 'Fantasy', deduced), ...many(5, 'Policier')];
+  assert.deepEqual(dueTraits(items), [{ place: 'coiffe', motif: 'loupe' }]);
+  assert.equal(suggestExlibris(items)[0].dessin.motif, 'dragon');
+  const worlds = many(45, '', { univers: { valeur: 'Star Wars', deduit: true } });
+  assert.deepEqual(dueTraits(worlds), [], 'sans goût sûr, la coiffe attend');
+  assert.equal(tastes(worlds)[0].motif, 'fusee');
+});
+
+test('Le jeu donne l\'objet, jamais la coiffe ; souhaits et volumes rendus ne comptent pas', () => {
+  const items = [...many(90, '', { type: 'jdr' }), ...many(10, 'Horreur')];
+  assert.deepEqual(dueTraits(items), [{ place: 'coiffe', motif: 'tentacule' }, { place: 'objet', motif: 'jdr' }]);
+  assert.deepEqual(dueTraits(many(200, 'Horreur', { possession: 'wishlist' })), []);
+  assert.deepEqual(dueTraits(many(200, 'Horreur', { possession: 'emprunte', emprunt: { rendu: '2026-01-01' } })), []);
+  assert.deepEqual(dueTraits([]), []);
+});
+
+test('Deux traits à la même place : le plus ancien se montre, « déjà là » avant tout', () => {
+  const at = (dates) => shownTraits({ traits: { coiffe: dates } }).coiffe;
+  assert.deepEqual(at({ dragon: '2027-02-01', fusee: '2027-01-01' }), { motif: 'fusee', date: '2027-01-01' });
+  assert.deepEqual(at({ dragon: null, fusee: '2027-01-01' }), { motif: 'dragon', date: null });
+  assert.equal(at({}), null);
+  assert.equal(shownTraits({ traits: { coiffe: { dragon: null }, ailes: { dragon: '2027-01-01' } } }).ailes, null, 'les ailes ne répètent pas la coiffe');
+});
+
+test('Document illisible ou abîmé : nettoyé', () => {
+  const empty = { rencontre: null, nom: '', baptise: null, traits: { coiffe: {}, objet: {}, ailes: {} }, perles: {} };
+  assert.deepEqual(cleanGuardian(null), empty);
+  assert.deepEqual(cleanGuardian({ rencontre: 'hier', nom: 3, traits: { coiffe: { inconnu: null, dragon: 'x', de: null }, objet: ['livres'] }, perles: 4 }), empty);
+  assert.equal(cleanGuardian({ nom: `  Orbis   ${'x'.repeat(60)}` }).nom.length, 40);
+});
+
+test('Réunis, rien ne se perd ; le même trait garde sa date la plus ancienne', () => {
+  const here = { rencontre: '2027-01-05', nom: '', traits: { coiffe: { dragon: '2027-01-05' } } };
+  const other = { rencontre: '2027-01-01', nom: 'Orbis', baptise: '2027-01-02', traits: { coiffe: { dragon: '2027-01-01', fusee: '2027-01-03' }, objet: { bd: null } } };
+  const both = mergeGuardian(here, other);
+  assert.deepEqual(both, mergeGuardian(other, here));
+  assert.deepEqual(both.traits, { coiffe: { dragon: '2027-01-01', fusee: '2027-01-03' }, objet: { bd: null }, ailes: {} });
+  assert.deepEqual([both.rencontre, both.nom, both.baptise], ['2027-01-01', 'Orbis', '2027-01-02']);
+  assert.equal(mergeGuardian({ ...here, nom: 'Uqbar' }, other).nom, 'Uqbar', 'le nom d\'ici reste');
+});
+
+test('Seul ce qui change s\'écrit ; un trait « déjà là » n\'est pas un trait absent', () => {
+  const before = { rencontre: '2027-01-01', traits: { coiffe: { dragon: null } } };
+  assert.equal(guardianPatch(before, before, 'X'), null);
+  assert.deepEqual(guardianPatch(null, before, 'X'), { rencontre: '2027-01-01', traits: { coiffe: { dragon: null } } });
+  assert.deepEqual(guardianPatch(before, { ...before, nom: 'Orbis', traits: { objet: { bd: '2027-01-02' } } }, 'X'), { nom: 'Orbis', traits: { coiffe: { dragon: 'X' }, objet: { bd: '2027-01-02' } } });
+});
+
+test('Caractère : les dernières lectures datées l\'emportent, les autres comptent sans être récentes', () => {
+  assert.equal(temperament([read(1, 'Policier', '2026-01-01')]).id, 'curieux');
+  const old = Array.from({ length: 6 }, (_, index) => read(`p${index}`, 'Policier', null));
+  const fresh = Array.from({ length: 3 }, (_, index) => read(`f${index}`, 'Fantasy', `2026-0${index + 1}-10`));
+  assert.deepEqual([temperament(old).id, temperament(old).recent], ['enqueteur', false]);
+  const mixed = temperament([...old, ...fresh]);
+  assert.deepEqual([mixed.id, mixed.recent, mixed.sansDate], ['aventureux', true, 6]);
+});
+
+test('Caractère : ni genre déduit, ni abandon, ni film ; une date de catalogage n\'est pas récente', () => {
+  const none = [1, 2, 3].flatMap((n) => [read(`d${n}`, 'Horreur', null, deduced), vol(`a${n}`, 'Horreur', { lecture: { statut: 'abandonne', debut: null, fin: null } })]);
+  assert.equal(temperament(none).id, 'curieux');
+  const catalogued = [1, 2, 3].map((n) => vol(n, 'Horreur', { lecture: { statut: 'lu', debut: null, fin: '2026-12-20' } }));
+  const mood = temperament(catalogued);
+  assert.deepEqual([mood.id, mood.recent, mood.douteuses], ['craintif', false, 3]);
+});
+
+test('Relevé : des nombres et des goûts, aucun titre ni gamme', () => {
+  const items = many(120, 'Fantasy', { meta: { gamme: 'Gamme secrète', auteurs: ['Autrice Secrète'] } });
+  const text = guardianSurveyText(items, { version: '1' });
+  assert.match(text, /Coiffe \(à 40 volumes\) : la fantasy/);
+  assert.match(text, /Ailes \(à 500 volumes\) : pas encore, 380 volumes à venir/);
+  assert.doesNotMatch(text, /Titre|secrète|undefined|NaN/i);
+  assert.doesNotMatch(guardianSurveyText([]), /undefined|NaN/);
+});

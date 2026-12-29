@@ -1,15 +1,17 @@
 // Essai des sources : interroge chaque adaptateur et affiche les candidats bruts, sans rien enregistrer.
 
 import { isOnShelf } from '../finds.js';
+import { guardianSurveyText } from '../guardian.js';
 import { manualFields } from '../insights.js';
 import { archipelago } from '../drift.js';
+import { mainLibraryId } from '../libraries.js';
 import { surveyCollection, surveyText } from '../map-survey.js';
 import { seaLayer, waterMarkup, wavesOf } from '../sea.js';
 import { createColorLookup } from '../spine.js';
 import { APP_VERSION } from '../version.js';
 import { leaveArchipelago, renderArchipelago } from './archipelago-view.js';
 import { parseCode } from '../isbn.js';
-import { getItems, getLibrary, getSeriesTotals, getSettings, getUser } from '../store.js';
+import { getItems, getLibrary, getLibraryReader, getSeriesTotals, getSettings, getUser } from '../store.js';
 import { gaps, progress, trophySurveyText } from '../trophies.js';
 import { SOURCE_LABELS, activeSources, currentKeys, sourcesForCode } from '../sources/index.js';
 import { storySurveyText } from '../threads.js';
@@ -262,6 +264,35 @@ function trophySection() {
     status, output);
 }
 
+/** Le gardien, premier temps (docs/brief-gardien.md) : ce que la collection lui donnerait. Rien d'enregistré. */
+function guardianSection() {
+  const status = el('p', { role: 'status', className: 'note' });
+  const output = el('pre', { className: 'survey-text', tabIndex: 0, hidden: true });
+  const copy = el('button', { type: 'button', hidden: true, onclick: () => {
+    navigator.clipboard?.writeText(output.textContent)
+      .then(() => { status.textContent = 'Relevé copié : collez-le dans la conversation.'; })
+      .catch(() => { status.textContent = 'Copie impossible ici : sélectionnez le texte du relevé.'; });
+  } }, 'Copier le relevé');
+  const run = el('button', { type: 'button', className: 'primary', onclick: () => {
+    try {
+      const start = performance.now();
+      const main = getLibrary()?.id === mainLibraryId(getUser()?.uid) && getLibraryReader().id === '';
+      const text = guardianSurveyText(getItems(), { main, version: APP_VERSION });
+      output.textContent = `${text}\nCalculé en ${Math.round(performance.now() - start)} ms.`;
+      output.hidden = false;
+      copy.hidden = false;
+      status.textContent = 'Relevé fait sur cet appareil. Rien n\'a été enregistré ni envoyé.';
+    } catch (error) {
+      status.textContent = `Relevé impossible : ${error.message}`;
+    }
+  } }, 'Relever mon gardien');
+  return el('section', { 'aria-labelledby': 'guardian-survey' },
+    el('h2', { id: 'guardian-survey' }, 'Votre gardien, mesuré ici'),
+    el('p', { className: 'note' }, 'Un petit gardien veillera sur vos livres. Pour régler ce qui lui donne sa forme et son caractère, avant de le dessiner : vos goûts, vos rayons et vos lectures terminées. Des nombres et des noms de goûts (« la fantasy ») ; ni titre, ni auteur, ni gamme.'),
+    el('div', { className: 'field-row' }, run, copy),
+    status, output);
+}
+
 export function renderSourcesTest(root) {
   const input = el('input', { id: 'source-query', type: 'search', autocomplete: 'off', placeholder: 'ISBN, ou titre et auteur' });
   const status = el('p', { role: 'status' });
@@ -293,5 +324,5 @@ export function renderSourcesTest(root) {
   root.replaceChildren(
     el('h1', {}, 'Essai des sources'),
     el('p', { className: 'note' }, 'Outil de mise au point : affiche ce que chaque source renvoie (livres par ISBN, disques par EAN), sans fusion ni enregistrement.'),
-    form, status, results, manualSection(), surveySection(root), lifeSection(), trophySection());
+    form, status, results, manualSection(), surveySection(root), lifeSection(), trophySection(), guardianSection());
 }

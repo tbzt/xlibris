@@ -101,6 +101,7 @@ const APP_FILES = [
   'js/family.js',
   'js/finds.js',
   'js/genre.js',
+  'js/guardian.js',
   'js/hands.js',
   'js/house.js',
   'js/folding.js',

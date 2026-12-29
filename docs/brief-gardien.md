@@ -1,0 +1,165 @@
+# Brief : Tlön et son gardien
+
+**État : conçu avec l'utilisateur le 29 décembre 2026, puis relu face au code le même jour (commit `a983a43`). Codé : ses règles et son relevé (`js/guardian.js`, « Relever mon gardien » dans l'Essai des sources), sans dessin ni enregistrement.** Chaque point est marqué **[décidé]** (par l'utilisateur) ou **[proposé]** (à valider ou à régler).
+
+Maquette : `docs/maquettes/maquette-gardien.html`. Elle montre l'intention, pas le dessin final.
+
+À lire avant de coder : `CLAUDE.md`, `BRIEF.md`, `docs/brief-recit.md`, puis `js/trophies.js`, `js/ui/trophy-watch.js`, `js/exlibris-ideas.js`, `js/ui/bookplate.js`, `js/ui/plate.js` et `js/threads.js`.
+
+## 1. L'idée
+
+L'application prend le nom de **Tlön**, le monde imaginaire de Borges, né d'une encyclopédie écrite à plusieurs. Un petit gardien céleste y vit et veille sur les livres.
+
+**Le gardien est le « ö »** : un corps rond, deux lunes au-dessus. La marque et l'habitant sont le même dessin. **[proposé, bien reçu]**
+
+L'ex-libris dit **à qui** sont les livres ; le gardien veille sur **ce qu'ils contiennent**. Ce sont deux êtres distincts. **[décidé]**
+
+## 2. Le nom
+
+- « Tlön » est le nom **affiché**. `xlibris` reste dans l'adresse, le dépôt et toute la technique. **[décidé]** Cela remplace la décision du 23 décembre 2026 dans `ROADMAP.md`.
+- Le vocabulaire du livre ancien (Ex-libris, Collation, Colophon, Souscription, Signet, Errata) ne change pas. **[décidé]**
+- « Bibliothèque » reste le nom commun : un compte peut en avoir plusieurs. Seul le nom de l'application change.
+
+**À changer** : `manifest.webmanifest` (`name`, `short_name`) ; `<title>` d'`index.html` ; `document.title` dans `js/app.js` ; la ligne de version dans `js/ui/settings.js` ; le message d'erreur de sauvegarde dans `js/backup.js` ; l'invitation dans `js/ui/record.js` (« t'attend dans Bibliothèque ») ; les deux textes de `js/pageclip.js` ; les icônes ; `README.md` et `CLAUDE.md`. Dans `js/ui/home-menu.js`, « Bibliothèque » sert de repli au nom de la bibliothèque affichée : à trancher au cas par cas. Vérifier `vitrine.html`.
+
+**À ne pas toucher** : le projet Firebase `xlibris-d609f`, le Worker `xlibris-relay`, `CLIP_PREFIX`, les messages `{ xlibris: … }` du favori (les favoris déjà installés cesseraient de fonctionner), le préfixe de cache `bibliotheque-` et les clés `bibliotheque.*` du `localStorage`, `id` et `start_url` du manifeste, et le format des sauvegardes.
+
+**À vérifier** : la mise à jour du nom et de l'icône d'une application déjà installée dépend du navigateur ; une réinstallation peut être nécessaire.
+
+## 3. Son corps : ce que contient la bibliothèque
+
+Il se révèle avec la collection, **garde ses premiers traits à vie et en ajoute de nouveaux**. **[décidé]**
+
+| Volumes | Ce qui apparaît | D'après |
+|---|---|---|
+| premiers | ses deux lunes, puis lui, sans trait | |
+| 12 | il est entier : on peut le baptiser | |
+| 40 | la coiffe | goût dominant, parmi les genres |
+| 100 | l'objet tenu | rayon principal (une des six salles) |
+| 500 | les ailes | deuxième goût, parmi les genres |
+| ensuite | une perle sur sa queue de comète | chaque nouveau goût durable |
+
+Ailes à 500 **[décidé le 29 décembre 2026]** : la collection dépassait déjà 250, elles restent ainsi à gagner. Les autres seuils sont **[proposés]**, à régler sur le relevé de la vraie collection. Les volumes se comptent comme pour le trophée Catalogue. Sur son corps, des étoiles teintées par rayon évoquent les volumes : un nombre plafonné, pas une par volume.
+
+- **Goûts** : `tastes` (`js/exlibris-ideas.js`) rend tout le classement, partagé avec l'ex-libris. Le gardien ne compte **rien de déduit** (genre, style, gamme, univers) ; l'ex-libris, lui, n'a pas changé. Sans goût reconnu, la coiffe attend.
+- **Une perle** : goût absent jusque-là de ses traits, porté par assez de volumes pendant assez longtemps. **[Proposé]** : 12 volumes sûrs, le douzième arrivé depuis 90 jours, une perle par mois au plus (la collection a été cataloguée d'un coup : elles tomberaient sinon toutes ensemble). La toucher dit le goût et sa date : « Jazz, depuis 2029 ».
+- **Pas de limite aux perles** : prévoir leur regroupement quand la queue est pleine.
+
+### Piège : il ne faut pas le recalculer
+
+Essai du 29 décembre sur trois bibliothèques inventées, ajout volume par volume jusqu'à 800 : recalculé à chaque fois, il change de forme 9, 21 et 23 fois. Si chaque trait acquis est gardé, il ne change qu'aux étapes prévues. **Un trait acquis s'enregistre donc avec sa date**, comme un palier de trophée.
+
+La vitesse n'est pas en cause : environ 4 ms de calcul pour 3 000 volumes, sur la machine d'essai et non sur un téléphone.
+
+## 4. Son caractère : ce qui est lu
+
+Son tempérament suit les genres des **lectures terminées**. **[décidé dans le principe]** Table **[proposée]** :
+
+| Lectures | Gestes |
+|---|---|
+| Enquête | il inspecte, soulève un livre, suit une piste |
+| Horreur | il se cache, seules ses lunes dépassent |
+| Fantasy, aventure | il escalade les dos, plante un drapeau |
+| Science-fiction | il flotte à l'envers |
+| Humour, jeunesse | il fait tomber un livre et le remet |
+| Essais, histoire | il redresse les volumes, mesure |
+| Poésie | il s'endort sur un livre ouvert |
+
+- Le genre dominant des dernières lectures l'emporte ; les anciens reviennent parfois.
+- Moins de trois lectures reconnues : il est simplement curieux.
+- `lecture.fin` manque souvent, et `doubtfulReadings` signale des dates issues du catalogage. `doubtfulReadings` ne regarde qu'une année et la lecture en place : l'appeler année par année. Sans date sûre, une lecture compte, mais pas comme récente.
+- Un genre déduit ne compte pas (règle des trophées, `shown`).
+- Commencer par **trois tempéraments** et mesurer l'effet avant de dessiner les autres.
+
+## 5. Ses apparitions : un effet, pas une présence
+
+**Absent par défaut. [décidé]** Il ne doit ni lasser ni prendre de place.
+
+| Sorte | Quand | Fréquence |
+|---|---|---|
+| Moment rare | nouveau trait, série complète, livre lu après une longue attente | toujours, sauf si le geste est annulé |
+| Geste ordinaire | ajout, lecture terminée, retour de prêt | une fois par jour au plus |
+| Surprise | sans raison, à l'ouverture de la Collection | environ 1 chance sur 15, trois jours d'écart au moins |
+
+La surprise gratuite est **[décidée]** ; les nombres sont **[proposés]**.
+
+- **Une surprise ne rapporte rien** : ni trophée, ni objet, ni compteur, ni date dans le Récit. Un hasard qui récompense pousserait à rouvrir l'application pour retenter sa chance.
+- **Deux ou trois secondes**, à peu près un demi-dos de haut, puis il s'en va. Une seule apparition à la fois, jamais deux fois de suite le même geste.
+- **Rafale de scans** : seule la première étoile est attrapée.
+- **Jamais** pendant une saisie, une recherche, le défilement, une fiche ouverte, la caméra, « Annuler » ou une annonce de trophée. `busy()` et `calm()` de `trophy-watch.js` font une partie de ce travail : les partager plutôt que les copier.
+- **`pointer-events: none`** : tout toucher passe au travers. Un toucher à cet endroit le fait s'éclipser.
+- **Rien sur un bouton** (règle S124), aucun décalage de mise en page.
+- **Sa page** : sur « Chez vous » (`#/chez-vous`), à côté de l'ex-libris, il est toujours visible et réagit au toucher.
+- **Réglage** : « Le gardien : passe de temps en temps / reste chez lui ».
+- **Mouvement réduit** : aucune apparition ; il est immobile sur sa page.
+- **Lecteurs d'écran** : décoratif, donc `aria-hidden`. Un nouveau trait se dit en toutes lettres sur sa page.
+
+### Ses autres gestes
+
+- **Doublon** : une de ses lunes se dédouble. C'est le hrön de Borges, l'objet perdu que deux personnes retrouvent. À montrer sur la carte « Doublon ? » de la Collation.
+- **Prêt** : il s'écarte pour laisser partir le livre.
+
+### Ce qu'il ne fait jamais
+
+Parler, notifier, réclamer, faire un reproche, être triste, avoir faim, dépérir. Il n'a pas de jauge, et rien ne s'éteint par inactivité.
+
+## 6. Le baptême
+
+**Le propriétaire le baptise. [décidé]** Le reste est **[proposé]** :
+
+- Proposé une fois, quand il apparaît entier. « Plus tard » ne provoque aucune relance : on le baptise quand on veut, sur sa page.
+- Sans nom, il est « le gardien ». Aucun nom suggéré par défaut.
+- Un nom se change. Longueur limitée, comme celui de l'ex-libris.
+- **Collection déjà grande** : à la mise à jour, c'est une première rencontre. Tous ses traits sont là, **sans date** (aucune date inventée, règle des trophées), et la scène se termine par le baptême. Une seule fois, pas de cascade d'annonces.
+- **Dans le Récit** : son baptême, puis « <Nom> a pris des ailes. » Phrases courtes, sans superlatif. Sans nom : « Le gardien a pris des ailes. »
+
+## 7. Données
+
+`users/{uid}/settings/gardien` : `{ rencontre, nom, baptise, traits: { coiffe: { motif: date }, objet: { motif: date }, ailes: { motif: date } }, perles: { motif: date } }`, `date` valant `null` pour un trait déjà là à la première rencontre.
+
+- **Un champ par motif**, et une écriture par différences (`guardianPatch`, sur le modèle de `saveUpkeep` ; `saveTrophies` réécrit tout le document). Avec un seul `{ motif, date }` par place, Firestore garderait la dernière écriture reçue, pas la plus ancienne date. Le choix se fait à la lecture (`shownTraits`) : « déjà là » d'abord, puis la date la plus ancienne. À couvrir dans `tests/synchro.test.mjs`.
+- **Première rencontre** : hors ligne, un document absent ne prouve rien ; attendre le serveur, comme pour l'archipel.
+- **Apparitions** (dernier jour, dernier geste) : dans le `localStorage`, propres à l'appareil. Elles ne méritent pas d'être synchronisées.
+- **Sauvegarde** : l'inclure, et réunir à la restauration comme `mergeTrophies`.
+- **Règles Firestore** : d'après `docs/brief-recit.md`, `users/{uid}/{document=**}` couvre cet espace ; vérifier la version publiée.
+- **Annuler** : un ajout annulé retire le trait qu'il venait de donner, comme pour un trophée.
+- **Bibliothèque partagée ou lecteur sans compte** : première version limitée à sa propre bibliothèque principale et à ses propres lectures. `kindsHere` ne suffit pas, elle accepte toute bibliothèque possédée : comparer à `mainLibraryId`, et vérifier que le lecteur est soi. Ailleurs, il n'apparaît pas.
+
+## 8. Dessin
+
+- SVG écrit à la main et animations CSS, sans image ni dépendance. Pièces séparées : corps, lunes, yeux, queue, coiffe, ailes, objet.
+- **Création originale** : ne pas le rapprocher d'un personnage existant.
+- **Trois styles** : Cabinet, aplats (la maquette) ; Rayonnage et Classique restent à dessiner, le second au trait gravé. Couleurs dans `css/themes.css`, ambiances claires et sombres.
+- Ses lunes sont claires : vérifier qu'elles se détachent dans chaque ambiance claire.
+- **Icône** : le « ö » seul, lisible à 48 px, avec une version `maskable`.
+- **Forme solennelle [proposée]** : le même être en constellation, dans l'esprit des atlas célestes gravés, en filigrane sur l'ex-libris et en tête du Récit.
+
+## 9. Les influences
+
+Une référence n'entre que **si elle change quelque chose dans l'application**. Sinon, elle reste dehors. **[décidé]** Libellés clairs partout.
+
+- **À faire, petits chantiers** : le hrön (§ 5) ; Greg Stafford, un chapitre du Récit refermé chaque hiver, sans rappel ; Sei Shōnagon, une phrase facultative « pourquoi » sur un souhait (`js/wish.js` n'a qu'envie, prix et lien).
+- **Déjà là, à créditer** : Jennell Jaquays et Aby Warburg pour « Dériver » ; Ursula K. Le Guin pour des trophées qui ignorent les prix ; Schuiten et Peeters pour le rangement par univers.
+- **Écartés** : Marc-Antoine Mathieu, Christine de Pizan, Suzanne Briet, Georges Perec, Adrienne Monnier et Sylvia Beach, Pauline Oliveros. **Reportés** : Chris Ware (le contenu d'un coffret n'est pas décrit), Trina Robbins (aucune donnée ne distingue les autrices).
+- Une page discrète, « Les encyclopédistes de Tlön », peut les créditer. **Vérifier chaque fait à la source avant de l'écrire** : ces références ont été données de mémoire.
+
+## 10. Découpage
+
+**Ordre changé le 29 décembre 2026, à la demande de l'utilisateur : le gardien d'abord (2, 3, 4), puis le nom (1), puis le reste.** D'ici là, l'interface dit « le gardien ».
+
+1. **Le nom** : textes, manifeste, icône « ö », documentation. Livrable seul.
+2. **Le relevé** : goûts, traits et tempérament calculés sur la vraie collection, affichés en texte, sans dessin. Régler les seuils.
+3. **Chez lui** : dessin au Cabinet, page, première rencontre, baptême, données, sauvegarde, synchronisation.
+4. **Il passe** : apparitions, garde-fous, réglage, trois tempéraments.
+5. **Le reste** : Rayonnage et Classique, perles, moments du Récit, autres tempéraments.
+6. **Les influences** : hrön, phrase d'un souhait, hiver du Récit.
+
+Après la session 4, **vivre une ou deux semaines avec** avant de continuer : la fréquence ne se juge qu'à l'usage.
+
+Tout nouveau fichier de `js/`, `css/` ou `icons/` entre dans `APP_FILES` (`sw.js`), sinon `tests/sw.test.mjs` échoue.
+
+## 11. À trancher
+
+- L'ex-libris gagne-t-il un second motif et des « états » datés, comme les versions d'une gravure ? Proposé, pas décidé.
+- **Tranché (29 décembre 2026)** : l'objet tenu suit le rayon principal.
+- **Proposé** : collection vidée ou sauvegarde ancienne restaurée, aucun trait ne se perd (`mergeGuardian`).

@@ -1,6 +1,7 @@
 // Ex-libris proposés d'après la bibliothèque (S80) : ses thèmes donnent le motif, ses couvertures la couleur. Fonctions pures.
 
 import { isMusicType } from './catalog.js';
+import { fieldState, solidGenre, solidStyles } from './evidence.js';
 import { COLORS } from './profile.js';
 import { normalize } from './search.js';
 
@@ -24,6 +25,10 @@ const THEMES = [
   { motif: 'livre', nom: 'le roman', test: /roman/, poids: 0.5, cadre: 'double', ornement: 'losange', lettrage: 'elzevir' },
 ];
 const LEAST = 3; // volumes : en dessous, ce n'est pas un goût
+/** Nom de chaque goût, d'après son motif : « la fantasy ». */
+export const TASTE_NAMES = Object.fromEntries(THEMES.map(({ motif, nom }) => [motif, nom]));
+/** Goûts reconnus à un genre, et non à une sorte d'objet (le jeu, la musique). */
+export const GENRE_TASTES = THEMES.filter(({ test }) => test).map(({ motif }) => motif);
 
 /** Teintes des couleurs de COLORS, en degrés ; l'ardoise reçoit les gris. */
 const HUES = [345, 152, 217, 37, 310, null, 22, 184];
@@ -49,14 +54,34 @@ export function shelfColors(items) {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([color]) => color);
 }
 
+/** Ce qui dit le goût d'un volume. solid : sans rien de déduit (le gardien, js/guardian.js). */
+function tasteText(item, solid) {
+  const { meta, univers } = item;
+  const kept = (field) => (solid && fieldState(item, field) === 'deduit' ? null : meta[field]);
+  return normalize([solid ? solidGenre(item) : meta.genre, ...(solid ? solidStyles(item) : meta.styles ?? []), kept('gamme'), kept('serie'), kept('collection'),
+    solid && univers?.deduit ? null : univers?.valeur].filter(Boolean).join(' '));
+}
+const matching = (item, solid) => {
+  const text = tasteText(item, solid);
+  return THEMES.filter((theme) => (theme.type ? theme.type(item.type) : theme.test.test(text)));
+};
+/** Motifs des goûts d'un seul volume. */
+export const tastesOf = (item, { solid = false } = {}) => matching(item, solid).map(({ motif }) => motif);
+
+/** Goûts d'une liste de volumes, le plus marqué d'abord : [{ motif, nombre, theme }]. */
+export function tastes(items, { solid = false } = {}) {
+  const counts = new Map(THEMES.map((theme) => [theme, 0]));
+  for (const item of items) for (const theme of matching(item, solid)) counts.set(theme, counts.get(theme) + 1);
+  return [...counts].map(([theme, nombre]) => ({ motif: theme.motif, nombre, theme }))
+    .filter(({ nombre }) => nombre >= LEAST)
+    .sort((a, b) => b.nombre * (b.theme.poids ?? 1) - a.nombre * (a.theme.poids ?? 1));
+}
+
 /** Trois propositions au plus : [{ dessin: { motif, couleur, cadre, ornement, lettrage, papier }, raison }], la plus marquée d'abord. */
 export function suggestExlibris(items) {
   const owned = items.filter(({ possession }) => possession === 'possede');
-  const texts = owned.map(({ type, meta, univers }) => ({ type, text: normalize([meta.genre, ...(meta.styles ?? []), meta.gamme, meta.serie, meta.collection, univers?.valeur].filter(Boolean).join(' ')) }));
   const colors = shelfColors(owned);
-  return THEMES.map((theme) => ({ theme, nombre: texts.filter(({ type, text }) => (theme.type ? theme.type(type) : theme.test.test(text))).length }))
-    .filter(({ nombre }) => nombre >= LEAST)
-    .sort((a, b) => b.nombre * (b.theme.poids ?? 1) - a.nombre * (a.theme.poids ?? 1))
+  return tastes(owned)
     .slice(0, 3)
     .map(({ theme: { motif, cadre, ornement, lettrage, nom }, nombre }, index) => ({
       dessin: { motif, cadre, ornement, lettrage, papier: index === 1 ? 'ivoire' : 'teinte', couleur: colors[index % Math.max(1, colors.length)] ?? index },
