@@ -1,9 +1,11 @@
-// La loupe du Catalogue (S156, Classique) : la tranche du livre, au bord de la page. Un trait par volume, long comme sa notice ; sous la main,
+// La loupe du Catalogue (S156, Classique). À la souris, les notices grossissent sous la main (lensOver) ; au bord de la page, la tranche du
+// livre mène partout (foreEdge) : un trait par volume, long comme sa notice, et un onglet à la lettre qu'on lit ; sous la main,
 // les lignes voisines grossissent. Lâcher y mène. En s'écartant du bord, on va plus lentement : une ligne après l'autre.
 // Au clavier, c'est une réglette : flèches, Page, Début, Fin, ou les premières lettres d'un nom ; Entrée y mène, Échap referme.
 
+import { letterOf } from '../notice.js';
 import { spineTitle } from '../spine.js';
-import { clamp, spring } from './gesture.js';
+import { calm, clamp, spring } from './gesture.js';
 import { el } from './dom.js';
 
 const FROM = 60; // volumes : en deçà, le catalogue se parcourt des yeux
@@ -22,6 +24,58 @@ export function findTyped(entries, typed) {
 /** Corps d'une ligne à cette distance du milieu : 1 au milieu, puis une cloche. */
 export const lensScale = (distance) => .5 + .5 * Math.exp(-((distance / 2.6) ** 2));
 
+const POWER = .3; // la ligne sous la souris grossit d'autant
+const RADIUS = 80; // px : à cette distance, l'effet est passé
+
+/** Place et taille d'une ligne à cette distance de la souris. Les autres s'écartent juste assez, et de moins en moins : aucune ne se touche. */
+export function lensAt(distance, power = POWER) {
+  const far = (distance / RADIUS) ** 2;
+  return { at: distance + (power * distance) / (1 + far), scale: 1 + (power * (1 - far)) / (1 + far) ** 2 };
+}
+
+/** À la souris seulement (au doigt, la page défile) : les notices de la colonne survolée grossissent autour du pointeur. */
+export function lensOver(view) {
+  let column = []; // [{ node, middle }] : les lignes de la colonne, à leur place au repos
+  let list = null;
+  let left = null;
+  let y = 0;
+  const paint = (power) => {
+    if (!list) return;
+    const pointer = y - list.getBoundingClientRect().top;
+    for (const one of column) {
+      const { at, scale } = lensAt(one.middle - pointer, power);
+      const move = pointer + at - one.middle;
+      one.node.style.transform = `translateY(${move}px) scale(${scale})`;
+    }
+  };
+  const power = spring(0, paint, { force: 260, damping: 32 });
+  const clear = () => {
+    power.set(0);
+    for (const { node } of column) node.style.transform = '';
+    [column, list, left] = [[], null, null];
+  };
+  view.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'mouse' || calm()) return;
+    const line = event.target.closest('.notices > li');
+    if (!line) { if (list && power.state.to) power.go(0, clear); return; }
+    y = event.clientY;
+    if (line.parentElement !== list || line.offsetLeft !== left) {
+      const { x } = power.state;
+      clear();
+      list = line.parentElement;
+      left = line.offsetLeft;
+      const top = list.offsetTop;
+      column = [...list.children].filter((node) => node.offsetLeft === left).map((node) => ({ node, middle: node.offsetTop - (node.offsetParent === list ? 0 : top) + node.offsetHeight / 2 }));
+      power.set(x);
+    }
+    if (power.state.to !== POWER) power.go(POWER);
+    else if (power.state.x === POWER) paint(POWER);
+  });
+  view.addEventListener('pointerleave', () => { if (list) power.go(0, clear); });
+  view.addEventListener('click', () => { if (list) clear(); }); // la page s'ouvre depuis la ligne grossie (read.js), et se referme sur la ligne au repos
+  window.addEventListener('resize', () => { if (view.isConnected && list) clear(); });
+}
+
 /**
  * view : la vue ; entries : [{ id, nom, titre, rayon }], dans l'ordre du catalogue. La tranche ne compte que les catégories dépliées.
  * goTo(id) : la main a lâché sur ce volume. Retourne l'élément, ou null pour un petit catalogue.
@@ -30,7 +84,13 @@ export function foreEdge(view, entries, { goTo }) {
   if (entries.length < FROM) return null;
   const input = el('input', { type: 'range', min: 0, step: 1, value: 0, id: 'fore-edge' });
   const ticks = el('span', { className: 'edge-ticks' });
-  const here = el('span', { className: 'edge-here' });
+  const letter = document.createTextNode('');
+  const here = el('span', { className: 'edge-here' }, letter);
+  const mark = (x) => {
+    here.style.setProperty('--at', (x + .5) / shown.length);
+    const now = shown[clamp(Math.round(x), 0, shown.length - 1)]?.lettre ?? '';
+    if (letter.data !== now) letter.data = now;
+  };
   const rail = el('div', { className: 'fore-edge' }, el('label', { className: 'visually-hidden', htmlFor: 'fore-edge' }, 'Parcourir le catalogue'), input, ticks, here);
   const heading = el('p', { className: 'lens-rayon' });
   // Les mêmes éléments du début à la fin, dont seul le texte change : en recréer ferait réexaminer toute la page (sélecteurs :has())
@@ -47,6 +107,7 @@ export function foreEdge(view, entries, { goTo }) {
   let typed = '';
   let typing = 0;
   let waiting = 0;
+  let landed = null; // { n, y } : là où l'on vient d'aller, tant que la page n'a pas défilé
   let press = null; // { id: pointeur, y } : le doigt ou la souris tient la tranche
 
   const at = () => Math.round(clamp(glide.state.to, 0, shown.length - 1));
@@ -90,7 +151,7 @@ export function foreEdge(view, entries, { goTo }) {
     const half = lens.offsetHeight / 2;
     const spot = box.top + ((x + .5) / shown.length) * box.height;
     lens.style.top = `${clamp(spot, box.top + half, Math.max(box.top + half, box.bottom - half))}px`;
-    here.style.setProperty('--at', (x + .5) / shown.length);
+    mark(x);
   }
   const glide = spring(0, paint, { force: 420, damping: 40 });
   function say() {
@@ -117,9 +178,12 @@ export function foreEdge(view, entries, { goTo }) {
     follow();
   }
   const arrive = () => {
-    const entry = shown[at()];
+    const n = at();
+    const entry = shown[n];
     shut();
-    if (entry) goTo(entry.id);
+    if (!entry) return;
+    goTo(entry.id);
+    landed = { n, y: window.scrollY };
   };
   const under = (event) => {
     const box = rail.getBoundingClientRect();
@@ -193,13 +257,15 @@ export function foreEdge(view, entries, { goTo }) {
     frame = requestAnimationFrame(() => {
       frame = 0;
       if (!node.isConnected) { window.removeEventListener('scroll', follow); return; }
-      if (lens.hidden) here.style.setProperty('--at', (reading() + .5) / shown.length);
+      if (landed && Math.abs(window.scrollY - landed.y) > 4) landed = null;
+      if (lens.hidden) mark(landed?.n ?? reading());
     });
   }
   /** Catégorie repliée ou dépliée : la tranche ne garde que ce qu'on peut atteindre. */
   function refresh() {
     const open = new Set([...view.querySelectorAll('.notice')].filter((one) => !one.closest('.is-folded')).map((one) => one.dataset.id));
     shown = entries.filter(({ id }) => open.has(id));
+    landed = null;
     order = new Map(shown.map(({ id }, index) => [id, index]));
     node.hidden = shown.length < 2;
     input.max = Math.max(0, shown.length - 1);
@@ -215,4 +281,4 @@ export function foreEdge(view, entries, { goTo }) {
 }
 
 /** Ce que la loupe montre d'une notice. */
-export const lensEntry = ({ item, nom }, rayon) => ({ id: item.id, nom: nom ?? '', titre: [spineTitle(item), item.meta.tome && `t.\u00a0${item.meta.tome}`].filter(Boolean).join(', '), rayon });
+export const lensEntry = ({ item, nom }, rayon) => ({ id: item.id, lettre: letterOf(item), nom: nom ?? '', titre: [spineTitle(item), item.meta.tome && `t.\u00a0${item.meta.tome}`].filter(Boolean).join(', '), rayon });

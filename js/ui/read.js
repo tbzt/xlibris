@@ -43,6 +43,7 @@ export function lineToPage(marker, record) {
   const heading = record.querySelector('h2');
   const line = marker.getBoundingClientRect();
   const page = record.getBoundingClientRect();
+  const enlarged = line.width / (marker.offsetWidth || line.width); // sous la loupe, la ligne est déjà grossie
   const [small, large] = [typeOf(cite), typeOf(heading)];
   const words = pairWords(wordsOf(cite), wordsOf(heading)).map(({ word, start }) => {
     const roman = el('span', {}, word.text);
@@ -54,7 +55,7 @@ export function lineToPage(marker, record) {
   const rest = marker.cloneNode(true); // le reste de la notice s'efface sur place
   for (const name of ['data-id', 'aria-expanded', 'aria-controls', 'aria-label']) rest.removeAttribute(name);
   rest.tabIndex = -1;
-  Object.assign(rest.style, { left: `${line.left}px`, top: `${line.top}px`, width: `${line.width}px` });
+  Object.assign(rest.style, { left: `${line.left}px`, top: `${line.top}px`, width: `${line.width / enlarged}px`, transformOrigin: '0 0', transform: `scale(${enlarged})` });
   const sheet = el('div', { className: 'read-sheet' });
   const [above, below] = [el('div', { className: 'read-rule' }), el('div', { className: 'read-rule' })];
   const layer = el('div', { className: 'read-layer', 'aria-hidden': 'true', inert: true }, rest, ...words.flatMap(({ italic, roman }) => [italic ?? '', roman]));
@@ -88,7 +89,7 @@ export function lineToPage(marker, record) {
         const y = lerp(from.top + from.height / 2, middle, ahead);
         const size = lerp(from.height, to.height, grown);
         place(roman, to, size / to.height, x, y, clamp((open - .03) / .12));
-        place(italic, from, size / from.height, x, y, clamp(1 - (open - .06) / .14));
+        place(italic, from, (size / from.height) * enlarged, x, y, clamp(1 - (open - .06) / .14));
       }
     },
     end() {

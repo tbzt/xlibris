@@ -7,7 +7,7 @@ import { detailsOf, leavesOf, orderText, signedBy, whereabouts } from '../notice
 import { countOf } from '../words.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
-import { foreEdge, lensEntry } from './loupe.js';
+import { foreEdge, lensEntry, lensOver } from './loupe.js';
 import { byRayon, foldSection, foldTools, hasRayons, rayonTotal, repeatsRayon, syncFolds } from './fold-view.js';
 
 const THUMBS_MIN = 60; // notices : en deçà, une catégorie se parcourt sans onglets de lettres
@@ -99,6 +99,7 @@ export function renderCatalogue(container, groups, options) {
     : groups.map((group) => category(group, ctx, 2, false));
   const view = el('div', { className: 'folding-view catalogue-view' }, foldTools(groups, ctx), ...parts);
   if (ctx.folding) syncFolds(view, ctx.folding.folded);
+  lensOver(view);
   const goTo = (id) => {
     const target = view.querySelector(`.notice[data-id="${CSS.escape(id)}"]`);
     view.querySelector('.notice.is-found')?.classList.remove('is-found');

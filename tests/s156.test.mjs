@@ -5,7 +5,7 @@ globalThis.window ??= { matchMedia: () => ({ matches: false, addEventListener() 
 globalThis.matchMedia ??= window.matchMedia;
 globalThis.document ??= { documentElement: {}, addEventListener() {} };
 const { pairWords } = await import('../js/ui/read.js');
-const { findTyped, lensScale } = await import('../js/ui/loupe.js');
+const { findTyped, lensAt, lensScale } = await import('../js/ui/loupe.js');
 const { leavesOf } = await import('../js/notice.js');
 
 const words = (text) => text.split(' ').map((one) => ({ text: one }));
@@ -37,4 +37,14 @@ test('Catalogue : chaque notice garde son nom de rangement, même quand il n\'es
   assert.equal(leaf.notices[1].tete, null);
   assert.equal(leaf.notices[1].nom, leaf.notices[0].nom);
   assert.ok(leaf.notices[0].nom);
+});
+
+test('Loupe : sous la souris, une ligne grossit sur place, l\'ordre est gardé et presque rien ne bouge au loin', () => {
+  assert.equal(lensAt(0).at, 0);
+  assert.ok(lensAt(0).scale > 1.2);
+  assert.ok(Math.abs(lensAt(700).at - 700) < 4 && Math.abs(lensAt(700).scale - 1) < .01);
+  for (let d = 0; d < 700; d += 10) assert.ok(lensAt(d).scale > .95, 'aucune ligne ne devient illisible');
+  let before = -Infinity;
+  for (let d = -260; d <= 260; d += 5) { assert.ok(lensAt(d).at > before); before = lensAt(d).at; }
+  assert.deepEqual(lensAt(120, 0), { at: 120, scale: 1 });
 });
