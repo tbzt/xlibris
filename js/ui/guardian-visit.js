@@ -4,7 +4,7 @@
 
 import { localDay } from '../day.js';
 import { isOnShelf } from '../finds.js';
-import { cleanGuardian, rooms, shownTraits, temperament } from '../guardian.js';
+import { cleanGuardian, rooms, shownPearls, shownTraits, temperament } from '../guardian.js';
 import { getGuardian, getItems, getLibrary, getSeriesTotals, getSettings, getStatus, subscribe } from '../store.js';
 import { cleanMemory, comes, gestureFor, occasionOf, remember, signsOf, surprises } from '../visits.js';
 import { busy, idleFor, onGesture } from './calm.js';
@@ -106,7 +106,7 @@ export function visit(geste) {
 function perform(name, { left, top, width, height }) {
   const { duration, shown, poses, greets } = GESTURES[name];
   const clean = cleanGuardian(getGuardian());
-  const figure = guardianFigure({ stage: 'entier', traits: shownTraits(clean), rooms: rooms(getItems().filter(isOnShelf)) });
+  const figure = guardianFigure({ stage: 'entier', traits: shownTraits(clean), perles: shownPearls(clean).length, rooms: rooms(getItems().filter(isOnShelf)) });
   const whole = Math.round(width * FIGURE);
   const box = document.createElement('div');
   box.className = 'guardian-visit';

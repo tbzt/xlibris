@@ -1,6 +1,6 @@
 # Brief : Tlön et son gardien
 
-**État : conçu avec l'utilisateur le 29 décembre 2026, puis relu face au code le même jour (commit `a983a43`). Codé : ses règles et son relevé (`js/guardian.js`), puis sa page, son dessin, son baptême, sa synchronisation et sa sauvegarde (`js/ui/guardian.js`, `guardian-figure.js`, `guardian-watch.js`, `css/guardian.css`). Ses apparitions, puis le nom Tlön et l'icône (30 décembre 2026). Pas encore : les perles, le Récit.**
+**État : conçu avec l'utilisateur le 29 décembre 2026, puis relu face au code le même jour (commit `a983a43`). Codé : ses règles et son relevé (`js/guardian.js`), puis sa page, son dessin, son baptême, sa synchronisation et sa sauvegarde (`js/ui/guardian.js`, `guardian-figure.js`, `guardian-watch.js`, `css/guardian.css`). Ses apparitions, puis le nom Tlön et l'icône (30 décembre 2026). Les perles et le Récit (S164). Pas encore : ses autres gestes et caractères.**
 
 Relevé de la vraie collection fait le 29 décembre 2026 : coiffe de la science-fiction, surtout reconnue à une seule gamme de jeu ; objet, le dé ; deux caractères à égalité, l'aventureux et le tête en l'air. Chaque point est marqué **[décidé]** (par l'utilisateur) ou **[proposé]** (à valider ou à régler).
 
@@ -49,7 +49,8 @@ Ailes à 750 **[décidé le 29 décembre 2026, après le premier relevé]** : à
 
 - **Goûts** : `tastes` (`js/exlibris-ideas.js`) rend tout le classement, partagé avec l'ex-libris. Le gardien ne compte **rien de déduit** (genre, style, gamme, univers) ; un disque ne lui dit rien des genres (« Space Rock » n'est pas de la science-fiction), et quelques mots trop larges sont resserrés (`sur`, dans `THEMES`). L'ex-libris, lui, n'a pas changé. Sans goût reconnu, la coiffe attend.
 - **Une perle** : goût absent jusque-là de ses traits, porté par assez de volumes pendant assez longtemps. **[Proposé]** : 12 volumes sûrs, le douzième arrivé depuis 90 jours, une perle par mois au plus (la collection a été cataloguée d'un coup : elles tomberaient sinon toutes ensemble). La toucher dit le goût et sa date : « Jazz, depuis 2029 ».
-- **Pas de limite aux perles** : prévoir leur regroupement quand la queue est pleine.
+- **Fait (S164)** : les volumes possédés seulement ; une arrivée connue compte à sa date, sinon la borne « depuis au moins ». Trop petites pour le doigt, elles se disent en toutes lettres sur sa page, goût et jour. Elles viennent après le premier satellite, sans attendre les ailes ; si les ailes prennent plus tard le même goût, la perle reste.
+- **Leur nombre** : treize au plus, un goût chacune. Au-delà de sept environ, elles se serrent sur leur fil, pendu au signet.
 
 ### Piège : il ne faut pas le recalculer
 

@@ -154,6 +154,31 @@ const WING = () => [path('g-ivoire g-trait', 'M76 122C62 90 34 72 6 74C10 82 15 
 const sky = (points) => [path('g-lien', `M${points.map((point) => point.join(' ')).join('L')}`), ...points.map(([x, y], index) => star('g-ocre', x, y, index % 2 ? 3 : 5))];
 
 const RIBBON = () => [path('g-ruban g-trait', 'M139 184C157 191 151 204 166 210C181 216 184 230 181 246L173 239L165 245C167 234 166 226 158 221C143 213 146 199 131 190Z'), path('g-fin', 'M148 195Q152 206 164 214M170 219Q175 227 174 236')];
+// --- Ses perles : un fil qui part du signet, et s'allonge avec elles ---
+
+const STRAND = [[150, 187], [196, 184], [178, 218], [214, 240]]; // courbe de Bézier
+const PEARL_STEP = 8.4;
+const PEARL_TINTS = ['g-ivoire', 'g-ruban', 'g-ivoire', 'g-ocre'];
+const strandAt = (t) => [0, 1].map((axis) => [1, 3, 3, 1].reduce((sum, times, index) => sum + times * (1 - t) ** (3 - index) * t ** index * STRAND[index][axis], 0));
+const STRAND_POINTS = Array.from({ length: 61 }, (_, index) => strandAt(index / 60));
+/** Points du fil à égale distance ; au-delà de ce qu'il tient, les perles se serrent et rapetissent. */
+function pearls(count) {
+  if (!count) return [];
+  let done = 0;
+  const lengths = STRAND_POINTS.map((point, index) => (done += index ? Math.hypot(point[0] - STRAND_POINTS[index - 1][0], point[1] - STRAND_POINTS[index - 1][1]) : 0));
+  const step = Math.min(PEARL_STEP, (done - 6) / count);
+  const reach = (far) => STRAND_POINTS[Math.max(0, lengths.findIndex((length) => length >= far))];
+  const last = 6 + step * (count - 1) + step / 2;
+  return [
+    path('g-trait g-fil', `M${STRAND_POINTS.filter((_, index) => lengths[index] <= last).map((point) => point.map(round).join(' ')).join('L')}`),
+    ...Array.from({ length: count }, (_, index) => {
+      const [x, y] = reach(6 + step * (index + 0.5)).map(round);
+      const r = round(step * 0.46);
+      return [disc(`${PEARL_TINTS[index % PEARL_TINTS.length]} g-trait`, x, y, r), disc('g-eclat', round(x - r * 0.3), round(y - r * 0.35), round(r * 0.25))];
+    }).flat(),
+  ];
+}
+
 const LEGS_ZONE = [84, 180, 70, 66];
 const LEGS = { gauche: ['M104 187L100 206L104 230', 'M104 230l-12 3M104 230l-5 6M104 230l7 5'], droite: ['M133 187L138 207L133 230', 'M133 230l-7 5M133 230l5 6M133 230l12 3'] };
 
@@ -196,8 +221,8 @@ function moon(id, { x, y, r, side }, look) {
   ];
 }
 
-/** stage : 'lunes', 'silhouette' ou 'entier' (stageOf) ; traits : { coiffe, objet, ailes }, chacun { motif } ou null ; rooms : [{ salle, nombre }]. */
-export function guardianFigure({ stage, traits, rooms = [] }) {
+/** stage : 'lunes', 'silhouette' ou 'entier' (stageOf) ; traits : { coiffe, objet, ailes }, chacun { motif } ou null ; rooms : [{ salle, nombre }] ; perles : leur nombre. */
+export function guardianFigure({ stage, traits, rooms = [], perles = 0 }) {
   drawn += 1;
   let layers = 0;
   const box = (className, ...children) => {
@@ -236,7 +261,7 @@ export function guardianFigure({ stage, traits, rooms = [] }) {
       layer('g-aile is-gauche', WING), layer('g-aile is-droite', () => group('translate(240 -8) scale(-1 1)', ...WING())),
     ] : [],
     orbit('fond'),
-    whole ? layer('g-signet', RIBBON) : null,
+    whole ? layer('g-signet', () => [...pearls(perles), ...RIBBON()]) : null,
     ...Object.entries(LEGS).map(([side, [leg, foot]]) => box(`g-jambe is-${side}`, layer('g-pied', () => path('g-patte is-fine', foot), { zone: LEGS_ZONE }), layer('', () => path('g-patte', leg), { zone: LEGS_ZONE }))),
     layer('', (id) => body(id, { whole, traits, rooms: known }), { painted: true }),
     orbit('devant'));

@@ -9,7 +9,9 @@
 // perles: { motif: jour | null } }. Un champ par motif : deux appareils hors ligne qui en gagnent un différent à la même place gardent
 // les deux, et le plus ancien se montre. null : déjà là à la première rencontre, donc avant toute date.
 
+import { arrivalOf, middleOf, presentSince } from './arrival.js';
 import { activityOfType } from './catalog.js';
+import { localDay } from './day.js';
 import { solidGenre } from './evidence.js';
 import { GENRE_TASTES, TASTE_NAMES, tastes, tastesOf, tasteWords } from './exlibris-ideas.js';
 import { isOnShelf } from './finds.js';
@@ -54,6 +56,10 @@ export function shownTraits(stored) {
   const coiffe = oldest(traits.coiffe);
   return { coiffe, objet: oldest(traits.objet), ailes: oldest(traits.ailes, coiffe?.motif) };
 }
+
+/** Ses perles, la plus ancienne d'abord : [{ motif, date }]. Une perle se garde, même si ses ailes prennent un jour le même goût. */
+export const shownPearls = (stored) => Object.entries(cleanGuardian(stored).perles).map(([motif, date]) => ({ motif, date }))
+  .sort((a, b) => earlier(a.date, b.date) || a.motif.localeCompare(b.motif));
 
 /** Deux gardiens réunis (restauration d'une sauvegarde) : aucun trait ne se perd ; le même garde sa date la plus ancienne. */
 export function mergeGuardian(here, other) {
@@ -122,6 +128,48 @@ export function withoutTrait(stored, { place, motif }) {
   const clean = cleanGuardian(stored);
   const { [motif]: ignored, ...others } = clean.traits[place];
   return { ...clean, traits: { ...clean.traits, [place]: others } };
+}
+
+// --- Ses perles : un goût qui dure ---
+
+/** Une perle : ce nombre de volumes possédés et sûrs, le dernier compté là depuis tant de jours ; tant de jours entre deux perles. */
+export const PEARL = { volumes: 12, jours: 90, ecart: 30 };
+const DAY_MS = 86400000;
+const daysBetween = (from, to) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / DAY_MS);
+/** Jour depuis lequel un volume est là : son arrivée, sinon la borne « depuis au moins ». */
+function hereSince(item) {
+  const arrival = arrivalOf(item);
+  return arrival ? middleOf(arrival.date) : presentSince(item);
+}
+
+/** Goûts durables, le plus marqué d'abord : [motif]. Un volume emprunté passe, il ne compte pas. */
+export function lastingTastes(items, today) {
+  const owned = items.filter(({ possession }) => possession === 'possede');
+  const counts = {};
+  for (const item of owned) {
+    const since = hereSince(item);
+    if (since && daysBetween(since, today) >= PEARL.jours) for (const motif of tastesOf(item, { solid: true })) counts[motif] = (counts[motif] ?? 0) + 1;
+  }
+  return genreTastes(owned).map(({ motif }) => motif).filter((motif) => counts[motif] >= PEARL.volumes);
+}
+
+/** La perle à gagner aujourd'hui, ou null : un goût durable qu'il ne porte pas encore. Une à la fois, et après son premier satellite. */
+export function duePearl(items, stored, today) {
+  const clean = cleanGuardian(stored);
+  const { coiffe, ailes } = shownTraits(clean);
+  if (!coiffe) return null;
+  const last = Object.values(clean.perles).filter(Boolean).sort().at(-1);
+  if (last && daysBetween(last, today) < PEARL.ecart) return null;
+  return lastingTastes(items, today).find((motif) => ![coiffe.motif, ailes?.motif].includes(motif) && !Object.hasOwn(clean.perles, motif)) ?? null;
+}
+export function withPearl(stored, motif, date) {
+  const clean = cleanGuardian(stored);
+  return { ...clean, perles: { ...clean.perles, [motif]: date } };
+}
+export function withoutPearl(stored, motif) {
+  const clean = cleanGuardian(stored);
+  const { [motif]: ignored, ...perles } = clean.perles;
+  return { ...clean, perles };
 }
 
 /** Un nom donné, changé ou retiré ; le jour du baptême est le premier. Le nommer, c'est l'avoir rencontré. */
@@ -198,7 +246,7 @@ function originText({ motif, nombre }, shelf) {
 }
 
 /** Le texte à copier : des nombres, des noms de goûts et les mots de l'application qui les reconnaissent, ni titre, ni auteur. main : est-ce sa bibliothèque principale. */
-export function guardianSurveyText(items, { main = true, version = '' } = {}) {
+export function guardianSurveyText(items, { main = true, version = '', today = localDay() } = {}) {
   const shelf = items.filter(isOnShelf);
   const due = Object.fromEntries(dueTraits(items).map(({ place, motif }) => [place, motif]));
   const named = (place) => (place === 'objet' ? SALLES[due[place]] : TASTE_NAMES[due[place]]);
@@ -210,6 +258,7 @@ export function guardianSurveyText(items, { main = true, version = '' } = {}) {
     `Volumes sur l'étagère : ${shelf.length}. Il est ${shelf.length >= THRESHOLDS.entier ? 'entier' : `encore incomplet (entier à ${THRESHOLDS.entier})`}.`,
     ...Object.keys(PLACES).map((place) => `${PLACES[place]} (à ${THRESHOLDS[place]} volumes) : ${due[place] ? named(place)
       : shelf.length < THRESHOLDS[place] ? `pas encore, ${countOf(THRESHOLDS[place] - shelf.length, 'volume')} à venir` : 'en attente d\'un goût reconnu'}`),
+    `Goûts durables, pour ses perles (${PEARL.volumes} volumes là depuis ${PEARL.jours} jours) : ${listed(lastingTastes(items, today).map((motif) => TASTE_NAMES[motif]))}.`,
     'Goûts sûrs, et ce qui les fait reconnaître :',
     ...genreTastes(shelf).map((taste) => originText(taste, shelf)),
     `Goûts vus par l'ex-libris, déductions et disques compris : ${ranking()}.`,

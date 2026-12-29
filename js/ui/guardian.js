@@ -4,11 +4,11 @@
 import { localDay } from '../day.js';
 import { TASTE_NAMES } from '../exlibris-ideas.js';
 import { isOnShelf } from '../finds.js';
-import { TEMPERAMENTS, cleanGuardian, cleanName, rooms, shownTraits, stageOf, temperament, withName } from '../guardian.js';
+import { TEMPERAMENTS, cleanGuardian, cleanName, rooms, shownPearls, shownTraits, stageOf, temperament, withName } from '../guardian.js';
 import { PROFILE_NAME_MAX } from '../profile.js';
 import { getGuardian, getItems, saveGuardian, subscribe } from '../store.js';
 import { SALLES } from '../style.js';
-import { capitalize } from '../words.js';
+import { capitalize, countOf } from '../words.js';
 import { bound, el } from './dom.js';
 import { guardianFigure, objectText, satelliteText } from './guardian-figure.js';
 import { growsHere } from './guardian-watch.js';
@@ -22,6 +22,10 @@ const worn = ({ coiffe, objet, ailes }) => [
   objet && { quoi: `${objectText(objet.motif)} dans son médaillon`, pour: `pour le rayon « ${SALLES[objet.motif]} »`, date: objet.date },
   ailes && { quoi: `des ailes de papier et ${satelliteText(ailes.motif)}`, pour: `pour ${TASTE_NAMES[ailes.motif]}`, date: ailes.date },
 ].filter(Boolean);
+
+/** Ses perles, chacune avec son goût et son jour. */
+const pearlsNode = (perles) => el('li', {}, el('strong', {}, countOf(perles.length, 'perle')), ` au fil de son signet, ${perles.length > 1 ? 'pour des goûts qui durent' : 'pour un goût qui dure'}`,
+  el('ul', { className: 'guardian-pearls' }, ...perles.map(({ motif, date }) => el('li', { className: 'note' }, `${capitalize(TASTE_NAMES[motif])}${date ? `, depuis le ${formatDay(date)}` : ''}`))));
 
 const UNFINISHED = {
   lunes: 'Deux petites lunes se sont levées au-dessus de vos livres.',
@@ -72,18 +76,19 @@ export function mountGuardian(node) {
     const stage = stageOf(clean, shelf.length);
     const traits = shownTraits(clean);
     const list = worn(traits);
+    const perles = shownPearls(clean);
     const whole = stage === 'entier';
     const met = Boolean(clean.rencontre);
     const mood = here && whole ? temperament(getItems()).id : null;
     const ranked = rooms(shelf);
-    const key = JSON.stringify([stage, traits, clean.nom, met, naming, message, mood, ranked]);
+    const key = JSON.stringify([stage, traits, perles, clean.nom, met, naming, message, mood, ranked]);
     if (key === shown) return;
     shown = key;
 
     const typed = node.querySelector('#guardian-name'); // un volume arrivé d'ailleurs n'efface pas le nom en cours
     const kept = typed && { value: typed.value, focused: typed === document.activeElement, start: typed.selectionStart, end: typed.selectionEnd };
     const figure = el('div', { className: 'guardian-place' });
-    figure.append(guardianFigure({ stage, traits, rooms: ranked }));
+    figure.append(guardianFigure({ stage, traits, perles: perles.length, rooms: ranked }));
     figure.addEventListener('pointerdown', () => { // pour le plaisir : rien n'en dépend, rien ne s'y gagne
       figure.classList.add('is-greeted');
       setTimeout(() => figure.classList.remove('is-greeted'), GREETING);
@@ -95,7 +100,7 @@ export function mountGuardian(node) {
       whole ? '' : el('p', {}, UNFINISHED[stage]),
       whole && !met ? el('p', {}, 'Votre ex-libris dit à qui sont ces livres. Lui veille sur ce qu\'ils contiennent.') : '',
       list.length ? el('ul', { className: 'guardian-traits' }, ...list.map(({ quoi, pour, date }) => el('li', {}, el('strong', {}, capitalize(quoi)), bound(`, ${pour}`),
-        met ? el('span', { className: 'note' }, date ? `depuis le ${formatDay(date)}` : 'déjà là à votre rencontre') : ''))) : '',
+        met ? el('span', { className: 'note' }, date ? `depuis le ${formatDay(date)}` : 'déjà là à votre rencontre') : '')), ...(perles.length ? [pearlsNode(perles)] : [])) : '',
       temper ? el('p', {}, temper) : '',
       form ? nameForm({ nom: clean.nom, met }) : '',
       whole && !form ? el('div', { className: 'actions' }, el('button', { type: 'button', onclick: () => {

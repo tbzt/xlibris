@@ -8,7 +8,7 @@ import { applyEdit, giveBack, lend, withReview } from '../js/item-edit.js';
 import { addPlay } from '../js/play.js';
 import { conflictsOf, headsOf } from '../js/revision.js';
 import { setReadingStatus } from '../js/reading.js';
-import { shownTraits, withName, withTraits, withoutTrait } from '../js/guardian.js';
+import { shownTraits, withName, withTraits, withoutTrait, withPearl } from '../js/guardian.js';
 
 const DAY = '2026-12-27';
 const pair = async (items, options) => {
@@ -311,6 +311,19 @@ test('Le gardien : deux coiffes gagnées hors ligne restent, la plus ancienne se
   desk.store.saveGuardian(withoutTrait(desk.store.getGuardian(), { place: 'coiffe', motif: 'dragon' }));
   await settle();
   assert.deepEqual(home.server.documents.get('users/moi/settings/gardien').traits.coiffe, { fusee: '2027-02-03' });
+});
+
+test('Le gardien : deux perles gagnées hors ligne restent toutes les deux', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  await desk.store.saveGuardian({ suivi: '2027-01-01', traits: { coiffe: { fusee: null } } });
+  await settle();
+  phone.cut();
+  phone.store.saveGuardian(withPearl(phone.store.getGuardian(), 'loupe', '2027-04-01'));
+  desk.store.saveGuardian(withPearl(desk.store.getGuardian(), 'dragon', '2027-04-03'));
+  await settle();
+  await phone.reconnect();
+  assert.deepEqual(home.server.documents.get('users/moi/settings/gardien').perles, { loupe: '2027-04-01', dragon: '2027-04-03' });
+  assert.deepEqual(Object.keys(phone.store.getGuardian().perles).sort(), ['dragon', 'loupe']);
 });
 
 test('Le gardien : en ligne, son absence est confirmée ; celui d\'un autre appareil arrive au retour du réseau', async () => {

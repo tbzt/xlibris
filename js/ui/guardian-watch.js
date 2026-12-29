@@ -5,7 +5,7 @@
 // Première fois (aucun document) : les traits déjà mérités se notent sans date, et une seule ligne, une fois par appareil, invite à le voir.
 
 import { localDay } from '../day.js';
-import { cleanGuardian, dueTraits, stageOf, withTraits, withoutTrait } from '../guardian.js';
+import { cleanGuardian, duePearl, dueTraits, lastingTastes, stageOf, withPearl, withTraits, withoutPearl, withoutTrait } from '../guardian.js';
 import { isOnShelf } from '../finds.js';
 import { mainLibraryId } from '../libraries.js';
 import { getGuardian, getItems, getLibrary, getLibraryReader, getStatus, getUser, saveGuardian, subscribe } from '../store.js';
@@ -16,7 +16,7 @@ const UNDO_WINDOW = 12000; // ms : un trait tout juste acquis se retire si le ge
 export const SEEN_KEY = 'bibliotheque.gardien'; // propre à l'appareil : { invite: true }, et ses derniers passages (js/visits.js)
 
 let timer = 0;
-const recent = new Map(); // « place~motif » → { place, motif, at }
+const recent = new Map(); // « place~motif » (place : aussi « perle ») → { place, motif, at }
 
 /** Est-on dans sa bibliothèque principale, avec ses propres lectures ? Ailleurs, il garde ce qu'il a. */
 export const growsHere = () => getStatus() === 'ready' && Boolean(getUser()) && getLibrary()?.id === mainLibraryId(getUser().uid) && getLibraryReader().id === '';
@@ -40,6 +40,12 @@ function check() {
   const undoOpen = Boolean(document.querySelector('.undo-bar button'));
   for (const [key, { place, motif, at }] of recent) {
     if (Date.now() - at > UNDO_WINDOW && !undoOpen) { recent.delete(key); continue; }
+    if (place === 'perle') {
+      if (lastingTastes(items, localDay()).includes(motif)) continue;
+      next = withoutPearl(next, motif);
+      recent.delete(key);
+      continue;
+    }
     const without = withoutTrait(next, { place, motif });
     if (dueTraits(items, without).some((due) => due.place === place)) continue; // la place reste méritée
     next = without;
@@ -51,6 +57,11 @@ function check() {
   next = withTraits(next, due, first ? null : localDay());
   if (first) next = { ...next, suivi: localDay() };
   else for (const trait of due) recent.set(`${trait.place}~${trait.motif}`, { ...trait, at: Date.now() });
+  const pearl = first ? null : duePearl(items, next, localDay()); // elle vient avec le temps, le plus souvent à l'ouverture
+  if (pearl) {
+    next = withPearl(next, pearl, localDay());
+    recent.set(`perle~${pearl}`, { place: 'perle', motif: pearl, at: Date.now() });
+  }
   saveGuardian(next); // n'écrit que ce qui change
   if (!next.rencontre && stageOf(next, items.filter(isOnShelf).length) === 'entier') invite();
 }

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createBackup, parseBackup } from '../js/backup.js';
 import { GENRE_TASTES, suggestExlibris, tastes, tastesOf } from '../js/exlibris-ideas.js';
-import { cleanGuardian, dueTraits, guardianPatch, guardianSurveyText, mergeGuardian, shownTraits, stageOf, temperament, THRESHOLDS, withName, withTraits, withoutTrait } from '../js/guardian.js';
+import { PEARL, duePearl, lastingTastes, shownPearls, withPearl, withoutPearl, cleanGuardian, dueTraits, guardianPatch, guardianSurveyText, mergeGuardian, shownTraits, stageOf, temperament, THRESHOLDS, withName, withTraits, withoutTrait } from '../js/guardian.js';
 import { SALLES } from '../js/style.js';
+import { buildStory } from '../js/threads.js';
 import { hasSatellite, objectText, satelliteText } from '../js/ui/guardian-figure.js';
 
 const vol = (id, genre = '', more = {}) => ({ id: String(id), type: 'livre', possession: 'possede', sources: [], lecture: { statut: null }, dates: { ajout: '2020-01-01T10:00:00Z' }, ...more, meta: { titre: `Titre ${id}`, genre, ...more.meta } });
@@ -146,4 +147,51 @@ test('Chaque goût a son satellite et chaque salle son objet, dits en toutes let
   assert.deepEqual(GENRE_TASTES.filter((motif) => !hasSatellite(motif)), []);
   for (const salle of Object.keys(SALLES)) assert.match(objectText(salle), /^une? /);
   assert.equal(new Set(GENRE_TASTES.map(satelliteText)).size, GENRE_TASTES.length, 'deux goûts ne se confondent pas');
+});
+
+const met = { suivi: '2027-01-01', traits: { coiffe: { fusee: null } } };
+const bought = (count, genre, day, more = {}) => many(count, genre, { manuel: { dateAchat: day }, ...more });
+
+test('Une perle : douze volumes d\'un goût nouveau, le douzième là depuis 90 jours', () => {
+  const eleven = bought(11, 'Policier', '2026-01-01');
+  assert.equal(duePearl(eleven, met, '2027-06-01'), null);
+  const twelve = [...eleven, vol('der', 'Policier', { manuel: { dateAchat: '2027-03-01' } })];
+  assert.equal(duePearl(twelve, met, '2027-05-29'), null);
+  assert.equal(duePearl(twelve, met, '2027-05-30'), 'loupe');
+  assert.equal(duePearl(twelve, { suivi: '2027-01-01' }, '2027-05-30'), null, 'son premier satellite vient d\'abord');
+  assert.equal(duePearl(twelve, { ...met, traits: { coiffe: { loupe: null } } }, '2027-05-30'), null, 'un goût qu\'il porte déjà');
+  assert.equal(duePearl(twelve, withPearl(met, 'loupe', '2020-01-01'), '2027-05-30'), null);
+});
+
+test('Une perle ne naît ni d\'une déduction, ni d\'un emprunt, ni d\'une date de saisie', () => {
+  for (const more of [deduced, { possession: 'emprunte' }, { possession: 'wishlist' }]) assert.deepEqual(lastingTastes(bought(20, 'Policier', '2020-01-01', more), '2027-06-01'), []);
+  const entered = many(20, 'Policier'); // saisis en 2020, sans arrivée connue : là « depuis au moins » le 28 décembre 2026
+  assert.deepEqual(lastingTastes(entered, '2027-03-27'), []);
+  assert.deepEqual(lastingTastes(entered, '2027-03-28'), ['loupe']);
+});
+
+test('Une perle par mois au plus : tout cataloguer d\'un coup ne les fait pas tomber ensemble', () => {
+  const items = ['Policier', 'Horreur', 'Fantasy'].flatMap((genre, index) => many(20 - index, genre));
+  let stored = met;
+  const days = [];
+  for (let day = Date.parse('2027-01-01T12:00:00Z'); day < Date.parse('2027-12-31'); day += 86400000) {
+    const today = new Date(day).toISOString().slice(0, 10);
+    const motif = duePearl(items, stored, today);
+    if (motif) { days.push([motif, today]); stored = withPearl(stored, motif, today); }
+  }
+  assert.deepEqual(days, [['loupe', '2027-03-28'], ['tentacule', '2027-04-27'], ['dragon', '2027-05-27']]);
+  assert.equal(PEARL.ecart, 30);
+  assert.deepEqual(shownPearls(stored).map(({ motif }) => motif), ['loupe', 'tentacule', 'dragon']);
+  assert.deepEqual(shownPearls(withoutPearl(stored, 'tentacule')).map(({ motif }) => motif), ['loupe', 'dragon']);
+});
+
+test('Le Récit dit son baptême, ses traits datés et ses perles ; jamais ce qui était déjà là', () => {
+  const guardian = { suivi: '2027-01-01', nom: 'Orbis', baptise: '2027-01-02', traits: { coiffe: { fusee: null }, ailes: { dragon: '2027-05-01' } }, perles: { loupe: '2027-04-01', crane: '2028-01-01' } };
+  const facts = (more) => buildStory({ items: [], today: '2027-06-01', guardian, ...more }).faits.filter(({ genre }) => genre === 'gardien');
+  assert.deepEqual(facts().map(({ titre, date }) => [titre, date]), [['Le gardien s\'appelle Orbis', '2027-01-02'], ['Orbis a pris des ailes', '2027-05-01'], ['Orbis a gagné une perle', '2027-04-01']]);
+  assert.deepEqual(facts().map(({ raconte }) => Boolean(raconte)), [true, true, false], 'une perle reste dans le détail de l\'année');
+  assert.equal(new Set(facts().map(({ cle }) => cle)).size, 3, 'chaque fait peut porter sa phrase');
+  assert.deepEqual(facts({ guardian: { ...guardian, nom: '', baptise: null } }).map(({ titre }) => titre), ['Le gardien a pris des ailes', 'Le gardien a gagné une perle']);
+  assert.deepEqual(facts({ collection: false }), []);
+  assert.deepEqual(facts({ guardian: null }), []);
 });
