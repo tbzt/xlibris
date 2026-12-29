@@ -1,6 +1,8 @@
 # Brief : Tlön et son gardien
 
-**État : conçu avec l'utilisateur le 29 décembre 2026, puis relu face au code le même jour (commit `a983a43`). Codé : ses règles et son relevé (`js/guardian.js`, « Relever mon gardien » dans l'Essai des sources), sans dessin ni enregistrement.** Chaque point est marqué **[décidé]** (par l'utilisateur) ou **[proposé]** (à valider ou à régler).
+**État : conçu avec l'utilisateur le 29 décembre 2026, puis relu face au code le même jour (commit `a983a43`). Codé : ses règles et son relevé (`js/guardian.js`), puis sa page, son dessin, son baptême, sa synchronisation et sa sauvegarde (`js/ui/guardian.js`, `guardian-figure.js`, `guardian-watch.js`, `css/guardian.css`). Pas encore : ses apparitions, le nom Tlön, les perles, le Récit.**
+
+Relevé de la vraie collection fait le 29 décembre 2026 : coiffe de la science-fiction, surtout reconnue à une seule gamme de jeu ; objet, le dé ; deux caractères à égalité, l'aventureux et le tête en l'air. Chaque point est marqué **[décidé]** (par l'utilisateur) ou **[proposé]** (à valider ou à régler).
 
 Maquette : `docs/maquettes/maquette-gardien.html`. Elle montre l'intention, pas le dessin final.
 
@@ -36,12 +38,12 @@ Il se révèle avec la collection, **garde ses premiers traits à vie et en ajou
 | 12 | il est entier : on peut le baptiser | |
 | 40 | la coiffe | goût dominant, parmi les genres |
 | 100 | l'objet tenu | rayon principal (une des six salles) |
-| 500 | les ailes | deuxième goût, parmi les genres |
+| 750 | les ailes | deuxième goût, parmi les genres |
 | ensuite | une perle sur sa queue de comète | chaque nouveau goût durable |
 
-Ailes à 500 **[décidé le 29 décembre 2026]** : la collection dépassait déjà 250, elles restent ainsi à gagner. Les autres seuils sont **[proposés]**, à régler sur le relevé de la vraie collection. Les volumes se comptent comme pour le trophée Catalogue. Sur son corps, des étoiles teintées par rayon évoquent les volumes : un nombre plafonné, pas une par volume.
+Ailes à 750 **[décidé le 29 décembre 2026, après le premier relevé]** : à 250 ou à 500, elles arriveraient avec la première rencontre ou presque ; elles restent ainsi à gagner. Les autres seuils sont **[proposés]**, à régler sur le relevé de la vraie collection. Les volumes se comptent comme pour le trophée Catalogue. Sur son corps, des étoiles teintées par rayon évoquent les volumes : un nombre plafonné, pas une par volume.
 
-- **Goûts** : `tastes` (`js/exlibris-ideas.js`) rend tout le classement, partagé avec l'ex-libris. Le gardien ne compte **rien de déduit** (genre, style, gamme, univers) ; l'ex-libris, lui, n'a pas changé. Sans goût reconnu, la coiffe attend.
+- **Goûts** : `tastes` (`js/exlibris-ideas.js`) rend tout le classement, partagé avec l'ex-libris. Le gardien ne compte **rien de déduit** (genre, style, gamme, univers) ; un disque ne lui dit rien des genres (« Space Rock » n'est pas de la science-fiction), et quelques mots trop larges sont resserrés (`sur`, dans `THEMES`). L'ex-libris, lui, n'a pas changé. Sans goût reconnu, la coiffe attend.
 - **Une perle** : goût absent jusque-là de ses traits, porté par assez de volumes pendant assez longtemps. **[Proposé]** : 12 volumes sûrs, le douzième arrivé depuis 90 jours, une perle par mois au plus (la collection a été cataloguée d'un coup : elles tomberaient sinon toutes ensemble). La toucher dit le goût et sa date : « Jazz, depuis 2029 ».
 - **Pas de limite aux perles** : prévoir leur regroupement quand la queue est pleine.
 
@@ -115,8 +117,9 @@ Parler, notifier, réclamer, faire un reproche, être triste, avoir faim, dépé
 
 ## 7. Données
 
-`users/{uid}/settings/gardien` : `{ rencontre, nom, baptise, traits: { coiffe: { motif: date }, objet: { motif: date }, ailes: { motif: date } }, perles: { motif: date } }`, `date` valant `null` pour un trait déjà là à la première rencontre.
+`users/{uid}/settings/gardien` : `{ suivi, rencontre, nom, baptise, traits: { coiffe: { motif: date }, objet: { motif: date }, ailes: { motif: date } }, perles: { motif: date } }`, `date` valant `null` pour un trait déjà là à la première rencontre.
 
+- `suivi` : jour où ses traits ont commencé à se noter ; `rencontre` : jour où on l'a baptisé ou remis à plus tard.
 - **Un champ par motif**, et une écriture par différences (`guardianPatch`, sur le modèle de `saveUpkeep` ; `saveTrophies` réécrit tout le document). Avec un seul `{ motif, date }` par place, Firestore garderait la dernière écriture reçue, pas la plus ancienne date. Le choix se fait à la lecture (`shownTraits`) : « déjà là » d'abord, puis la date la plus ancienne. À couvrir dans `tests/synchro.test.mjs`.
 - **Première rencontre** : hors ligne, un document absent ne prouve rien ; attendre le serveur, comme pour l'archipel.
 - **Apparitions** (dernier jour, dernier geste) : dans le `localStorage`, propres à l'appareil. Elles ne méritent pas d'être synchronisées.

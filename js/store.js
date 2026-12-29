@@ -60,6 +60,7 @@ import { anthologiesOf } from './anthology.js';
 import { newShowcaseId } from './showcase.js';
 import { packOperations, sizeOf } from './batches.js';
 import { upkeepPatch } from './upkeep.js';
+import { guardianPatch } from './guardian.js';
 import { DEVICE } from './device.js';
 import { claim } from './lease.js';
 import { changesBetween, headsOf, isGesture, newRevision, reconcile, sameValue, settleConflict, staleRevisions, valueAt, withChanges, withoutAnswered, withoutHollow } from './revision.js';
@@ -131,6 +132,7 @@ const state = {
   archipel: undefined, // S111 : users/{uid}/settings/archipel, { [bibliothèque]: places des îles } ; undefined tant qu'il n'est pas lu
   entretien: undefined, // S110 : users/{uid}/settings/entretien, { refus: { idVolume: [genre] } } ; undefined tant qu'il n'est pas lu
   expeditions: undefined, // S108 : users/{uid}/settings/expeditions, { [bibliothèque]: { liste, ecartees } } ; undefined tant qu'il n'est pas lu
+  gardien: undefined, // users/{uid}/settings/gardien, js/guardian.js ; undefined tant qu'il n'est pas lu, null s'il n'existe pas
   trophees: undefined, // S107 : users/{uid}/settings/trophees, paliers obtenus ; undefined tant qu'il n'est pas lu, null s'il n'existe pas
   departs: new Map(), // S143 : volumes partis (users/{uid}/departs), toutes bibliothèques
   phrases: new Map(), // S142 : phrases du Récit (users/{uid}/phrases), toutes bibliothèques
@@ -781,6 +783,14 @@ function startSync(user) {
   const stopExpeditions = onSnapshot(doc(db, 'users', uid, 'settings', 'expeditions'), (snapshot) => update({ expeditions: snapshot.data() ?? null }), () => {}); // S108
   const stopTrophies = onSnapshot(doc(db, 'users', uid, 'settings', 'trophees'), (snapshot) => update({ trophees: snapshot.data() ?? null }), () => {}); // S107
 
+  // Hors ligne et jamais lu ici, un document « absent » ne prouve rien : on attend le serveur, sans quoi ses traits datés deviendraient
+  // « déjà là ». Les changements d'origine comptent : au retour du réseau, seule l'absence confirmée change.
+  const stopGuardian = onSnapshot(doc(db, 'users', uid, 'settings', 'gardien'), { includeMetadataChanges: true }, (snapshot) => {
+    if (!snapshot.exists() && snapshot.metadata.fromCache) return;
+    const gardien = snapshot.data() ?? null;
+    if (state.gardien === undefined || JSON.stringify(gardien) !== JSON.stringify(state.gardien)) update({ gardien });
+  }, () => {});
+
   const stopReadings = onSnapshot(collection(db, 'users', uid, 'lectures'), { includeMetadataChanges: true }, (snapshot) => {
     if (snapshot.docChanges().length || !state.lectures.size) {
       const lectures = new Map(snapshot.docs.map((document) => [document.id, asReading(unpack(document.ref.path, document.data()))]));
@@ -835,6 +845,7 @@ function startSync(user) {
     stopReservations = () => {};
     stopProfile();
     stopTrophies();
+    stopGuardian();
     stopExpeditions();
     stopUpkeep();
     stopPlaces();
@@ -856,7 +867,7 @@ onAuthStateChanged(auth, (user) => {
   settingsRead = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), departs: new Map(), phrases: new Map(), demandes: [], demandesOuvertes: new Set(), monAcces: undefined, acces: { demandes: null, comptes: null, erreur: '' }, profil: null, trophees: undefined, expeditions: undefined, entretien: undefined, archipel: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
+    reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), departs: new Map(), phrases: new Map(), demandes: [], demandesOuvertes: new Set(), monAcces: undefined, acces: { demandes: null, comptes: null, erreur: '' }, profil: null, gardien: undefined, trophees: undefined, expeditions: undefined, entretien: undefined, archipel: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -1103,6 +1114,7 @@ export function getPersonalData(libraryId = state.libraryId) {
     departs: Object.fromEntries([...state.departs].filter(([, { bibliotheque }]) => bibliotheque === libraryId)), // S143
     phrases: Object.fromEntries([...state.phrases].filter(([, { bibliotheque }]) => bibliotheque === libraryId)), // S142
     trophees: state.trophees ?? null, // S107
+    gardien: state.gardien ?? null,
     expeditions: state.expeditions?.[libraryId] ?? null, // S108
     entretien: state.entretien ?? null, // S110
     archipel: state.archipel?.[libraryId] ?? null, // S111
@@ -1689,6 +1701,19 @@ export const getTrophies = () => state.trophees;
 export function saveTrophies(trophies) {
   update({ trophees: trophies }); // affichage immédiat
   return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'trophees'), trophies));
+}
+
+// --- Le gardien : ses traits, son nom ; espace personnel, déjà couvert par les règles ---
+
+/** Document du gardien (js/guardian.js), null si jamais enregistré, undefined tant que pas encore lu. */
+export const getGuardian = () => state.gardien;
+
+/** Seules les différences partent, par-dessus le document : deux appareils ne s'effacent ni un trait ni le nom. */
+export function saveGuardian(guardian) {
+  const patch = guardianPatch(state.gardien, guardian, deleteField());
+  if (!patch) return Promise.resolve();
+  update({ gardien: guardian }); // affichage immédiat
+  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'gardien'), patch, { merge: true }));
 }
 
 // --- Entretien (S110, S113) : ce qu'on y a refusé, laissé tel quel ou remis à plus tard ; espace personnel, déjà couvert par les règles ---

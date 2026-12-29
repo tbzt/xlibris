@@ -22,7 +22,7 @@ const RETRY = 1000;
 let timer = 0;
 let pump = 0;
 let lastGesture = 0;
-const queue = []; // [{ id, niveau, text, link }]
+const queue = []; // [{ id, text, link, href? }] ; href : une autre annonce que celle d'un trophée, seule à son tour
 const recent = new Map(); // id → { before, niveau, at }
 
 /** Sortes qui peuvent avancer ici (aussi pour les expéditions, S108). */
@@ -76,7 +76,8 @@ function check() {
   if (changed) saveTrophies({ obtenus, ceremonie: saved.ceremonie });
 }
 
-function announce(entry) {
+/** Une annonce dans la même zone, à son tour (aussi pour la première rencontre du gardien, js/ui/guardian-watch.js). */
+export function announce(entry) {
   queue.push(entry);
   if (!pump) pump = setInterval(show, RETRY);
 }
@@ -94,13 +95,15 @@ function show({ arriving = false } = {}) {
     return;
   }
   const note = document.getElementById('trophy-note');
-  if (location.hash === '#/trophees') queue.length = 0; // la vitrine les montre déjà
+  if (location.hash === '#/trophees') queue.splice(0, queue.length, ...queue.filter(({ href }) => href)); // la vitrine montre déjà les trophées
+  if (queue[0]?.href?.split('?')[0] === location.hash.split('?')[0]) queue.shift(); // on y est
   if (!queue.length || busy() || !note.hidden || !(arriving || calm())) return;
-  const [{ text, link }, ...others] = queue.splice(0);
+  const [{ text, link, href = '#/trophees' }, ...others] = queue[0].href ? queue.splice(0, 1) : queue.filter((entry) => !entry.href);
+  if (href === '#/trophees') queue.splice(0, queue.length, ...queue.filter((entry) => entry.href));
   note.hidden = false; // avant le texte, pour qu'il soit annoncé
   note.replaceChildren(
     el('span', {}, others.length ? `${others.length + 1} nouveaux trophées.` : text),
-    el('a', { href: '#/trophees' }, others.length ? 'Les voir' : link),
+    el('a', { href }, others.length ? 'Les voir' : link),
     el('button', { type: 'button', className: 'link', 'aria-label': 'Fermer l\'annonce', onclick: hide }, 'Fermer'));
   navigator.vibrate?.(40);
 }

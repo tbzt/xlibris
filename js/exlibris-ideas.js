@@ -5,7 +5,10 @@ import { fieldState, solidGenre, solidStyles } from './evidence.js';
 import { COLORS } from './profile.js';
 import { normalize } from './search.js';
 
-/** Thème : nom, reconnaissance, habillage qui lui va. poids : un thème général cède devant un thème précis. */
+/**
+ * Thème : nom, reconnaissance, habillage qui lui va. poids : un thème général cède devant un thème précis. sur : reconnaissance plus
+ * stricte, pour le gardien, qui garde ses traits à vie (« contemporain » n'est pas un conte, ni « surnaturel » la nature).
+ */
 const THEMES = [
   { motif: 'tentacule', nom: 'l\'horreur', test: /cthulhu|lovecraft|horreur|epouvante/, cadre: 'cartouche', ornement: 'vague', lettrage: 'capitales' },
   { motif: 'dragon', nom: 'la fantasy', test: /fantasy|dragon|donjon|sorcier|elfe/, cadre: 'arche', ornement: 'losange', lettrage: 'elzevir' },
@@ -13,16 +16,16 @@ const THEMES = [
   { motif: 'loupe', nom: 'l\'enquête', test: /polic|enquete|thriller|detective|noir\b|espionnage/, cadre: 'double', ornement: 'aucun', lettrage: 'capitales' },
   { motif: 'crane', nom: 'les ombres', test: /vampire|zombie|warhammer|gothique|fantome/, cadre: 'cartouche', ornement: 'losange', lettrage: 'capitales' },
   { motif: 'epee', nom: 'la chevalerie', test: /medieval|chevali|arthur|viking|mousquetaire/, cadre: 'arche', ornement: 'losange', lettrage: 'capitales' },
-  { motif: 'navire', nom: 'l\'aventure', test: /aventure|voyage|marin|pirate|exploration/, cadre: 'creuse', ornement: 'vague', lettrage: 'elzevir' },
-  { motif: 'lune', nom: 'le merveilleux', test: /fantastique|conte|merveilleux|onirique/, cadre: 'perles', ornement: 'etoiles', lettrage: 'cursive' },
+  { motif: 'navire', nom: 'l\'aventure', test: /aventure|voyage|marin|pirate|exploration/, sur: /aventure|voyage|\bmarins?\b|pirate|exploration/, cadre: 'creuse', ornement: 'vague', lettrage: 'elzevir' },
+  { motif: 'lune', nom: 'le merveilleux', test: /fantastique|conte|merveilleux|onirique/, sur: /fantastique|\bcontes?\b|merveilleux|onirique/, cadre: 'perles', ornement: 'etoiles', lettrage: 'cursive' },
   { motif: 'hibou', nom: 'le savoir', test: /essai|philosophie|documentaire|sciences|histoire|biographie/, cadre: 'double', ornement: 'losange', lettrage: 'capitales' },
   { motif: 'plume', nom: 'la poésie', test: /poesie|theatre|nouvelles/, cadre: 'feuilles', ornement: 'rameau', lettrage: 'cursive' },
   { motif: 'chat', nom: 'la jeunesse', test: /jeunesse|enfant/, cadre: 'perles', ornement: 'etoiles', lettrage: 'grasse' },
   { motif: 'masque', nom: 'l\'humour', test: /humour|comedie|satire/, cadre: 'perles', ornement: 'aucun', lettrage: 'grasse' },
-  { motif: 'fleur', nom: 'la nature', test: /nature|jardin|romance|cuisine/, cadre: 'feuilles', ornement: 'rameau', lettrage: 'elzevir' },
+  { motif: 'fleur', nom: 'la nature', test: /nature|jardin|romance|cuisine/, sur: /\bnature\b|jardin|romance|cuisine/, cadre: 'feuilles', ornement: 'rameau', lettrage: 'elzevir' },
   { motif: 'vinyle', nom: 'la musique', type: isMusicType, poids: 0.7, cadre: 'double', ornement: 'losange', lettrage: 'grasse' },
   { motif: 'de', nom: 'le jeu', type: (type) => ['jdr', 'jeu', 'livrejeu'].includes(type), poids: 0.6, cadre: 'cartouche', ornement: 'losange', lettrage: 'elzevir' },
-  { motif: 'livre', nom: 'le roman', test: /roman/, poids: 0.5, cadre: 'double', ornement: 'losange', lettrage: 'elzevir' },
+  { motif: 'livre', nom: 'le roman', test: /roman/, sur: /\bromans?\b/, poids: 0.5, cadre: 'double', ornement: 'losange', lettrage: 'elzevir' },
 ];
 const LEAST = 3; // volumes : en dessous, ce n'est pas un goût
 /** Nom de chaque goût, d'après son motif : « la fantasy ». */
@@ -61,10 +64,16 @@ function tasteText(item, solid) {
   return normalize([solid ? solidGenre(item) : meta.genre, ...(solid ? solidStyles(item) : meta.styles ?? []), kept('gamme'), kept('serie'), kept('collection'),
     solid && univers?.deduit ? null : univers?.valeur].filter(Boolean).join(' '));
 }
+/** solid : un disque ne dit rien des genres (« space rock » n'est pas de la science-fiction). */
 const matching = (item, solid) => {
-  const text = tasteText(item, solid);
-  return THEMES.filter((theme) => (theme.type ? theme.type(item.type) : theme.test.test(text)));
+  const text = solid && isMusicType(item.type) ? '' : tasteText(item, solid);
+  return THEMES.filter((theme) => (theme.type ? theme.type(item.type) : ((solid && theme.sur) || theme.test).test(text)));
 };
+/** Mots de THEMES qui font reconnaître un goût sûr dans un volume : [{ motif, mot }], pour le relevé du gardien. */
+export function tasteWords(item) {
+  const text = tasteText(item, true);
+  return matching(item, true).filter(({ test }) => test).flatMap(({ motif, test, sur }) => [...new Set(text.match(new RegExp((sur ?? test).source, 'g')))].map((mot) => ({ motif, mot })));
+}
 /** Motifs des goûts d'un seul volume. */
 export const tastesOf = (item, { solid = false } = {}) => matching(item, solid).map(({ motif }) => motif);
 

@@ -288,7 +288,7 @@ function guardianSection() {
   } }, 'Relever mon gardien');
   return el('section', { 'aria-labelledby': 'guardian-survey' },
     el('h2', { id: 'guardian-survey' }, 'Votre gardien, mesuré ici'),
-    el('p', { className: 'note' }, 'Un petit gardien veillera sur vos livres. Pour régler ce qui lui donne sa forme et son caractère, avant de le dessiner : vos goûts, vos rayons et vos lectures terminées. Des nombres et des noms de goûts (« la fantasy ») ; ni titre, ni auteur, ni gamme.'),
+    el('p', { className: 'note' }, 'Un petit gardien veillera sur vos livres. Pour régler ce qui lui donne sa forme et son caractère, avant de le dessiner : vos goûts, vos rayons et vos lectures terminées. Des nombres, des noms de goûts (« la fantasy ») et les mots qui les font reconnaître, pris dans une liste fixe (« cyberpunk », « cthulhu ») ; ni titre, ni auteur.'),
     el('div', { className: 'field-row' }, run, copy),
     status, output);
 }

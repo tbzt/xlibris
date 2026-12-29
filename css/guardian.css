@@ -1,0 +1,54 @@
+/* Le gardien (docs/brief-gardien.md) : sa section sur « Chez vous », ses pièces et ses mouvements. Couleurs dans themes.css (--gardien-*). */
+.guardian { scroll-margin-top: 5rem; display: grid; gap: .5rem 2rem; justify-items: center; margin: 2.5rem 0 2rem; padding: 1.5rem 0 0; border-top: 1px solid var(--rule); }
+.guardian[hidden] { display: none; }
+.guardian-place { width: min(17rem, 80%); touch-action: manipulation; }
+.guardian-figure { display: block; width: 100%; height: auto; overflow: visible; }
+.guardian-side { width: 100%; min-width: 0; max-width: 34rem; }
+.guardian-side h2 { margin: 0 0 .5rem; overflow-wrap: anywhere; }
+.guardian-side h2:focus { outline: none; }
+.guardian-side p { margin: .5rem 0; }
+.guardian-side [role="status"]:empty { display: none; }
+.guardian-traits { margin: .5rem 0; padding: 0; list-style: none; }
+.guardian-traits li { padding: .5rem 0; border-bottom: 1px solid var(--rule); }
+.guardian-traits .note { display: block; }
+.guardian-form { margin-top: 1rem; }
+.guardian-form input { box-sizing: border-box; width: 100%; max-width: 22rem; }
+@media (min-width: 40rem) { .guardian { grid-template-columns: 17rem minmax(0, 1fr); align-items: center; justify-items: start; } .guardian-place { width: 100%; } }
+
+.g-body { fill: var(--gardien-corps); }
+.g-wing { fill: var(--gardien-aile); }
+.g-paw { fill: var(--gardien-aile); }
+.g-moon { fill: var(--gardien-lune); stroke: var(--gardien-bord); stroke-width: 1.5; }
+.g-eye, .g-paper { fill: var(--gardien-lune); }
+.g-pupil { fill: var(--gardien-pupille); }
+.g-cheek { fill: var(--gardien-joue); }
+.g-object, .g-gem { fill: var(--gardien-objet); }
+.g-line { stroke: var(--gardien-bord); stroke-width: 1.5; stroke-linejoin: round; }
+.g-crease { fill: none; stroke: var(--gardien-pli); stroke-width: 1.5; stroke-linejoin: round; }
+.g-rim { stroke: var(--gardien-aile); stroke-width: 1.5; }
+.g-groove { fill: none; stroke: var(--gardien-aile); }
+.g-smile { fill: none; stroke: var(--gardien-lune); stroke-width: 2.5; stroke-linecap: round; }
+.g-ring { fill: none; stroke: var(--gardien-objet); stroke-width: 5; stroke-linecap: round; }
+.g-star { fill: var(--gardien-lune); }
+.g-star.is-livres { fill: var(--gardien-livres); } .g-star.is-bd { fill: var(--gardien-bd); } .g-star.is-jdr { fill: var(--gardien-jdr); }
+.g-star.is-musique { fill: var(--gardien-musique); } .g-star.is-films { fill: var(--gardien-films); } .g-star.is-jeux { fill: var(--gardien-jeux); }
+.g-moons.is-high { transform: translateY(-9px); }
+
+/* Mouvement réduit : il est là, immobile. */
+@media (prefers-reduced-motion: no-preference) {
+  .guardian-figure :is(.g-hop, .g-float, .g-moons-float, .g-eyes, .g-tail, .g-wing, .g-look) { transform-box: fill-box; transform-origin: center; }
+  .g-float { animation: g-float 3.6s ease-in-out infinite; }
+  .g-moons-float { animation: g-moons 3.6s ease-in-out infinite; }
+  .g-eyes { animation: g-blink 4.7s infinite; }
+  .guardian-figure .g-tail { transform-origin: 0 20%; animation: g-tail 2.4s ease-in-out infinite; }
+  .guardian-figure .g-wing.is-left { transform-origin: 100% 60%; animation: g-tail 1.2s ease-in-out infinite; }
+  .guardian-figure .g-wing.is-right { transform-origin: 0 60%; animation: g-wing 1.2s ease-in-out infinite; }
+  .is-greeted .g-hop { animation: g-hop 1.1s ease; }
+}
+@keyframes g-float { 50% { transform: translateY(-7px); } }
+@keyframes g-moons { 50% { transform: translateY(-3px) rotate(7deg); } }
+@keyframes g-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.08); } }
+@keyframes g-tail { 50% { transform: rotate(9deg); } }
+@keyframes g-wing { 50% { transform: rotate(-9deg); } }
+@keyframes g-hop { 25% { transform: translateY(-20px) scale(.95, 1.07); } 55% { transform: scale(1.09, .91); } }
+@media print { .guardian { display: none; } }

@@ -1,16 +1,17 @@
 // Le gardien (docs/brief-gardien.md) : ce que la collection lui donne, ce que les lectures lui apprennent. Fonctions pures. Premier
-// temps : ses règles et le relevé, pour régler les seuils sur la vraie collection avant tout dessin ; rien n'est enregistré.
+// temps : ses règles et le relevé, pour régler les seuils sur la vraie collection ; puis ce qui s'enregistre (js/ui/guardian-watch.js) et sa
+// page (js/ui/guardian.js).
 //
 // Un trait acquis se garde à vie, avec sa date : recalculé à chaque ajout, le gardien changerait sans cesse de forme. Il ne se décide
 // que sur du sûr : un genre, une gamme ou un univers déduit ne compte pas.
 //
-// Enregistré (users/{uid}/settings/gardien) : { rencontre: jour, nom, baptise: jour, traits: { place: { motif: jour | null } },
+// Enregistré (users/{uid}/settings/gardien) : { suivi: jour où ses traits ont commencé à se noter, rencontre: jour où on l'a vu, nom, baptise: jour, traits: { place: { motif: jour | null } },
 // perles: { motif: jour | null } }. Un champ par motif : deux appareils hors ligne qui en gagnent un différent à la même place gardent
 // les deux, et le plus ancien se montre. null : déjà là à la première rencontre, donc avant toute date.
 
 import { activityOfType } from './catalog.js';
 import { solidGenre } from './evidence.js';
-import { GENRE_TASTES, TASTE_NAMES, tastes, tastesOf } from './exlibris-ideas.js';
+import { GENRE_TASTES, TASTE_NAMES, tastes, tastesOf, tasteWords } from './exlibris-ideas.js';
 import { isOnShelf } from './finds.js';
 import { PROFILE_NAME_MAX } from './profile.js';
 import { archived, doubtfulReadings } from './reading.js';
@@ -18,7 +19,7 @@ import { SALLES, salleOf } from './style.js';
 import { countOf } from './words.js';
 
 /** Volumes sur l'étagère (comme le trophée Catalogue) à partir desquels il est entier, puis gagne chaque trait. */
-export const THRESHOLDS = { entier: 12, coiffe: 40, objet: 100, ailes: 500 };
+export const THRESHOLDS = { silhouette: 3, entier: 12, coiffe: 40, objet: 100, ailes: 750 };
 export const PLACES = { coiffe: 'la coiffe', objet: 'l\'objet tenu', ailes: 'les ailes' };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -35,7 +36,7 @@ export const cleanName = (name) => (typeof name === 'string' ? name : '').replac
 
 export function cleanGuardian(raw) {
   return {
-    rencontre: cleanDay(raw?.rencontre), nom: cleanName(raw?.nom), baptise: cleanDay(raw?.baptise),
+    suivi: cleanDay(raw?.suivi), rencontre: cleanDay(raw?.rencontre), nom: cleanName(raw?.nom), baptise: cleanDay(raw?.baptise),
     traits: Object.fromEntries(Object.keys(PLACES).map((place) => [place, cleanDates(raw?.traits?.[place], MOTIFS_OF[place])])),
     perles: cleanDates(raw?.perles, GENRE_TASTES),
   };
@@ -59,8 +60,9 @@ export function mergeGuardian(here, other) {
   const union = (x, y) => Object.fromEntries([...new Set([...Object.keys(x), ...Object.keys(y)])]
     .map((motif) => [motif, !Object.hasOwn(x, motif) ? y[motif] : !Object.hasOwn(y, motif) || earlier(x[motif], y[motif]) <= 0 ? x[motif] : y[motif]]));
   const named = a.nom || !b.nom ? a : b;
+  const first = (field) => [a[field], b[field]].filter(Boolean).sort()[0] ?? null;
   return {
-    rencontre: [a.rencontre, b.rencontre].filter(Boolean).sort()[0] ?? null, nom: named.nom, baptise: named.baptise,
+    suivi: first('suivi'), rencontre: first('rencontre'), nom: named.nom, baptise: named.baptise,
     traits: Object.fromEntries(Object.keys(PLACES).map((place) => [place, union(a.traits[place], b.traits[place])])),
     perles: union(a.perles, b.perles),
   };
@@ -70,7 +72,7 @@ export function mergeGuardian(here, other) {
 export function guardianPatch(before, after, remove) {
   const [old, next] = [cleanGuardian(before), cleanGuardian(after)];
   const patch = {};
-  for (const field of ['rencontre', 'nom', 'baptise']) if (old[field] !== next[field]) patch[field] = next[field];
+  for (const field of ['suivi', 'rencontre', 'nom', 'baptise']) if (old[field] !== next[field]) patch[field] = next[field];
   const changes = (from, to) => Object.fromEntries([...new Set([...Object.keys(from), ...Object.keys(to)])]
     .filter((motif) => Object.hasOwn(from, motif) !== Object.hasOwn(to, motif) || from[motif] !== to[motif])
     .map((motif) => [motif, Object.hasOwn(to, motif) ? to[motif] : remove]));
@@ -87,7 +89,7 @@ export function guardianPatch(before, after, remove) {
 // --- Son corps : ce que contient la bibliothèque ---
 
 /** Salles, de la plus fournie à la moins : [{ salle, nombre }] ; à égalité, l'ordre où on les traverse. */
-function rooms(shelf) {
+export function rooms(shelf) {
   const counts = Object.fromEntries(Object.keys(SALLES).map((salle) => [salle, 0]));
   for (const { type } of shelf) counts[salleOf(type)] += 1;
   return Object.entries(counts).filter(([, nombre]) => nombre).map(([salle, nombre]) => ({ salle, nombre })).sort((a, b) => b.nombre - a.nombre);
@@ -107,6 +109,32 @@ export function dueTraits(items, stored = null) {
   const second = coiffe && reached('ailes') ? ranked.find(({ motif }) => motif !== coiffe) : null;
   if (second) due.push({ place: 'ailes', motif: second.motif });
   return due;
+}
+
+/** Le document avec ces traits en plus ; date null : déjà là quand on a commencé à noter. */
+export function withTraits(stored, due, date) {
+  const clean = cleanGuardian(stored);
+  for (const { place, motif } of due) clean.traits[place] = { ...clean.traits[place], [motif]: date };
+  return clean;
+}
+export function withoutTrait(stored, { place, motif }) {
+  const clean = cleanGuardian(stored);
+  const { [motif]: ignored, ...others } = clean.traits[place];
+  return { ...clean, traits: { ...clean.traits, [place]: others } };
+}
+
+/** Un nom donné, changé ou retiré ; le jour du baptême est le premier. Le nommer, c'est l'avoir rencontré. */
+export function withName(stored, nom, day) {
+  const clean = cleanGuardian(stored);
+  const name = cleanName(nom);
+  return { ...clean, nom: name, baptise: name ? clean.baptise ?? day : null, rencontre: clean.rencontre ?? day };
+}
+
+/** Où il en est : 'lunes', 'silhouette', puis 'entier' ; une fois rencontré ou doté d'un trait, il ne redevient jamais incomplet. */
+export function stageOf(stored, count) {
+  const clean = cleanGuardian(stored);
+  if (clean.rencontre || Object.values(shownTraits(clean)).some(Boolean) || count >= THRESHOLDS.entier) return 'entier';
+  return count >= THRESHOLDS.silhouette ? 'silhouette' : 'lunes';
 }
 
 // --- Son caractère : ce qui est lu ---
@@ -159,12 +187,21 @@ export function temperament(items) {
 
 const listed = (list) => list.join(', ') || 'aucun';
 
-/** Le texte à copier : des nombres et des noms de goûts, ni titre, ni auteur, ni gamme. main : est-ce sa bibliothèque principale. */
+/** D'où vient chaque goût sûr : « la science-fiction 60 (jeux de rôle 40, livres 20 ; cyberpunk 30, science-fiction 25) ». */
+function originText({ motif, nombre }, shelf) {
+  const from = shelf.filter((item) => tastesOf(item, { solid: true }).includes(motif));
+  const words = new Map();
+  for (const item of from) for (const found of tasteWords(item)) if (found.motif === motif) words.set(found.mot, (words.get(found.mot) ?? 0) + 1);
+  const said = [...words].sort((a, b) => b[1] - a[1]).map(([mot, count]) => `${mot} ${count}`);
+  return `- ${TASTE_NAMES[motif]} ${nombre} (${rooms(from).map(({ salle, nombre: count }) => `${SALLES[salle].toLowerCase()} ${count}`).join(', ')}\u00a0; ${said.join(', ')})`;
+}
+
+/** Le texte à copier : des nombres, des noms de goûts et les mots de l'application qui les reconnaissent, ni titre, ni auteur. main : est-ce sa bibliothèque principale. */
 export function guardianSurveyText(items, { main = true, version = '' } = {}) {
   const shelf = items.filter(isOnShelf);
   const due = Object.fromEntries(dueTraits(items).map(({ place, motif }) => [place, motif]));
   const named = (place) => (place === 'objet' ? SALLES[due[place]] : TASTE_NAMES[due[place]]);
-  const ranking = (options) => listed(tastes(shelf, options).map(({ motif, nombre }) => `${TASTE_NAMES[motif]} ${nombre}`));
+  const ranking = () => listed(tastes(shelf).map(({ motif, nombre }) => `${TASTE_NAMES[motif]} ${nombre}`));
   const mood = temperament(items);
   const unknown = shelf.filter((item) => !tastesOf(item, { solid: true }).some((motif) => GENRE_TASTES.includes(motif))).length;
   return [
@@ -172,8 +209,9 @@ export function guardianSurveyText(items, { main = true, version = '' } = {}) {
     `Volumes sur l'étagère : ${shelf.length}. Il est ${shelf.length >= THRESHOLDS.entier ? 'entier' : `encore incomplet (entier à ${THRESHOLDS.entier})`}.`,
     ...Object.keys(PLACES).map((place) => `${place.charAt(0).toUpperCase()}${place.slice(1)} (à ${THRESHOLDS[place]} volumes) : ${due[place] ? named(place)
       : shelf.length < THRESHOLDS[place] ? `pas encore, ${countOf(THRESHOLDS[place] - shelf.length, 'volume')} à venir` : 'en attente d\'un goût reconnu'}`),
-    `Goûts sûrs : ${ranking({ solid: true })}.`,
-    `Goûts, déductions comprises : ${ranking()}.`,
+    'Goûts sûrs, et ce qui les fait reconnaître :',
+    ...genreTastes(shelf).map((taste) => originText(taste, shelf)),
+    `Goûts vus par l'ex-libris, déductions et disques compris : ${ranking()}.`,
     `Volumes sans genre sûr : ${shelf.filter((item) => !solidGenre(item)).length} ; où aucun goût n'est reconnu : ${unknown}.`,
     `Rayons : ${listed(rooms(shelf).map(({ salle, nombre }) => `${SALLES[salle].toLowerCase()} ${nombre}`))}.`,
     `Caractère : ${TEMPERAMENTS[mood.id]?.nom ?? 'curieux'}${mood.id === 'curieux' ? '' : mood.recent ? ', d\'après les dernières lectures' : ', d\'après toutes les lectures'}.`,

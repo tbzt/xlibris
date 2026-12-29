@@ -8,6 +8,7 @@ import { applyEdit, giveBack, lend, withReview } from '../js/item-edit.js';
 import { addPlay } from '../js/play.js';
 import { conflictsOf, headsOf } from '../js/revision.js';
 import { setReadingStatus } from '../js/reading.js';
+import { shownTraits, withName, withTraits, withoutTrait } from '../js/guardian.js';
 
 const DAY = '2026-12-27';
 const pair = async (items, options) => {
@@ -291,4 +292,32 @@ test('Annuler un départ rend le volume et sa lecture (S143)', async () => {
   assert.equal(home.itemOnServer('v1').meta.titre, 'La Horde du Contrevent');
   assert.equal(home.readingOnServer('v1').lecture.fin, '2026-12-10');
   assert.equal(desk.store.getDepartures().length, 0);
+});
+
+test('Le gardien : deux coiffes gagnées hors ligne restent, la plus ancienne se montre ; le nom donné ailleurs aussi', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  await desk.store.saveGuardian({ suivi: '2027-01-01', traits: { objet: { livres: null } } });
+  await settle();
+  phone.cut();
+  phone.store.saveGuardian(withTraits(phone.store.getGuardian(), [{ place: 'coiffe', motif: 'dragon' }], '2027-02-01'));
+  desk.store.saveGuardian(withName(withTraits(desk.store.getGuardian(), [{ place: 'coiffe', motif: 'fusee' }], '2027-02-03'), 'Orbis', '2027-02-03'));
+  await settle();
+  await phone.reconnect();
+  for (const { store } of [phone, desk]) {
+    const kept = store.getGuardian();
+    assert.deepEqual(shownTraits(kept), { coiffe: { motif: 'dragon', date: '2027-02-01' }, objet: { motif: 'livres', date: null }, ailes: null });
+    assert.equal(kept.nom, 'Orbis');
+  }
+  desk.store.saveGuardian(withoutTrait(desk.store.getGuardian(), { place: 'coiffe', motif: 'dragon' }));
+  await settle();
+  assert.deepEqual(home.server.documents.get('users/moi/settings/gardien').traits.coiffe, { fusee: '2027-02-03' });
+});
+
+test('Le gardien : en ligne, son absence est confirmée ; celui d\'un autre appareil arrive au retour du réseau', async () => {
+  const { phone, desk } = await pair([volume('v1')]);
+  assert.equal(phone.store.getGuardian(), null, 'en ligne, le serveur confirme');
+  phone.cut();
+  await desk.store.saveGuardian({ suivi: '2027-01-01', nom: 'Orbis' });
+  await phone.reconnect();
+  assert.equal(phone.store.getGuardian().nom, 'Orbis');
 });

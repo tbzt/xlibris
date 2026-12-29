@@ -1,8 +1,9 @@
 // Le gardien, premier temps (docs/brief-gardien.md) : ses traits, son caractère, et ce qui s'enregistrera.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { suggestExlibris, tastes } from '../js/exlibris-ideas.js';
-import { cleanGuardian, dueTraits, guardianPatch, guardianSurveyText, mergeGuardian, shownTraits, temperament, THRESHOLDS } from '../js/guardian.js';
+import { createBackup, parseBackup } from '../js/backup.js';
+import { suggestExlibris, tastes, tastesOf } from '../js/exlibris-ideas.js';
+import { cleanGuardian, dueTraits, guardianPatch, guardianSurveyText, mergeGuardian, shownTraits, stageOf, temperament, THRESHOLDS, withName, withTraits, withoutTrait } from '../js/guardian.js';
 
 const vol = (id, genre = '', more = {}) => ({ id: String(id), type: 'livre', possession: 'possede', sources: [], lecture: { statut: null }, dates: { ajout: '2020-01-01T10:00:00Z' }, ...more, meta: { titre: `Titre ${id}`, genre, ...more.meta } });
 const many = (count, genre, more) => Array.from({ length: count }, (_, index) => vol(`${genre}${index}`, genre, more));
@@ -52,7 +53,7 @@ test('Deux traits à la même place : le plus ancien se montre, « déjà là »
 });
 
 test('Document illisible ou abîmé : nettoyé', () => {
-  const empty = { rencontre: null, nom: '', baptise: null, traits: { coiffe: {}, objet: {}, ailes: {} }, perles: {} };
+  const empty = { suivi: null, rencontre: null, nom: '', baptise: null, traits: { coiffe: {}, objet: {}, ailes: {} }, perles: {} };
   assert.deepEqual(cleanGuardian(null), empty);
   assert.deepEqual(cleanGuardian({ rencontre: 'hier', nom: 3, traits: { coiffe: { inconnu: null, dragon: 'x', de: null }, objet: ['livres'] }, perles: 4 }), empty);
   assert.equal(cleanGuardian({ nom: `  Orbis   ${'x'.repeat(60)}` }).nom.length, 40);
@@ -92,11 +93,49 @@ test('Caractère : ni genre déduit, ni abandon, ni film ; une date de catalogag
   assert.deepEqual([mood.id, mood.recent, mood.douteuses], ['craintif', false, 3]);
 });
 
+test('Un disque ne dit rien des genres ; un mot trop large non plus. L\'ex-libris n\'a pas changé', () => {
+  const space = many(60, 'Rock', { type: 'album', meta: { styles: ['Space Rock'] } });
+  assert.deepEqual(dueTraits(space), []);
+  assert.ok(tastes(space).some(({ motif }) => motif === 'fusee'));
+  const solid = (genre) => tastesOf(vol(1, genre), { solid: true });
+  assert.deepEqual(solid('Roman contemporain'), ['livre']);
+  assert.deepEqual(solid('Surnaturel'), []);
+  assert.deepEqual(solid('Contes'), ['lune']);
+  assert.deepEqual(tastesOf(vol(1, 'Roman contemporain')), ['lune', 'livre']);
+});
+
 test('Relevé : des nombres et des goûts, aucun titre ni gamme', () => {
   const items = many(120, 'Fantasy', { meta: { gamme: 'Gamme secrète', auteurs: ['Autrice Secrète'] } });
   const text = guardianSurveyText(items, { version: '1' });
   assert.match(text, /Coiffe \(à 40 volumes\) : la fantasy/);
-  assert.match(text, /Ailes \(à 500 volumes\) : pas encore, 380 volumes à venir/);
+  assert.match(text, /Ailes \(à 750 volumes\) : pas encore, 630 volumes à venir/);
+  assert.match(text, /- la fantasy 120 \(livres 120\u00a0; fantasy 120\)/);
   assert.doesNotMatch(text, /Titre|secrète|undefined|NaN/i);
   assert.doesNotMatch(guardianSurveyText([]), /undefined|NaN/);
+});
+
+test('Il se révèle, puis ne redevient jamais incomplet', () => {
+  assert.deepEqual([0, 2, 3, 11, 12].map((count) => stageOf(null, count)), ['lunes', 'lunes', 'silhouette', 'silhouette', 'entier']);
+  assert.equal(stageOf({ rencontre: '2027-01-01' }, 0), 'entier');
+  assert.equal(stageOf({ traits: { coiffe: { dragon: null } } }, 0), 'entier');
+});
+
+test('Nommer, renommer, retirer son nom', () => {
+  const met = withName({ suivi: '2027-01-01' }, '  Orbis ', '2027-01-02');
+  assert.deepEqual([met.nom, met.baptise, met.rencontre], ['Orbis', '2027-01-02', '2027-01-02']);
+  assert.deepEqual([withName(met, 'Uqbar', '2028-01-01').baptise, withName(met, '', '2028-01-01').baptise], ['2027-01-02', null]);
+  const later = withName(null, '', '2027-01-02');
+  assert.deepEqual([later.nom, later.baptise, later.rencontre], ['', null, '2027-01-02'], '« Plus tard » vaut rencontre');
+});
+
+test('Un trait s\'ajoute et se retire sans toucher aux autres', () => {
+  const both = withTraits({ nom: 'Orbis' }, [{ place: 'coiffe', motif: 'fusee' }, { place: 'objet', motif: 'jdr' }], null);
+  assert.deepEqual(withoutTrait(both, { place: 'objet', motif: 'jdr' }).traits, { coiffe: { fusee: null }, objet: {}, ailes: {} });
+  assert.equal(both.nom, 'Orbis');
+});
+
+test('Sauvegarde : le gardien revient, un ancien fichier s\'en passe', () => {
+  const gardien = cleanGuardian({ suivi: '2027-01-01', nom: 'Orbis', baptise: '2027-01-02', rencontre: '2027-01-02', traits: { coiffe: { fusee: null } } });
+  assert.deepEqual(parseBackup(createBackup([], {}, {}, null, { gardien })).gardien, gardien);
+  assert.equal(parseBackup(createBackup([], {})).gardien, null);
 });

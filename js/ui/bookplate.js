@@ -7,6 +7,7 @@ import { getExlibris, getItems, getLibraries, getLibrary, getProfile, getUser, o
 import { countOf } from '../words.js';
 import { el } from './dom.js';
 import { exlibrisWorkshop } from './exlibris.js';
+import { mountGuardian } from './guardian.js';
 import { shelves } from './home-menu.js';
 import { bookplate, bookplateText } from './plate.js';
 
@@ -88,8 +89,19 @@ export function renderBookplate(root) {
   });
 }
 
-/** Votre ex-libris (S115, S116), toujours le vôtre : en grand, et l'atelier. Le reste est dans le menu, en haut à gauche. */
+/** Votre ex-libris (S115, S116), toujours le vôtre : en grand, et l'atelier ; dessous, le gardien. Le reste est dans le menu, en haut à gauche. */
 export function renderHome(root) {
+  const plate = el('div');
+  const guardian = el('section', { className: 'guardian', 'aria-labelledby': 'guardian-title', hidden: true });
+  root.replaceChildren(plate, guardian); // à part : l'ex-libris se redessine sans toucher au nom qu'on est en train d'écrire
+  const stops = [homePlate(plate), mountGuardian(guardian)];
+  if (location.hash.endsWith('?gardien')) setTimeout(() => { // « Le rencontrer » : on arrive devant lui, une fois l'écran affiché
+    guardian.scrollIntoView({ block: 'start', behavior: 'instant' });
+    guardian.querySelector('h2')?.focus({ preventScroll: true });
+  });
+  return () => stops.forEach((stop) => stop());
+}
+function homePlate(root) {
   return platePage(root, () => {
     const design = getProfile();
     const isMain = getLibrary()?.id === mainLibraryId(getUser()?.uid);
