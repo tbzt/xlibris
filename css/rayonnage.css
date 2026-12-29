@@ -82,8 +82,13 @@
   & .spine:is([aria-expanded="true"], .picking [aria-pressed="true"]) { background: none; outline-color: var(--case-soft); } /* S109 : la place vide */
   & .spine-face { padding: 0; background: none; border-radius: 0; margin: 0 .3125rem; }
   & .spine-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  & .shelf-continuous [data-in] { max-width: 13rem; }
-  & .shelf-continuous [data-in].folded-out { max-width: 0; }
+  /* Groupe plus large que l'écran : ses couvertures cèdent un peu de largeur (rognées), jamais ses dos. */
+  & .bay-spines > :has(> .spine-face) { min-width: 0; }
+  & .bay-spines:has(.spine-face) > :not(:has(> .spine-face)) { flex-shrink: 0; }
+  & .bay-spines .spine-face { max-width: calc(100% - .625rem); }
+  & .shelf-continuous [data-in]:not(.bay) { max-width: 13rem; } /* un groupe (.bay) garde toute la largeur : borné, ses volumes se chevauchaient ou sortaient de l'écran */
+  & .shelf-continuous [data-in]:not(.bay):has(> .spine-face) { max-width: 30rem; } /* couverture en largeur */
+  & .shelf-continuous [data-in].folded-out.folded-out { max-width: 0; }
 
   /* Vue Mur : les mêmes niches, tous les volumes de face, à la taille de leur format */
   & .wall ul { --clear: 1.125rem; --rail: 9px; --foot: calc(var(--clear) + var(--tile-h) * var(--tall, 1.175)); }

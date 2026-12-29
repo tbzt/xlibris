@@ -87,3 +87,9 @@ test('Ni papier incliné, ni pli ombré, ni losange', () => {
     }
   }
 });
+
+test('Rayonnage : la largeur d\'un dos ne borne pas un groupe de volumes', () => {
+  const limits = [...declarations(read('rayonnage.css'))].filter(({ path, name, value }) => name === 'max-width' && parseFloat(value) && /\.shelf-continuous \[data-in\]/.test(path.at(-1)));
+  assert.ok(limits.length);
+  for (const { path } of limits) assert.match(path.at(-1), /:not\(\.bay\)/);
+});
