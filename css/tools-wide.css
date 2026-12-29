@@ -232,6 +232,7 @@
     & #view[data-screen="florileges"]:not(:has(.anthology-index)) > .anthology-new { align-self: center; margin: 0 var(--gut) 0 4rem; --bg: var(--signal); --card: var(--signal); --ink: var(--signal-ink); --muted: var(--signal-ink); --rule: var(--signal-ink); color: var(--signal-ink); }
     & #view[data-screen="florileges"]:has(> .anthology-about):not(:has(.anthology-index)) { min-height: calc(100vh - var(--head)); padding: 0; grid-template-columns: 1fr 1fr; gap: 0; align-content: center; background: linear-gradient(to right, transparent 50%, var(--signal) 0); }
     & #view[data-screen="florileges"]:not(:has(.anthology-index)) > :is(h1, .anthology-about) { margin-inline: var(--gut) 3rem; }
+    & #view[data-screen="florileges"]:not(:has(.anthology-index)) > :has(> .empty-place) { grid-column: 1; margin-inline: var(--gut) 3rem; } /* hors du jaune : son encre est celle du fond */
     & .anthology-sheet { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
     & .anthology-sheet > * { grid-column: 2; min-width: 0; margin-left: 3rem; }
     & .anthology-sheet > .anthology-head {
