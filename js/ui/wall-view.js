@@ -6,7 +6,7 @@ import { isMusicType } from '../catalog.js';
 import { stackFamilies } from '../arrangement.js';
 import { dueText, daysBetween, isAtHome } from '../borrow.js';
 import { isAwaited, isLate, monthText } from '../orders.js';
-import { coverRatio, describeItem, familyOf, tileScale } from '../spine.js';
+import { coverRatio, describeItem, formatsText, stackOf, tileScale } from '../spine.js';
 import { capitalize, countOf } from '../words.js';
 import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
@@ -80,8 +80,12 @@ function tile(item, ctx) {
   return place(item, button, captionOf(item, cover.tagName === 'IMG'), ctx, pdfLink(item));
 }
 
+/** Pile de plusieurs formats d'un même album (S157), et non d'une série. */
+const isAlbum = ({ meta }) => !meta.serie && !meta.gamme;
+const stackName = ({ meta }) => meta.serie || meta.gamme || meta.titre;
 /** « 3 tomes sur 4 » quand la suite a des trous, sinon « 3 tomes » ou « 5 volumes ». */
 function stackCount(items, missing) {
+  if (isAlbum(items[0])) return formatsText(items);
   const known = missing.get(seriesId(items[0]));
   if (items[0].meta.serie && known) return `${countOf(known.possedes.length, 'tome')} sur ${known.possedes.length + known.wishlist.length + known.attendus.length + known.manquants.length}`;
   return items[0].meta.serie ? countOf(items.length, 'tome') : plural(items.length, 'volume');
@@ -89,7 +93,7 @@ function stackCount(items, missing) {
 
 function stack({ family, items }, ctx) {
   const [first] = items;
-  const name = first.meta.serie || first.meta.gamme;
+  const name = stackName(first);
   const count = stackCount(items, ctx.missing);
   const button = el('button', {
     type: 'button',
@@ -105,7 +109,7 @@ function stack({ family, items }, ctx) {
 }
 
 function openStack({ family, items }, ctx) {
-  const name = items[0].meta.serie || items[0].meta.gamme;
+  const name = stackName(items[0]);
   const fold = el('li', { className: 'fold' }, el('button', {
     type: 'button',
     'aria-expanded': 'true',
@@ -136,12 +140,12 @@ function salleContent(members, ctx) {
   // S135 : sur grand écran, plusieurs couvertures à la même échelle ; il en reste toujours autant sur le mur.
   const hung = ctx.style === 'cabinet' && ctx.folding ? hungOf(items, wideScreen.matches ? Math.min(HUNG, Math.max(1, Math.floor(items.length / 3))) : 1) : [];
   if (!hung.length) return { hero: '', groups: members };
-  const alone = new Set(hung.filter((hero) => items.filter((item) => familyOf(item) === familyOf(hero)).length === 1));
+  const alone = new Set(hung.filter((hero) => items.filter((item) => stackOf(item) === stackOf(hero)).length === 1));
   const places = hung.map((hero) => {
     const li = tile(hero, ctx);
     const button = li.querySelector('.tile');
     if (!alone.has(hero)) delete button.dataset.morph; // sa pile, dépliée ou non, peut porter le même nom : l'animation avorterait
-    if (!alone.has(hero) && ctx.expanded.has(familyOf(hero))) {
+    if (!alone.has(hero) && ctx.expanded.has(stackOf(hero))) {
       delete button.dataset.id;
       button.dataset.hero = hero.id;
       button.onclick = () => ctx.onHero(hero.id);
@@ -179,7 +183,7 @@ const REACH_MS = 1500;
 let reserveAt = 0; // place du curseur, gardée d'un dessin à l'autre
 let reachedOn = -Infinity; // quand on y est allé : un redessin en plein défilement l'arrête, il reprend
 let reachedItem = null; // volume montré par la réserve : son repère aussi survit à un redessin (couvertures mesurées à leur arrivée)
-const tileOf = (container, item) => container.querySelector(`.tile[data-id="${CSS.escape(item.id)}"]`) ?? container.querySelector(`.tile[data-family="${CSS.escape(familyOf(item))}"]`);
+const tileOf = (container, item) => container.querySelector(`.tile[data-id="${CSS.escape(item.id)}"]`) ?? container.querySelector(`.tile[data-family="${CSS.escape(stackOf(item))}"]`);
 /** Mène à un volume du mur, ou à sa pile ; déplie sa salle et sa catégorie s'il le faut. */
 function reach(container, item, ctx) {
   const target = tileOf(container, item);

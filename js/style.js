@@ -3,7 +3,7 @@
 // dans css/themes.css, les compositions dans css/rayonnage.css et css/cabinet.css.
 
 import { isMusicType, rayonOfType } from './catalog.js';
-import { familyOf, hash } from './spine.js';
+import { familyOf, hash, stackOf } from './spine.js';
 
 export const STYLE_LABELS = { classique: 'Classique', rayonnage: 'Rayonnage', cabinet: 'Cabinet' };
 
@@ -56,7 +56,7 @@ export function hungOf(items, count) {
   const reading = ({ lecture }) => lecture?.statut === 'en_cours';
   const families = new Set();
   return [...covered.filter(reading), ...covered.filter((item) => !reading(item))]
-    .filter((item) => !families.has(familyOf(item)) && families.add(familyOf(item))).slice(0, count);
+    .filter((item) => !families.has(stackOf(item)) && families.add(stackOf(item))).slice(0, count);
 }
 
 const TABLE_COVERS = 3;

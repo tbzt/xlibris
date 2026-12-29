@@ -199,7 +199,7 @@
       & .record-side :is(.hands-card, .record-notes) { margin: 0; padding: 0; background: none; border: 0; font-size: var(--t-s); }
       & .record-side :is(.hands-list li, .hands-card .record-label) { padding-inline: 0; }
       & .record-notes { margin-top: 1.5rem; }
-      & .record-notes :is(.long-head, .long-rest p) { font: italic 500 1.125rem/1.25 var(--serif); }
+      & .record-notes .long-head { font: italic 500 1.125rem/1.25 var(--serif); }
     }
     & .record-reading .choices.segmented { gap: 1.5rem; padding: 0; background: none; border: 0; }
     & .record-reading .choices.segmented button { flex: none; padding: 0 .125rem; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; }

@@ -3,7 +3,7 @@
 import { RAYON_LABELS, categoryOf } from './catalog.js';
 import { READING_LABELS } from './schema.js';
 import { filingOf, sortItems } from './order.js';
-import { artistSortName, compareItems, familyOf, spineArtist } from './spine.js';
+import { artistSortName, compareItems, familyOf, spineArtist, stackOf } from './spine.js';
 import { compareWish } from './wish.js';
 
 export const VIEW_LABELS = { etagere: 'Étagère', mur: 'Mur', archipel: 'Archipel', liste: 'Liste', catalogue: 'Catalogue' }; // archipel : S93 ; catalogue (S137) : au Classique seulement (style.js, viewOf)
@@ -114,7 +114,7 @@ export function shelfRuns(items) {
 export function stackFamilies(items) {
   const stacks = new Map();
   for (const item of items) {
-    const family = familyOf(item);
+    const family = stackOf(item);
     if (!stacks.has(family)) stacks.set(family, { family, items: [] });
     stacks.get(family).items.push(item);
   }

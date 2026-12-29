@@ -5,6 +5,7 @@
 import { spineTitle } from '../spine.js';
 import { calm, clamp, lerp, spring } from './gesture.js';
 import { el } from './dom.js';
+import { gather, regroup } from './gather.js';
 import { lineToPage } from './read.js';
 
 const PULL = 190; // px : course du doigt, du rayon à la main
@@ -19,6 +20,7 @@ const centre = (rect) => ({ x: rect.left + rect.width / 2, y: rect.top + rect.he
 /** Ce qu'il faut garder d'un dos pour en repartir après que la page a changé. */
 export function lift(marker) {
   if (marker.matches('.notice')) return { line: marker }; // S156 : une ligne du Catalogue ne se soulève pas, elle s'ouvre
+  if (marker.matches('.tile')) return { tile: marker }; // S157 : au Cabinet, tout le mur se recompose
   const rect = marker.getBoundingClientRect();
   const node = marker.cloneNode(true);
   for (const name of ['data-id', 'aria-expanded', 'aria-controls', 'aria-label', 'id']) node.removeAttribute(name);
@@ -116,7 +118,7 @@ export function createTaking(record) {
     for (const one of [...passing]) one();
   }
   const arrived = () => {
-    const cover = held?.line ? null : record.querySelector('.record-cover');
+    const cover = held?.line || held?.tile ? null : record.querySelector('.record-cover');
     const { boxShadow } = cover ? getComputedStyle(cover) : {};
     clean();
     if (cover && !calm()) cover.animate([{ boxShadow: '0 0 0 transparent' }, { boxShadow }], { duration: 160, easing: 'ease-out' });
@@ -125,7 +127,7 @@ export function createTaking(record) {
   function begin(id, from, p) {
     record.style.transform = '';
     const cover = record.querySelector('.record-cover');
-    held = { id, box: from?.line ? lineToPage(from.line, record) : from && cover ? volume(from, cover) : null, line: Boolean(from?.line), closing: false, after: null };
+    held = { id, box: from?.line ? lineToPage(from.line, record) : from?.tile ? gather(from.tile, record) : from && cover ? volume(from, cover) : null, line: Boolean(from?.line), tile: Boolean(from?.tile), closing: false, after: null };
     root.classList.add('is-taking');
     record.classList.toggle('is-taken', Boolean(held.box) && !held.line);
     hand.set(p);
@@ -156,7 +158,7 @@ export function createTaking(record) {
     open(id, marker, draw) {
       const from = marker.classList.contains('spine-ghost') ? null : lift(marker);
       draw();
-      if (from && !from.line) from.at = centre(marker.getBoundingClientRect()); // la barre de défilement a pu disparaître
+      if (from?.node) from.at = centre(marker.getBoundingClientRect()); // la barre de défilement a pu disparaître
       begin(id, from, 0);
       keep();
     },
@@ -186,6 +188,7 @@ export function createTaking(record) {
     /** D'un volume au voisin, fiche ouverte : l'un rentre dans la bande du haut, l'autre en sort. draw() dessine la nouvelle fiche. */
     pass(fromId, toId, draw) {
       this.finish();
+      if (record.querySelector('.scene, .record-room')) { regroup(record, draw); return true; } // Cabinet (S157)
       const find = (id) => record.querySelector(`.record-shelf [data-id="${CSS.escape(id)}"]`);
       const next = find(toId);
       const cover = record.querySelector('.record-cover');

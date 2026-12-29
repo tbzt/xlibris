@@ -6,7 +6,7 @@ import { localDay } from '../day.js';
 import { editionLabel, endWord, factsText } from '../media.js';
 import { ageText, durationText, playersText } from '../games.js';
 import { learnRatio, trueRatio } from '../cover-ratio.js';
-import { salleOf } from '../style.js';
+import { SALLES, salleOf, viewOf } from '../style.js';
 import { currentLoan, giveBack, lend, withDeducedUniverse, withReview } from '../item-edit.js';
 import { ACTIVITY_LABELS, activityOfType, categoryOf, categoryPath, formOf, peopleLabel, publisherLabel, statusChoicesFor, statusLabelsFor } from '../catalog.js';
 import { POSSESSION_LABELS, REVIEW_MAX, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
@@ -59,7 +59,8 @@ import { orderFields } from './order-form.js';
 import { attachPdf } from '../merge.js';
 import { cloudService } from '../pdf.js';
 import { isCampaignPage } from '../sources/campaign.js';
-import { capitalize, countOf, longestWord, ofName } from '../words.js';
+import { capitalize, countOf, firstNames, longestWord, ofName, splitLong } from '../words.js';
+import { around } from '../around.js';
 import { rangeHref, rangeSentence } from './range.js';
 import { nameHref, tiesOf } from '../names.js';
 import { ROLES, contributionsOf, othersOf } from '../roles.js';
@@ -111,17 +112,32 @@ const isSubscription = (commande) => Boolean(commande?.lien ? isCampaignPage(com
 /** « Mon exemplaire », selon ce que l'on en a. */
 const ownTitle = ({ possession, commande }) => ({ wishlist: 'En wishlist', emprunte: 'Mon emprunt', attendu: isSubscription(commande) ? 'Ma souscription' : 'Ma commande' }[possession] ?? (sharedLibrary() ? 'L\'exemplaire' : 'Mon exemplaire'));
 
-/** Texte long (plus de 260 caractères) : son premier paragraphe ou ses premières lignes, la suite repliée sous « Lire la suite ». */
-function longText(text) {
-  if (!text || text.length <= 260) return el('p', { className: 'long-head' }, text);
-  // Coupure à la fin d'un paragraphe entre 80 et 260 caractères, sinon au dernier espace avant 200 ; la suite
-  // reprend là où le début s'arrête (sans le répéter).
-  const paragraph = text.indexOf('\n\n', 80);
-  const cut = paragraph > 0 && paragraph <= 260 ? paragraph : text.slice(0, 200).search(/\s+\S*$/);
-  const head = paragraph > 0 && paragraph <= 260 ? text.slice(0, cut) : `${text.slice(0, cut)}…`;
-  const rest = paragraph > 0 && paragraph <= 260 ? text.slice(cut + 2) : `…${text.slice(cut).trimStart()}`;
-  return el('div', { className: 'long-text' }, el('p', { className: 'long-head' }, head),
-    el('details', { className: 'long-rest' }, el('summary', {}, 'Lire la suite'), el('p', {}, rest)));
+/**
+ * Un volet au milieu d'un texte (S157) : la suite reprend sur place, sans rien couper ni répéter. Gardé ouvert pour la visite.
+ */
+function unfoldable(key, rest, more, less, className) {
+  const tail = el('span', { hidden: !unfolded.has(key) }, ...rest);
+  const button = el('button', { type: 'button', className: `link ${className}` });
+  const show = () => {
+    button.textContent = tail.hidden ? more : less;
+    button.setAttribute('aria-expanded', String(!tail.hidden));
+  };
+  button.addEventListener('click', () => {
+    tail.hidden = !tail.hidden;
+    if (tail.hidden) unfolded.delete(key);
+    else unfolded.add(key);
+    show();
+  });
+  show();
+  return [tail, button];
+}
+
+/** Texte long : son début, jusqu'à la fin d'une phrase, puis la suite à la demande, dans le même texte. */
+function longText(text, key) {
+  const [head, rest] = splitLong(text);
+  if (!rest) return el('p', { className: 'long-head' }, text);
+  const [tail, button] = unfoldable(key, [rest], 'Lire la suite', 'Replier', 'long-more');
+  return el('div', { className: 'long-text' }, el('p', { className: 'long-head' }, head, tail), button);
 }
 
 /**
@@ -142,8 +158,36 @@ function names(values, criteriaOf, onBrowse, deduced = []) {
 function indexed(kind, values, item = null) {
   const list = [values].flat().filter(Boolean);
   const known = item ? contributionsOf(item) : [];
-  return list.length ? el('span', {}, ...list.flatMap((nom, index) => [index ? ', ' : '', el('a', { className: 'name-link', href: nameHref(kind, nom, known.find((entry) => entry.nom === nom.trim())?.autorite) }, nom)])) : null;
+  if (!list.length) return null;
+  const links = (names, first) => names.flatMap((nom, index) => [index || !first ? ', ' : '', el('a', { className: 'name-link', href: nameHref(kind, nom, known.find((entry) => entry.nom === nom.trim())?.autorite) }, nom)]);
+  // S157 : cinquante noms repoussaient le titre et la suite hors de l'écran
+  const [head, rest] = firstNames(list);
+  if (!rest.length) return el('span', {}, ...links(list, true));
+  const [tail, button] = unfoldable(`noms-${item?.id}-${list[0]}`, links(rest, false), `et ${rest.length} autres`, 'Moins de noms', 'name-more');
+  return el('span', {}, ...links(head, true), tail, ' ', button);
 }
+/**
+ * S157 : au Cabinet, un groupe de voisins posé au mur autour du volume ouvert, avec sa raison ; chacun ouvre sa fiche à son tour.
+ */
+function sceneGroup({ raison, href, volumes, total }, { colorOf, onOpen }, className) {
+  return el('div', { className: `scene ${className}` },
+    el('ul', {}, ...volumes.map((other) => {
+      const face = coverImage(other, { className: 'strip-cover', loading: 'lazy' }) ?? plate('strip-cover', colorOf(other), spineTitle(other), other.meta.tome);
+      const li = el('li', {}, el('button', { type: 'button', 'data-near': other.id, title: other.meta.titre, 'aria-label': `${describeItem(other)}. ${raison}`, onclick: () => onOpen(other.id) }, face));
+      li.style.setProperty('--ratio', trueRatio(other));
+      li.style.setProperty('--scale', tileScale(other));
+      if (face.tagName === 'IMG') face.addEventListener('load', () => { learnRatio(other, face); li.style.setProperty('--ratio', trueRatio(other)); });
+      return li;
+    })),
+    el('p', { className: 'scene-why' }, href ? el('a', { href }, raison) : raison, total > volumes.length ? el('span', {}, ` ${total.toLocaleString('fr')} volumes`) : ''));
+}
+/** Voisins qui ne tiennent pas dans la largeur : retirés, plutôt que coupés ou hors d'atteinte. Celui du bord peut dépasser d'un tiers. */
+function trimScene(group) {
+  const box = group.getBoundingClientRect();
+  const all = [...group.querySelectorAll('li')].map((li) => ({ li, rect: li.getBoundingClientRect() }));
+  for (const { li, rect } of all.slice(1)) li.hidden = rect.left < box.left - rect.width / 3 || rect.right > box.right + rect.width / 3;
+}
+
 /** Ce qu'un nom a fait ici, en un verbe ; sans verbe juste, son rôle. */
 const DID = { auteur: 'a écrit', scenariste: 'a écrit', dessinateur: 'a dessiné', illustrateur: 'a illustré', traducteur: 'a traduit', prefacier: 'a préfacé', postfacier: 'a postfacé', realisateur: 'a réalisé', adaptateur: 'a adapté' };
 /**
@@ -720,6 +764,7 @@ function readingBlock(item, rerender) {
     el('div', { className: 'choices segmented', role: 'group', 'aria-labelledby': labelId('reading') },
       ...Object.entries(statuses).map(([value, label]) => el('button', {
         type: 'button',
+        'data-status': value,
         'aria-pressed': String(current === value),
         onclick: () => save(setReadingStatus(item, current === value ? null : value, today()),
           current === value ? `Statut « ${label} » retiré.` : `${activity} : ${label.toLowerCase()}.`),
@@ -1408,11 +1453,11 @@ function pagesOf(item, rerender) {
 }
 
 /** Notes (S116) : quelques lignes juste après « Mon exemplaire », la suite repliée ; l'origine si une source les a données. */
-function notesBlock({ manuel, sources = [] }) {
+function notesBlock({ id, manuel, sources = [] }) {
   if (!manuel?.notes) return '';
   const gave = (test) => sources.find(({ nom, champs }) => test(nom === 'manuel') && champs?.includes('notes'));
   const origin = gave((own) => !own);
-  return strate('record-notes', ['Notes', scopeTag('commun')], origin ? `d'après ${sourceLabel(origin.nom)}${gave((own) => own) ? ', retouchées par vous' : ''}` : '', longText(manuel.notes));
+  return strate('record-notes', ['Notes', scopeTag('commun')], origin ? `d'après ${sourceLabel(origin.nom)}${gave((own) => own) ? ', retouchées par vous' : ''}` : '', longText(manuel.notes, `notes-${id}`));
 }
 
 /** « Traduit par Jean Bonnefoy » : un seul rôle, le plus proche du texte ; les autres sont dans la notice. */
@@ -1421,12 +1466,28 @@ function othersLine(item, prefix = 'Traduit par ') {
   return translated ? el('span', {}, prefix, indexed('personne', translated.noms, item)) : null;
 }
 
-/** S140 : les boutons de statut, sortis du bloc de lecture pour la barre du bas ; ceux d'un souhait restent repliés dans la page. */
-function statusesOf(reading) {
+/**
+ * S157 : un jeu de rôle se lit aussi, sans être mené ni joué. Au-dessus de « À la table », la page le dit et le propose en toutes lettres ;
+ * les quatre statuts restent dans la barre du bas (buttons), que ces deux boutons pressent.
+ */
+function readingLine({ lecture }, buttons) {
+  const current = lecture?.statut ?? null;
+  const press = (value, text) => el('button', { type: 'button', onclick: () => buttons.querySelector(`[data-status="${value}"]`).click() }, text);
+  return el('div', { className: 'reading-line' },
+    el('span', { className: 'record-label', 'aria-hidden': 'true' }, 'Lecture'),
+    current && el('span', { className: 'reading-now' }, STATUS_LINES[current]),
+    current ? '' : press('pile', 'Je veux le lire'),
+    current === 'lu' ? '' : press('lu', 'Je l\'ai lu'));
+}
+const STATUS_LINES = { pile: 'À lire', en_cours: 'En cours', lu: 'Lu', abandonne: 'Abandonné' };
+
+/** S140 : les boutons de statut, sortis du bloc de lecture pour la barre du bas (line : la page le redit pour un jeu de rôle) ; ceux d'un souhait restent repliés dans la page. */
+function statusesOf(reading, item, line) {
   if (!reading.matches('.record-reading')) return '';
   const buttons = reading.querySelector(':scope > .choices.segmented');
   buttons.remove();
   if (!getLibraryReader().id) reading.firstChild.className = 'visually-hidden'; // il nomme encore les boutons
+  if (line && item.type === 'jdr') reading.firstChild.before(readingLine(item, buttons));
   return buttons;
 }
 
@@ -1452,7 +1513,15 @@ export function renderRecord(root, item, options) {
   if (phone) root.dataset.page = '';
   else delete root.dataset.page;
   const onLoan = phone && editable && Boolean(currentLoan(item)); // le prêt a sa place dans la page : en marge, sur l'affiche ou sur la fiche de prêt
-  const staged = wideScreen.matches && (style === 'rayonnage' || style === 'classique'); // S137 : la fiche prend tout l'écran, en colonnes
+  // S157 : au Cabinet, la fiche reste au mur, ses voisins autour ; sauf sur l'archipel, que l'on garde sous les yeux.
+  const hung = wideScreen.matches && style === 'cabinet' && viewOf(getSettings()) !== 'archipel';
+  if (hung) root.dataset.hung = '';
+  else delete root.dataset.hung;
+  root.dataset.volume = item.id;
+  const neighbours = style === 'cabinet' && options.onOpen && (phone || hung) ? around(getItems(), item, { ties }) : [];
+  const [closest, ...others] = neighbours.map((group, index) => sceneGroup(group, options, index ? 'is-other' : 'is-near'));
+  const gathered = new Set(neighbours.flatMap(({ volumes }) => volumes.map(({ id }) => id)));
+  const staged = hung || wideScreen.matches && (style === 'rayonnage' || style === 'classique'); // S137 : la fiche prend tout l'écran, en colonnes
   const keyed = staged && style === 'rayonnage'; // « Auteur | William Gibson », sur le papier posé
   const lendingNow = Boolean(currentLoan(item)) || ['prete', 'rend'].includes(getMyRequest(item.id)?.etat);
   root.dataset.salle = salleOf(item.type); // S68 : couleur de la fiche au style Cabinet
@@ -1466,6 +1535,7 @@ export function renderRecord(root, item, options) {
   const tools = el('div', { className: 'record-tools' },
     stepButtons(steps),
     el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, icon('close')));
+  const room = root.dataset.salle && SALLES[root.dataset.salle];
   const top = [
     // S40 (D15) : poignée de la feuille (téléphone) : glisser vers le bas ferme la fiche (collection.js).
     phone ? el('div', { className: 'record-top' }, el('p', { className: 'record-running', 'aria-hidden': 'true' }, running), tools)
@@ -1473,7 +1543,10 @@ export function renderRecord(root, item, options) {
     staged && style === 'classique' ? el('p', { className: 'record-running', 'aria-hidden': 'true' }, running) : '',
     onLoan && style === 'classique' ? loan : '',
     phone && style === 'rayonnage' ? options.shelf?.() ?? '' : '',
-    el('div', { className: 'record-summary' },
+    // S157 : au Cabinet, toucher le mur nu y revient
+    el('div', { className: 'record-summary', onclick: hung ? ({ target }) => { if (target.matches('.record-summary, .scene, .scene ul, .scene-others')) onClose(); } : null },
+      hung ? el('button', { type: 'button', className: 'record-room', title: 'Revenir au mur', 'aria-label': `${room}, revenir au mur`, onclick: onClose }, room) : '',
+      closest ?? '',
       cover(item, color),
       onLoan && style === 'cabinet' ? loan : '',
       el('div', { className: 'record-text' },
@@ -1483,6 +1556,7 @@ export function renderRecord(root, item, options) {
         ...[['who', indexed('personne', meta.auteurs, item)], ['others', othersLine(item, keyed ? '' : undefined)], ['edition', edition], ['facts', factsText(item)]].filter(([, line]) => line).map(([name, line]) => el('p', { className: `record-${name}` }, keyed ? el('span', { className: 'record-key' }, { who: peopleLabel(item).replace('(s)', ''), others: 'Traduction', edition: publisherLabel(item), facts: 'Format' }[name]) : '', line)), // S137 : la page de titre du Classique les met en scène
         pdfLead(item, rerender, editable),
         editable ? trustLink(item, root) : ''),
+      others.length ? el('div', { className: 'scene-others' }, ...others) : '',
       phone ? '' : tools),
     phone && style === 'rayonnage' ? el('div', { className: 'loan-paper' }, pagesOf(item, rerender), onLoan ? loan : '') : '',
   ];
@@ -1495,7 +1569,8 @@ export function renderRecord(root, item, options) {
     },
   }, 'Modifier') : '';
   const reading = readingBlock(item, rerender) ?? '';
-  const statuses = phone && reading ? statusesOf(reading) : '';
+  const statuses = (phone || hung) && reading ? statusesOf(reading, item, phone) : '';
+  if (hung && statuses) top.find((part) => part.className === 'record-summary').querySelector('.record-text').append(statuses); // S157 : au mur, sous le titre
   const urgent = [
     editable ? conflictBlock(item, rerender) : '',
     editable ? '' : el('p', { className: 'note' }, `En consultation (« ${getLibrary()?.nom ?? ''} ») : seuls vos statuts de lecture sont modifiables.`),
@@ -1516,7 +1591,7 @@ export function renderRecord(root, item, options) {
         phone ? '' : edit,
         lendingNow ? '' : loan)),
   ];
-  const related = tiesBlock(ties, options, { prose: phone && style === 'classique' }) ?? '';
+  const related = tiesBlock(ties.filter(({ volumes }) => !volumes.some(({ id }) => gathered.has(id))), options, { prose: phone && style === 'classique' }) ?? '';
   // S140 : au Classique et au Cabinet, ce qui relie le volume suit la page de titre ; ce qu'on attend, emprunte ou lit en ce moment passe avant.
   const tiesFirst = phone && style !== 'rayonnage' && item.possession === 'possede' && !canTrack(item);
   const verso = [
@@ -1549,6 +1624,7 @@ export function renderRecord(root, item, options) {
   ] : [...top, ...urgent, tiesFirst ? related : '', ...first, notesBlock(item), ...verso, ...end,
     phone && (statuses || edit) ? el('div', { className: 'record-bar' }, statuses, edit) : '']));
   const place = root.querySelector('.strip-place');
+  root.querySelectorAll(phone ? '.scene.is-near' : '.scene').forEach(trimScene); // au téléphone, les rangées du bas défilent
   // La bande s'ouvre sur ce volume, pas sur le tome 1.
   const strip = root.querySelector('.record-strip');
   const current = strip?.querySelector('.is-current');

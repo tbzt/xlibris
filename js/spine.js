@@ -1,8 +1,8 @@
 // Dos générés (BRIEF.md § 6) : dimensions, titre et couleur. L'ordre de rangement : order.js.
 
-import { isMusicType, rayonOfType, statusLabelsFor } from './catalog.js';
+import { SUPPORT_LABELS, isMusicType, rayonOfType, statusLabelsFor } from './catalog.js';
 import { authorOf } from './order.js';
-import { ofName } from './words.js';
+import { capitalize, ofName } from './words.js';
 
 export { artistSortName, compareItems } from './order.js';
 
@@ -39,6 +39,29 @@ export const coverRatio = (item) => RATIOS[sizeKey(item)];
 export function familyOf({ id, meta }) {
   const name = meta.serie || meta.gamme;
   return name ? `famille:${name.toLocaleLowerCase('fr')}` : `item:${id}`;
+}
+
+const plainWords = (text) => (text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/**
+ * Pile du mur (S157) : la série ou la gamme ; pour la musique, l'album, quels que soient le support et le pressage que l'on en a.
+ * Les fiches restent distinctes ; un souhait ne s'empile pas avec ce que l'on possède.
+ */
+export function stackOf(item) {
+  const { type, meta, possession } = item;
+  if (!isMusicType(type) || meta.serie || meta.gamme || !meta.titre || !meta.auteurs?.[0]) return familyOf(item);
+  return `album:${plainWords(meta.auteurs[0])}|${plainWords(meta.titre)}${possession === 'wishlist' ? '|souhait' : ''}`;
+}
+
+/** « Vinyle et CD », « 2 vinyles » : les formats d'un même album. */
+export function formatsText(items) {
+  const counts = new Map();
+  for (const { supports = [] } of items) for (const support of supports.length ? supports : ['']) counts.set(support, (counts.get(support) ?? 0) + 1);
+  const parts = [...counts].map(([support, count]) => {
+    const word = SUPPORT_LABELS[support] ?? 'autre';
+    const lower = word === word.toUpperCase() ? word : word.toLocaleLowerCase('fr');
+    return count > 1 ? `${count} ${lower}${lower === word ? '' : 's'}` : lower;
+  });
+  return capitalize(parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}` : parts[0] ?? '');
 }
 
 export function spineSize(item) {

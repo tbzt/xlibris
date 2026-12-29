@@ -581,7 +581,7 @@ export function renderCollection(root) {
     markerFor(id)?.setAttribute('aria-expanded', 'true');
     if (selectedId !== before) followArchipelago(content, selectedId); // S94 : voisins éclairés, un pas sur le chemin
     if (record.dataset.mode === 'edit') return; // pas de redessin pendant une saisie
-    const companionsNow = companionsKey(getItems(), item) + requestKey(item.id); // S78 : ou sa demande d'emprunt
+    const companionsNow = companionsKey(getItems(), item) + requestKey(item.id) + (viewOf(getSettings()) === 'archipel'); // S78 : ou sa demande d'emprunt
     if (item === recordItem && companionsNow === recordCompanions) return;
     recordCompanions = companionsNow;
     if (recordItem?.id !== id) delete record.dataset.sheet; // autre volume : mi-hauteur
@@ -852,7 +852,7 @@ export function renderCollection(root) {
   const takes = (marker) => {
     if (calm() || !marker?.getClientRects().length) return false;
     const { style } = getSettings();
-    return style === 'rayonnage' ? marker.matches('.shelf .spine') : style === 'classique' && marker.matches('.notice') && matchMedia('(max-width: 40rem), (min-width: 64rem)').matches;
+    return style === 'rayonnage' ? marker.matches('.shelf .spine') : marker.matches(style === 'classique' ? '.notice' : '.tile[data-id], .tile[data-hero]') && matchMedia('(max-width: 40rem), (min-width: 64rem)').matches;
   };
   const focusRecord = () => {
     if (!record.querySelector('.record-first') && !isPage()) return; // S137 : la fiche couvre la page, le volume pressé n'est plus atteignable
@@ -891,8 +891,8 @@ export function renderCollection(root) {
     const previous = selectedId && markerFor(selectedId);
     if (takes(previous)) {
       const id = selectedId;
-      if (previous.matches('.notice') && !taking.isBusy()) {
-        const { top, bottom } = previous.getBoundingClientRect(); // après « volume suivant », la ligne peut être loin : le catalogue s'ouvre à sa page
+      if (previous.matches('.notice, .tile') && !taking.isBusy()) {
+        const { top, bottom } = previous.getBoundingClientRect(); // après « volume suivant », la ligne ou la couverture peut être loin : on la rejoint
         if (bottom < 64 || top > window.innerHeight - 64) previous.scrollIntoView({ block: 'center' });
       }
       taking.close(id, previous, () => { if (selectedId === id) select(null); });

@@ -37,3 +37,18 @@ export function splitEdition(text) {
 
 /** Longueur du mot le plus long (S70) : un titre géant rétrécit pour lui plutôt que de le couper n'importe où. */
 export const longestWord = (text) => Math.max(1, ...String(text ?? '').split(/[\s\-–—/]+/).map((word) => word.length));
+
+/** Une longue liste de noms (S157) : les premiers, puis le reste ; jamais « et 1 autre », qui prendrait la place du nom. */
+export const firstNames = (list, shown = 3) => (list.length > shown + 1 ? [list.slice(0, shown), list.slice(shown)] : [list, []]);
+
+/**
+ * Texte long (S157) : [début, suite], où début + suite est exactement le texte. Coupé entre deux paragraphes, sinon à la fin d'une
+ * phrase, à défaut entre deux mots ; suite vide si le texte tient, ou s'il resterait trop peu à lire.
+ */
+export function splitLong(text, { min = 140, max = 420, left = 120 } = {}) {
+  if (text.length <= max) return [text, ''];
+  const paragraph = text.lastIndexOf('\n\n', max);
+  const ends = [...text.slice(0, max + 1).matchAll(/[.!?…]["»”)]*(?=\s)/g)].map((found) => found.index + found[0].length);
+  const cut = paragraph >= min ? paragraph : ends.at(-1) >= min ? ends.at(-1) : text.slice(0, max).search(/\s+\S*$/);
+  return cut > 0 && text.length - cut >= left ? [text.slice(0, cut), text.slice(cut)] : [text, ''];
+}

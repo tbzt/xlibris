@@ -648,3 +648,57 @@
     & .hero.is-hanging .status-word ~ .hero-label { top: calc(100% + 2.125rem); }
   }
 }
+
+/* ——— Disposer (S157) : la fiche reste au mur ; le volume au centre, ses voisins autour, chacun avec sa raison ——— */
+[data-style="cabinet"] {
+  & .scene ul { display: flex; align-items: flex-end; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+  & .scene li { flex: none; }
+  & .scene li[hidden] { display: none; }
+  & .scene button { display: block; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; }
+  & .scene .strip-cover { height: var(--th); width: calc(var(--th) * var(--ratio, .66)); overflow: hidden; }
+  & .scene .strip-cover.plate { font-size: .75rem; }
+  & .scene-why { margin: .5rem 0 0; font: 700 1rem/1.15 var(--serif); color: var(--room-ink); overflow-wrap: anywhere; }
+  & .scene-why a { color: inherit; text-underline-offset: .2em; }
+  & .scene-why span { font: 400 .875rem/1.2 var(--sans); color: var(--room-soft); white-space: nowrap; }
+  @media (hover: hover) { & .scene button:hover .strip-cover { outline: 3px solid var(--room-ink); outline-offset: 3px; } }
+}
+@media (min-width: 64rem) {
+  [data-style="cabinet"]:not(.is-taking) #view:has(> .record[data-hung]:not([hidden]) > .record-first) > :not(.record) { visibility: hidden; } /* sous la fiche : rien à lire ni à atteindre */
+  [data-style="cabinet"] #view:has(> .record[data-hung]:not([hidden]) > .record-first) { display: block; } /* le mur garde sa largeur : rien ne bouge derrière */
+  [data-style="cabinet"] #view:has(> .record:not([hidden])) > .record[data-hung]:has(> .record-first) {
+    --edge: max(2.5rem, 50vw - 45rem);
+    position: fixed; z-index: 20; inset: var(--head) 0 0; width: auto; max-height: none; overflow: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 0 var(--edge) 4rem;
+    display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto auto 1fr; align-items: start; gap: 0 4rem;
+    & > .sheet-handle { display: none; }
+    & > .record-summary {
+      grid-column: 1 / -1; display: grid; grid-template-columns: minmax(9rem, 1fr) auto minmax(0, 2.1fr); grid-template-rows: auto 1fr auto; gap: 0 2.5rem; align-items: end; position: relative;
+      box-sizing: border-box; min-height: min(100dvh - var(--head) - 4.5rem, 52rem); margin: 0 calc(-1 * var(--edge)); padding: 2rem var(--edge) 2rem;
+    }
+    & .record-room { grid-area: 1 / 1; align-self: start; justify-self: start; min-height: 2.75rem; padding: 0; color: var(--room-ink); background: none; border: 0; font: 850 clamp(1.75rem, 3vw, 2.75rem)/.9 var(--serif); letter-spacing: -.03em; word-spacing: .08em; text-align: left; }
+    & .record-room:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: .15em; }
+    & .record-summary .record-cover { --tall: min(100dvh - var(--head) - 12rem, 44rem, 34vw / var(--ratio, .66)); grid-area: 1 / 2 / span 3; align-self: end; order: 0; width: calc(var(--tall) * var(--ratio, .66)); height: var(--tall); max-width: none; margin: 0 0 2.875rem; }
+    & .record-text { grid-area: 1 / 3 / span 2; align-self: start; padding: 0 6rem 1.5rem 0; }
+    & .record-text h2 { font-size: max(1.5rem, min(5rem, calc(100cqi / (var(--long, 8) * .6)))); }
+    & .record-text > .choices.segmented { flex-wrap: wrap; gap: 0 .25rem; width: auto; max-width: none; margin: .75rem 0 0 -.625rem; padding: 0; background: none; }
+    & .record-text > .choices.segmented button { min-height: 2.75rem; padding: 0 .625rem; color: var(--room-ink); font-weight: 600; box-shadow: none; }
+    & .record-text > .choices.segmented button[aria-pressed="true"] { color: var(--signal-ink); background: var(--signal); }
+    & .record-own > .record-reading:not(:has(> :not(.visually-hidden))) { display: none; }
+    & .record-tools { top: 1.5rem; right: calc(var(--edge) - .75rem); }
+    & .scene ul { height: auto; }
+    & .scene.is-near { grid-area: 2 / 1 / span 2; min-width: 0; margin-left: calc(-1 * var(--edge)); overflow-x: clip; }
+    & .scene.is-near ul { flex-direction: row-reverse; justify-content: flex-start; }
+    & .scene-why { height: 2.375rem; overflow: hidden; text-wrap: balance; }
+    & .scene.is-near .scene-why { padding-left: var(--edge); text-align: right; }
+    & .scene.is-near .strip-cover { --th: calc(min(24vh, 13rem) * var(--scale, 1)); }
+    & .scene-others { grid-area: 3 / 3; display: flex; gap: 2.5rem; min-width: 0; }
+    & .scene.is-other { flex: 0 1 auto; min-width: 9.5rem; overflow: clip; overflow-clip-margin: 6px; }
+    & .scene.is-other .strip-cover { --th: calc(min(18vh, 9.5rem) * var(--scale, 1)); }
+    & > .record-summary > .record-loan { grid-area: 1 / 3; }
+    & > .record-first { grid-column: 1; grid-row: 2; }
+    & > .record-side { grid-column: 2; grid-row: 2; }
+    & > .record-verso { grid-column: 1; grid-row: 3; }
+    & > .record-end { grid-column: 2; grid-row: 3; }
+    & .record-strip { margin-inline: 0; padding-inline: 0; }
+    & .record-reading .choices.segmented { width: auto; margin-inline: 0; padding-inline: 1rem; }
+  }
+}

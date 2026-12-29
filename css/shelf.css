@@ -943,10 +943,18 @@ body:has(.bulk-bar:not([hidden])) .undo-bar { bottom: calc(var(--bulk-height, 3r
 .page-differ { margin: .25rem 0; padding-left: 1.25rem; font-size: var(--t-s); }
 
 /* S34 : note longue (description d'une page produit) — premier paragraphe, suite repliée */
-.record .long-head, .record .long-rest p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
-.record-notes :is(.long-head, .long-rest p) { max-width: 42rem; font-size: 1rem; line-height: 1.5; color: var(--ink); }
+.record .long-head { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.record-notes .long-head { max-width: 42rem; font-size: 1rem; line-height: 1.5; color: var(--ink); }
 .record-notes .long-head { margin-top: .375rem; }
-.record .long-rest summary { padding: .25rem 0; }
+.long-more { min-height: 2.75rem; padding: .25rem 0; }
+/* S157 : « et 47 autres », à la suite des premiers noms */
+.record .name-more { position: relative; display: inline; min-height: 0; padding: 0; font: inherit; font-weight: 600; color: inherit; white-space: nowrap; text-underline-offset: .2em; }
+.record .name-more::after { content: ""; position: absolute; inset: -.5rem -.5rem; }
+/* S157 : un jeu de rôle se lit aussi — dit et proposé en toutes lettres, au-dessus de « À la table » */
+.reading-line { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; min-height: 2.75rem; }
+.reading-line .record-label { margin: 0; }
+.reading-line .reading-now { font-size: var(--t-s); color: var(--muted); }
+.reading-line button { min-height: 2.75rem; }
 
 /* Repli (S37 ; mur et rayons, S38). Le corps se replie en hauteur (grille 1fr → 0fr) et s'efface ; la marque pivote.
    Rien ne bouge si l'utilisateur réduit les animations. */
@@ -1677,6 +1685,9 @@ button.twin-isle[aria-pressed="true"] { border-color: var(--accent); box-shadow:
 
 /* ——— Prendre (S154, js/ui/take.js) : le volume entre le rayon et la fiche ——— */
 .is-taken .record-cover { visibility: hidden; }
+/* S157 (Cabinet) : les couvertures qui vont du mur à leur place autour du volume ouvert */
+.gather-layer { position: fixed; z-index: 21; inset: 0; overflow: hidden; pointer-events: none; }
+.gather-layer > .gather-cover { position: absolute; top: 0; left: 0; margin: 0; box-sizing: border-box; object-fit: cover; transform-origin: 0 0; will-change: transform; }
 .take-layer { position: fixed; z-index: 21; inset: 0; overflow: hidden; pointer-events: none; }
 .take-box { position: absolute; top: 0; left: 0; transform-style: preserve-3d; will-change: transform; }
 .take-box > * { position: absolute; inset: 0; box-sizing: border-box; backface-visibility: hidden; }

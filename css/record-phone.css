@@ -35,7 +35,9 @@
   :root[data-style="classique"] .record[data-page]:not([data-mode="edit"]) {
     background: var(--bg);
     & .record-running { font: italic 500 1.0625rem/1.2 var(--serif); }
-    & > .record-top::after, & > .record-bar::before { content: ""; position: absolute; left: 0; right: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, var(--muted) 0 1px, transparent 1px 3px); }
+    & > .record-top::after, & > .record-bar::before { content: ""; position: absolute; left: 0; right: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, var(--muted) 0 1px, var(--bg) 1px 3px); }
+    & > .record-top + * { margin-top: calc(var(--before, 0) * .875rem); } /* S157 : les tranches ont leur place, le texte passe dessous */
+    & > :has(+ .record-bar) { padding-bottom: calc(var(--after, 0) * .875rem + .75rem); }
     & > .record-top::after { top: 100%; height: calc(var(--before, 0) * .875rem); }
     & > .record-bar::before { bottom: 100%; height: calc(var(--after, 0) * .875rem); }
     & > .record-loan { display: block; align-self: flex-end; width: 9.5rem; margin: .25rem 0 0; }
@@ -81,6 +83,19 @@
     & .record-text { flex: none; order: 1; margin-top: 1.25rem; }
     & .record-text h2 { font-size: max(1.5rem, min(5rem, calc(100cqi / (var(--long, 8) * .575)))); line-height: .9; }
     & .tie .strip-cover { --th: calc(7rem * var(--scale, 1)); }
+    /* S157 : les plus proches se tiennent à gauche de la couverture, la raison au-dessus ; les autres au pied du titre, sur le même mur */
+    &:has(.scene.is-near) > .record-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    &:has(.scene.is-near) > .record-summary > :not(.scene, .record-cover) { grid-column: 1 / -1; }
+    &:has(.scene.is-near) .record-summary .record-cover { grid-area: 1 / 2; width: min(68vw, calc(50dvh * var(--ratio, .66))); }
+    & .scene.is-near { grid-area: 1 / 1; align-self: end; display: flex; flex-direction: column-reverse; margin-left: -1.25rem; padding-right: .75rem; overflow: clip; }
+    & .scene.is-near ul { flex-direction: row-reverse; justify-content: flex-start; }
+    & .scene.is-near .scene-why { margin: 0 0 .5rem; padding-left: 1.25rem; }
+    & .scene.is-near .strip-cover { --th: calc(6.5rem * var(--scale, 1)); }
+    &:has(.loan-current) .scene.is-near { margin-bottom: 3.25rem; }
+    & .scene-others { order: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin: 1.5rem -1.25rem 0; }
+    & .scene.is-other ul { overflow-x: auto; padding: .25rem 1.25rem; scrollbar-width: none; }
+    & .scene.is-other .scene-why { margin-top: .25rem; padding-inline: 1.25rem; }
+    & .scene.is-other .strip-cover { --th: calc(7rem * var(--scale, 1)); }
     & > .record-bar { padding-left: 0; padding-right: .75rem; color: var(--chrome-ink); background: var(--chrome); border: 0; }
     & > .record-bar button { font-weight: 600; }
     & > .record-bar > .choices.segmented button { padding-inline: .625rem; }
