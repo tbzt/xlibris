@@ -150,6 +150,7 @@ Parler, notifier, réclamer, faire un reproche, être triste, avoir faim, dépé
 - **Crayonné [décidé]** : trait tremblé et gouache grenue, par filtres SVG. Ils coûtent cher à recalculer : chaque pièce qui bouge est un calque dessiné une fois, et l'on n'anime que les calques.
 - **De petites vies séparées [décidé]** : chaque lune flotte à son rythme, un pied tapote, le ruban ondule, les satellites font le tour de l'anneau en une minute et passent derrière lui. Les durées ne tombent jamais ensemble.
 - **Fluide [décidé, S166]** : un balancement va d'un bout à l'autre sans s'arrêter au milieu ; un geste suit une courbe continue, sauf un choc voulu ; rien ne coupe un mouvement en cours, on lui en ajoute un.
+- **Médaillon creusé [décidé, S168]** : un creux rond cerclé d'or dans la couverture, dans les trois styles. Tout ce qui se dessine sur le corps en suit la courbure ; à plat, il semble flotter devant.
 - **Expression** : une paupière, un regard, la hauteur des lunes. Rien d'autre.
 - **Taquin et curieux [décidé, S167]** : éveillé, une lune grande ouverte et l'autre plissée d'en bas, les pupilles qui se promènent, un clin d'œil. Les paupières à mi-hauteur sont réservées au sommeil : en permanence, elles lui donnaient l'air assommé. Il somnole une dizaine de secondes sur 72, et le toucher le réveille.
 - **Palette** : encre bleue, ivoire, ocre, un peu de rose.

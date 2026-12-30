@@ -6,6 +6,7 @@
 // sans filtre, se redessinent.
 
 import { SALLES } from '../style.js';
+import { bend, ovalPath } from './guardian-globe.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 function shape(tag, attrs, ...children) {
@@ -20,11 +21,12 @@ const oval = (className, cx, cy, rx, ry) => shape('ellipse', { class: className,
 const group = (transform, ...children) => shape('g', { transform }, ...children);
 const at = (x, y, scale, ...children) => group(`translate(${x} ${y}) scale(${scale})`, ...children);
 const round = (number) => Number(number.toFixed(1));
-const star = (className, x, y, r) => {
+const starPath = (x, y, r) => {
   const near = r * 0.22;
   const points = [[0, -r], [near, -near], [r, 0], [near, near], [0, r], [-near, near], [-r, 0], [-near, -near]];
-  return path(className, `M${points.map(([dx, dy]) => `${round(x + dx)} ${round(y + dy)}`).join('L')}Z`);
+  return `M${points.map(([dx, dy]) => `${round(x + dx)} ${round(y + dy)}`).join('L')}Z`;
 };
+const star = (className, x, y, r) => path(className, starPath(x, y, r));
 
 let drawn = 0; // plusieurs dessins dans une page : chacun ses filtres et ses découpes
 /** Trait tremblé (trait) et, pour le corps, gouache grenue (matiere) ; leurs teintes viennent du thème. */
@@ -74,14 +76,14 @@ const satelliteOf = (motif) => SATELLITES[motif] ?? ['une petite lune', () => [d
 export const satelliteText = (motif) => satelliteOf(motif)[0];
 export const hasSatellite = (motif) => Object.hasOwn(SATELLITES, motif);
 
-/** L'objet du médaillon, un par salle, autour de (0, 0) : [ce qu'on en dit, son dessin]. */
-const OBJECTS = {
-  livres: ['un livre ouvert', () => [path('g-ivoire g-trait', 'M0-7C-5-11-13-11-17-9V9C-12 7-5 7 0 11C5 7 12 7 17 9V-9C13-11 5-11 0-7Z'), path('g-fin', 'M0-7V11M-14-5Q-8-6-3-3M-14 0Q-8-1-3 2M3-3Q8-6 14-5M3 2Q8-1 14 0')]],
-  bd: ['une bulle', () => [path('g-ivoire g-trait', 'M-12-13H12Q17-13 17-8V3Q17 8 12 8H2L-6 16L-5 8H-12Q-17 8-17 3V-8Q-17-13-12-13Z'), path('g-fin', 'M-11-6H11M-11-1H5')]],
-  jdr: ['un dé', () => [path('g-ocre g-trait', 'M0-18L16-9V9L0 18L-16 9V-9Z'), path('g-trait', 'M0-18L-10 5H10ZM-10 5L-16-9M10 5L16-9M0 18L-10 5M0 18L10 5'), path('g-fin', 'M11 8L14 6M8 12L13 9M-12 4L-14 2')]],
-  musique: ['un disque', () => [disc('g-ruban g-trait', 0, 0, 17), shape('circle', { class: 'g-fin', r: 13 }), shape('circle', { class: 'g-fin', r: 10 }), disc('g-ivoire g-trait', 0, 0, 5.5), disc('g-encre', 0, 0, 1.4)]],
-  films: ['une bobine', () => [disc('g-ocre g-trait', 0, 0, 17), ...[0, 1, 2, 3, 4].map((turn) => disc('g-nuit', round(10 * Math.sin(turn * 1.2566)), round(-10 * Math.cos(turn * 1.2566)), 3.8)), disc('g-encre', 0, 0, 2)]],
-  jeux: ['un pion', () => [path('g-ocre g-trait', 'M0-17A7.5 7.5 0 0 1 5-4Q6 6 12 11V16H-12V11Q-6 6-5-4A7.5 7.5 0 0 1 0-17Z'), path('g-fin', 'M4 0Q5 7 9 12M-11 13H11')]],
+/** L'objet du médaillon, un par salle, à plat autour de (0, 0) : [ce qu'on en dit, ses tracés, que js/ui/guardian-globe.js enroule]. */
+export const OBJECTS = {
+  livres: ['un livre ouvert', [['g-ivoire g-trait', 'M0-7C-5-11-13-11-17-9V9C-12 7-5 7 0 11C5 7 12 7 17 9V-9C13-11 5-11 0-7Z'], ['g-fin', 'M0-7V11M-14-5Q-8-6-3-3M-14 0Q-8-1-3 2M3-3Q8-6 14-5M3 2Q8-1 14 0']]],
+  bd: ['une bulle', [['g-ivoire g-trait', 'M-12-13H12Q17-13 17-8V3Q17 8 12 8H2L-6 16L-5 8H-12Q-17 8-17 3V-8Q-17-13-12-13Z'], ['g-fin', 'M-11-6H11M-11-1H5']]],
+  jdr: ['un dé', [['g-ocre g-trait', 'M0-18L16-9V9L0 18L-16 9V-9Z'], ['g-trait', 'M0-18L-10 5H10ZM-10 5L-16-9M10 5L16-9M0 18L-10 5M0 18L10 5'], ['g-fin', 'M11 8L14 6M8 12L13 9M-12 4L-14 2']]],
+  musique: ['un disque', [['g-ruban g-trait', ovalPath(0, 0, 17)], ['g-fin', ovalPath(0, 0, 13)], ['g-fin', ovalPath(0, 0, 10)], ['g-ivoire g-trait', ovalPath(0, 0, 5.5)], ['g-encre', ovalPath(0, 0, 1.4)]]],
+  films: ['une bobine', [['g-ocre g-trait', ovalPath(0, 0, 17)], ...[0, 1, 2, 3, 4].map((turn) => ['g-creux', ovalPath(round(10 * Math.sin(turn * 1.2566)), round(-10 * Math.cos(turn * 1.2566)), 3.8)]), ['g-encre', ovalPath(0, 0, 2)]]],
+  jeux: ['un pion', [['g-ocre g-trait', 'M0-17C4.1-17 7.5-13.6 7.5-9.5C7.5-7.3 6.5-5.4 5-4Q6 6 12 11V16H-12V11Q-6 6-5-4C-6.5-5.4-7.5-7.3-7.5-9.5C-7.5-13.6-4.1-17 0-17Z'], ['g-fin', 'M4 0Q5 7 9 12M-11 13H11']]],
 };
 export const objectText = (salle) => OBJECTS[salle][0];
 
@@ -109,8 +111,8 @@ function stars(rooms, held) {
     const next = left.reduce((best, room) => (room.share * (index + 1) - room.given > best.share * (index + 1) - best.given ? room : best));
     next.given += 1;
     const angle = index * 2.4;
-    const away = held ? 17.5 : 17 * Math.sqrt((index + 0.4) / count);
-    return star(`g-star is-${next.salle}`, 107 + away * Math.cos(angle), 128 + away * 1.1 * Math.sin(angle), 2 + (index % 3) * 0.6);
+    const away = held ? 18.5 : 18 * Math.sqrt((index + 0.4) / count);
+    return path(`g-star g-etoile is-${next.salle}`, bend(starPath(away * Math.cos(angle), away * 1.1 * Math.sin(angle), 2 + (index % 3) * 0.6)));
   });
 }
 
@@ -199,26 +201,53 @@ function pearls(count) {
   ];
 }
 
+// --- Son médaillon : un creux dans la couverture, qui en suit la rondeur (js/ui/guardian-globe.js) ---
+
+const HOLLOW = bend(ovalPath(0, 0, 25, 27));
+const HOLLOW_SHADE = bend(ovalPath(2.5, 3, 27, 29)); // le bord du haut, à gauche, y porte son ombre
+const COIN = bend(ovalPath(0, 0, 21.5, 23.5));
+const COIN_RAYS = Array.from({ length: 44 }, (_, index) => {
+  const [x, y] = [Math.cos((index * Math.PI) / 22), Math.sin((index * Math.PI) / 22)];
+  return bend(`M${round(22.4 * x)} ${round(24.4 * y)}L${round(24.3 * x)} ${round(26.3 * y)}`);
+}).join('');
+/** L'ombre du creux gravé : des tailles serrées, courtes, sous le bord du haut à gauche. */
+const COIN_SHADE = Array.from({ length: 20 }, (_, index) => {
+  const [x, y] = [Math.cos(Math.PI * (0.86 + index * 0.034)), Math.sin(Math.PI * (0.86 + index * 0.034))];
+  const deep = 0.8 + 0.12 * Math.abs(index - 9.5) / 9.5;
+  return bend(`M${round(21.5 * x)} ${round(23.5 * y)}L${round(21.5 * deep * x)} ${round(23.5 * deep * y)}`);
+}).join('');
+const DIAMONDS = bend('M0-31L3-27L0-24L-3-27ZM0 24L3 27L0 31L-3 27Z');
+/** Le creux et son cerclage. */
+const hollow = (id, manner) => (manner === 'grave' ? [path('g-ocre g-trait', HOLLOW), path('g-taille', COIN_RAYS), path('g-creux g-trait', COIN), path('g-taille', COIN_SHADE)] : [
+  path('g-creux', HOLLOW),
+  shape('g', { 'clip-path': `url(#${id}-creux)` }, path('g-creux-ombre', HOLLOW_SHADE)),
+  manner === 'crayonne' ? path('g-cercle-bord', HOLLOW) : null, path('g-cercle', HOLLOW), manner === 'crayonne' ? path('g-ocre', DIAMONDS) : null,
+]);
+/** Le médaillon entier ; hollow y découpe son ombre par `${id}-creux`, défini une fois par medallionClip. */
+const medallionClip = (id) => shape('clipPath', { id: `${id}-creux` }, path('', HOLLOW));
+const medallion = (id, manner, { traits, rooms }) => [...hollow(id, manner), ...stars(rooms, traits.objet), ...(traits.objet ? OBJECTS[traits.objet.motif][1].map(([className, d]) => path(className, bend(d, 0.92))) : [])];
+
 const LEGS_ZONE = [84, 180, 70, 66];
 const LEGS = { gauche: ['M104 187L100 206L104 230', 'M104 230l-12 3M104 230l-5 6M104 230l7 5'], droite: ['M133 187L138 207L133 230', 'M133 230l-7 5M133 230l5 6M133 230l12 3'] };
 
-/** Peint : une toile bleue, son ombre au dos, deux filets d'or et une étiquette de papier collée sur le plat. */
-const paintedBody = (id, { whole, traits, rooms }) => [
-  shape('g', { filter: `url(#${id}-matiere)` }, path('g-corps', BODY), path('g-ombre', 'M118 88C87 91 67 110 68 139C67 167 90 191 121 190C97 180 83 162 83 139C83 116 96 98 118 88Z')),
+/** Peint : une toile bleue, son ombre au dos, deux filets d'or. Le médaillon est repris deux fois : dans la toile, puis par-dessus en
+    transparence, pour que les coups de pinceau passent sur lui sans le brouiller. */
+const SHADOW = 'M118 88C87 91 67 110 68 139C67 167 90 191 121 190C97 180 83 162 83 139C83 116 96 98 118 88Z';
+const paintedBody = (id, { whole, ...worn }) => [
+  whole ? medallionClip(id) : null,
+  shape('g', { filter: `url(#${id}-matiere)` }, path('g-corps', BODY), path('g-ombre', SHADOW), whole ? medallion(id, 'peint', worn) : []),
   whole ? [
+    shape('g', { opacity: 0.6 }, medallion(id, 'peint', worn)),
+    shape('g', { 'clip-path': `url(#${id}-creux)`, opacity: 0.3 }, path('g-ombre', SHADOW)),
     shape('clipPath', { id: `${id}-corps` }, path('', BODY)),
     shape('g', { 'clip-path': `url(#${id}-corps)` }, [98, 172].map((y) => path('g-dore', `M66 ${y - 4}Q100 ${y + 6} 146 ${y - 3}`)),
       path('g-ivoire', 'M134 86C152 108 155 168 138 192L200 200V80Z'), [0.3, 0.56, 0.82].map((t) => path('g-paupiere-trait', leaf(t))), path('g-trait g-bord-corps', leaf(0))),
   ] : [],
   path('g-trait g-bord-corps', BODY),
-  whole ? [
-    group('rotate(-7 107 128)', shape('rect', { class: 'g-ivoire g-trait', x: 83, y: 102.5, width: 48, height: 51, rx: 1.5 }), shape('rect', { class: 'g-fin', x: 86, y: 105.5, width: 42, height: 45, rx: 1 })),
-    ...stars(rooms, traits.objet),
-    traits.objet ? at(107, 128, 0.82, ...OBJECTS[traits.objet.motif][1]()) : null,
-  ] : [],
 ].flat();
 
-/** Gravé : le plat est ombré par des tailles qui suivent sa rondeur, croisées vers le dos ; le médaillon est une monnaie. */
+/** Gravé : le plat est ombré par des tailles qui suivent sa rondeur, croisées vers le dos ; le médaillon est cerclé comme une monnaie, son
+    creux ombré de tailles courtes. */
 const PARALLELS = Array.from({ length: 38 }, (_, index) => {
   const y = 90 + index * 2.7;
   return `M62 ${round(y - 2)}Q100 ${round(y + 3 + (y - 139) * 0.13)} 150 ${round(y - 3)}`;
@@ -227,26 +256,19 @@ const MERIDIANS = Array.from({ length: 11 }, (_, index) => {
   const out = 51 + index * 3.3;
   return `M${round(112 + index * 0.9)} 90C${round(out)} 104 ${round(out)} 174 ${round(113 + index * 0.9)} 189`;
 }).join('');
-const RAYS = Array.from({ length: 44 }, (_, index) => {
-  const angle = (index * Math.PI) / 22;
-  return `M${round(107 + 21.6 * Math.cos(angle))} ${round(128 + 23.6 * Math.sin(angle))}L${round(107 + 24.2 * Math.cos(angle))} ${round(128 + 26.2 * Math.sin(angle))}`;
-}).join('');
 const FOLIOS = Array.from({ length: 13 }, (_, index) => leaf((index + 0.7) / 13.5)).join('');
-const engravedBody = (id, { whole, traits, rooms }) => [
+const engravedBody = (id, { whole, ...worn }) => [
   path('g-corps', BODY),
   shape('clipPath', { id: `${id}-corps` }, path('', BODY)),
   shape('g', { 'clip-path': `url(#${id}-corps)` }, path('g-taille', PARALLELS), path('g-taille', MERIDIANS),
     whole ? [path('g-ivoire', 'M134 86C152 108 155 168 138 192L200 200V80Z'), path('g-fin', FOLIOS), path('g-trait', leaf(0))] : []),
   path('g-trait', BODY),
-  whole ? [
-    group('rotate(-7 107 128)', oval('g-ocre g-trait', 107, 128, 25.5, 27.5), path('g-taille', RAYS), oval('g-nuit g-trait', 107, 128, 20.5, 22.5)),
-    ...stars(rooms, traits.objet),
-    traits.objet ? at(107, 128, 0.82, ...OBJECTS[traits.objet.motif][1]()) : null,
-  ] : [],
+  whole ? medallion(id, 'grave', worn) : [],
 ].flat();
 
 /** Le livre rond, sans rien de ce qui bouge autour de lui. */
-const pencilledBody = (id, { whole, traits, rooms }) => [
+const pencilledBody = (id, { whole, ...worn }) => [
+  whole ? medallionClip(id) : null,
   shape('g', { filter: `url(#${id}-matiere)` }, path('g-corps', BODY)),
   whole ? [
     shape('clipPath', { id: `${id}-corps` }, path('', BODY)),
@@ -256,9 +278,7 @@ const pencilledBody = (id, { whole, traits, rooms }) => [
   path('g-trait', BODY),
   whole ? [
     path('g-trait', 'M133 86Q140 85 146 88M137 191Q144 191 149 187'),
-    group('rotate(-7 107 128)', oval('g-corps g-dore-bord', 107, 128, 24.5, 26.5), oval('g-nuit g-trait', 107, 128, 20.5, 22.5), path('g-dore', 'M107 97L110 101L107 104L104 101ZM107 152L110 155L107 159L104 155Z')),
-    ...stars(rooms, traits.objet),
-    traits.objet ? at(107, 128, 0.82, ...OBJECTS[traits.objet.motif][1]()) : null,
+    ...medallion(id, 'crayonne', worn),
   ] : [],
 ].flat();
 

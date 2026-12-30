@@ -200,10 +200,11 @@
   --gardien-livres: #F0808C; --gardien-bd: #86B2F0; --gardien-jdr: #7CC9A4; --gardien-musique: #E5B13C; --gardien-films: #C3C9C4; --gardien-jeux: #F28A5C;
 }
 :root[data-theme="cabinet-nuit"] { --gardien-corps: #43568F; --gardien-trait: #0C0D18; --gardien-patte: #E9DDBF; }
-/* Au Rayonnage, un jouet peint : bois, toile bleue, vermillon ; ses étoiles sont sur une étiquette claire, donc plus sombres. */
+/* Au Rayonnage, un jouet peint : bois, toile bleue, vermillon ; ses étoiles, au fond du creux bleu, sont éclaircies (guardian.css). */
 :root[data-style="rayonnage"] {
   --gardien-corps: #3B74B0; --gardien-ombre: #28517F; --gardien-lune: #FBF1DA; --gardien-paupiere: #E2B96C; --gardien-objet: #D9A04C; --gardien-ruban: #CF4A26;
   --gardien-trait: #38291B; --gardien-patte: #D9A04C; --gardien-nuit: #1F3A4D;
+  --gardien-creux: var(--gardien-ombre); --gardien-creux-ombre: var(--gardien-bord-corps);
   --gardien-bord-corps: #1C3C61; --gardien-bord-bois: #8A5A22; --gardien-bord-ruban: #8C2C12;
   --gardien-livres: #A32B3A; --gardien-bd: #2C5C94; --gardien-jdr: #1D6B54; --gardien-musique: #A9771A; --gardien-films: #655D4E; --gardien-jeux: #C2401F;
 }

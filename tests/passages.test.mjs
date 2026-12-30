@@ -5,7 +5,8 @@ import { readFile } from 'node:fs/promises';
 import { TEMPERAMENTS } from '../js/guardian.js';
 import { GESTURES } from '../js/ui/guardian-gestures.js';
 import { readPose, smooth } from '../js/ui/guardian-motion.js';
-import { PROP_NAMES } from '../js/ui/guardian-figure.js';
+import { bend, onGlobe, ovalPath } from '../js/ui/guardian-globe.js';
+import { OBJECTS, PROP_NAMES } from '../js/ui/guardian-figure.js';
 import { OWN, causeOf, moodOf, cleanMemory, comes, gestureFor, occasionOf, remember, signsOf, surprises } from '../js/visits.js';
 
 const book = (id, more = {}) => ({ id: String(id), type: 'livre', possession: 'possede', meta: { titre: `Livre ${id}` }, ...more });
@@ -138,4 +139,15 @@ test('Le gardien endormi se réveille au toucher : un même tour de veille dans 
   assert.equal(Number(css.match(/--veille: (\d+)s/)[1]) * 1000, Number(js.match(/const ROUND = (\d+)/)[1]));
   const looks = GESTURES.somnoler.looks.map(([, look]) => look);
   assert.deepEqual(looks, ['is-drowsy', 'is-dozing', 'is-greeted']);
+});
+
+test('Le médaillon suit la rondeur du corps : chaque objet s\'y enroule, resserré du côté qui fuit', () => {
+  const [left, middle, right] = [-25, 0, 25].map((u) => onGlobe(u, 0)[0]);
+  assert.ok(middle - left < (right - middle) * 0.9);
+  for (const [salle, [, shapes]] of Object.entries(OBJECTS)) for (const [, d] of shapes) assert.doesNotMatch(bend(d, 0.92), /NaN|undefined/, salle);
+  for (const d of [ovalPath(0, 0, 25, 27), 'M-25-27H25V27H-25Z']) {
+    const numbers = bend(d).match(/-?[\d.]+/g).map(Number);
+    for (let index = 0; index < numbers.length; index += 2) assert.ok(Math.hypot(numbers[index] - 120, numbers[index + 1] - 139) < 56);
+  }
+  assert.throws(() => bend('M0 0A5 5 0 0 1 5 5'));
 });

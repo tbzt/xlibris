@@ -34,21 +34,24 @@
 
 .g-trait { fill: none; stroke: var(--gardien-trait); stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
 .g-corps { fill: var(--gardien-corps); } .g-ivoire { fill: var(--gardien-lune); } .g-ocre { fill: var(--gardien-objet); } .g-ruban { fill: var(--gardien-ruban); }
-.g-encre { fill: var(--gardien-trait); } .g-nuit { fill: var(--gardien-nuit); } .g-paupiere { fill: var(--gardien-paupiere); }
+.g-encre { fill: var(--gardien-trait); } .g-paupiere { fill: var(--gardien-paupiere); }
 .g-grain { flood-color: var(--gardien-lune); } .g-lavis { flood-color: var(--gardien-nuit); }
 .g-fin { fill: none; stroke: var(--gardien-trait); stroke-width: .85; stroke-linecap: round; opacity: .7; }
 .g-clair { stroke: var(--gardien-lune); opacity: .42; }
 .g-nerf { fill: none; stroke: var(--gardien-trait); stroke-width: 5; opacity: .45; }
 .g-dore { fill: none; stroke: var(--gardien-objet); stroke-width: 1.2; stroke-linecap: round; }
-.g-dore-bord { stroke: var(--gardien-objet); stroke-width: 1.8; }
 .g-patte { fill: none; stroke: var(--gardien-patte); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .g-patte.is-fine { stroke-width: 1.9; }
 .g-tige-bord { fill: none; stroke: var(--gardien-trait); stroke-width: 4; stroke-linecap: round; } .g-tige { fill: none; stroke: var(--gardien-objet); stroke-width: 1.7; stroke-linecap: round; }
 .g-orbe-bord { fill: none; stroke: var(--gardien-trait); stroke-width: 8.5; } .g-orbe { fill: none; stroke: var(--gardien-objet); stroke-width: 5.6; }
 .g-orbe-degres { fill: none; stroke: var(--gardien-trait); stroke-width: 5; stroke-dasharray: 1.2 8.8; opacity: .7; }
 .g-lien { fill: none; stroke: var(--gardien-patte); stroke-width: .8; opacity: .6; }
-.g-star { fill: var(--gardien-lune); }
-.g-star.is-livres { fill: var(--gardien-livres); } .g-star.is-bd { fill: var(--gardien-bd); } .g-star.is-jdr { fill: var(--gardien-jdr); }
-.g-star.is-musique { fill: var(--gardien-musique); } .g-star.is-films { fill: var(--gardien-films); } .g-star.is-jeux { fill: var(--gardien-jeux); }
+.g-star { fill: var(--teinte, var(--gardien-lune)); }
+.g-star.is-livres { --teinte: var(--gardien-livres); } .g-star.is-bd { --teinte: var(--gardien-bd); } .g-star.is-jdr { --teinte: var(--gardien-jdr); }
+.g-star.is-musique { --teinte: var(--gardien-musique); } .g-star.is-films { --teinte: var(--gardien-films); } .g-star.is-jeux { --teinte: var(--gardien-jeux); }
+/* Le médaillon, creusé dans la couverture : son fond, l'ombre de son bord, son cercle d'or. */
+.g-creux { fill: var(--gardien-creux, var(--gardien-nuit)); } .g-creux-ombre { fill: none; stroke: var(--gardien-creux-ombre, var(--gardien-trait)); stroke-width: 7; opacity: .7; }
+.g-cercle-bord { fill: none; stroke: var(--gardien-trait); stroke-width: 4.6; } .g-cercle { fill: none; stroke: var(--gardien-objet); stroke-width: 2.4; }
+.est-peint .g-etoile { fill: color-mix(in srgb, var(--teinte) 35%, var(--gardien-lune)); } /* pâles, sur le fond bleu */
 
 /* Peint (Rayonnage) : un jouet de bois, bordé d'un ton plus sombre, sans encre. Gravé (Classique) : une estampe, à la taille-douce. */
 .g-ombre { fill: var(--gardien-ombre); } .g-paupiere-trait { fill: none; stroke: var(--gardien-paupiere); stroke-width: 2.6; }
