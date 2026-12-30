@@ -1,5 +1,5 @@
-// Les expéditions (S108, docs/proposition-ressenti-2.md § 2.4) : trois propositions tirées du catalogue, en tête de
-// « Et maintenant ? » (S88). Fonctions pures.
+// Les expéditions (S108, docs/proposition-ressenti-2.md § 2.4) : trois propositions tirées du catalogue, gardées d'un
+// appareil à l'autre ; montrées dans la liste unique de « Et maintenant ? » (S162, js/now.js), sous leur activité. Fonctions pures.
 //
 // Chacune se vérifie sur une fiche : un genre où rien n'est lu, un tome qui manque à l'album, un livre de la pile, une série
 // entamée. Sans date limite, sans rappel ; « Une autre » en change une seule. L'accomplissement se lit sur les fiches (un statut,
@@ -126,7 +126,7 @@ function pickOne(pools, taken, setAside, random) {
   const present = new Set([...taken].map((id) => id.split(':')[0]));
   const missing = kinds.filter((kind) => !present.has(kind));
   const choices = missing.length ? missing : kinds;
-  const kind = choices[Math.floor(random() * choices.length)];
+  const kind = missing.includes('tome') ? 'tome' : choices[Math.floor(random() * choices.length)]; // S162 : « Compléter » ne dépend pas du hasard
   const pool = fresh(kind);
   // la pile et ses dates : le plus ancien d'abord ; les autres sortes, au hasard
   const candidate = kind === 'reveil' ? pool[0] : pool[Math.floor(random() * pool.length)];
@@ -206,7 +206,7 @@ export function describe(expedition, items, { totals = new Map(), state = 'ouver
     case 'genre': {
       const item = byId(expedition.item);
       const label = String((item && shown(item, 'genre')) ?? items.map((volume) => shown(volume, 'genre')).find((genre) => genre && key(genre) === expedition.cle) ?? expedition.cle);
-      if (state === 'accomplie') return { titre, phrase: `Expédition accomplie : une première lecture en ${label}.`, cible: { item: item?.id }, type: item?.type };
+      if (state === 'accomplie') return { titre, phrase: `C'est fait : une première lecture en ${label}.`, cible: { item: item?.id }, type: item?.type };
       const count = openable(items, expedition.cle).length;
       const head = count > 1 ? `${count} volumes en ${label} vous attendent, aucun n'est lu.` : `Un volume en ${label} vous attend, aucun n'est lu.`;
       const tail = count > 1 ? (expedition.hasard ? ` Tiré au hasard : ${quoted(item)}.` : ` Le plus court : ${quoted(item)}, ${item.meta.pages} pages.`) : ` ${quoted(item)}.`;
@@ -214,14 +214,14 @@ export function describe(expedition, items, { totals = new Map(), state = 'ouver
     }
     case 'tome': {
       const album = seriesAlbum(items, expedition.cle, totals.get(expedition.cle));
-      if (state === 'accomplie') return { titre, phrase: `Expédition accomplie : ${album.nom}, tome ${expedition.n}, à sa place dans l'album.`, cible: { serie: album.id }, type: album.type };
+      if (state === 'accomplie') return { titre, phrase: `C'est fait : ${album.nom}, tome ${expedition.n}, à sa place dans l'album.`, cible: { serie: album.id }, type: album.type };
       const slot = album.slots.find(({ n }) => n === expedition.n);
       const wished = slot?.item?.possession === 'wishlist' ? ' Il est dans votre wishlist.' : '';
       return { titre, phrase: `${album.nom} : il manque le tome ${expedition.n}.${wished}`, cible: { serie: album.id }, type: album.type };
     }
     case 'reveil': {
       const item = byId(expedition.cle);
-      if (state === 'accomplie') return { titre, phrase: `Expédition accomplie : ${quoted(item)} est ${item.lecture.statut === 'lu' ? 'lu' : 'en cours'}.`, cible: { item: item.id }, type: item.type };
+      if (state === 'accomplie') return { titre, phrase: `C'est fait : ${quoted(item)} est ${item.lecture.statut === 'lu' ? 'lu' : 'en cours'}.`, cible: { item: item.id }, type: item.type };
       const bought = item.manuel?.dateAchat;
       const phrase = DAY.test(bought ?? '') ? `${quoted(item)} attend depuis ${monthOf(bought)}, date d'achat ; aucune lecture notée.` : `${quoted(item)} est dans votre pile ; aucune lecture notée.`;
       return { titre, phrase, cible: { item: item.id }, type: item.type };
@@ -229,7 +229,7 @@ export function describe(expedition, items, { totals = new Map(), state = 'ouver
     case 'serie': {
       const tomes = shelfTomes(items, expedition.cle);
       const album = seriesAlbum(items, expedition.cle, totals.get(expedition.cle));
-      if (state === 'accomplie') return { titre, phrase: `Expédition accomplie : les ${tomes.length} tomes de ${album.nom} chez vous sont lus.`, cible: { serie: album.id }, type: album.type };
+      if (state === 'accomplie') return { titre, phrase: `C'est fait : les ${tomes.length} tomes de ${album.nom} chez vous sont lus.`, cible: { serie: album.id }, type: album.type };
       const read = tomes.filter((item) => timesRead(item) > 0).length;
       const next = tomes.find((item) => !done(item) && !currentLoan(item)) ?? tomes.find((item) => timesRead(item) === 0);
       return { titre, phrase: `${album.nom} : ${read} ${read > 1 ? 'tomes lus' : 'tome lu'} sur ${tomes.length} chez vous. Le suivant : tome ${tomeNumber(next.meta.tome)}.`, cible: { item: next.id }, type: next.type };

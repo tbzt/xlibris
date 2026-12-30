@@ -3,6 +3,8 @@
 
 import { isMusicType, resolveKind } from './catalog.js';
 import { parseTags, parseNames } from './item-edit.js';
+import { ROLES, parseOthers } from './roles.js';
+import { capitalize } from './words.js';
 import { parseCode } from './isbn.js';
 import { validateItem } from './schema.js';
 import { DEFAULT_LENDER } from './borrow.js';
@@ -11,11 +13,18 @@ import { findByCode, normalize } from './search.js';
 export const SHEET_SOURCE = 'tableur';
 export const MAX_ROWS = 5000;
 
+// S162 : une colonne par rôle (meta.contributions, js/roles.js) ; « autres » lit « Nom (rôle) ; Nom (rôle) », comme « Modifier ».
+const ROLE_FIELDS = ['scenariste', 'dessinateur', 'illustrateur', 'traducteur', 'prefacier', 'postfacier', 'adaptateur', 'annotateur', 'directeur', 'cartographe', 'photographe', 'compositeur'];
+/** Leurs noms sont aussi des auteurs du volume (js/roles.js, principal) ; un illustrateur est nommé à côté. */
+const AUTHOR_ROLES = ['scenariste', 'dessinateur'];
+
 /** Champs proposés pour chaque colonne ; '' = colonne ignorée. */
 export const SHEET_FIELDS = {
   '': 'Ignorer',
   titre: 'Titre',
   auteurs: 'Auteur(s)',
+  ...Object.fromEntries(ROLE_FIELDS.map((role) => [role, capitalize(ROLES[role].mot)])),
+  autres: 'Autres rôles : « Nom (rôle) ; … »',
   isbn: 'ISBN ou EAN',
   editeur: 'Éditeur',
   annee: 'Année',
@@ -41,7 +50,20 @@ export const SHEET_FIELDS = {
 // En-têtes reconnus (sans accents ni casse), dont ceux des exports Goodreads et Babelio.
 const HEADER_HINTS = {
   titre: ['titre', 'title', 'nom', 'album', 'oeuvre'],
-  auteurs: ['auteur', 'auteurs', 'author', 'authors', 'artiste', 'artist', 'scenariste', 'additional authors'],
+  auteurs: ['auteur', 'auteurs', 'author', 'authors', 'artiste', 'artist', 'additional authors'],
+  scenariste: ['scenariste', 'scenaristes', 'scenario', 'writer'],
+  dessinateur: ['dessinateur', 'dessinateurs', 'dessin', 'penciller'],
+  illustrateur: ['illustrateur', 'illustrateurs', 'illustratrice', 'illustrations', 'illustrator'],
+  traducteur: ['traducteur', 'traducteurs', 'traductrice', 'traduction', 'traduit par', 'translator'],
+  prefacier: ['prefacier', 'preface', 'prefaciere'],
+  postfacier: ['postfacier', 'postface', 'auteur de la postface'],
+  adaptateur: ['adaptateur', 'adaptation'],
+  annotateur: ['editeur scientifique', 'annotateur'],
+  directeur: ['directeur de publication', 'directeur d ouvrage', 'sous la direction de'],
+  cartographe: ['cartographe'],
+  photographe: ['photographe', 'photographies'],
+  compositeur: ['compositeur', 'composer'],
+  autres: ['autres contributeurs', 'contributeurs', 'contributions', 'autres roles', 'roles'],
   isbn: ['isbn', 'isbn13', 'isbn 13', 'isbn10', 'ean', 'ean13', 'code barre', 'code barres', 'code-barres', 'gtin'],
   editeur: ['editeur', 'editeurs', 'publisher', 'label', 'maison d edition'],
   annee: ['annee', 'year', 'year published', 'original publication year', 'date de publication', 'parution', 'date de parution'],
@@ -154,6 +176,29 @@ export function guessMapping(headers) {
   });
 }
 
+/** « Nom (rôle) ; … » ; une entrée sans rôle reconnu est rendue à part plutôt que devinée. */
+function readOthers(text) {
+  const known = [];
+  const unread = [];
+  for (const part of String(text ?? '').split(/[;\n]/).map((one) => one.trim()).filter(Boolean)) {
+    try {
+      known.push(...parseOthers(part));
+    } catch {
+      unread.push(part);
+    }
+  }
+  return { known, unread };
+}
+
+/** Rôles d'une ligne : { auteurs, contributions, unread }. La colonne « Auteur(s) » garde l'ordre ; scénaristes et dessinateurs s'y ajoutent. */
+function rolesOf(cell) {
+  const { known, unread } = readOthers(cell('autres'));
+  const given = [...ROLE_FIELDS.flatMap((role) => parseNames(cell(role)).map((nom) => ({ nom, role, ...(ROLES[role].principal && !AUTHOR_ROLES.includes(role) ? { aCote: true } : {}) }))), ...known];
+  const auteurs = [...new Set([...parseNames(cell('auteurs')), ...given.filter(({ role }) => AUTHOR_ROLES.includes(role)).map(({ nom }) => nom)])];
+  const contributions = given.filter(({ nom, role }, index) => given.findIndex((other) => other.nom === nom && other.role === role) === index);
+  return { auteurs, contributions, unread };
+}
+
 /** ISBN ou EAN d'une cellule (Goodreads écrit ="9782…"). */
 function cleanCodeCell(value) {
   const text = String(value ?? '').replace(/^=?"?|"?$/g, '').replace(/[\s-]/g, '');
@@ -228,9 +273,11 @@ export function rowsToItems(rows, mapping, { type = 'livre', possession = 'posse
     const prixPaye = parseAmount(cell('prixPaye'));
     const dateAchat = parseDay(cell('dateAchat'));
     const tags = parseTags(cell('etiquettes'));
+    const { auteurs, contributions, unread } = rolesOf(cell);
     const meta = Object.fromEntries(Object.entries({
       titre,
-      auteurs: parseNames(cell('auteurs')),
+      auteurs,
+      contributions,
       editeur: cell('editeur'),
       annee: Number.isFinite(annee) ? annee : undefined,
       serie: cell('serie'),
@@ -241,7 +288,7 @@ export function rowsToItems(rows, mapping, { type = 'livre', possession = 'posse
       langue: cell('langue').slice(0, 2).toLowerCase(),
     }).filter(([, value]) => value !== undefined && value !== '' && !(Array.isArray(value) && !value.length)));
     const manuel = Object.fromEntries(Object.entries({
-      emplacement: cell('emplacement'), prixPaye, dateAchat, notes: cell('notes'),
+      emplacement: cell('emplacement'), prixPaye, dateAchat, notes: [cell('notes'), unread.length && `Contributeurs sans rôle reconnu : ${unread.join(' ; ')}`].filter(Boolean).join('\n'),
     }).filter(([, value]) => value !== undefined && value !== ''));
     const item = {
       type: itemType,
@@ -254,7 +301,7 @@ export function rowsToItems(rows, mapping, { type = 'livre', possession = 'posse
       ...(cell('univers') ? { univers: { valeur: cell('univers'), deduit: false } } : {}),
       ...(note || texte ? { avis: { note: note ?? null, texte } } : {}),
       ...(music ? {} : { lecture: { statut, debut: null, fin: null } }),
-      sources: [{ nom: SHEET_SOURCE, date, champs: mapping.filter(Boolean) }],
+      sources: [{ nom: SHEET_SOURCE, date, champs: [...new Set(mapping.filter(Boolean).flatMap((field) => (AUTHOR_ROLES.includes(field) ? ['auteurs', 'contributions'] : ROLE_FIELDS.includes(field) || field === 'autres' ? ['contributions'] : [field])))] }],
     };
     // Emprunt importé : rendu (dates d'emprunt inconnues), à la médiathèque par défaut, corrigeable dans Modifier.
     if (item.possession === 'emprunte') item.emprunt = { lieu: DEFAULT_LENDER, depuis: null, retour: null, rendu: date };

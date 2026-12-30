@@ -7,6 +7,7 @@ import { statusLabelsFor } from './catalog.js';
 import { verdictAcross } from './libraries.js';
 import { filterItems, hasNumber, normalize, suggestQuery } from './search.js';
 import { seriesHoldings, tomeNumber } from './series.js';
+import { workOf, workTitle } from './work.js';
 
 const TOME_WORD = /^(?:t|tome)\.?$/;
 
@@ -59,8 +60,6 @@ export function verdictByTitle(groups, text) {
 // Un livre lu à la médiathèque, ou possédé en poche, n'a pas l'ISBN de l'édition vue en librairie : on reconnaît
 // l'œuvre à son titre (sans sous-titre ni ponctuation), son tome et un nom d'auteur commun, dans le même rayon.
 
-const workTitle = (text) => normalize(String(text ?? '').split(/\s[:;]\s|\s[-–—]\s/)[0])
-  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const nameWords = (authors) => new Set((authors ?? []).flatMap((name) => normalize(name).split(/[^\p{L}\p{N}]+/u))
   .filter((word) => word.length > 2));
 
@@ -70,12 +69,14 @@ export function sameWork(items, { type, meta }, rayonOf) {
   if (!title) return [];
   const authors = nameWords(meta.auteurs);
   const tome = tomeNumber(meta.tome);
-  return items.filter((item) => {
+  const alike = items.filter((item) => {
     if (rayonOf(item.type) !== rayonOf(type)) return false;
     if (workTitle(item.meta.titre) !== title || tomeNumber(item.meta.tome) !== tome) return false;
     const theirs = nameWords(item.meta.auteurs);
     return !authors.size || !theirs.size || [...authors].some((word) => theirs.has(word));
   });
+  // S162 : et les éditions reliées à celles-là, même sous un autre titre (la version originale).
+  return [...new Map(alike.flatMap((item) => (item.oeuvre || item.ids ? workOf(items, item) : [item])).map((item) => [item.id, item])).values()];
 }
 
 /** Phrase d'alerte pour les volumes de la même œuvre (le plus parlant d'abord : possédé, lu, wishlist). */

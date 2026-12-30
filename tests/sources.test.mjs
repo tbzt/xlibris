@@ -91,7 +91,7 @@ test('MusicBrainz : cinq pressages CD pour un code, la France en tête', async (
       titre: 'Random Access Memories', auteurs: ['Daft Punk'], editeur: 'Columbia', annee: 2013,
       edition: 'FR · 2013-05-20 · CD · réf. 88883716862',
     },
-    ids: { ean: '0888837168625', mbid: 'f6758afb-ecff-410e-8979-b131cfa3c6d3' },
+    ids: { ean: '0888837168625', mbid: 'f6758afb-ecff-410e-8979-b131cfa3c6d3', mbGroupe: 'aa997ea0-2936-40bd-884d-3af8a0e064dc' },
   });
   assert.equal(releaseToFields(sorted.find(({ country }) => country === 'US')).ids.ean, '0888837168625', 'UPC ramené à l\'EAN');
 });
@@ -120,7 +120,7 @@ test('Discogs : pressages officiels en CD ou vinyle, code exact, Europe avant le
       genre: 'Electronic',
       styles: ['Disco', 'Funk', 'Synth-pop', 'Electro', 'French House', 'Pop'], // S120 : autres genres à la fin, sans « Funk / Soul » (Funk y est)
     },
-    ids: { ean: '0888837168618', discogsReleaseId: '4570366' },
+    ids: { ean: '0888837168618', discogsReleaseId: '4570366', discogsMaster: '556257' },
   });
 });
 

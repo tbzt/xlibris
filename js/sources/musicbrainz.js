@@ -85,7 +85,7 @@ export function releaseToFields(release) {
       edition: [release.country, release.date, formats, label?.['catalog-number'] && `réf. ${label['catalog-number']}`]
         .filter(Boolean).join(' · '),
     },
-    ids: { ean: forms?.[0], mbid: release.id },
+    ids: { ean: forms?.[0], mbid: release.id, ...(release['release-group']?.id ? { mbGroupe: release['release-group'].id } : {}) },
   };
 }
 

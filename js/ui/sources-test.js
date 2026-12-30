@@ -19,7 +19,7 @@ import { currentStory } from './life.js';
 const FIELD_LABELS = {
   titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteur(s)', editeur: 'Éditeur', collection: 'Collection de l\'éditeur',
   serie: 'Série', tome: 'Tome', gamme: 'Gamme', titreOriginal: 'Titre original', annee: 'Année', pages: 'Pages', langue: 'Langue', prixInitial: 'Prix d\'origine',
-  edition: 'Édition', ean: 'EAN', mbid: 'MusicBrainz', isbn: 'ISBN', bnfArk: 'Notice BnF', olid: 'Open Library', googleId: 'Google Books',
+  edition: 'Édition', ean: 'EAN', mbid: 'MusicBrainz', mbGroupe: 'Album MusicBrainz', discogsMaster: 'Album Discogs', isbn: 'ISBN', bnfArk: 'Notice BnF', olid: 'Open Library', googleId: 'Google Books',
 };
 
 function display(key, value) {

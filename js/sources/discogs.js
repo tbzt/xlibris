@@ -69,7 +69,7 @@ export function resultToFields(result, forms, others = []) {
       genre,
       styles,
     },
-    ids: { ean: forms?.[0], discogsReleaseId: String(result.id) },
+    ids: { ean: forms?.[0], discogsReleaseId: String(result.id), ...(result.master_id ? { discogsMaster: String(result.master_id) } : {}) },
   };
 }
 

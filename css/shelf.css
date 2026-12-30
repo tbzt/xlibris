@@ -683,10 +683,7 @@ button.danger { border-color: var(--ribbon); border-width: 2px; }
 .next-read li { margin: .125rem 0; }
 .next-read .choices { margin: .25rem 0 .5rem; }
 .next-read .actions { margin-top: .5rem; }
-.next-read li button.link { position: relative; min-height: 0; padding: 0; vertical-align: baseline; }
-.next-read li button.link::after { content: ""; position: absolute; inset: -.5rem -.25rem; }
-.next-read .next-picks { margin-top: .25rem; }
-/* S108 : les expéditions, en tête de « Et maintenant ? » */
+/* S162 : les cartes de « Et maintenant ? », expéditions (S108) et tirage réunis */
 .next-read .expeditions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; margin: .5rem 0 1rem; padding: 0; list-style: none; }
 .next-read .expedition { display: grid; align-content: start; gap: .25rem; margin: 0; padding: .625rem .75rem; border: 1px solid var(--rule); border-radius: var(--r, 2px); background: var(--bg); }
 .expedition h3 { margin: 0; font: 700 var(--t-name)/1.15 var(--serif); }
@@ -1215,6 +1212,16 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .save-search .note:empty { display: none; }
 .search .shortcuts .keep-search { color: var(--accent); }
 .keep-search[hidden] { display: none; }
+
+/* À la table, et la partie du jour (S162). */
+.record-table { display: grid; gap: .375rem; min-width: 0; margin: var(--s-2) 0 0; }
+.record-table > .record-label { margin: 0; }
+/* Noté : le bouton ne sert plus, mais ce qu'il dit reste lisible. */
+.record-own .choices button[aria-pressed="true"]:disabled { opacity: 1; }
+/* Autres éditions (S162) : la ligne de Dériver, et ses réponses dessous, alignées sur le texte. */
+.record-editions .drift-list + .drift-list { margin-top: .75rem; }
+.edition-answers { display: flex; flex-wrap: wrap; gap: 0 1.25rem; padding-left: 3.375rem; }
+.edition-answers button { min-height: 2.75rem; }
 
 /* Carnet de parties (S73). */
 .play-form { margin: .5rem 0; }

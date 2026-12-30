@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.131.2';
+const VERSION = '1.132.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -106,7 +106,7 @@ const APP_FILES = [
   'js/folding.js',
   'js/games.js',
   'js/pageclip.js',
-  'js/next-read.js',
+  'js/next-read.js', 'js/work.js', 'js/nature.js', 'js/now.js',
   'js/firebase-config.js',
   'js/insights.js',
   'js/culture.js',
@@ -162,7 +162,7 @@ const APP_FILES = [
   'js/cover-ratio.js',
   'js/ui/showpiece.js',
   'js/spreadsheet.js',
-  'js/store.js',
+  'js/store.js', 'js/store/access.js', 'js/store/circle.js', 'js/store/core.js', 'js/store/personal.js', 'js/store/showcases.js', 'js/store/writes.js',
   'js/sync.js',
   'js/triage.js',
   'js/verify.js',

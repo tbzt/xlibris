@@ -14,8 +14,9 @@ import { syncFolds } from './fold-view.js';
 import { categoryOf, RAYON_LABELS, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
 import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownStyles, knownTags, searchExamples, searchItems, stateView, suggestQuery } from '../search.js';
-import { NEXT_LABELS, candidatesFor, openActivities, suggestFor } from '../next-read.js';
-import { alternatives as otherExpeditions, describe as describeExpedition, replace as replaceExpedition, settle as settleExpeditions, stateOf as expeditionState } from '../expeditions.js';
+import { candidatesFor } from '../next-read.js';
+import { NOW_LABELS, activitiesNow, canSwap, cardsNow, drawFor, kindsFor, swapPick } from '../now.js';
+import { replace as replaceExpedition, settle as settleExpeditions } from '../expeditions.js';
 import { kindsHere } from './trophy-watch.js';
 import { pilesNow } from '../background-search.js';
 import { COLLATION_LATER, collationInvite } from '../piles.js';
@@ -40,6 +41,7 @@ import { queueScanSearch } from './scan.js';
 import { createPassage } from './leaf.js';
 import { adoptRecord, renderRecord, settleRecord } from './record.js';
 import { companionsKey } from '../companions.js';
+import { editionsKey } from '../work.js';
 import { countOf } from '../words.js';
 import { mountMenuButton } from './home-menu.js';
 import { createSheet } from './sheet.js';
@@ -687,7 +689,7 @@ export function renderCollection(root) {
     markerFor(id)?.setAttribute('aria-expanded', 'true');
     if (selectedId !== before) followArchipelago(content, selectedId); // S94 : voisins éclairés, un pas sur le chemin
     if (record.dataset.mode === 'edit') return; // pas de redessin pendant une saisie
-    const companionsNow = companionsKey(getItems(), item) + requestKey(item.id) + (viewOf(getSettings()) === 'archipel'); // S78 : ou sa demande d'emprunt
+    const companionsNow = companionsKey(getItems(), item) + editionsKey(getItems(), item, getUpkeep()) + requestKey(item.id) + (viewOf(getSettings()) === 'archipel'); // S78 : ou sa demande d'emprunt
     if (item === recordItem && companionsNow === recordCompanions) {
       prepareBesides(); // le magasin a pu changer autour
       return;
@@ -1433,18 +1435,19 @@ export function renderCollection(root) {
         text && elsewhere.hidden && canEditLibrary() ? el('a', { className: 'button', href: '#/scanner', onclick: () => queueScanSearch(text) }, 'Chercher pour l\'ajouter') : ''));
   }
 
-  // « Et maintenant ? » (S23, S88) : trois volumes au plus, pour l'activité choisie parmi celles qui ont quelque chose à
-  // proposer ; le tirage reste le même tant qu'on ne le relance pas.
-  let picks = null;
+  // « Et maintenant ? » (S23, S88, S108) : une seule liste depuis S162 (js/now.js). Une activité, trois cartes au plus ; le tirage reste le même
+  // tant qu'on n'en change pas une, les expéditions se gardent d'une visite et d'un appareil à l'autre.
+  let picks = null; // null : panneau fermé
+  let passed = new Set(); // volumes écartés par « Une autre » pendant la visite
   let activity = null; // gardée le temps de la visite
-  let offered = { items: null, day: '', activities: [] }; // recalculé quand les volumes ou le jour changent, pas à chaque lettre
+  let offered = { items: null, day: '', trips: null, activities: [] }; // recalculé quand les volumes, les expéditions ou le jour changent, pas à chaque lettre
   function draw(next) {
+    if (next !== activity) passed = new Set();
     activity = next ?? null;
-    picks = activity ? suggestFor(activity, getItems()) : []; // S108 : les expéditions seules, s'il n'y a rien d'autre
+    picks = activity ? drawFor(activity, getItems()) : [];
     update();
   }
 
-  // S108 : les expéditions, en tête du panneau ; trois au plus, gardées d'une visite et d'un appareil à l'autre.
   let expeditions = { key: null, entry: null, changed: false, options: null };
   function expeditionsHere(all, day) {
     const stored = getExpeditions();
@@ -1453,17 +1456,22 @@ export function renderCollection(root) {
     if (expeditions.key && key.every((part, index) => part === expeditions.key[index])) return expeditions;
     const kinds = stored === undefined || !library ? [] : kindsHere();
     const options = { totals: getSeriesTotals(), kinds, today: day };
-    if (!kinds.length) expeditions = { key, entry: null, changed: false, options };
-    else {
-      const settled = settleExpeditions(stored?.[library.id], all, options);
-      expeditions = { key, ...settled, options, library: library.id, others: otherExpeditions(settled.entry, all, options) };
-    }
+    expeditions = kinds.length ? { key, ...settleExpeditions(stored?.[library.id], all, options), options, library: library.id } : { key, entry: null, changed: false, options };
     return expeditions;
   }
-  function anotherExpedition(index) {
-    const { entry, options, library } = expeditions;
-    saveExpeditions(library, replaceExpedition(entry, index, getItems(), options));
-    nextRead.querySelector(`[data-another="${index}"]`)?.focus();
+  /** Ce que la liste gardée montre : le retour du serveur, à l'identique, ne redessine pas (le focus resterait sinon sur un bouton disparu). */
+  const tripsKey = () => (getExpeditions()?.[getLibrary()?.id]?.liste ?? []).map(({ kind, cle, n = '' }) => `${kind}:${cle}:${n}`).join('|');
+  let tripsShown = '';
+  /** « Une autre » : cette carte change, les autres restent. */
+  function another(card, cards, rank) {
+    if (card.pick) {
+      ({ picks, passed } = swapPick(card.pick, activity, getItems(), { picks, cards, passed }));
+      update();
+    } else {
+      const { entry, options, library } = expeditions;
+      saveExpeditions(library, replaceExpedition(entry, card.trip, getItems(), { ...options, kinds: kindsFor(activity, options.kinds) }));
+    }
+    (nextRead.querySelector(`[data-another="${rank}"]`) ?? nextRead.querySelector('h2'))?.focus();
   }
   function openNextRead() {
     const { activities } = offered;
@@ -1473,59 +1481,43 @@ export function renderCollection(root) {
   function showNextRead(all) {
     const nextButton = form.querySelector('[data-next]');
     const day = localDay();
-    if (offered.items !== all || offered.day !== day) {
-      offered = { items: all, day, activities: openActivities(all, day) };
+    const kept = expeditionsHere(all, day);
+    tripsShown = tripsKey();
+    const trips = kept.entry?.liste ?? [];
+    if (offered.items !== all || offered.day !== day || offered.trips !== trips) {
+      offered = { items: all, day, trips, activities: activitiesNow(all, trips, day) };
       if (picks) {
-        const left = new Set(activity ? candidatesFor(activity, all, day).map(({ item }) => item.id) : []); // lus ou retirés entre-temps
-        picks = picks.filter(({ item }) => left.has(item.id));
-        if (!picks.length && activity) {
-          activity = offered.activities.includes(activity) ? activity : offered.activities[0] ?? null;
-          picks = activity ? suggestFor(activity, all) : null;
-        }
+        const left = new Map((activity && activity !== 'completer' ? candidatesFor(activity, all, day) : []).map(({ item }) => [item.id, item])); // lus ou retirés entre-temps
+        picks = picks.filter(({ item }) => left.has(item.id)).map(({ item, raison }) => ({ item: left.get(item.id), raison }));
+        if (!offered.activities.includes(activity)) {
+          activity = offered.activities[0] ?? null;
+          picks = activity ? drawFor(activity, all) : null;
+        } else if (!picks.length) picks = drawFor(activity, all);
       }
     }
-    const trips = expeditionsHere(all, day);
-    const tripList = trips.entry?.liste ?? [];
-    nextButton.hidden = !offered.activities.length && !tripList.length;
-    if (nextButton.hidden && picks) picks = null;
+    nextButton.hidden = !offered.activities.length;
+    if (nextButton.hidden) picks = null;
     nextButton.setAttribute('aria-expanded', String(Boolean(picks)));
     nextRead.hidden = !picks;
     if (!picks) return;
-    if (trips.changed) { // ouverte, la liste s'enregistre : tirée la première fois, complétée quand une expédition n'a plus de sens
-      trips.changed = false;
-      saveExpeditions(trips.library, trips.entry);
-    }
-    const byId = new Map(all.map((item) => [item.id, item]));
-    const cards = tripList.map((trip) => {
-      const state = expeditionState(trip, all, trips.options);
-      return { state, ...describeExpedition(trip, all, { totals: trips.options.totals, state }) };
-    });
-    const inTrips = new Set(cards.map(({ cible }) => cible.item).filter(Boolean));
-    const shownPicks = picks.filter(({ item }) => !inTrips.has(item.id)); // S108 : un volume déjà proposé en expédition n'est pas redit
-    const again = (next, selector) => () => { draw(next); nextRead.querySelector(selector)?.focus(); };
+    const cards = cardsNow(activity, all, { trips, picks, options: kept.options });
     nextRead.replaceChildren(
       el('h2', { id: 'next-read-title', tabIndex: -1 }, 'Et maintenant ?'),
-      cards.length ? el('ul', { className: 'expeditions', 'aria-label': 'Expéditions' }, ...cards.map((card, index) => {
-        return el('li', { className: `expedition${card.state === 'accomplie' ? ' is-done' : ''}`, 'data-salle': salleOf(card.type) },
-          el('h3', {}, card.titre),
-          el('p', {}, card.phrase),
-          el('div', { className: 'actions' },
-            card.cible.serie ? el('a', { className: 'button', href: `#/serie?id=${encodeURIComponent(card.cible.serie)}` }, 'Voir l\'album')
-              : card.cible.item ? el('button', { type: 'button', onclick: () => select(card.cible.item) }, 'Voir la fiche') : '',
-            trips.others ? el('button', { type: 'button', 'data-another': String(index), 'aria-label': `Une autre, à la place de « ${card.titre} »`, onclick: () => anotherExpedition(index) }, 'Une autre') : ''));
-      })) : '',
       offered.activities.length > 1 ? el('div', { className: 'choices chips', role: 'group', 'aria-labelledby': 'next-read-title' },
-        ...offered.activities.map((name) => el('button', { type: 'button', 'aria-pressed': String(name === activity), onclick: again(name, '[aria-pressed="true"]') }, NEXT_LABELS[name]))) : '',
-      shownPicks.length ? el('ul', { className: 'next-picks' }, ...shownPicks.map(({ item, raison }) => {
-        const current = byId.get(item.id) ?? item;
-        return el('li', {},
-          el('button', { type: 'button', className: 'link', onclick: () => select(current.id) },
-            [current.meta.titre, current.meta.tome && `tome ${current.meta.tome}`].filter(Boolean).join(', ')),
-          el('span', { className: 'note' }, ` — ${raison}`));
-      })) : '',
+        ...offered.activities.map((name) => el('button', { type: 'button', 'aria-pressed': String(name === activity), onclick: () => { draw(name); nextRead.querySelector('[aria-pressed="true"]')?.focus(); } }, NOW_LABELS[name]))) : '',
+      el('ul', { className: 'expeditions', 'aria-label': `${NOW_LABELS[activity]} : propositions` }, ...cards.map((card, rank) => el('li', { className: `expedition${card.state === 'accomplie' ? ' is-done' : ''}`, 'data-salle': salleOf(card.type) },
+        el('h3', {}, card.titre),
+        el('p', {}, card.phrase),
+        el('div', { className: 'actions' },
+          card.cible.serie ? el('a', { className: 'button', href: `#/serie?id=${encodeURIComponent(card.cible.serie)}` }, 'Voir l\'album')
+            : card.cible.item ? el('button', { type: 'button', onclick: () => select(card.cible.item) }, 'Voir la fiche') : '',
+          canSwap(card, activity, all, { cards, trips, options: kept.options, today: day }) ? el('button', { type: 'button', 'data-another': String(rank), 'aria-label': `Une autre, à la place de « ${card.titre} »`, onclick: () => another(card, cards, rank) }, 'Une autre') : '')))),
       el('div', { className: 'actions' },
-        activity && candidatesFor(activity, all, day).length > picks.length ? el('button', { type: 'button', 'data-again': '', onclick: again(activity, '[data-again]') }, 'Autre tirage') : '',
         el('button', { type: 'button', onclick: () => { picks = null; update(); nextButton.focus(); } }, 'Fermer')));
+    if (kept.changed) { // ouverte, la liste s'enregistre : tirée la première fois, complétée quand une expédition n'a plus de sens ; en dernier, car enregistrer redessine
+      kept.changed = false;
+      saveExpeditions(kept.library, kept.entry);
+    }
   }
 
   /**
@@ -1921,6 +1913,8 @@ export function renderCollection(root) {
       update(); // S37 : étagère repliée ou dépliée sur un autre appareil (ici, applyFolds a déjà tout fait)
     } else if (vue === 'archipel' && placesKey(readPlaces()) !== islandPlaces) {
       update(); // S111 : places lues, ou carte refaite sur un autre appareil
+    } else if (picks && tripsKey() !== tripsShown) {
+      update(); // S162 : « Une autre », ou une expédition changée sur un autre appareil ; sans cela, la carte ne changeait qu'au redessin suivant
     } else if (requestsChanged) {
       update(); // S85 : un prêt d'ami accordé ou rendu change « À rendre »
     }

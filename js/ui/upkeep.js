@@ -7,6 +7,7 @@ import { allowMobileData, compareAll, getSearch, holdItem, isMobileAllowed, onSe
 import { FIELD_LABELS, codeOf } from '../completion.js';
 import { ANOMALIES, unmarkNormal } from '../diagnosis.js';
 import { markWanted, unmarkWanted } from '../duplicates.js';
+import { linkEditions } from '../work.js';
 import { genreSuggestions } from '../genre.js';
 import { PILES, isSingleGenre, leaveCard, putOffRest, settleCard } from '../piles.js';
 import { detailsOf, headOf } from '../notice.js';
@@ -202,7 +203,7 @@ function searchSection({ onAnswers }) {
   return { node, refresh };
 }
 
-/** Un groupe de doublons : ses fiches, et les deux réponses possibles. */
+/** Un groupe de doublons : ses fiches, et les réponses possibles : en trop, voulu, ou deux éditions (S162). */
 function duplicateEntry({ raison, items: members }, rerender) {
   const deleteButton = (item) => {
     const button = el('button', { type: 'button', className: 'danger' }, 'Supprimer celui-ci');
@@ -231,7 +232,20 @@ function duplicateEntry({ raison, items: members }, rerender) {
           offerUndo(`${titleOf(members[0])} : exemplaires voulus.`, () => putItems(before));
           rerender();
         },
-      }, 'Ce sont des exemplaires voulus')));
+      }, 'Ce sont des exemplaires voulus'),
+      raison === 'code' ? '' : el('button', { // même code : le même objet, pas deux éditions
+        type: 'button',
+        onclick: () => {
+          const linked = members.slice(1).reduce((all, member) => {
+            const changed = new Map(linkEditions(all, all.find(({ id }) => id === members[0].id), all.find(({ id }) => id === member.id)).map((item) => [item.id, item]));
+            return all.map((item) => changed.get(item.id) ?? item);
+          }, getItems());
+          const before = getItems().filter((item, index) => linked[index] !== item);
+          putItems(linked.filter((item, index) => getItems()[index] !== item));
+          offerUndo(`${titleOf(members[0])} : éditions reliées.`, () => putItems(before));
+          rerender();
+        },
+      }, members.length > 2 ? 'Ce sont des éditions différentes' : 'Ce sont deux éditions')));
 }
 
 // --- La carte ---

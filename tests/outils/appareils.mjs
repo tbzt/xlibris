@@ -13,7 +13,7 @@ registerHooks({
     if (specifier.startsWith('https://www.gstatic.com/firebasejs/')) return { url: `double:firebase?appareil=${name}`, shortCircuit: true };
     const found = next(specifier, context);
     // Les modules qui gardent un état (store.js et ceux qui l'importent) existent une fois par appareil ; les autres sont partagés.
-    return name && /\/js\/(store|background-search|device)\.js$/.test(found.url) ? { ...found, url: `${found.url}?appareil=${name}` } : found;
+    return name && /\/js\/(store|store\/[\w-]+|background-search|device)\.js$/.test(found.url) ? { ...found, url: `${found.url}?appareil=${name}` } : found;
   },
   load(url, context, next) {
     if (!url.startsWith('double:')) return next(url, context);

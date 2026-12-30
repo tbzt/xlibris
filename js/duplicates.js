@@ -1,16 +1,30 @@
 // Doublons (S16) : volumes enregistrés deux fois dans une bibliothèque. Fonctions pures.
 //
 // Certain : même ISBN ou EAN. Probable : même type, titre, tome, sous-titre et mention d'édition, sans code
-// différent. Un groupe marqué « exemplaires voulus » (manuel.doublonVu sur chacun de ses volumes) n'est plus
+// différent. S162 : deux fiches qui s'écrivent autrement (autre langue, autre support, éditeur et année différents), ou que vous avez
+// reliées comme deux éditions d'une même œuvre, ne sont pas un doublon (js/work.js). Un groupe marqué « exemplaires voulus » (manuel.doublonVu sur chacun de ses volumes) n'est plus
 // signalé ; un nouvel exemplaire, non marqué, le fait réapparaître.
 
 import { isPeriodical } from './isbn.js';
 import { canonicalCode, normalize } from './search.js';
+import { clearlyOtherEdition, sameCode } from './work.js';
 
 // Le code d'un magazine (977) est celui du titre, pas du numéro : il ne prouve pas un doublon (S50).
 const codeOf = ({ ids }) => [ids?.isbn, ids?.ean].find((code) => code && !isPeriodical(code)) ?? null;
 const textKey = ({ type, meta }) => [type, meta.titre, meta.tome, meta.sousTitre, meta.edition]
   .map((value) => normalize(String(value ?? '')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()).join('\u0000');
+
+const twoEditions = (a, b) => clearlyOtherEdition(a, b) || Boolean(a.oeuvre && a.oeuvre === b.oeuvre && !sameCode(a, b));
+/** Même titre, mais plusieurs éditions : un groupe par édition. */
+function byEdition(items) {
+  const groups = [];
+  for (const item of items) {
+    const mine = groups.find((group) => !group.some((other) => twoEditions(item, other)));
+    if (mine) mine.push(item);
+    else groups.push([item]);
+  }
+  return groups;
+}
 
 /** Groupes de doublons : [{ raison: 'code' | 'titre', items }], les plus nombreux d'abord. */
 export function findDuplicates(items) {
@@ -36,7 +50,7 @@ export function findDuplicates(items) {
     const key = textKey(item);
     byText.set(key, [...(byText.get(key) ?? []), item]);
   }
-  for (const same of byText.values()) {
+  for (const same of [...byText.values()].flatMap((group) => (group.length > 1 ? byEdition(group) : []))) {
     const codes = new Set(same.map(codeOf).filter(Boolean));
     if (same.length >= 2 && codes.size <= 1) groups.push({ raison: 'titre', items: same });
   }

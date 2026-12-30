@@ -42,7 +42,7 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
       | 'jdr' | 'jeu' | 'livrejeu' | 'jeuvideo',      //   Anciens 'cd', 'vinyle' : convertis en 'album' à la lecture.
   possession: 'possede' | 'wishlist' | 'emprunte' | 'attendu',   // S29 : emprunté à une médiathèque ; S57 : commandé, pas arrivé
   supports: ['papier', 'pdf'],            // papier, pdf, numerique, audio, cd, vinyle, cassette, dvd, bluray, boite (S27)
-  ids: { isbn, ean, bnfArk, olid, googleId, rpggeekId, comicvineId, discogsReleaseId, mbid, wikidata, bggId, pageUrl },
+  ids: { isbn, ean, bnfArk, olid, googleId, rpggeekId, comicvineId, discogsReleaseId, discogsMaster, mbid, mbGroupe, wikidata, bggId, pageUrl },
   meta: {
     titre, sousTitre, auteurs: [], editeur, collection,
     contributions: [{ nom, role, autorite }],   // autorite (S132), facultatif : { isni, bnf, idref }, numéros de personne lus dans la notice, jamais déduits. S131, facultatif : qui a fait quoi, traducteur et préfacier compris (js/roles.js, codes de fonction UNIMARC) ; auteurs reste la liste courte et l'emporte
@@ -76,6 +76,7 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
   recherches: { tout, panne, precis, champs, genre, serie }, // S113, facultatif : date de la recherche (tout), d'une panne, ou des autres éditions pour le genre (precis, S123) ; les trois derniers : avant S113
   trouve: { date, champs, sources },           // S113, facultatif : réponse des sources à valider dans l'Entretien ; trouvée en fond tant que l'application est ouverte (S123, js/background-search.js)
   controle: 'AAAA-MM-JJ',                      // S53, facultatif : fiche comparée aux sources
+  oeuvre: 'clé',                               // S162, facultatif : clé commune aux éditions que vous avez reliées (js/work.js) ; jamais calculée du titre et de l'auteur
   conflits: { champ: [{ valeurs, le, par }] },  // S129, facultatif : le même champ modifié sur deux appareils ; la valeur affichée d'abord
   revisions: [{ id, parents, le, par, champs }], // S129 : huit au plus, gardées à part par js/store.js (js/revision.js) ; ni dans les fiches, ni dans la sauvegarde
   dates: { ajout, maj }

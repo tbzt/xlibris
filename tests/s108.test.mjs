@@ -21,7 +21,7 @@ test('Ouvrir un genre : un genre sûr où rien n\'est lu ; le plus court d\'abor
   assert.equal(stateOf(genre[0], items), 'ouverte');
   const after = items.map((item) => (item.id === 'p2' ? { ...item, ...lu } : item));
   assert.equal(stateOf(genre[0], after), 'accomplie', 'n\'importe quel volume du genre lu');
-  assert.match(describe(genre[0], after, { state: 'accomplie' }).phrase, /accomplie/);
+  assert.match(describe(genre[0], after, { state: 'accomplie' }).phrase, /C'est fait/);
 });
 
 test('Le tome qui manque : le plus petit numéro absent ; accompli quand il est sur l\'étagère ; chez soi seulement', () => {

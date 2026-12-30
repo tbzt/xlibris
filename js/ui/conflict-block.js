@@ -12,7 +12,7 @@ import { el } from './dom.js';
 import { offerUndo } from './undo.js';
 import { formatDay } from './view-helpers.js';
 
-const NAMES = { type: 'Catégorie', possession: 'Possession', univers: 'Univers', estimation: 'Estimation', serie: 'Série', tome: 'Tome', collection: 'Collection de l\'éditeur', couvertureUrl: 'Couverture', etat: 'État', notes: 'Notes', emplacement: 'Emplacement', prixPaye: 'Prix payé', dateAchat: 'Date d\'achat', arrivee: 'Arrivée', lien: 'Lien du PDF', forme: 'Forme', contributions: 'Autres contributeurs' };
+const NAMES = { type: 'Catégorie', possession: 'Possession', univers: 'Univers', estimation: 'Estimation', serie: 'Série', tome: 'Tome', collection: 'Collection de l\'éditeur', couvertureUrl: 'Couverture', etat: 'État', notes: 'Notes', emplacement: 'Emplacement', prixPaye: 'Prix payé', dateAchat: 'Date d\'achat', arrivee: 'Arrivée', lien: 'Lien du PDF', forme: 'Forme', contributions: 'Autres contributeurs', oeuvre: 'Autres éditions' };
 const nameOf = (unit) => { const field = unit.split('.').at(-1); return NAMES[field] ?? PAGE_FIELDS[field] ?? 'Autre champ'; };
 
 /** Ce que dit une version, en clair. */
@@ -21,6 +21,7 @@ function say(unit, valeurs) {
   if (unit === 'type') return [CATEGORY_LABELS[value] ?? value, ...(valeurs.supports ?? []).map((support) => SUPPORT_LABELS[support] ?? support)].join(', ');
   if (unit === 'possession') return [POSSESSION_LABELS[value] ?? value, valeurs.emprunt?.lieu, valeurs.commande?.campagne].filter(Boolean).join(', ');
   if (value === undefined || value === null || value === '') return '(vide)';
+  if (unit === 'oeuvre') return 'reliée à une autre édition';
   if (unit === 'meta.contributions') return value.map(({ nom }) => nom).join(', ');
   if (Array.isArray(value)) return value.join(', ');
   if (typeof value === 'object') return value.valeur ?? (value.montant != null ? `${value.montant.toLocaleString('fr')} ${value.devise ?? '€'}` : value.date ? `du ${formatDay(value.date)}` : 'une autre valeur');

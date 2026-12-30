@@ -36,6 +36,9 @@ import {
 import { formatNumbers, seriesDocId, tomeNumber, wishlistTome } from '../series.js';
 import { seriesHref } from './series-album.js';
 import { THOUGHT_MAX, canTrack, forgetPlace, inPercent, noteProgress, progressOf, removeThought, ribbonOf, ribbonText, spotText, thoughtsOf } from '../progress.js';
+import { editionsTitle, natureOf, noticeTitles, orderFor, sortRows } from '../nature.js';
+import { editionText, linkEditions, linkedByYou, otherEditions, proposedEditions, refusalKey, unlinkEdition } from '../work.js';
+import { leave } from './answers.js';
 import { MEMORY_MAX, PLAY_LABELS, WITH_MAX, addPlay, knownCompany, playsOf, removePlay, tableSummary } from '../play.js';
 import { stampCard } from './stamp-card.js';
 import { handsCard } from './hands-card.js';
@@ -220,8 +223,9 @@ function notice(item, onBrowse) {
   const statuses = statusLabelsFor(item);
   const form = formOf(item); // S122 : un livre seulement ; « Roman » n'est pas dit deux fois, comme forme et comme genre
   const isForm = form && meta.genre?.trim().toLocaleLowerCase('fr') === form.label.toLocaleLowerCase('fr');
+  const [workTitle, objectTitle] = noticeTitles(item); // S162 : « L'album », « Ce pressage »…
   const parts = {
-    'L\'œuvre': {
+    [workTitle]: {
       Catégorie: categoryPath(item), // S27 : rayon et catégorie (« Livres › Roman »)
       [peopleLabel(item)]: indexed('personne', meta.auteurs, item),
       ...Object.fromEntries(othersOf(item).map(({ role, noms }) => [capitalize(ROLES[role].mot), indexed('personne', noms, item)])), // S131
@@ -239,7 +243,7 @@ function notice(item, onBrowse) {
       Âge: ageText(meta),
       Mécanismes: meta.mecanismes?.join(', '),
     },
-    'Cette édition': {
+    [objectTitle]: {
       [publisherLabel(item)]: indexed('editeur', meta.editeur),
       'Collection de l\'éditeur': indexed('collection', meta.collection),
       [editionLabel(item.type)]: meta.edition,
@@ -278,7 +282,7 @@ function notice(item, onBrowse) {
     },
   };
   return el('div', { className: 'record-notice' }, ...Object.entries(parts).map(([title, rows]) => {
-    const known = Object.entries(rows).filter(([, value]) => value);
+    const known = Object.entries(sortRows(item, rows)).filter(([, value]) => value);
     return known.length ? el('div', {}, el('h4', {}, title),
       el('dl', {}, ...known.map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, value))))) : '';
   }));
@@ -732,6 +736,81 @@ function playsBlock(item, save) {
   return block;
 }
 
+/**
+ * « À la table » (S83), avant la lecture depuis S162 : un jeu de rôle est d'abord fait pour être joué. Une partie se note en un geste, à la date
+ * du jour ; « Noter une partie » dit le reste (autre date, avec qui, un souvenir). Les états cumulables restent repliés.
+ */
+function tableBlock(item, rerender) {
+  if (item.type !== 'jdr') return null;
+  const save = (next, text) => {
+    saveReading(next);
+    rerender(next);
+    offerUndo(text, () => saveReading(item));
+  };
+  const day = today();
+  const etats = item.jdr?.etats ?? [];
+  const labelId = `table-${item.id}`;
+  const quick = Object.entries(PLAY_LABELS).map(([role, label]) => {
+    const noted = playsOf(item).some((play) => play.date === day && play.role === role);
+    return el('button', { type: 'button', 'aria-pressed': String(noted), disabled: noted, onclick: () => save(addPlay(item, { date: day, role }), `Partie ${label.toLowerCase()} aujourd'hui.`) }, `${label} aujourd'hui`);
+  });
+  const states = folding(`table-${item.id}`, [el('span', { className: 'fold-summary' }, tableSummary({ jdr: { etats } }))], // les parties se comptent dessous
+    // États cumulables : présentés en cases à cocher, pour ne pas les confondre avec le statut (S20).
+    el('div', { className: 'choices chips states', role: 'group', 'aria-labelledby': labelId },
+      ...Object.entries(RPG_STATE_LABELS).map(([value, label]) => el('button', {
+        type: 'button',
+        'aria-pressed': String(etats.includes(value)),
+        onclick: () => save(toggleRpgState(item, value), `${label} : ${etats.includes(value) ? 'retiré' : 'coché'}.`),
+      }, label))));
+  const block = el('div', { className: 'record-table' },
+    el('p', { className: 'record-label', id: labelId }, 'À la table', getLibraryReader().id ? ` ${ofName(getLibraryReader().nom)}` : scopeTag('personnel')),
+    el('div', { className: 'choices chips', role: 'group', 'aria-label': 'Noter une partie' }, ...quick), states, playsBlock(item, save));
+  // En wishlist, joué chez un ami : possible, mais replié (S83).
+  return item.possession === 'wishlist' ? folding(`wish-table-${item.id}`, [el('span', { className: 'fold-summary' }, etats.length || playsOf(item).length ? tableSummary(item, formatDay) : 'Joué, déjà ?')], block) : block;
+}
+
+/** Jeu de société (S162) : une partie du jour, en un geste ; la date d'avant rejoint les parties passées (S60). */
+function playedToday(item, save) {
+  if (item.type !== 'jeu') return '';
+  const { statut, fin } = item.lecture ?? {};
+  const done = statut === 'lu' && fin === today();
+  const next = () => (statut === 'lu' ? repeatReading(item, today()) : setReadingStatus(item, 'lu', today(), { dated: true }));
+  return el('div', { className: 'choices chips' }, el('button', { type: 'button', 'aria-pressed': String(done), disabled: done, onclick: () => save(next(), 'Partie du jour notée.') }, done ? 'Joué aujourd\'hui' : 'On y joue aujourd\'hui'));
+}
+
+/**
+ * Autres éditions (S162) : celles qui sont reliées, avec ce qui les distingue et ce que vous en avez ; puis celles qui pourraient l'être, à
+ * confirmer. Le titre et l'auteur proposent, ils ne relient jamais seuls (js/work.js).
+ */
+function editionsBlock(item, { onOpen, colorOf }, editable, rerender) {
+  const all = getItems();
+  const linked = otherEditions(all, item);
+  const maybe = editable ? proposedEditions(all, item, getUpkeep()).slice(0, 4) : [];
+  if (!onOpen || (!linked.length && !maybe.length)) return null;
+  const write = (changed, text) => {
+    const before = changed.map(({ id }) => all.find((other) => other.id === id));
+    putItems(changed);
+    offerUndo(text, () => putItems(before));
+    rerender(changed.find(({ id }) => id === item.id) ?? item);
+  };
+  const nameOf = (other) => editionText(other, { withTitle: !sameName(other.meta.titre, item.meta.titre) }) || other.meta.titre;
+  const row = (other, note, ...buttons) => {
+    const face = coverImage(other, { className: 'strip-cover', loading: 'lazy' }) ?? plate('strip-cover', colorOf(other), spineTitle(other));
+    return el('li', {}, el('button', { type: 'button', 'aria-label': `${describeItem(other)}, ${nameOf(other)}. ${note}`, onclick: () => onOpen(other.id) }, face,
+      el('span', { 'aria-hidden': 'true' }, el('span', { className: 'drift-title' }, nameOf(other)), el('span', { className: 'drift-reason' }, note))),
+    buttons.length ? el('div', { className: 'edition-answers' }, ...buttons) : '');
+  };
+  const small = (label, other, onclick) => el('button', { type: 'button', className: 'link', 'aria-label': `${label} : ${nameOf(other)}`, onclick }, label);
+  const situation = (other) => [POSSESSION_LABELS[other.possession], other.lecture?.statut && statusLabelsFor(other)?.[other.lecture.statut]].filter(Boolean).join(', ');
+  const why = { titre: isMusic(item) ? 'Même titre, même artiste' : 'Même titre, même auteur', original: 'Même titre original' };
+  return strate('record-editions', editionsTitle(item), linked.length ? countOf(linked.length, 'autre') : 'à confirmer',
+    linked.length ? el('ul', { className: 'drift-list' }, ...linked.map((other) => row(other, situation(other),
+      editable && linkedByYou(other) && other.oeuvre === item.oeuvre ? small('Séparer', other, () => write(unlinkEdition(all, other), 'Éditions séparées.')) : ''))) : '',
+    maybe.length ? el('ul', { className: 'drift-list is-maybe' }, ...maybe.map(({ item: other, raison }) => row(other, `${item.type === 'jdr' && raison === 'titre' ? 'Même titre, même gamme ou auteur' : why[raison]}. Est-ce la même œuvre\u00a0?`,
+      small('Oui, la relier', other, () => write(linkEditions(all, item, other), 'Éditions reliées.')),
+      small('Non', other, () => { leave(refusalKey(item, other), { id: item.id, texte: `autre édition : ${other.meta.titre}` }, item.meta.titre); rerender(item); })))) : '');
+}
+
 function readingBlock(item, rerender) {
   const statuses = statusChoicesFor(item); // S27 : à lire, à voir, à jouer ; rien pour la musique
   if (!statuses) return null;
@@ -754,7 +833,7 @@ function readingBlock(item, rerender) {
     ? el('button', { type: 'button', className: 'link', onclick: () => save(dateReading(item, null), 'Date retirée.') }, 'Retirer la date')
     : el('button', { type: 'button', className: 'link', onclick: () => save(dateReading(item, today()), `${activity} : daté${activity === 'Visionnage' ? '' : 'e'} d'aujourd'hui.`) }, 'Dater d\'aujourd\'hui');
   // S60 : relire (revoir, rejouer) sans passer par « En cours » ; la date d'avant est gardée.
-  const again = done && fin !== today()
+  const again = done && item.type !== 'jeu' && fin !== today()
     ? [' · ', el('button', { type: 'button', className: 'link', onclick: () => save(repeatReading(item, today()), `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui.`) }, `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui`)] : [];
   const undated = activityOfType(item.type) === 'lecture' ? 'Sans date, hors des Chiffres d\'une année.' : 'Sans date.';
   const reader = getLibraryReader();
@@ -769,22 +848,10 @@ function readingBlock(item, rerender) {
         onclick: () => save(setReadingStatus(item, current === value ? null : value, today()),
           current === value ? `Statut « ${label} » retiré.` : `${activity} : ${label.toLowerCase()}.`),
       }, label))),
+    playedToday(item, save),
     (dates || done) && !canTrack(item) ? el('p', { className: 'note reading-dates' }, dates ? `${dates.charAt(0).toUpperCase()}${dates.slice(1)}. ` : `${undated} `, dated, ...again) : '',
     progressBlock(item, save, dates && `${capitalize(dates)}.`),
     pastReadings(item, save));
-  if (item.type === 'jdr') {
-    const etats = item.jdr?.etats ?? [];
-    // États cumulables : présentés en cases à cocher, pour ne pas les confondre avec le statut (S20).
-    // S83 (F5) : repliés en une ligne de résumé ; ouverts, ils le restent d'un redessin à l'autre.
-    block.append(folding(`table-${item.id}`, [el('span', { className: 'record-label', id: labelId('table') }, 'À la table'), ' ', el('span', { className: 'fold-summary' }, tableSummary(item, formatDay))],
-      el('div', { className: 'choices chips states', role: 'group', 'aria-labelledby': labelId('table') },
-        ...Object.entries(RPG_STATE_LABELS).map(([value, label]) => el('button', {
-          type: 'button',
-          'aria-pressed': String(etats.includes(value)),
-          onclick: () => save(toggleRpgState(item, value), `${label} : ${etats.includes(value) ? 'retiré' : 'coché'}.`),
-        }, label))),
-      playsBlock(item, save)));
-  }
   // S83 (F5) : en wishlist, lire ou jouer reste possible (lu à la médiathèque, joué chez un ami), mais replié.
   if (item.possession === 'wishlist') {
     const known = current ? `${activity} : ${statuses[current].toLowerCase()}` : `${activity}, déjà ?`;
@@ -1543,6 +1610,7 @@ export function renderRecord(root, item, options) {
   if (hung) root.dataset.hung = '';
   else delete root.dataset.hung;
   root.dataset.volume = item.id;
+  root.dataset.nature = natureOf(item); // S162
   const neighbours = style === 'cabinet' && options.onOpen && (phone || hung) ? around(getItems(), item, { ties }) : [];
   const [closest, ...others] = neighbours.map((group, index) => sceneGroup(group, options, index ? 'is-other' : 'is-near'));
   const gathered = new Set(neighbours.flatMap(({ volumes }) => volumes.map(({ id }) => id)));
@@ -1608,6 +1676,7 @@ export function renderRecord(root, item, options) {
       giftBlock(item, rerender) ?? '',
       borrowBlock(item, rerender) ?? '',
       orderBlock(item, rerender) ?? '',
+      tableBlock(item, rerender) ?? '', // S162 : ce que l'on fait d'un jeu de rôle, avant de le lire
       reading,
       listenBlock(item, rerender) ?? '',
       staged || (phone && style === 'rayonnage') ? '' : pagesOf(item, rerender), // S91 : l'ex-libris, en face de la fiche de dates (S90)
@@ -1620,12 +1689,18 @@ export function renderRecord(root, item, options) {
   const related = tiesBlock(ties.filter(({ volumes }) => !volumes.some(({ id }) => gathered.has(id))), options, { prose: phone && style === 'classique' }) ?? '';
   // S140 : au Classique et au Cabinet, ce qui relie le volume suit la page de titre ; ce qu'on attend, emprunte ou lit en ce moment passe avant.
   const tiesFirst = phone && style !== 'rayonnage' && item.possession === 'possede' && !canTrack(item);
-  const verso = [
-    companionsBlock(item, options) ?? '',
-    tiesFirst ? '' : related,
-    driftBlock(item, options, ties.flatMap(({ volumes }) => volumes.map(({ id }) => id))) ?? '',
-    item.possession === 'possede' || item.possession === 'emprunte' ? beyondCard(item) ?? '' : '', // S95,
-  ];
+  // S162 : l'ordre suit la nature du volume (js/nature.js)
+  const { verso: order, avant } = orderFor(item);
+  const editions = otherEditions(getItems(), item).map(({ id }) => id);
+  const blocks = {
+    suite: companionsBlock(item, options) ?? '',
+    editions: editionsBlock(item, options, editable, rerender) ?? '',
+    liens: tiesFirst ? '' : related,
+    derive: driftBlock(item, options, [...editions, ...ties.flatMap(({ volumes }) => volumes.map(({ id }) => id))]) ?? '',
+    ailleurs: item.possession === 'possede' || item.possession === 'emprunte' ? beyondCard(item) ?? '' : '', // S95
+  };
+  const early = staged ? [] : avant;
+  const verso = order.filter((name) => !early.includes(name)).map((name) => blocks[name]);
   const end = [
     editable && estimationBlock(item, rerender) || '',
     editable && manualEstimationBlock(item, rerender) || '',
@@ -1647,7 +1722,7 @@ export function renderRecord(root, item, options) {
     el('div', { className: 'record-first' }, ...urgent, ...first),
     el('div', { className: 'record-verso' }, ...verso),
     el('div', { className: 'record-end' }, ...end),
-  ] : [...top, ...urgent, tiesFirst ? related : '', ...first, notesBlock(item), ...verso, ...end,
+  ] : [...top, ...urgent, tiesFirst ? related : '', ...first, ...early.map((name) => blocks[name]), notesBlock(item), ...verso, ...end,
     phone && (statuses || edit) ? el('div', { className: 'record-bar' }, statuses, edit) : '']));
   if (options.ahead) return; // S158 : d'avance, elle n'est pas encore dans la page ; qui la pose la règle (settleRecord)
   root.hidden = false;
