@@ -156,9 +156,9 @@ export function drawTree(tree, story, nodes, style) {
   // Un nœud sur le tronc pour chaque fait.
   for (const [fact, y] of places) {
     const hollow = fact.ouvert || fact.genre === 'catalogue';
-    const tint = fact.genre === 'trophee' ? 'var(--vie-trophee)' : color(fact.salle);
+    const tint = fact.genre === 'trophee' ? 'var(--vie-trophee)' : fact.genre === 'gardien' ? 'var(--gardien-noeud)' : color(fact.salle);
     const r = (fact.genre === 'trophee' ? (g.small ? 9 : 17) : g.small ? (fact.grand ? 6 : 4.5) : fact.grand ? 14 : 9) * (hand.engraved ? 0.6 : 1);
-    out.push(`<circle cx="${T}" cy="${f(y)}" r="${f(r)}" fill="${hollow ? 'var(--bg)' : tint}" stroke="${hollow ? tint : fact.genre === 'trophee' ? 'var(--ink)' : 'var(--bg)'}" stroke-width="${g.small ? 2 : 3}"/>`);
+    out.push(`<circle cx="${T}" cy="${f(y)}" r="${f(r)}" fill="${hollow ? 'var(--bg)' : tint}" stroke="${hollow ? tint : fact.genre === 'trophee' ? 'var(--ink)' : fact.genre === 'gardien' ? 'var(--gardien-objet)' : 'var(--bg)'}" stroke-width="${g.small ? 2 : 3}"/>`);
   }
 
   // Les racines racontées, chacune reliée au sol.

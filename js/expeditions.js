@@ -1,5 +1,5 @@
 // Les expéditions (S108, docs/proposition-ressenti-2.md § 2.4) : trois propositions tirées du catalogue, gardées d'un
-// appareil à l'autre ; montrées dans la liste unique de « Et maintenant ? » (S162, js/now.js), sous leur activité. Fonctions pures.
+// appareil à l'autre ; montrées dans la liste unique de « Et maintenant ? » (S169, js/now.js), sous leur activité. Fonctions pures.
 //
 // Chacune se vérifie sur une fiche : un genre où rien n'est lu, un tome qui manque à l'album, un livre de la pile, une série
 // entamée. Sans date limite, sans rappel ; « Une autre » en change une seule. L'accomplissement se lit sur les fiches (un statut,
@@ -126,7 +126,7 @@ function pickOne(pools, taken, setAside, random) {
   const present = new Set([...taken].map((id) => id.split(':')[0]));
   const missing = kinds.filter((kind) => !present.has(kind));
   const choices = missing.length ? missing : kinds;
-  const kind = missing.includes('tome') ? 'tome' : choices[Math.floor(random() * choices.length)]; // S162 : « Compléter » ne dépend pas du hasard
+  const kind = missing.includes('tome') ? 'tome' : choices[Math.floor(random() * choices.length)]; // S169 : « Compléter » ne dépend pas du hasard
   const pool = fresh(kind);
   // la pile et ses dates : le plus ancien d'abord ; les autres sortes, au hasard
   const candidate = kind === 'reveil' ? pool[0] : pool[Math.floor(random() * pool.length)];

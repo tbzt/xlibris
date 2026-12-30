@@ -4,6 +4,8 @@
 import { localDay } from '../day.js';
 import { CATEGORY_LABELS, peopleLabel, publisherLabel } from '../catalog.js';
 import { allowMobileData, compareAll, getSearch, holdItem, isMobileAllowed, onSearch, pauseSearch, pilesNow, readPages, reviseAll, searchNow } from '../background-search.js';
+import { isOnShelf } from '../finds.js';
+import { cleanGuardian, rooms, shownPearls, shownTraits } from '../guardian.js';
 import { FIELD_LABELS, codeOf } from '../completion.js';
 import { ANOMALIES, unmarkNormal } from '../diagnosis.js';
 import { markWanted, unmarkWanted } from '../duplicates.js';
@@ -18,7 +20,7 @@ import { toCopyAgain } from '../pages.js';
 import { bookmarkletHref, canReadClipboard } from '../pageclip.js';
 import { seriesDocId } from '../series.js';
 import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
-import { canEditLibrary, getItems, getUpkeep, putItems, saveItem, saveUpkeep, subscribe } from '../store.js';
+import { canEditLibrary, getGuardian, getItems, getSettings, getUpkeep, putItems, saveItem, saveUpkeep, subscribe } from '../store.js';
 import { coverRatio, createColorLookup, describeItem, spineSize, spineTitle } from '../spine.js';
 import { salleOf, spineCloth } from '../style.js';
 import { LATER_DAYS, postpone, resume, setAside } from '../upkeep.js';
@@ -30,6 +32,8 @@ import { choiceBoard } from './choice-board.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
+import { guardianFigure } from './guardian-figure.js';
+import { growsHere } from './guardian-watch.js';
 import { getPages, goOn, onPages, pastePage, startPages, stopPages } from './page-session.js';
 import { attachSwipe } from './swipe-card.js';
 import { deleteWithUndo, offerUndo } from './undo.js';
@@ -203,7 +207,16 @@ function searchSection({ onAnswers }) {
   return { node, refresh };
 }
 
-/** Un groupe de doublons : ses fiches, et les réponses possibles : en trop, voulu, ou deux éditions (S162). */
+/** Devant un doublon, le gardien a une lune de trop ; seulement s'il passe, dans sa bibliothèque. Décoratif : le texte dit tout. */
+function hronNode() {
+  const guardian = cleanGuardian(getGuardian());
+  if (!growsHere() || !guardian.rencontre || getSettings().gardien !== 'passe') return '';
+  const node = el('div', { className: 'card-hron', 'aria-hidden': 'true' });
+  node.append(guardianFigure({ stage: 'entier', traits: shownTraits(guardian), perles: shownPearls(guardian).length, rooms: rooms(getItems().filter(isOnShelf)), style: getSettings().style, hron: true }));
+  return node;
+}
+
+/** Un groupe de doublons : ses fiches, et les réponses possibles : en trop, voulu, ou deux éditions (S169). */
 function duplicateEntry({ raison, items: members }, rerender) {
   const deleteButton = (item) => {
     const button = el('button', { type: 'button', className: 'danger' }, 'Supprimer celui-ci');
@@ -214,7 +227,7 @@ function duplicateEntry({ raison, items: members }, rerender) {
     });
     return button;
   };
-  return el('div', { className: 'card-duplicate' },
+  return el('div', { className: 'card-duplicate' }, hronNode(),
       el('p', {}, el('strong', {}, `Doublon\u00a0? ${members.length} fiches`), `, ${raison === 'code' ? 'même ISBN ou EAN' : 'même titre, tome et édition'}`),
       el('ul', {}, ...members.map((item) => el('li', {},
         [

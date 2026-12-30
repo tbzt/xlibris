@@ -1,4 +1,4 @@
-// La nature d'un volume (S162) : ce que l'on en fait décide de l'ordre de sa fiche. Un disque s'écoute, un jeu de rôle se joue, un tome a
+// La nature d'un volume (S169) : ce que l'on en fait décide de l'ordre de sa fiche. Un disque s'écoute, un jeu de rôle se joue, un tome a
 // une place dans sa série. Aucun bloc n'est propre à une nature sans raison d'usage, et aucun ne disparaît : seul l'ordre change, avec les
 // mots de la notice. Fonctions pures.
 

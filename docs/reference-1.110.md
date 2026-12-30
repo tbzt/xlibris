@@ -275,11 +275,11 @@ Une réservation de deux minutes, renouvelée toutes les 45 secondes, désigne l
 | **3. Rôles et Index** | Contributions, pages de noms, Séries | Structure | — | **Livré** |
 | **4. Terrain** | Huit parcours de `docs/parcours-terrain.md`, dont deux appareils réels | Fiabilité | 1 | Chaque parcours est confirmé ou corrigé |
 | **5. Trois vraies directions** | Cercle, Florilèges, Entretien au Cabinet ; grille du Classique ; fiche du Rayonnage | Structure | 4 | On reconnaît le style sans voir les couleurs |
-| **6. Fiche par nature** | Ordre et blocs propres à chaque catégorie ; partie notée en un geste | Structure | 3 | **Livré** (S162) |
-| **7. Redécouvrir, une seule porte** | Réunir expéditions et « Et maintenant ? » ; carte culturelle ouverte sur l'Index | Structure | 3 | Première moitié **livrée** (S162) ; reste la carte culturelle |
-| **8. Clé d'œuvre** | Relier les éditions d'un même texte | Structure | 3 | **Livré** (S162) ; dans le doute, la question reste posée |
-| **9. Découpage du magasin** | Cercle, demandes et vitrines sortis de `store.js` | Fiabilité | 4 | **Livré** (S162) |
-| **10. Finitions** | Rôles dans le CSV, impression de l'Index | Finition | 3 | CSV **livré** (S162) ; reste l'impression |
+| **6. Fiche par nature** | Ordre et blocs propres à chaque catégorie ; partie notée en un geste | Structure | 3 | **Livré** (S169) |
+| **7. Redécouvrir, une seule porte** | Réunir expéditions et « Et maintenant ? » ; carte culturelle ouverte sur l'Index | Structure | 3 | Première moitié **livrée** (S169) ; reste la carte culturelle |
+| **8. Clé d'œuvre** | Relier les éditions d'un même texte | Structure | 3 | **Livré** (S169) ; dans le doute, la question reste posée |
+| **9. Découpage du magasin** | Cercle, demandes et vitrines sortis de `store.js` | Fiabilité | 4 | **Livré** (S169) |
+| **10. Finitions** | Rôles dans le CSV, impression de l'Index | Finition | 3 | CSV **livré** (S169) ; reste l'impression |
 
 Les lots 5, 6 et 8 peuvent se faire dans n'importe quel ordre. **Le lot 4 passe avant tous les autres.**
 

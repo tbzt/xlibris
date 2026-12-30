@@ -1,4 +1,4 @@
-// S162 : l'œuvre et ses éditions, la fiche par nature, une seule liste de propositions, les rôles du tableur, le magasin découpé.
+// S169 : l'œuvre et ses éditions, la fiche par nature, une seule liste de propositions, les rôles du tableur, le magasin découpé.
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';

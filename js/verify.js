@@ -75,7 +75,7 @@ export function sameWork(items, { type, meta }, rayonOf) {
     const theirs = nameWords(item.meta.auteurs);
     return !authors.size || !theirs.size || [...authors].some((word) => theirs.has(word));
   });
-  // S162 : et les éditions reliées à celles-là, même sous un autre titre (la version originale).
+  // S169 : et les éditions reliées à celles-là, même sous un autre titre (la version originale).
   return [...new Map(alike.flatMap((item) => (item.oeuvre || item.ids ? workOf(items, item) : [item])).map((item) => [item.id, item])).values()];
 }
 

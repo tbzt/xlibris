@@ -1,4 +1,4 @@
-# BRIEF — Bibliothèque (cabinet de bibliophile)
+# BRIEF — Tlön (cabinet de bibliophile ; « Bibliothèque » jusqu'au 2026-12-30)
 
 ## 1. Objet et usages
 
@@ -76,7 +76,7 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
   recherches: { tout, panne, precis, champs, genre, serie }, // S113, facultatif : date de la recherche (tout), d'une panne, ou des autres éditions pour le genre (precis, S123) ; les trois derniers : avant S113
   trouve: { date, champs, sources },           // S113, facultatif : réponse des sources à valider dans l'Entretien ; trouvée en fond tant que l'application est ouverte (S123, js/background-search.js)
   controle: 'AAAA-MM-JJ',                      // S53, facultatif : fiche comparée aux sources
-  oeuvre: 'clé',                               // S162, facultatif : clé commune aux éditions que vous avez reliées (js/work.js) ; jamais calculée du titre et de l'auteur
+  oeuvre: 'clé',                               // S169, facultatif : clé commune aux éditions que vous avez reliées (js/work.js) ; jamais calculée du titre et de l'auteur
   conflits: { champ: [{ valeurs, le, par }] },  // S129, facultatif : le même champ modifié sur deux appareils ; la valeur affichée d'abord
   revisions: [{ id, parents, le, par, champs }], // S129 : huit au plus, gardées à part par js/store.js (js/revision.js) ; ni dans les fiches, ni dans la sauvegarde
   dates: { ajout, maj }

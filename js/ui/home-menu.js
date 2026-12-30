@@ -111,7 +111,7 @@ function libraries() {
 
 /** Votre ex-libris, en aplat : il mène à sa page, où on le voit en grand et le compose. */
 function head(ready) {
-  if (!ready) return el('div', { className: 'menu-head' }, el('p', { className: 'menu-name' }, 'Bibliothèque'), closeButton());
+  if (!ready) return el('div', { className: 'menu-head' }, el('p', { className: 'menu-name' }, 'Tlön'), closeButton());
   const profile = getProfile();
   const node = el('div', { className: `menu-head is-${profile.papier}` },
     el('a', { href: '#/chez-vous' }, mark(profile), el('span', {}, el('strong', { className: 'menu-name' }, profile.nom || 'Votre ex-libris'), el('span', {}, 'Voir mon ex-libris'))),
@@ -180,7 +180,7 @@ export function mountMenuButton(button) {
   function render() {
     const ready = getStatus() === 'ready';
     const profile = ready ? getProfile() : null;
-    const name = (ready && getLibrary()?.nom) || 'Bibliothèque';
+    const name = ready ? getLibrary()?.nom || 'Bibliothèque' : 'Tlön';
     const key = JSON.stringify([name, profile && [profile.motif, profile.couleur, profile.papier]]);
     if (key === shown) return;
     shown = key;

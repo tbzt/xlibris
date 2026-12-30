@@ -1,4 +1,4 @@
-// « Et maintenant ? » : une seule liste (S162). Jusqu'ici, trois expéditions (S108), gardées d'un appareil à l'autre, puis un tirage de trois
+// « Et maintenant ? » : une seule liste (S169). Jusqu'ici, trois expéditions (S108), gardées d'un appareil à l'autre, puis un tirage de trois
 // volumes par activité (S88) disaient parfois la même chose deux fois. Désormais : une activité, trois cartes au plus, chacune avec sa raison
 // et « Une autre ». Les règles ne changent pas : elles sont dans js/expeditions.js et js/next-read.js. Fonctions pures.
 

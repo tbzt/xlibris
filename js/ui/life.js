@@ -7,7 +7,7 @@ import { localDay } from '../day.js';
 import { PHRASE_MAX, phraseOn } from '../phrases.js';
 import { searchItems } from '../search.js';
 import {
-  canEditLibrary, getDepartures, getItemsReadBy, getLibrary, getLifeKey, getPhrases, getSeriesTotals, getSettings, getTrophies, removeDepartures, restoreDeparture, saveItem, savePhrase, subscribe,
+  canEditLibrary, getDepartures, getGuardian, getItemsReadBy, getLibrary, getLifeKey, getPhrases, getSeriesTotals, getSettings, getTrophies, removeDepartures, restoreDeparture, saveItem, savePhrase, subscribe,
 } from '../store.js';
 import { ME } from '../readers.js';
 import { SALLES } from '../style.js';
@@ -17,6 +17,7 @@ import { chronicleHref } from './chronicle.js';
 import { queueRecordOpen } from './collection.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
+import { growsHere } from './guardian-watch.js';
 import { drawTree, geometry } from './tree-drawing.js';
 import { offerUndo } from './undo.js';
 
@@ -28,6 +29,7 @@ const keyOf = ({ cle, rang }) => `${cle}~${rang}`;
 /** Le récit de la bibliothèque affichée, pour une personne ; collection : la bibliothèque est la sienne. */
 export const currentStory = ({ reader = ME, collection = true } = {}) => buildStory({
   items: getItemsReadBy(reader), departures: getDepartures(), totals: getSeriesTotals(), trophies: reader === ME ? getTrophies() : null,
+  guardian: reader === ME && growsHere() ? getGuardian() : null, // il ne vit que dans votre bibliothèque principale
   phrases: getPhrases(undefined, reader), reader, collection, today: localDay(),
 });
 
@@ -200,7 +202,7 @@ export function renderLife(root, { reader = ME, collection = true } = {}) {
 
   function render() {
     stopPlaying();
-    const key = [getItemsReadBy(reader), getTrophies(), getSeriesTotals(), ...getLifeKey()];
+    const key = [getItemsReadBy(reader), getTrophies(), getGuardian(), getSeriesTotals(), ...getLifeKey()];
     if (!story || key.some((value, index) => value !== seen?.[index])) story = currentStory({ reader, collection });
     seen = key;
     // Un nouveau dessin (réseau, geste) garde la place du clavier.
@@ -277,7 +279,7 @@ export function renderLife(root, { reader = ME, collection = true } = {}) {
   sizes.observe(tree);
   let style = getSettings().style;
   const stop = subscribe(() => {
-    const key = [getItemsReadBy(reader), getTrophies(), getSeriesTotals(), ...getLifeKey()];
+    const key = [getItemsReadBy(reader), getTrophies(), getGuardian(), getSeriesTotals(), ...getLifeKey()];
     if (getSettings().style !== style) { style = getSettings().style; redraw(); }
     // Une phrase en train de s'écrire n'est pas interrompue par une arrivée du réseau.
     if (key.some((value, index) => value !== seen[index]) && !root.querySelector('form')) {

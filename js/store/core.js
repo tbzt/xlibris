@@ -31,6 +31,7 @@ const SETTING_VALUES = {
   // S48 : continues par défaut. Nouvelle clé : « tablettes » (S34) valait « separees » sans qu'on l'ait choisi.
   meuble: ['continues', 'separees'],
   murTaille: ['moyenne', 'petite', 'grande'], // taille des couvertures
+  gardien: ['passe', 'reste'], // il passe de temps en temps dans la Collection, ou reste chez lui (js/ui/guardian-visit.js)
   scan: ['ajouter', 'verifier', 'rafale'],
   ajoutType: ['livre', 'bd', 'comics', 'jdr', 'manga', 'livrejeu'],
 };
@@ -82,6 +83,7 @@ export const state = {
   archipel: undefined, // S111 : users/{uid}/settings/archipel, { [bibliothèque]: places des îles } ; undefined tant qu'il n'est pas lu
   entretien: undefined, // S110 : users/{uid}/settings/entretien, { refus: { idVolume: [genre] } } ; undefined tant qu'il n'est pas lu
   expeditions: undefined, // S108 : users/{uid}/settings/expeditions, { [bibliothèque]: { liste, ecartees } } ; undefined tant qu'il n'est pas lu
+  gardien: undefined, // users/{uid}/settings/gardien, js/guardian.js ; undefined tant qu'il n'est pas lu, null s'il n'existe pas
   trophees: undefined, // S107 : users/{uid}/settings/trophees, paliers obtenus ; undefined tant qu'il n'est pas lu, null s'il n'existe pas
   departs: new Map(), // S143 : volumes partis (users/{uid}/departs), toutes bibliothèques
   phrases: new Map(), // S142 : phrases du Récit (users/{uid}/phrases), toutes bibliothèques

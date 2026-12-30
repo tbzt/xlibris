@@ -1,4 +1,4 @@
-// L'œuvre et ses éditions (S162) : deux volumes d'un même texte (poche et grand format, original et traduction, CD et vinyle). Fonctions pures.
+// L'œuvre et ses éditions (S169) : deux volumes d'un même texte (poche et grand format, original et traduction, CD et vinyle). Fonctions pures.
 //
 // Un lien ne se calcule jamais : il vient d'une source qui range ses éditions sous une même œuvre (Discogs, « master » ; MusicBrainz,
 // « release-group »), ou de vous. item.oeuvre : clé commune aux volumes que vous avez reliés. Le titre et l'auteur ne font que proposer ;

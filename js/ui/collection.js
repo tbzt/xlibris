@@ -1435,7 +1435,7 @@ export function renderCollection(root) {
         text && elsewhere.hidden && canEditLibrary() ? el('a', { className: 'button', href: '#/scanner', onclick: () => queueScanSearch(text) }, 'Chercher pour l\'ajouter') : ''));
   }
 
-  // « Et maintenant ? » (S23, S88, S108) : une seule liste depuis S162 (js/now.js). Une activité, trois cartes au plus ; le tirage reste le même
+  // « Et maintenant ? » (S23, S88, S108) : une seule liste depuis S169 (js/now.js). Une activité, trois cartes au plus ; le tirage reste le même
   // tant qu'on n'en change pas une, les expéditions se gardent d'une visite et d'un appareil à l'autre.
   let picks = null; // null : panneau fermé
   let passed = new Set(); // volumes écartés par « Une autre » pendant la visite
@@ -1914,7 +1914,7 @@ export function renderCollection(root) {
     } else if (vue === 'archipel' && placesKey(readPlaces()) !== islandPlaces) {
       update(); // S111 : places lues, ou carte refaite sur un autre appareil
     } else if (picks && tripsKey() !== tripsShown) {
-      update(); // S162 : « Une autre », ou une expédition changée sur un autre appareil ; sans cela, la carte ne changeait qu'au redessin suivant
+      update(); // S169 : « Une autre », ou une expédition changée sur un autre appareil ; sans cela, la carte ne changeait qu'au redessin suivant
     } else if (requestsChanged) {
       update(); // S85 : un prêt d'ami accordé ou rendu change « À rendre »
     }

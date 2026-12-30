@@ -27,6 +27,8 @@ import { renderRange } from './ui/range.js';
 import { renderSeriesAlbum } from './ui/series-album.js';
 import { renderNames } from './ui/names.js';
 import { renderTrophies } from './ui/trophies.js';
+import { watchVisits } from './ui/guardian-visit.js';
+import { watchGuardian } from './ui/guardian-watch.js';
 import { watchTrophies } from './ui/trophy-watch.js';
 import { watchSearch } from './background-search.js';
 import { applyTheme } from './ui/theme-picker.js';
@@ -77,7 +79,7 @@ function navigate({ moveFocus = true } = {}) {
   }
   const hash = screenOf(location.hash);
   const route = routes[hash];
-  document.title = `${route.title} — Bibliothèque`;
+  document.title = `${route.title} — Tlön`;
   for (const link of document.querySelectorAll('nav a')) {
     if (link.getAttribute('href') === hash) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -136,6 +138,8 @@ subscribe(() => {
 
 watchSearch(); // S123 : ce qui manque aux fiches se cherche en fond
 watchTrophies(); // S107 : un palier gagné s'annonce après le geste
+watchGuardian(); // un trait acquis par le gardien se note avec sa date
+watchVisits(); // il passe de temps en temps dans la Collection
 
 // S74 : ouvert par « Partager » depuis une autre application ; l'adresse reçue quitte aussitôt celle de la page.
 const shared = sharedContent(location.search);

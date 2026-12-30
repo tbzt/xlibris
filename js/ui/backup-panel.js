@@ -4,9 +4,10 @@
 import { localDay } from '../day.js';
 import { backupProblems, createBackup, lastBackupDay, parseBackup, planRestore } from '../backup.js';
 import {
-  canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getReadings, getSettings, getStatus, getExpeditions, getIslandPlaces, getTrophies, getUpkeep, restoreBackup,
-  saveExpeditions, saveIslandPlaces, saveSettings, saveTrophies, saveUpkeep,
+  canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getReadings, getSettings, getStatus, getExpeditions, getGuardian, getIslandPlaces, getTrophies, getUpkeep, restoreBackup,
+  saveExpeditions, saveIslandPlaces, saveSettings, saveTrophies, saveGuardian, saveUpkeep,
 } from '../store.js';
+import { mergeGuardian } from '../guardian.js';
 import { mergeTrophies } from '../trophies.js';
 import { mergeUpkeep } from '../upkeep.js';
 import { agree, countOf } from '../words.js';
@@ -126,6 +127,7 @@ export function renderBackupPanel(root) {
       if (backup.archipel && (mode === 'replace' || !getIslandPlaces()?.[library.id])) saveIslandPlaces(library.id, backup.archipel); // S111
       if (backup.entretien) saveUpkeep(mergeUpkeep(getUpkeep(), backup.entretien)); // S110, S113 : aucun choix ne se perd
       if (backup.trophees) saveTrophies(mergeTrophies(getTrophies(), backup.trophees)); // S107 : un palier gagné ne se perd pas
+      if (backup.gardien) saveGuardian(mergeGuardian(getGuardian(), backup.gardien)); // ni un trait, ni son nom
       if (mode === 'replace' && backup.settings) saveSettings({ ...backup.settings, sauvegardes: getSettings().sauvegardes, bibliotheque: library.id });
 
       const touched = new Set([...backup.items.map(({ id }) => id), ...plan.retires]);

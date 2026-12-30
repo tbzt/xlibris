@@ -7,6 +7,7 @@ import { cleanEntry } from './expeditions.js';
 import { isPhrase } from './phrases.js';
 import { cleanUpkeep } from './upkeep.js';
 import { cleanPlaces } from './places.js';
+import { cleanGuardian } from './guardian.js';
 import { cleanTrophies } from './trophies.js';
 import { migrateItem } from './catalog.js';
 import { overlayItem } from './libraries.js';
@@ -28,9 +29,9 @@ const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.lengt
  * les lectures des autres dans cette bibliothèque (S61).
  * Les items portent les statuts de lecture de la personne qui exporte ; à l'import, ils deviennent ceux de qui importe.
  */
-export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {}, departs = {}, phrases = {}, trophees = null, expeditions = null, entretien = null, archipel = null } = {}) {
+export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {}, departs = {}, phrases = {}, trophees = null, gardien = null, expeditions = null, entretien = null, archipel = null } = {}) {
   return JSON.stringify(
-    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file, personnes, lecteur, autresLectures, florileges, series, departs, phrases, ...(trophees ? { trophees } : {}), ...(expeditions ? { expeditions } : {}), ...(entretien ? { entretien } : {}), ...(archipel ? { archipel } : {}) },
+    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file, personnes, lecteur, autresLectures, florileges, series, departs, phrases, ...(trophees ? { trophees } : {}), ...(gardien ? { gardien } : {}), ...(expeditions ? { expeditions } : {}), ...(entretien ? { entretien } : {}), ...(archipel ? { archipel } : {}) },
     null,
     2,
   );
@@ -101,7 +102,7 @@ export function parseBackup(text) {
     throw new Error('Ce fichier n\'est pas du JSON valide : il est peut-être incomplet.');
   }
   if (data?.format !== FORMAT || !Array.isArray(data.items)) {
-    throw new Error("Ce fichier n'est pas une sauvegarde de Bibliothèque.");
+    throw new Error("Ce fichier n'est pas une sauvegarde de Tlön.");
   }
   if (data.version !== VERSION) {
     throw new Error(`Version de sauvegarde non prise en charge : ${data.version}.`);
@@ -140,6 +141,7 @@ export function parseBackup(text) {
     departs: validOf(data.departs, isDeparture), // S143
     phrases: validOf(data.phrases, isPhrase), // S142
     trophees: isObject(data.trophees) ? cleanTrophies(data.trophees) : null, // S107
+    gardien: isObject(data.gardien) ? cleanGuardian(data.gardien) : null,
     expeditions: isObject(data.expeditions) ? cleanEntry(data.expeditions) : null, // S108
     entretien: isObject(data.entretien) ? cleanUpkeep(data.entretien) : null, // S110
     archipel: cleanPlaces(data.archipel), // S111 : null si absent

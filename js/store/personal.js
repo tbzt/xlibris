@@ -3,6 +3,7 @@
 import { collection, deleteDoc, deleteField, doc, runTransaction, setDoc } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 import { commitInBatches, db, state, track, update } from './core.js';
 import { DEVICE } from '../device.js';
+import { guardianPatch } from '../guardian.js';
 import { claim } from '../lease.js';
 import { ME } from '../readers.js';
 import { upkeepPatch } from '../upkeep.js';
@@ -64,6 +65,19 @@ export const getTrophies = () => state.trophees;
 export function saveTrophies(trophies) {
   update({ trophees: trophies }); // affichage immédiat
   return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'trophees'), trophies));
+}
+
+// --- Le gardien : ses traits, son nom ; espace personnel, déjà couvert par les règles ---
+
+/** Document du gardien (js/guardian.js), null si jamais enregistré, undefined tant que pas encore lu. */
+export const getGuardian = () => state.gardien;
+
+/** Seules les différences partent, par-dessus le document : deux appareils ne s'effacent ni un trait ni le nom. */
+export function saveGuardian(guardian) {
+  const patch = guardianPatch(state.gardien, guardian, deleteField());
+  if (!patch) return Promise.resolve();
+  update({ gardien: guardian }); // affichage immédiat
+  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'gardien'), patch, { merge: true }));
 }
 
 // --- Entretien (S110, S113) : ce qu'on y a refusé, laissé tel quel ou remis à plus tard ; espace personnel, déjà couvert par les règles ---

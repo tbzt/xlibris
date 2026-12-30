@@ -7,6 +7,8 @@
 import { arrivalOf, arrivalText, isFullDay, middleOf, presentSince } from './arrival.js';
 import { activityOfType } from './catalog.js';
 import { localDay } from './day.js';
+import { TASTE_NAMES } from './exlibris-ideas.js';
+import { cleanGuardian, shownPearls, shownTraits } from './guardian.js';
 import { handText } from './hands.js';
 import { overlayItem } from './libraries.js';
 import { archived, doubtfulReadings, isMusic, listeningDays } from './reading.js';
@@ -254,6 +256,21 @@ function trophyFacts(trophies) {
   return { facts, undated };
 }
 
+/** Le gardien (docs/brief-gardien.md § 6) : son baptême et ses traits, des moments ; ses perles, au fil des jours. « Déjà là » n'a pas de date, donc rien à dire. */
+function guardianFacts(stored) {
+  const { nom, baptise } = cleanGuardian(stored);
+  const { coiffe, objet, ailes } = shownTraits(stored);
+  const he = nom || 'Le gardien';
+  const fact = (cle, date, titre, note, more = {}) => date && { cle: `gardien~${cle}`, rang: 0, sur: 1, repere: null, date, genre: 'gardien', moment: true, titre, note, ...more };
+  return [
+    nom && fact('bapteme', baptise, `Le gardien s'appelle ${nom}`, `Baptisé le ${dayText(baptise ?? '')}.`),
+    coiffe && fact('coiffe', coiffe.date, `${he} a pris un satellite`, `Pour ${TASTE_NAMES[coiffe.motif]}.`),
+    objet && fact('objet', objet.date, `${he} a trouvé son objet`, `Pour le rayon « ${SALLES[objet.motif]} ».`),
+    ailes && fact('ailes', ailes.date, `${he} a pris des ailes`, `Pour ${TASTE_NAMES[ailes.motif]}.`),
+    ...shownPearls(stored).map(({ motif, date }) => fact(`perle~${motif}`, date, `${he} a gagné une perle`, `Pour ${TASTE_NAMES[motif]}, un goût qui dure.`, { moment: false })),
+  ].filter(Boolean);
+}
+
 function otherFacts(item) {
   const facts = [];
   if (isFullDay(item.vignette?.apposee)) facts.push({ cle: `vignette~${item.id}`, rang: 0, sur: 1, repere: null, date: item.vignette.apposee, genre: 'vignette', item, premier: 'Premier ex-libris apposé', titre: `${nameOf(item)} reçoit votre ex-libris`, note: `Le ${dayText(item.vignette.apposee)}.` });
@@ -288,7 +305,7 @@ export const anchorOf = ({ cle, rang, sur, repere, titre, date }) => ({ cle, ran
  * → { faits, annees: [{ annee, racontes, autres, volumes, arrives }], ouverts, sansDate, racines, sol, mouvements, debut, ouverture, seuls, trophees }
  * annees : la plus récente d'abord, les faits aussi.
  */
-export function buildStory({ items, departures = [], totals = new Map(), trophies = null, phrases = [], reader = '', collection = true, today }) {
+export function buildStory({ items, departures = [], totals = new Map(), trophies = null, guardian = null, phrases = [], reader = '', collection = true, today }) {
   const volumes = [...items, ...departures.map((departure) => departedVolume(departure, reader))];
   const doubtful = new Set();
   for (const year of new Set(items.map(({ lecture }) => lecture?.fin?.slice(0, 4)).filter(Boolean))) {
@@ -301,7 +318,7 @@ export function buildStory({ items, departures = [], totals = new Map(), trophie
     ...volumes.flatMap((item) => [...readingFacts(item, doubtful), ...playFacts(item), ...otherFacts(item).filter(({ genre }) => collection || genre === 'ecoute')]),
     ...(collection ? [
       ...volumes.flatMap((item) => [...arrivalFact(item), ...loanFacts(item)]),
-      ...departureFacts(volumes), ...massArrivals(volumes), ...seriesFacts(volumes, totals), ...roomFacts(flow), ...trophyList.facts,
+      ...departureFacts(volumes), ...massArrivals(volumes), ...seriesFacts(volumes, totals), ...roomFacts(flow), ...trophyList.facts, ...guardianFacts(guardian),
       ...(ouverture ? [{ cle: 'catalogue', rang: 0, sur: 1, repere: null, date: ouverture, genre: 'catalogue', moment: true, titre: 'Le catalogue s\'ouvre', note: `Le ${dayText(ouverture)}.` }] : []),
     ] : []),
   ].filter(({ date }) => !date || date <= today).map((fact) => ({

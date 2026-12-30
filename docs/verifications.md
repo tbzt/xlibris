@@ -92,10 +92,10 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 
 ## Fiche et « Modifier »
 
-- [ ] **Autres éditions** (S162, 1.132.0) : deux éditions d'un même texte → « Oui, la relier » sur l'une, retrouvée sur l'autre et sur l'autre appareil ; « Séparer » ; « Non » → sous « Mis de côté » dans la Collation. Les propositions sont-elles justes sur la vraie collection ? Un doublon d'avant qui n'en est plus un : à raison ?
-- [ ] **Fiche par nature** (S162), sur le téléphone : un jeu de rôle → « Menée aujourd'hui », puis « Annuler » ; un disque, un tome, un jeu de société → l'ordre des blocs convient-il ?
-- [ ] **« Et maintenant ? »** (S162), sur le téléphone : trois cartes ; « Une autre » en change une seule ; « Compléter » montre le tome qui manque.
-- [ ] **Import CSV, rôles** (S162) : un petit fichier avec « Traducteur » → la fiche dit « Traduit par ».
+- [ ] **Autres éditions** (S169, 1.139.0) : deux éditions d'un même texte → « Oui, la relier » sur l'une, retrouvée sur l'autre et sur l'autre appareil ; « Séparer » ; « Non » → sous « Mis de côté » dans la Collation. Les propositions sont-elles justes sur la vraie collection ? Un doublon d'avant qui n'en est plus un : à raison ?
+- [ ] **Fiche par nature** (S169), sur le téléphone : un jeu de rôle → « Menée aujourd'hui », puis « Annuler » ; un disque, un tome, un jeu de société → l'ordre des blocs convient-il ?
+- [ ] **« Et maintenant ? »** (S169), sur le téléphone : trois cartes ; « Une autre » en change une seule ; « Compléter » montre le tome qui manque.
+- [ ] **Import CSV, rôles** (S169) : un petit fichier avec « Traducteur » → la fiche dit « Traduit par ».
 
 - [ ] **Hors de vos étagères** (S95, 1.77.0), sur le téléphone : la fiche d'un roman → « D'autres livres d'… » → les propositions sont-elles bien de cet auteur, sans doublon ni livre déjà possédé ? « Ajouter en wishlist » → « Annuler » → de nouveau ; la fiche ajoutée (wishlist) a-t-elle titre, auteur, couverture et le lien Open Library ? Un auteur étranger lu en français ; hors ligne, le bouton le dit.
 - [ ] **Ex-libris** (S91, « De main en main » avant la 1.114.0, 1.74.0), sur le téléphone puis l'ordinateur : un livre possédé → « Apposer l'ex-libris » → la vignette et la date ; « Annuler », puis de nouveau, puis « Retirer ». « Modifier » → « Mon exemplaire » → ajouter « Offert par … » avec une date → la ligne apparaît à sa place. Un livre prêté puis rendu → « Ajouter un mot » → le mot sous le prêt. Un livre de médiathèque → le timbre sec se devine-t-il sans gêner ? Une bibliothèque sans ex-libris composé → ni vignette ni bouton. Grand écran : les deux blocs côte à côte. Vitrine et cercle : aucune mention n'y apparaît.

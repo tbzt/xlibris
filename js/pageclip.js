@@ -55,7 +55,7 @@ p.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647
 const m=document.createElement('p');m.style.cssText='margin:0 0 8px;color:#fff';
 const b=(l,f)=>{const x=document.createElement('button');x.type='button';x.textContent=l;x.onclick=f;
 x.style.cssText='min-height:44px;margin-right:8px;padding:0 16px;font:inherit;color:#1d1d1d;background:#f2e6c9;border:0;border-radius:4px';return x;};
-const done=()=>{m.textContent='Fiche copiée'+(g?' avec sa couverture':'')+' ('+kb+' Ko). Collez-la dans Ajouter ou dans « Modifier » de la Bibliothèque.';c.remove();};
+const done=()=>{m.textContent='Fiche copiée'+(g?' avec sa couverture':'')+' ('+kb+' Ko). Collez-la dans Ajouter ou dans « Modifier » de Tlön.';c.remove();};
 const c=b('Copier la fiche',()=>copy().then(o=>o?done():m.textContent='Copie refusée par ce navigateur.'));
 p.append(m,c,b('Fermer',()=>p.remove()));
 m.textContent='Fiche de cette page prête ('+kb+' Ko) : touchez « Copier la fiche ».';
@@ -64,7 +64,7 @@ const w=m.textContent;const end=()=>copy().then(o=>{if(o)done();else m.textConte
 const home=window.opener;let got=false;
 if(home&&'${HOME}'){window.addEventListener('message',e=>{if(e.origin!=='${HOME}'||e.data?.xlibris!=='recu')return;
 got=true;m.textContent=String(e.data.texte);c.remove();});
-m.textContent='Envoi à la Bibliothèque…';home.postMessage({xlibris:'page',texte:t},'${HOME}');
+m.textContent='Envoi à Tlön…';home.postMessage({xlibris:'page',texte:t},'${HOME}');
 setTimeout(()=>{if(!got)end();},1500);}else end();
 })()`;
 

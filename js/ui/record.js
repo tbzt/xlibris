@@ -223,7 +223,7 @@ function notice(item, onBrowse) {
   const statuses = statusLabelsFor(item);
   const form = formOf(item); // S122 : un livre seulement ; « Roman » n'est pas dit deux fois, comme forme et comme genre
   const isForm = form && meta.genre?.trim().toLocaleLowerCase('fr') === form.label.toLocaleLowerCase('fr');
-  const [workTitle, objectTitle] = noticeTitles(item); // S162 : « L'album », « Ce pressage »…
+  const [workTitle, objectTitle] = noticeTitles(item); // S169 : « L'album », « Ce pressage »…
   const parts = {
     [workTitle]: {
       Catégorie: categoryPath(item), // S27 : rayon et catégorie (« Livres › Roman »)
@@ -484,7 +484,7 @@ function requestBlock(item, loan) {
   };
   // Sans serveur, rien ne prévient l'autre : son téléphone ne le saura qu'en ouvrant l'application.
   const tell = () => (navigator.share ? el('button', { type: 'button', onclick: () => navigator.share({
-    text: `J'aimerais t'emprunter « ${request.titre} ». La demande t'attend dans Bibliothèque : ${location.origin}${location.pathname}`,
+    text: `J'aimerais t'emprunter « ${request.titre} ». La demande t'attend dans Tlön : ${location.origin}${location.pathname}`,
   }).catch(() => {}) }, 'Prévenir par message') : '');
   function show() {
     if (!request) {
@@ -737,7 +737,7 @@ function playsBlock(item, save) {
 }
 
 /**
- * « À la table » (S83), avant la lecture depuis S162 : un jeu de rôle est d'abord fait pour être joué. Une partie se note en un geste, à la date
+ * « À la table » (S83), avant la lecture depuis S169 : un jeu de rôle est d'abord fait pour être joué. Une partie se note en un geste, à la date
  * du jour ; « Noter une partie » dit le reste (autre date, avec qui, un souvenir). Les états cumulables restent repliés.
  */
 function tableBlock(item, rerender) {
@@ -769,7 +769,7 @@ function tableBlock(item, rerender) {
   return item.possession === 'wishlist' ? folding(`wish-table-${item.id}`, [el('span', { className: 'fold-summary' }, etats.length || playsOf(item).length ? tableSummary(item, formatDay) : 'Joué, déjà ?')], block) : block;
 }
 
-/** Jeu de société (S162) : une partie du jour, en un geste ; la date d'avant rejoint les parties passées (S60). */
+/** Jeu de société (S169) : une partie du jour, en un geste ; la date d'avant rejoint les parties passées (S60). */
 function playedToday(item, save) {
   if (item.type !== 'jeu') return '';
   const { statut, fin } = item.lecture ?? {};
@@ -779,7 +779,7 @@ function playedToday(item, save) {
 }
 
 /**
- * Autres éditions (S162) : celles qui sont reliées, avec ce qui les distingue et ce que vous en avez ; puis celles qui pourraient l'être, à
+ * Autres éditions (S169) : celles qui sont reliées, avec ce qui les distingue et ce que vous en avez ; puis celles qui pourraient l'être, à
  * confirmer. Le titre et l'auteur proposent, ils ne relient jamais seuls (js/work.js).
  */
 function editionsBlock(item, { onOpen, colorOf }, editable, rerender) {
@@ -1610,7 +1610,7 @@ export function renderRecord(root, item, options) {
   if (hung) root.dataset.hung = '';
   else delete root.dataset.hung;
   root.dataset.volume = item.id;
-  root.dataset.nature = natureOf(item); // S162
+  root.dataset.nature = natureOf(item); // S169
   const neighbours = style === 'cabinet' && options.onOpen && (phone || hung) ? around(getItems(), item, { ties }) : [];
   const [closest, ...others] = neighbours.map((group, index) => sceneGroup(group, options, index ? 'is-other' : 'is-near'));
   const gathered = new Set(neighbours.flatMap(({ volumes }) => volumes.map(({ id }) => id)));
@@ -1676,7 +1676,7 @@ export function renderRecord(root, item, options) {
       giftBlock(item, rerender) ?? '',
       borrowBlock(item, rerender) ?? '',
       orderBlock(item, rerender) ?? '',
-      tableBlock(item, rerender) ?? '', // S162 : ce que l'on fait d'un jeu de rôle, avant de le lire
+      tableBlock(item, rerender) ?? '', // S169 : ce que l'on fait d'un jeu de rôle, avant de le lire
       reading,
       listenBlock(item, rerender) ?? '',
       staged || (phone && style === 'rayonnage') ? '' : pagesOf(item, rerender), // S91 : l'ex-libris, en face de la fiche de dates (S90)
@@ -1689,7 +1689,7 @@ export function renderRecord(root, item, options) {
   const related = tiesBlock(ties.filter(({ volumes }) => !volumes.some(({ id }) => gathered.has(id))), options, { prose: phone && style === 'classique' }) ?? '';
   // S140 : au Classique et au Cabinet, ce qui relie le volume suit la page de titre ; ce qu'on attend, emprunte ou lit en ce moment passe avant.
   const tiesFirst = phone && style !== 'rayonnage' && item.possession === 'possede' && !canTrack(item);
-  // S162 : l'ordre suit la nature du volume (js/nature.js)
+  // S169 : l'ordre suit la nature du volume (js/nature.js)
   const { verso: order, avant } = orderFor(item);
   const editions = otherEditions(getItems(), item).map(({ id }) => id);
   const blocks = {

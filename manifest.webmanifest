@@ -1,14 +1,14 @@
 {
-  "name": "Bibliothèque — cabinet de bibliophile",
-  "short_name": "Bibliothèque",
+  "name": "Tlön — cabinet de bibliophile",
+  "short_name": "Tlön",
   "description": "Livres, BD, comics, jeux de rôle et disques : étagères, wishlist, lectures et prêts.",
   "lang": "fr",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#2A1D18",
-  "theme_color": "#2A1D18",
+  "background_color": "#26355F",
+  "theme_color": "#26355F",
   "icons": [
     {
       "src": "icons/icon-192.png",

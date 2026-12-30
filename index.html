@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Bibliothèque</title>
-  <meta name="theme-color" content="#2A1D18">
+  <title>Tlön</title>
+  <meta name="theme-color" content="#26355F">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/favicon-48.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -26,22 +26,18 @@
   <link rel="stylesheet" href="css/life.css">
   <link rel="stylesheet" href="css/tools-wide.css">
   <link rel="stylesheet" href="css/pages-phone.css">
+  <link rel="stylesheet" href="css/guardian.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
   <div id="splash" class="splash" aria-hidden="true">
-    <svg viewBox="0 0 512 512" focusable="false">
-      <g style="--n:0"><rect class="b0" x="107" y="147" width="55" height="260"/><rect class="gild" x="113" y="178" width="43" height="5"/><rect class="gild" x="113" y="199" width="43" height="5"/><rect class="gild" x="113" y="355" width="43" height="5"/><rect class="gild" x="123" y="246" width="22" height="57"/></g>
-      <g style="--n:1"><rect class="b1" x="170" y="113" width="50" height="294"/><rect class="gild" x="176" y="149" width="38" height="5"/><rect class="gild" x="176" y="172" width="38" height="5"/><rect class="gild" x="176" y="348" width="38" height="5"/><rect class="paper" x="185" y="225" width="20" height="65"/></g>
-      <g style="--n:2"><rect class="b2" x="229" y="172" width="58" height="235"/><rect class="gild" x="235" y="200" width="46" height="5"/><rect class="gild" x="235" y="219" width="46" height="5"/><rect class="gild" x="235" y="360" width="46" height="5"/><rect class="gild" x="246" y="262" width="24" height="51"/></g>
-      <g style="--n:3"><rect class="b3" x="296" y="130" width="46" height="277"/><rect class="gild" x="302" y="163" width="34" height="5"/><rect class="gild" x="302" y="185" width="34" height="5"/><rect class="gild" x="302" y="351" width="34" height="5"/><rect class="gild" x="309" y="235" width="19" height="61"/></g>
-      <g class="leaning" style="--n:4"><path class="b6" d="M369 164l50 17-16 226h-53z"/></g>
-      <rect class="gild" x="37" y="407" width="437" height="15"/>
-    </svg>
+    <svg viewBox="0 0 512 512" focusable="false"><path class="cover" d="M262 178.1A136 136 0 1 0 262 449.9V385.2A71.5 71.5 0 1 1 262 242.8Z"/><path class="pages" d="M262 182.6A131.5 131.5 0 0 1 262 445.4M262 201.2A113 113 0 0 1 262 426.8M262 219.7A94.5 94.5 0 0 1 262 408.3M262 238.2A76 76 0 0 1 262 389.8"/></svg>
+    <svg class="moon" viewBox="0 0 512 512" focusable="false"><circle cx="196" cy="114" r="38"/></svg>
+    <svg class="moon is-second" viewBox="0 0 512 512" focusable="false"><circle cx="306" cy="104" r="24"/></svg>
   </div>
   <button type="button" class="skip-link">Aller au contenu</button>
   <header class="masthead">
-    <button type="button" id="menu" class="menu-button brand"><svg class="menu-person" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4.5 20.5c.6-4 3.7-6 7.5-6s6.9 2 7.5 6"/></svg><span class="menu-library">Bibliothèque</span></button>
+    <button type="button" id="menu" class="menu-button brand"><svg class="menu-person" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4.5 20.5c.6-4 3.7-6 7.5-6s6.9 2 7.5 6"/></svg><span class="menu-library">Tlön</span></button>
     <p id="sync" class="sync" role="status"></p>
     <nav aria-label="Navigation principale">
       <a href="#/"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 5h3v14h-3zM9.5 3.5h3V19h-3zM14.6 5.6l2.9-.8 3.6 13.4-2.9.8zM3 21h18"/></svg><span>Collection</span></a>

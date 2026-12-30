@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- Maquette du gardien (brief-gardien.md). Bibliothèque inventée ; aucun code de l'application. Dessin d'intention, pas définitif. -->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Le gardien de Tlön, maquette</title>
+<style>:root{--text-secondary:#5b4a42;--fill-ghost-selected:#ead9bd}body{margin:0 auto;padding:16px;max-width:420px;font-family:Georgia,serif;background:#F6EEDC;color:#2A1D18}
+button{font:inherit;font-size:15px;border:1px solid #b79f7f;border-radius:8px;background:transparent;color:inherit}button:focus-visible{outline:3px solid #2F4A6B}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(prefers-reduced-motion:reduce){#sc *{animation:none!important;transition:none!important}}</style></head><body>
+<style>
+#sc *{transform-box:fill-box;transform-origin:center}
+#go{animation:fl 3.6s ease-in-out infinite}#lid{animation:bl 4.7s infinite}#tail{transform-origin:0% 20%!important;animation:tl 2.4s ease-in-out infinite}
+#moons{animation:mo 3.6s ease-in-out infinite}.wl{transform-origin:100% 60%!important;animation:wl 1.2s ease-in-out infinite}.wr{transform-origin:0% 60%!important;animation:wr 1.2s ease-in-out infinite}
+#hop,#pos{transition:transform .9s cubic-bezier(.4,1.5,.5,1)}.tr{transition:opacity .6s}
+.lire #pup{animation:rd 2.2s ease-in-out infinite}.dort #hop{transform:translateY(22px) scale(1.06,.92)}.dort #lid{animation:none;transform:scaleY(.08)}.dort #go{animation-duration:6s}.dort .wl,.dort .wr{animation:none}
+.ajout #hop{animation:hp 1.5s ease}.ajout #st{animation:fa 1.5s ease-in forwards}.double #hop{transform:rotate(-9deg)}.double #m3{transform:translate(6px,-20px);opacity:1}.pret #part{animation:pa 3s ease-in-out infinite}.pret #hop{transform:translateX(-26px) rotate(5deg)}
+#m3{transition:all .7s;opacity:0}
+@keyframes fl{50%{transform:translateY(-9px)}}@keyframes mo{50%{transform:translateY(-4px) rotate(7deg)}}@keyframes bl{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}@keyframes tl{50%{transform:rotate(11deg)}}
+@keyframes wl{50%{transform:rotate(14deg)}}@keyframes wr{50%{transform:rotate(-14deg)}}@keyframes rd{0%,100%{transform:translate(-2px,3px)}50%{transform:translate(2px,3px)}}
+@keyframes hp{0%,55%{transform:none}68%{transform:translateY(-26px) scale(.95,1.08)}84%{transform:scale(1.1,.9)}100%{transform:none}}@keyframes fa{0%{transform:translate(-110px,-60px);opacity:0}15%{opacity:1}58%{transform:translate(0,64px);opacity:1}66%,100%{transform:translate(0,72px) scale(.2);opacity:0}}
+@keyframes pa{50%{transform:translate(8px,-8px) rotate(6deg)}}
+.bt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.bt button{min-height:44px}.bt [aria-pressed=true]{background:var(--fill-ghost-selected)}
+</style>
+<h2 class="sr-only">Essai animé du gardien : une petite boule de ciel étoilé avec deux lunes flottantes, dont les gestes et les traits changent selon les boutons.</h2>
+<svg id="sc" width="100%" viewBox="0 0 380 300" role="img"><title>Le gardien au-dessus de l'étagère</title><desc>Une créature ronde flotte au-dessus d'une rangée de livres.</desc>
+<rect width="380" height="300" rx="12" fill="#D9A679"/><g id="books"></g><rect y="284" width="380" height="16" fill="#6B3F2A"/>
+<g id="pos"><g id="hop"><g id="go">
+<g id="tail"><path d="M226 158C262 176 274 150 294 160C316 171 304 196 322 200C296 208 288 186 270 190C246 196 228 188 216 174Z" fill="#1E2A52"/><g id="beads"></g></g>
+<g class="tr" data-s="3"><path class="wl" d="M150 142C124 104 98 112 92 132C104 130 104 144 116 146C116 156 132 160 150 156Z" fill="#4A5C94"/><path class="wr" d="M230 142C256 104 282 112 288 132C276 130 276 144 264 146C264 156 248 160 230 156Z" fill="#4A5C94"/></g>
+<g class="tr" data-s="1"><path d="M160 112C144 98 158 88 146 74C162 78 172 92 172 106ZM220 112C236 98 222 88 234 74C218 78 208 92 208 106Z" fill="#1E2A52"/></g>
+<ellipse cx="190" cy="148" rx="47" ry="45" fill="#1E2A52"/><g id="ciel"></g>
+<g id="moons"><circle cx="177" cy="84" r="8" fill="#FFF6DC"/><circle cx="205" cy="84" r="8" fill="#FFF6DC"/><circle id="m3" cx="205" cy="84" r="8" fill="#FFF6DC"/></g>
+<g id="lid"><ellipse cx="173" cy="142" rx="11" ry="13" fill="#FFF6DC"/><ellipse cx="207" cy="142" rx="11" ry="13" fill="#FFF6DC"/><g id="pup"><circle cx="175" cy="143" r="6" fill="#0F1630"/><circle cx="205" cy="143" r="6" fill="#0F1630"/><circle cx="177" cy="140" r="2" fill="#fff"/><circle cx="207" cy="140" r="2" fill="#fff"/></g></g>
+<ellipse cx="158" cy="160" rx="6" ry="3.500" fill="#D58BA8"/><ellipse cx="222" cy="160" rx="6" ry="3.500" fill="#D58BA8"/><path d="M184 160Q190 166 196 160" fill="none" stroke="#FFF6DC" stroke-width="2.500" stroke-linecap="round"/>
+<g class="tr" data-s="2" id="de"><path d="M190 171L205 179V196L190 204L175 196V179Z" fill="#E9A15B"/><path d="M190 171L180 192H200ZM180 192L175 179M200 192L205 179M190 204L180 192M190 204L200 192" fill="none" stroke="#7A3F14" stroke-width="1.500"/></g>
+<g id="livre" class="tr"><path d="M190 176L160 169V195L190 203L220 195V169Z" fill="#B3473A"/><path d="M190 179L164 173V192L190 199L216 192V173Z" fill="#FFF6DC"/><path d="M190 179V199" stroke="#B3473A" stroke-width="1.500"/></g>
+<ellipse cx="168" cy="188" rx="8" ry="6" fill="#34457D"/><ellipse cx="212" cy="188" rx="8" ry="6" fill="#34457D"/>
+</g></g></g>
+<path id="st" opacity="0" d="M190 62L194 73L205 74L196 81L199 92L190 86L181 92L184 81L175 74L186 73Z" fill="#E9A15B"/>
+<g id="pp" opacity="0"><g id="part"><rect x="300" y="60" width="26" height="38" rx="2" fill="#3E6B57"/><rect x="305" y="70" width="18" height="3" fill="#F3E7CB"/></g></g>
+</svg>
+<div class="bt" id="ages"></div><div class="bt" id="gestes"></div><p id="dit" aria-live="polite" aria-atomic="true" style="font-size:14px;color:var(--text-secondary);margin:12px 0 0;min-height:44px"></p>
+<script>
+const $=q=>document.querySelector(q),sc=$('#sc'),NS='http://www.w3.org/2000/svg',C=['#E9A15B','#8FC1D9','#D58BA8','#FFF6DC','#A9C48F'];
+const add=(p,t,a)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);p.append(n)};
+let x=8;['#7A2E2A','#3E6B57','#C49A54','#2F4A6B','#8A5A78','#B3473A','#D9C08A','#4D5D3A'].concat(['#2F4A6B','#7A2E2A','#C49A54','#8A5A78','#3E6B57','#B3473A','#2F4A6B','#D9C08A']).forEach((c,i)=>{const h=38+(i*17)%24,w=17+(i*7)%10;add($('#books'),'rect',{x,y:284-h,width:w,height:h,rx:1.5,fill:c});add($('#books'),'rect',{x:x+3,y:284-h+7,width:w-6,height:2,fill:'#F3E7CB'});x+=w+1.5});
+const AGES=[['3 volumes',2,0],['60 volumes',8,0],['300 volumes',20,1],['Dix ans après',38,5]];
+const G={repos:['Au repos','Il flotte et cligne des yeux.'],ajout:['Un ajout','Une étoile tombe, il l\'attrape : elle rejoint son ciel.'],lire:['Lecture en cours','Il lit aussi.'],double:['Un doublon','Une de ses lunes se dédouble. Il penche la tête.'],pret:['Un prêt','Il s\'écarte pour laisser partir le livre.'],dort:['La nuit','Il dort au-dessus des livres.']};
+let age=2,g='repos';
+function show(){const[,n,b]=AGES[age];$('#ciel').replaceChildren();for(let i=0;i<n;i++){const a=i*2.4,r=12+30*Math.sqrt((i+1)/(n+1));add($('#ciel'),'circle',{cx:190+r*Math.cos(a),cy:148+r*.94*Math.sin(a),r:1+(i%3)*.5,fill:C[i%5]})}
+$('#beads').replaceChildren();for(let i=0;i<b;i++)add($('#beads'),'circle',{cx:[246,264,282,298,311][i],cy:[174,172,172,176,192][i],r:4.5,fill:C[i%5]});
+document.querySelectorAll('[data-s]').forEach(e=>{const s=+e.dataset.s;e.style.opacity=(s==1?age>=1:age>=2)&&!(s==2&&g=='lire')?1:0});$('#livre').style.opacity=g=='lire'?1:0;$('#pp').setAttribute('opacity',g=='pret'?1:0);
+sc.setAttribute('class','');void sc.getBoundingClientRect();sc.setAttribute('class',g);$('#dit').textContent=G[g][1];
+document.querySelectorAll('#ages button').forEach((e,i)=>e.setAttribute('aria-pressed',i==age));document.querySelectorAll('#gestes button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.g==g))}
+AGES.forEach(([t],i)=>{const e=document.createElement('button');e.textContent=t;e.onclick=()=>{age=i;show()};$('#ages').append(e)});
+for(const k in G){const e=document.createElement('button');e.textContent=G[k][0];e.dataset.g=k;e.onclick=()=>{g=k;show()};$('#gestes').append(e)}
+show();
+</script>
+</body></html>

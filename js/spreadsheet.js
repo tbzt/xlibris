@@ -13,7 +13,7 @@ import { findByCode, normalize } from './search.js';
 export const SHEET_SOURCE = 'tableur';
 export const MAX_ROWS = 5000;
 
-// S162 : une colonne par rôle (meta.contributions, js/roles.js) ; « autres » lit « Nom (rôle) ; Nom (rôle) », comme « Modifier ».
+// S169 : une colonne par rôle (meta.contributions, js/roles.js) ; « autres » lit « Nom (rôle) ; Nom (rôle) », comme « Modifier ».
 const ROLE_FIELDS = ['scenariste', 'dessinateur', 'illustrateur', 'traducteur', 'prefacier', 'postfacier', 'adaptateur', 'annotateur', 'directeur', 'cartographe', 'photographe', 'compositeur'];
 /** Leurs noms sont aussi des auteurs du volume (js/roles.js, principal) ; un illustrateur est nommé à côté. */
 const AUTHOR_ROLES = ['scenariste', 'dessinateur'];

@@ -1,7 +1,7 @@
 // Doublons (S16) : volumes enregistrés deux fois dans une bibliothèque. Fonctions pures.
 //
 // Certain : même ISBN ou EAN. Probable : même type, titre, tome, sous-titre et mention d'édition, sans code
-// différent. S162 : deux fiches qui s'écrivent autrement (autre langue, autre support, éditeur et année différents), ou que vous avez
+// différent. S169 : deux fiches qui s'écrivent autrement (autre langue, autre support, éditeur et année différents), ou que vous avez
 // reliées comme deux éditions d'une même œuvre, ne sont pas un doublon (js/work.js). Un groupe marqué « exemplaires voulus » (manuel.doublonVu sur chacun de ses volumes) n'est plus
 // signalé ; un nouvel exemplaire, non marqué, le fait réapparaître.
 
