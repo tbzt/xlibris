@@ -1,6 +1,7 @@
 // Les passages du gardien (js/visits.js, docs/brief-gardien.md § 5) : rares, jamais deux fois de suite le même, effacés par « Annuler ».
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { TEMPERAMENTS } from '../js/guardian.js';
 import { GESTURES } from '../js/ui/guardian-gestures.js';
 import { readPose, smooth } from '../js/ui/guardian-motion.js';
@@ -104,7 +105,7 @@ test('Chaque caractère a son geste ; chaque geste dure trois secondes environ, 
     }
     for (const pose of [poses[0], poses.at(-1)]) assert.match(pose.transform, /translateY\(104%\)/, name);
     for (const prop of props) assert.ok(PROP_NAMES.includes(prop.name), prop.name);
-    for (const [when, look] of looks) assert.ok(when < 1 && ['is-greeted', 'is-dozing', ''].includes(look), name);
+    for (const [when, look] of looks) assert.ok(when < 1 && ['is-greeted', 'is-drowsy', 'is-dozing', ''].includes(look), name);
   }
 });
 
@@ -130,4 +131,11 @@ test('Un choc arrive lancé ; un palier reste immobile ; l\'opacité ne sort pas
       assert.ok(frames.every(({ offset, opacity = 1 }, index) => opacity >= 0 && opacity <= 1 && (!index || offset > frames[index - 1].offset)));
     }
   }
+});
+
+test('Le gardien endormi se réveille au toucher : un même tour de veille dans la feuille de style et dans sa section', async () => {
+  const [css, js] = await Promise.all(['../css/guardian.css', '../js/ui/guardian.js'].map((file) => readFile(new URL(file, import.meta.url), 'utf8')));
+  assert.equal(Number(css.match(/--veille: (\d+)s/)[1]) * 1000, Number(js.match(/const ROUND = (\d+)/)[1]));
+  const looks = GESTURES.somnoler.looks.map(([, look]) => look);
+  assert.deepEqual(looks, ['is-drowsy', 'is-dozing', 'is-greeted']);
 });

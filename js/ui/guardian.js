@@ -14,6 +14,8 @@ import { guardianFigure, objectText, satelliteText } from './guardian-figure.js'
 import { growsHere } from './guardian-watch.js';
 import { formatDay } from './view-helpers.js';
 
+const ROUND = 72000; // ms : --veille, dans css/guardian.css
+const WAKING = 500; // ms : en plein sursaut, les lunes au plus haut ; son tour de veille repart de là sans à-coup
 const GREETING = 1400; // ms : la durée du sursaut, plus son petit retard d'une lune à l'autre
 
 /** Ce qu'il porte : [{ quoi, pour, date }]. */
@@ -90,9 +92,13 @@ export function mountGuardian(node) {
     const figure = el('div', { className: 'guardian-place' });
     figure.append(guardianFigure({ stage, traits, perles: perles.length, rooms: ranked, style: getSettings().style }));
     let calming = 0;
+    let waking = 0;
+    const wake = () => figure.getAnimations({ subtree: true }).filter(({ effect }) => effect.getTiming().duration === ROUND).forEach((play) => { play.currentTime = 0; });
     figure.addEventListener('pointerdown', () => { // pour le plaisir : rien n'en dépend, rien ne s'y gagne
       figure.classList.add('is-greeted');
       clearTimeout(calming);
+      clearTimeout(waking);
+      waking = setTimeout(wake, WAKING);
       calming = setTimeout(() => figure.classList.remove('is-greeted'), GREETING);
     });
     const form = whole && (naming || !met);

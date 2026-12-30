@@ -19,10 +19,11 @@
 .g-calque { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 :is(.g-etre, .g-jambe, .g-lune) { position: absolute; inset: 0; }
 .g-satellite { inset: 0 auto auto 0; width: 18.333%; height: auto; }
-.g-calque:is(.is-close, .is-ouverte) { opacity: 0; }
-/* Trois faces superposées, chacune cachant celle de dessous : une seule apparaît ou s'efface à la fois, sans jour entre elles. */
+.g-calque:is(.is-lourde, .is-close, .is-ouverte) { opacity: 0; }
+/* Le regard éveillé, et trois faces par-dessus, chacune cachant celle de dessous : une seule apparaît ou s'efface à la fois, sans jour entre elles. */
 .is-greeted .is-ouverte { opacity: 1; }
-/* Il somnole : les paupières closes. */
+/* Il somnole : les paupières lourdes, puis closes. */
+.is-drowsy .is-lourde { opacity: 1; }
 .is-dozing .is-close { opacity: 1; }
 /* Points d'attache : les hanches, les chevilles, les épaules et la racine du ruban. */
 .g-etre { transform-origin: 49% 91%; }
@@ -75,14 +76,20 @@
    tour dans guardian-figure.js. Tout balancement va d'un bout à l'autre (alternate, --onde) : il ne s'arrête jamais au milieu. Le sursaut
    passe par translate et rotate, à part de transform : il s'ajoute au mouvement en cours au lieu de le couper.
    Mouvement réduit : il est là, immobile ; au toucher, il ouvre seulement les yeux. */
-.guardian-figure { --onde: cubic-bezier(.37, 0, .63, 1); }
+.guardian-figure { --onde: cubic-bezier(.37, 0, .63, 1); --veille: 72s; }
 @media (prefers-reduced-motion: no-preference) {
   .is-ouverte { transition: opacity .13s linear; }
   .g-etre { animation: g-balance 3.65s var(--onde) infinite alternate; }
-  .g-lune.is-gauche { animation: g-flotte 2.65s var(--onde) infinite alternate, g-derive 4.3s var(--onde) -1.7s infinite alternate; }
-  .g-lune.is-droite { animation: g-flotte 3.45s var(--onde) -2.6s infinite alternate, g-derive 3.1s var(--onde) -.9s infinite alternate-reverse; }
-  .is-close { animation: g-close 6.7s linear infinite; }
-  .is-dozing .is-close { animation: g-ferme .4s var(--onde) both; }
+  .g-lune.is-gauche { animation: g-flotte 2.65s var(--onde) infinite alternate, g-derive 4.3s var(--onde) -1.7s infinite alternate, g-pique var(--veille) var(--onde) infinite; }
+  .g-lune.is-droite { animation: g-flotte 3.45s var(--onde) -2.6s infinite alternate, g-derive 3.1s var(--onde) -.9s infinite alternate-reverse, g-pique var(--veille) var(--onde) infinite; }
+  /* Un même tour de 72 s (--veille) pour le regard, les paupières et le somme : curieux, il regarde partout ; taquin, il fait un clin d'œil ;
+     et vers la vingtième seconde il pique du nez, une dizaine de secondes. Le toucher le réveille (guardian.js). */
+  .g-pupille { animation: g-regard var(--veille) var(--onde) infinite; }
+  .is-lourde { animation: g-lourde var(--veille) linear infinite; }
+  .is-gauche > .is-close { animation: g-cligne var(--veille) linear infinite; }
+  .is-droite > .is-close { animation: g-cligne-droite var(--veille) linear infinite; }
+  .is-drowsy .is-lourde { animation: g-ferme .4s var(--onde) both; }
+  .is-dozing .g-lune > .is-close { animation: g-ferme .4s var(--onde) both; }
   .g-signet { animation: g-signet 2.05s var(--onde) infinite alternate, g-souffle 3.3s var(--onde) -1.1s infinite alternate; }
   .g-jambe.is-gauche { animation: g-jambe 11s var(--onde) infinite; }
   .g-jambe.is-droite { animation: g-jambe 13s var(--onde) -5s infinite reverse; }
@@ -99,13 +106,17 @@
   .g-tourne.is-fond .g-orbe-degres { animation-direction: reverse; }
   :is(.guardian-visit, .card-hron) .g-orbe-degres { animation: none; } /* si petit, on ne les voit pas avancer */
   .is-greeted .g-etre { animation: g-balance 3.65s var(--onde) infinite alternate, g-sursaut 1.3s var(--onde); }
-  .is-greeted .g-lune.is-gauche { animation: g-flotte 2.65s var(--onde) infinite alternate, g-derive 4.3s var(--onde) -1.7s infinite alternate, g-etonne 1.3s var(--onde); }
-  .is-greeted .g-lune.is-droite { animation: g-flotte 3.45s var(--onde) -2.6s infinite alternate, g-derive 3.1s var(--onde) -.9s infinite alternate-reverse, g-etonne 1.3s var(--onde) .07s; }
+  .is-greeted .g-lune.is-gauche { animation: g-flotte 2.65s var(--onde) infinite alternate, g-derive 4.3s var(--onde) -1.7s infinite alternate, g-pique var(--veille) var(--onde) infinite, g-etonne 1.3s var(--onde); }
+  .is-greeted .g-lune.is-droite { animation: g-flotte 3.45s var(--onde) -2.6s infinite alternate, g-derive 3.1s var(--onde) -.9s infinite alternate-reverse, g-pique var(--veille) var(--onde) infinite, g-etonne 1.3s var(--onde) .07s; }
 }
 @keyframes g-balance { from { transform: rotate(-.45deg); } to { transform: rotate(.45deg); } }
 @keyframes g-flotte { from { transform: translateY(.6%); } to { transform: translateY(-1.8%); } }
 @keyframes g-derive { from { rotate: -.8deg; } to { rotate: .8deg; } }
-@keyframes g-close { 0%, 94.2%, 98.4%, 100% { opacity: 0; } 95.3%, 96.7% { opacity: 1; } }
+@keyframes g-cligne { 0%, 2.4%, 2.8%, 9%, 9.4%, 16%, 16.4%, 16.9%, 17.3%, 25%, 25.4%, 32.6%, 35.6%, 37%, 44.3%, 45.6%, 46%, 54%, 54.4%, 63%, 63.4%, 64%, 64.4%, 74%, 74.4%, 85%, 85.4%, 94%, 94.4%, 100% { opacity: 0; } 2.5%, 2.63%, 9.1%, 9.23%, 16.1%, 16.23%, 17%, 17.13%, 25.1%, 25.23%, 33.6%, 34.4%, 38.4%, 44.1%, 45.7%, 45.83%, 54.1%, 54.23%, 63.1%, 63.23%, 64.1%, 64.23%, 74.1%, 74.23%, 85.1%, 85.23%, 94.1%, 94.23% { opacity: 1; } }
+@keyframes g-cligne-droite { 0%, 2.4%, 2.8%, 9%, 9.4%, 16%, 16.4%, 16.9%, 17.3%, 25%, 25.4%, 32.6%, 35.6%, 37%, 44.3%, 45.6%, 46%, 54%, 54.4%, 63%, 63.4%, 64%, 64.4%, 69%, 70.15%, 74%, 74.4%, 85%, 85.4%, 94%, 94.4%, 100% { opacity: 0; } 2.5%, 2.63%, 9.1%, 9.23%, 16.1%, 16.23%, 17%, 17.13%, 25.1%, 25.23%, 33.6%, 34.4%, 38.4%, 44.1%, 45.7%, 45.83%, 54.1%, 54.23%, 63.1%, 63.23%, 64.1%, 64.23%, 69.15%, 69.9%, 74.1%, 74.23%, 85.1%, 85.23%, 94.1%, 94.23% { opacity: 1; } }
+@keyframes g-regard { 0%, 1% { transform: translate(0%, 0%); } 1.3%, 3% { transform: translate(1.7%, -0.5%); } 3.3%, 6% { transform: translate(-1.7%, -0.3%); } 6.3%, 11% { transform: translate(0%, 0.3%); } 11.3%, 14% { transform: translate(1.5%, -1.3%); } 14.3%, 18% { transform: translate(0%, 0.3%); } 18.3%, 21% { transform: translate(-1.2%, 1.4%); } 21.3%, 29% { transform: translate(0%, 0.2%); } 31%, 44.5% { transform: translate(0.3%, 1.4%); } 44.8%, 45.7% { transform: translate(-1.8%, 0%); } 46%, 47% { transform: translate(1.8%, 0%); } 47.3%, 55% { transform: translate(0%, 0.2%); } 55.3%, 58% { transform: translate(1.8%, 0.5%); } 58.3%, 65.5% { transform: translate(0.9%, -1%); } 65.8%, 71% { transform: translate(0%, 0.2%); } 71.3%, 76% { transform: translate(-1.7%, -1%); } 76.3%, 84% { transform: translate(0%, 0.2%); } 84.3%, 88% { transform: translate(1.4%, 1.3%); } 88.3%, 100% { transform: translate(0%, 0%); } }
+@keyframes g-lourde { 0%, 29%, 44.6%, 100% { opacity: 0; } 30.4%, 44.4% { opacity: 1; } }
+@keyframes g-pique { 0%, 30%, 46.4%, 100% { translate: 0 0; } 34%, 35% { translate: 0 1.6%; } 36.4% { translate: 0 .8%; } 40%, 44.2% { translate: 0 3.4%; } 44.9% { translate: 0 -2.6%; } }
 @keyframes g-ferme { from { opacity: 0; } to { opacity: 1; } }
 @keyframes g-signet { from { transform: rotate(-4deg) skewX(3deg); } to { transform: rotate(2.4deg) skewX(-3.6deg); } }
 @keyframes g-souffle { from { rotate: -1.1deg; } to { rotate: 1.1deg; } }

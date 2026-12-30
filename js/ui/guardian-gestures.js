@@ -1,7 +1,7 @@
 // Les gestes du gardien quand il passe (docs/brief-gardien.md § 4 et 5) : des poses, des accessoires et des regards, sans rien qui touche à
 // la page. js/visits.js choisit lequel ; js/ui/guardian-visit.js le joue ; les accessoires sont dessinés dans js/ui/guardian-figure.js.
 //
-// Un geste : { duration: ms, shown: part du dessin à montrer, poses, looks: [[moment, 'is-greeted' | 'is-dozing' | '']], props }. Une
+// Un geste : { duration: ms, shown: part du dessin à montrer, poses, looks: [[moment, 'is-greeted' | 'is-drowsy' | 'is-dozing' | '']], props }. Une
 // pose { hit: true } est un choc ; entre les poses, l'allure vient de js/ui/guardian-motion.js. Un accessoire : { name, carried: il suit
 // le corps, sinon il reste en place, devant ; origin: point d'attache, poses }. Moments de 0 à 1.
 
@@ -45,7 +45,7 @@ export const GESTURES = {
     props: [['tome1', 24, 0.3], ['tome2', 38, 0.41], ['tome3', 54, 0.52]].map(([name, x, from]) => ({ name, origin: pivot(x, 254), poses: leaning(from) })),
   },
   somnoler: {
-    duration: 3200, shown: 1, looks: [[0.3, 'is-dozing'], [0.76, 'is-greeted']], poses: [OUT, at(0.16, rise(2)), at(0.32, rise(6, 3)), at(0.5, rise(9, 8)), at(0.62, rise(7, 7)), at(0.75, rise(9, 8)), at(0.79, rise(0, -2)), at(0.86, rise(2)), OUT],
+    duration: 3200, shown: 1, looks: [[0.18, 'is-drowsy'], [0.36, 'is-dozing'], [0.76, 'is-greeted']], poses: [OUT, at(0.16, rise(2)), at(0.32, rise(6, 3)), at(0.5, rise(9, 8)), at(0.62, rise(7, 7)), at(0.75, rise(9, 8)), at(0.79, rise(0, -2)), at(0.86, rise(2)), OUT],
     props: [{ name: 'ouvert', poses: standing() }],
   },
   // Selon ce qui vient de se passer.

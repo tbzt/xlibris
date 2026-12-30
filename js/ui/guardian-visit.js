@@ -128,6 +128,7 @@ function perform(name, { left, top, width, height }) {
     plays.forEach((each) => each.play());
     eyes = looks.map(([when, look]) => setTimeout(() => {
       box.classList.toggle('is-greeted', look === 'is-greeted');
+      box.classList.toggle('is-drowsy', look === 'is-drowsy' || (look && box.classList.contains('is-drowsy')));
       box.classList.toggle('is-dozing', look === 'is-dozing' || (look === 'is-greeted' && box.classList.contains('is-dozing'))); // ses yeux s'ouvrent par-dessus
     }, duration * when));
   };

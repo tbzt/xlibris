@@ -265,7 +265,25 @@ const pencilledBody = (id, { whole, traits, rooms }) => [
 const BODIES = { crayonne: pencilledBody, peint: paintedBody, grave: engravedBody };
 
 const MOONS = { gauche: { x: 97, y: 58, r: 18, side: -1 }, droite: { x: 141, y: 53, r: 15, side: 1 } };
-/** Une lune : 'calme' (paupière à mi-hauteur), 'close' ou 'ouverte'. */
+/** Son regard éveillé, en trois calques pour que la pupille se promène seule : le globe, la pupille, les paupières. Une lune grande ouverte,
+    curieuse ; l'autre plissée d'en bas, taquine. Paupières : [bord du haut côté tempe, côté nez, bord du bas], en rayons depuis le centre. */
+const LIDS = { gauche: [-0.62, -0.7, null], droite: [-0.62, -0.3, 0.62] };
+const AWAKE = {
+  globe: (id, where, manner) => moon(id, where, 'globe', manner),
+  pupille: (id, { x, y, r }) => [disc('g-encre', x, round(y + r * 0.05), round(r * 0.36)), disc('g-ivoire', round(x - r * 0.13), round(y - r * 0.09), round(r * 0.12)), disc('g-ivoire', round(x + r * 0.13), round(y + r * 0.17), round(r * 0.06))],
+  paupieres: (id, { x, y, r, side }) => {
+    const [temple, nose, under] = LIDS[side < 0 ? 'gauche' : 'droite'];
+    const [out, inner] = [x + side * (r + 3), x - side * (r + 3)];
+    return [
+      shape('clipPath', { id: `${id}-lune` }, disc('', x, y, r)),
+      shape('g', { 'clip-path': `url(#${id}-lune)` },
+        path('g-paupiere g-trait', `M${out} ${y - r - 4}H${inner}V${round(y + r * nose)}Q${x} ${round(y + r * ((temple + nose) / 2 - 0.16))} ${out} ${round(y + r * temple)}Z`),
+        under === null ? null : path('g-paupiere g-trait', `M${out} ${y + r + 4}H${inner}V${round(y + r * (under + 0.16))}Q${x} ${round(y + r * (under - 0.2))} ${out} ${round(y + r * (under + 0.1))}Z`)),
+      shape('circle', { class: 'g-trait', cx: x, cy: y, r }),
+    ];
+  },
+};
+/** Une lune entière : 'globe' (sans pupille), 'lourde' (il s'endort : paupière à mi-hauteur), 'close' ou 'ouverte'. */
 function moon(id, { x, y, r, side }, look, manner) {
   const [cuts, reach] = manner === 'grave' ? [13, 0.5] : [6, 0.66]; // la gravure ombre plus serré, et plus loin
   const hatches = Array.from({ length: cuts }, (_, index) => {
@@ -273,15 +291,15 @@ function moon(id, { x, y, r, side }, look, manner) {
     const half = Math.sqrt(r * r - (line - y) ** 2);
     return `M${round(x + side * half)} ${round(line)}L${round(x + side * half * (reach + (manner === 'grave' && index % 2 ? 0.2 : 0)))} ${round(line + 1)}`;
   }).join('');
-  const lid = round(y - r * 0.32);
+  const lid = round(y + r * 0.04);
   const glint = manner === 'crayonne' ? null : disc('g-ivoire', round(x - r * 0.09), round(y + r * 0.07), round(r * 0.075));
   const shade = manner === 'peint' ? path('g-paupiere', `M${x} ${y - r}A${r} ${r} 0 0 ${side > 0 ? 1 : 0} ${x} ${y + r}A${round(r * 1.25)} ${round(r * 1.25)} 0 0 ${side > 0 ? 0 : 1} ${x} ${y - r}Z`) : null;
   return [
     disc('g-ivoire g-trait', x, y, r), shade,
     ...(look === 'close'
       ? [path('g-trait', `M${round(x - r * 0.62)} ${y + 1}Q${x} ${round(y + r * 0.55)} ${round(x + r * 0.62)} ${y + 1}`), path('g-fin', `M${round(x - r * 0.4)} ${round(y + r * 0.3)}l-1.5 3M${x} ${round(y + r * 0.36)}v3.4M${round(x + r * 0.4)} ${round(y + r * 0.3)}l1.5 3`)]
-      : [disc('g-encre', x, round(y + r * 0.16), round(r * (look === 'calme' ? 0.27 : 0.2))), glint,
-        look === 'calme' ? [shape('clipPath', { id: `${id}-lune` }, disc('', x, y, r)),
+      : look === 'globe' ? [] : [disc('g-encre', x, round(y + r * (look === 'lourde' ? 0.3 : 0.16)), round(r * (look === 'lourde' ? 0.27 : 0.2))), look === 'lourde' ? null : glint,
+        look === 'lourde' ? [shape('clipPath', { id: `${id}-lune` }, disc('', x, y, r)),
           shape('g', { 'clip-path': `url(#${id}-lune)` }, path('g-paupiere g-trait', `M${x - r - 3} ${y - r - 4}H${x + r + 3}V${lid}Q${x} ${round(lid + r * 0.22)} ${x - r - 3} ${lid}Z`),
             manner === 'grave' ? path('g-taille', Array.from({ length: 5 }, (_, index) => `M${x - r} ${round(lid - 2 - index * 2.3)}Q${x} ${round(lid - 2 - index * 2.3 + r * 0.2)} ${x + r} ${round(lid - 2 - index * 2.3)}`).join('')) : null)] : []].flat()),
     manner === 'peint' ? null : path('g-fin', hatches),
@@ -360,7 +378,10 @@ export function guardianFigure({ stage, traits, rooms = [], perles = 0, hron = f
     ...Object.entries(LEGS).map(([side, [leg, foot]]) => box(`g-jambe is-${side}`, layer('g-pied', () => limb('g-patte is-fine', foot), { zone: LEGS_ZONE }), layer('', () => limb('g-patte', leg), { zone: LEGS_ZONE }))),
     layer('', (id) => BODIES[manner](id, { whole, traits, rooms: known }), { painted: true }),
     orbit('devant'));
-  const eyes = Object.entries(MOONS).map(([side, where]) => box(`g-lune is-${side}`, ['calme', 'close', 'ouverte'].map((look) => layer(`is-${look}`, (id) => moon(id, where, look, manner), { zone: [where.x - 26, where.y - 26, 52, 52] }))));
-  const twin = hron ? layer('g-hron', (id) => moon(id, { x: 178, y: 58, r: 17, side: 1 }, 'calme', manner), { zone: [150, 30, 56, 56] }) : null;
+  const eyes = Object.entries(MOONS).map(([side, where]) => box(`g-lune is-${side}`, [
+    ...Object.entries(AWAKE).map(([part, draw]) => layer(`g-${part}`, (id) => draw(id, where, manner), { zone: [where.x - 26, where.y - 26, 52, 52] })),
+    ...['lourde', 'close', 'ouverte'].map((look) => layer(`is-${look}`, (id) => moon(id, where, look, manner), { zone: [where.x - 26, where.y - 26, 52, 52] })),
+  ]));
+  const twin = hron ? layer('g-hron', (id) => Object.values(AWAKE).flatMap((draw) => draw(id, { x: 178, y: 58, r: 17, side: 1 }, manner)), { zone: [150, 30, 56, 56] }) : null;
   return box(`guardian-figure is-${stage} est-${manner}`, being, twin, ...eyes);
 }
