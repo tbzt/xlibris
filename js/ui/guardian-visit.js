@@ -11,6 +11,7 @@ import { busy, idleFor, onGesture } from './calm.js';
 import { findSpot } from './free-spot.js';
 import { guardianFigure, guardianProp } from './guardian-figure.js';
 import { GESTURES } from './guardian-gestures.js';
+import { smooth } from './guardian-motion.js';
 import { SEEN_KEY, growsHere } from './guardian-watch.js';
 import { announcing } from './trophy-watch.js';
 
@@ -93,7 +94,7 @@ export function visit(geste) {
 function perform(name, { left, top, width, height }) {
   const { duration, shown, poses, looks = [], props = [] } = GESTURES[name];
   const clean = cleanGuardian(getGuardian());
-  const figure = guardianFigure({ stage: 'entier', traits: shownTraits(clean), perles: shownPearls(clean).length, rooms: rooms(getItems().filter(isOnShelf)) });
+  const figure = guardianFigure({ stage: 'entier', traits: shownTraits(clean), perles: shownPearls(clean).length, rooms: rooms(getItems().filter(isOnShelf)), style: getSettings().style });
   const whole = Math.round(width * FIGURE);
   const box = document.createElement('div');
   box.className = 'guardian-visit';
@@ -105,20 +106,31 @@ function perform(name, { left, top, width, height }) {
   const lift = shown < 1 ? (transform) => transform.replace(/translateY\(([\d.]+)%\)/, (_, percent) => `translateY(${Number(percent) >= 100 ? 45 : Number(percent) - 58}%)`) : (transform) => transform;
   body.append(figure);
   box.append(body);
-  const timing = { duration, delay: 60, fill: 'both' };
-  const move = (node, steps) => node.animate(steps.map((pose) => ({ ...pose, easing: 'ease-in-out' })), timing);
+  // Tout attend sur la première pose, caché, le temps d'être dessiné ; puis tout part ensemble.
+  const plays = [];
+  const move = (node, steps) => {
+    const play = node.animate(smooth(steps), { duration, fill: 'both' });
+    play.pause();
+    plays.push(play);
+    return play;
+  };
   for (const { name: prop, carried, origin = '50% 50%', poses: steps } of props) {
-    const node = guardianProp(prop);
+    const node = guardianProp(prop, getSettings().style);
     node.style.transformOrigin = origin;
     (carried ? body : box).append(node);
     move(node, steps);
   }
   document.body.append(box);
   const play = move(body, poses.map((pose) => ({ ...pose, transform: lift(pose.transform) })));
-  const eyes = looks.map(([when, look]) => setTimeout(() => {
-    box.classList.remove('is-greeted', 'is-dozing');
-    if (look) box.classList.add(look);
-  }, 60 + duration * when));
+  let eyes = [];
+  const start = () => {
+    if (!box.isConnected || leaving) return;
+    plays.forEach((each) => each.play());
+    eyes = looks.map(([when, look]) => setTimeout(() => {
+      box.classList.toggle('is-greeted', look === 'is-greeted');
+      box.classList.toggle('is-dozing', look === 'is-dozing' || (look === 'is-greeted' && box.classList.contains('is-dozing'))); // ses yeux s'ouvrent par-dessus
+    }, duration * when));
+  };
 
   let leaving = false;
   const gone = () => {
@@ -140,6 +152,7 @@ function perform(name, { left, top, width, height }) {
   window.addEventListener('hashchange', gone);
   present = leave;
   play.finished.then(() => { if (!leaving) gone(); }, () => {});
+  requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(start)));
 }
 
 /** Après un changement : est-ce une occasion ? « Annuler » ramène l'état d'avant, et l'occasion disparaît. */

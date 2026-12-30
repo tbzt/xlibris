@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TEMPERAMENTS } from '../js/guardian.js';
 import { GESTURES } from '../js/ui/guardian-gestures.js';
+import { readPose, smooth } from '../js/ui/guardian-motion.js';
 import { PROP_NAMES } from '../js/ui/guardian-figure.js';
 import { OWN, causeOf, moodOf, cleanMemory, comes, gestureFor, occasionOf, remember, signsOf, surprises } from '../js/visits.js';
 
@@ -104,5 +105,29 @@ test('Chaque caractère a son geste ; chaque geste dure trois secondes environ, 
     for (const pose of [poses[0], poses.at(-1)]) assert.match(pose.transform, /translateY\(104%\)/, name);
     for (const prop of props) assert.ok(PROP_NAMES.includes(prop.name), prop.name);
     for (const [when, look] of looks) assert.ok(when < 1 && ['is-greeted', 'is-dozing', ''].includes(look), name);
+  }
+});
+
+test('L\'allure d\'un geste : elle passe par chaque pose, sans la dépasser, et ne freine pas au milieu d\'une montée', () => {
+  const y = (frame) => readPose(frame.transform).y;
+  const climb = smooth([{ transform: 'translateY(100%)' }, { offset: 0.3, transform: 'translateY(60%)' }, { offset: 0.6, transform: 'translateY(30%)' }, { transform: 'none' }]);
+  for (const [time, value] of [[0, 100], [0.3, 60], [0.6, 30], [1, 0]]) assert.equal(y(climb.find(({ offset }) => offset === time)), value);
+  const speeds = climb.slice(1).map((frame, index) => (y(climb[index]) - y(frame)) / (frame.offset - climb[index].offset));
+  assert.ok(speeds.every((speed) => speed >= 0), 'jamais en arrière');
+  const middle = speeds.filter((_, index) => climb[index].offset > 0.2 && climb[index].offset < 0.8);
+  assert.ok(Math.min(...middle) > 60, 'il ne s\'arrête pas aux poses');
+  assert.ok(speeds[0] < 20 && speeds.at(-1) < 20, 'il part et arrive en douceur');
+});
+
+test('Un choc arrive lancé ; un palier reste immobile ; l\'opacité ne sort pas de 0 à 1', () => {
+  const fall = smooth([{ transform: 'none' }, { offset: 0.4, transform: 'none' }, { offset: 0.6, transform: 'rotate(90deg)', hit: true }, { transform: 'rotate(90deg)' }]);
+  const turn = (time) => readPose(fall.findLast(({ offset }) => offset <= time + 1e-9).transform).turn;
+  assert.deepEqual([turn(0.2), turn(0.6), turn(0.9)], [0, 90, 90]);
+  assert.ok(turn(0.6) - turn(0.58) > 3 * (turn(0.44) - turn(0.4)));
+  for (const { poses, props = [] } of Object.values(GESTURES)) {
+    for (const steps of [poses, ...props.map((prop) => prop.poses)]) {
+      const frames = smooth(steps);
+      assert.ok(frames.every(({ offset, opacity = 1 }, index) => opacity >= 0 && opacity <= 1 && (!index || offset > frames[index - 1].offset)));
+    }
   }
 });

@@ -28,9 +28,10 @@ const star = (className, x, y, r) => {
 
 let drawn = 0; // plusieurs dessins dans une page : chacun ses filtres et ses découpes
 /** Trait tremblé (trait) et, pour le corps, gouache grenue (matiere) ; leurs teintes viennent du thème. */
-function filters(id, painted, zone) {
+function filters(id, painted, zone, manner = 'crayonne') {
   // Une petite pièce donne sa zone, [x, y, largeur, hauteur] : en pourcentage, le tremblé déborderait et serait rogné.
   const area = zone ? { filterUnits: 'userSpaceOnUse', x: zone[0], y: zone[1], width: zone[2], height: zone[3] } : { x: '-5%', y: '-5%', width: '110%', height: '110%' };
+  const peint = manner === 'peint'; // un bord presque net, et des coups de pinceau au lieu du grain
   const noise = (baseFrequency, seed, result) => shape('feTurbulence', { type: 'fractalNoise', baseFrequency, numOctaves: 2, seed, result });
   const tint = (from, gain, offset, className, result) => [
     shape('feColorMatrix', { in: from, type: 'matrix', values: `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${gain} ${offset}`, result: `${result}-alpha` }),
@@ -38,12 +39,17 @@ function filters(id, painted, zone) {
     shape('feComposite', { in2: `${result}-alpha`, operator: 'in', result }),
   ];
   return shape('defs', {},
-    shape('filter', { id: `${id}-trait`, ...area }, noise('.028', 7, 'bruit'),
-      shape('feDisplacementMap', { in: 'SourceGraphic', in2: 'bruit', scale: 4.2, xChannelSelector: 'R', yChannelSelector: 'G' })),
-    painted && shape('filter', { id: `${id}-matiere`, ...area }, noise('.62', 4, 'fin'), tint('fin', 2.6, -1.62, 'g-grain', 'grain'), noise('.022', 9, 'large'), tint('large', 2.6, -1.05, 'g-lavis', 'lavis'),
+    shape('filter', { id: `${id}-trait`, ...area }, noise(peint ? '.02' : '.028', 7, 'bruit'),
+      shape('feDisplacementMap', { in: 'SourceGraphic', in2: 'bruit', scale: peint ? 2.4 : 4.2, xChannelSelector: 'R', yChannelSelector: 'G' })),
+    painted && shape('filter', { id: `${id}-matiere`, ...area }, noise(peint ? '.02 .3' : '.62', 4, 'fin'), tint('fin', peint ? 1.5 : 2.6, peint ? -0.8 : -1.62, 'g-grain', 'grain'), noise(peint ? '.012 .1' : '.022', 9, 'large'), tint('large', peint ? 1.6 : 2.6, peint ? -0.75 : -1.05, 'g-lavis', 'lavis'),
       shape('feMerge', { result: 'tout' }, ...['SourceGraphic', 'lavis', 'grain'].map((from) => shape('feMergeNode', { in: from }))),
       shape('feComposite', { in: 'tout', in2: 'SourceAlpha', operator: 'in' })));
 }
+
+/** Un même être, trois mains : crayonné au Cabinet, jouet peint au Rayonnage, estampe au Classique. Mêmes pièces, mêmes places, mêmes
+    mouvements ; seule la façon de les dessiner change. La gravure n'a pas de filtre : son trait est net. */
+const MANNERS = { cabinet: 'crayonne', rayonnage: 'peint', classique: 'grave' };
+const mannerOf = (style) => MANNERS[style] ?? 'crayonne';
 
 /** Une tige : ocre cernée, pour rester visible devant le corps de nuit. */
 const stick = (d) => [path('g-tige-bord', d), path('g-tige', d)];
@@ -151,9 +157,23 @@ const BEADS = [0.1, 0.62, 0.2, 0.84, 0.36];
 
 const WING = () => [path('g-ivoire g-trait', 'M76 122C62 90 34 72 6 74C10 82 15 87 20 90C12 91 8 94 4 98C12 104 19 106 26 107C20 110 17 114 16 119C27 123 36 122 43 121C40 126 40 130 41 134C54 138 66 136 76 134Z'),
   path('g-fin', 'M72 122C58 101 36 86 14 79M71 126C54 112 34 104 13 99M71 129C56 121 40 118 24 117M72 132C62 129 54 129 47 131')];
+/** Les barbes de l'aile gravée, en éventail depuis l'épaule. */
+const BARBS = [[32, 88], [25, 86], [20, 91], [13, 93], [9, 97], [17, 101], [26, 106], [20, 112], [21, 117], [31, 119], [42, 121], [42, 127], [46, 132], [56, 133], [64, 134]]
+  .flatMap(([x, y]) => [0, 4].map((down) => [[0.34, 0.56], [0.64, 0.9]].map(([from, to]) => `M${round(78 + (x - 78) * from)} ${round(124 + (y + down - 124) * from)}L${round(78 + (x - 78) * to)} ${round(124 + (y + down * 0.5 - 124) * to)}`).join(''))).join('');
+const wing = (manner) => (manner === 'crayonne' ? WING() : [
+  WING()[0],
+  manner === 'peint' ? path('g-ocre', 'M76 122C70 108 62 100 51 94C44 106 45 121 53 134.500C62 135 70 135 76 134Z') : path('g-taille', BARBS),
+  path('g-fin', manner === 'peint' ? 'M50 107L20 90M46 119L26 107M49 129L43 121' : 'M72 122C58 101 36 86 14 79M71 126C54 112 34 104 13 99M71 129C56 121 40 118 24 117M72 132C62 129 54 129 47 131'),
+]);
 const sky = (points) => [path('g-lien', `M${points.map((point) => point.join(' ')).join('L')}`), ...points.map(([x, y], index) => star('g-ocre', x, y, index % 2 ? 3 : 5))];
 
 const RIBBON = () => [path('g-ruban g-trait', 'M139 184C157 191 151 204 166 210C181 216 184 230 181 246L173 239L165 245C167 234 166 226 158 221C143 213 146 199 131 190Z'), path('g-fin', 'M148 195Q152 206 164 214M170 219Q175 227 174 236')];
+const RIBBON_CUTS = Array.from({ length: 13 }, (_, index) => (index < 6 ? `M${140 + index * 2.4} ${188 + index * 3.1}l${7 - index * 0.4} -1.5` : `M${163 + (index - 6) * 1.1} ${213 + (index - 6) * 4.2}l${8 + (index - 6) * 0.5} -2`)).join('');
+const ribbon = (manner) => (manner === 'crayonne' ? RIBBON() : [
+  RIBBON()[0],
+  manner === 'peint' ? path('g-ocre', 'M168 217C177 222 179 232 176.5 242L173 239L170.5 240.600C173 231 171 224 163 219Z') : path('g-taille', RIBBON_CUTS),
+  path('g-fin', 'M151 199Q156 208 166 211'),
+]);
 // --- Ses perles : un fil qui part du signet, et s'allonge avec elles ---
 
 const STRAND = [[150, 187], [196, 184], [178, 218], [214, 240]]; // courbe de Bézier
@@ -182,8 +202,51 @@ function pearls(count) {
 const LEGS_ZONE = [84, 180, 70, 66];
 const LEGS = { gauche: ['M104 187L100 206L104 230', 'M104 230l-12 3M104 230l-5 6M104 230l7 5'], droite: ['M133 187L138 207L133 230', 'M133 230l-7 5M133 230l5 6M133 230l12 3'] };
 
+/** Peint : une toile bleue, son ombre au dos, deux filets d'or et une étiquette de papier collée sur le plat. */
+const paintedBody = (id, { whole, traits, rooms }) => [
+  shape('g', { filter: `url(#${id}-matiere)` }, path('g-corps', BODY), path('g-ombre', 'M118 88C87 91 67 110 68 139C67 167 90 191 121 190C97 180 83 162 83 139C83 116 96 98 118 88Z')),
+  whole ? [
+    shape('clipPath', { id: `${id}-corps` }, path('', BODY)),
+    shape('g', { 'clip-path': `url(#${id}-corps)` }, [98, 172].map((y) => path('g-dore', `M66 ${y - 4}Q100 ${y + 6} 146 ${y - 3}`)),
+      path('g-ivoire', 'M134 86C152 108 155 168 138 192L200 200V80Z'), [0.3, 0.56, 0.82].map((t) => path('g-paupiere-trait', leaf(t))), path('g-trait g-bord-corps', leaf(0))),
+  ] : [],
+  path('g-trait g-bord-corps', BODY),
+  whole ? [
+    group('rotate(-7 107 128)', shape('rect', { class: 'g-ivoire g-trait', x: 83, y: 102.5, width: 48, height: 51, rx: 1.5 }), shape('rect', { class: 'g-fin', x: 86, y: 105.5, width: 42, height: 45, rx: 1 })),
+    ...stars(rooms, traits.objet),
+    traits.objet ? at(107, 128, 0.82, ...OBJECTS[traits.objet.motif][1]()) : null,
+  ] : [],
+].flat();
+
+/** Gravé : le plat est ombré par des tailles qui suivent sa rondeur, croisées vers le dos ; le médaillon est une monnaie. */
+const PARALLELS = Array.from({ length: 38 }, (_, index) => {
+  const y = 90 + index * 2.7;
+  return `M62 ${round(y - 2)}Q100 ${round(y + 3 + (y - 139) * 0.13)} 150 ${round(y - 3)}`;
+}).join('');
+const MERIDIANS = Array.from({ length: 11 }, (_, index) => {
+  const out = 51 + index * 3.3;
+  return `M${round(112 + index * 0.9)} 90C${round(out)} 104 ${round(out)} 174 ${round(113 + index * 0.9)} 189`;
+}).join('');
+const RAYS = Array.from({ length: 44 }, (_, index) => {
+  const angle = (index * Math.PI) / 22;
+  return `M${round(107 + 21.6 * Math.cos(angle))} ${round(128 + 23.6 * Math.sin(angle))}L${round(107 + 24.2 * Math.cos(angle))} ${round(128 + 26.2 * Math.sin(angle))}`;
+}).join('');
+const FOLIOS = Array.from({ length: 13 }, (_, index) => leaf((index + 0.7) / 13.5)).join('');
+const engravedBody = (id, { whole, traits, rooms }) => [
+  path('g-corps', BODY),
+  shape('clipPath', { id: `${id}-corps` }, path('', BODY)),
+  shape('g', { 'clip-path': `url(#${id}-corps)` }, path('g-taille', PARALLELS), path('g-taille', MERIDIANS),
+    whole ? [path('g-ivoire', 'M134 86C152 108 155 168 138 192L200 200V80Z'), path('g-fin', FOLIOS), path('g-trait', leaf(0))] : []),
+  path('g-trait', BODY),
+  whole ? [
+    group('rotate(-7 107 128)', oval('g-ocre g-trait', 107, 128, 25.5, 27.5), path('g-taille', RAYS), oval('g-nuit g-trait', 107, 128, 20.5, 22.5)),
+    ...stars(rooms, traits.objet),
+    traits.objet ? at(107, 128, 0.82, ...OBJECTS[traits.objet.motif][1]()) : null,
+  ] : [],
+].flat();
+
 /** Le livre rond, sans rien de ce qui bouge autour de lui. */
-const body = (id, { whole, traits, rooms }) => [
+const pencilledBody = (id, { whole, traits, rooms }) => [
   shape('g', { filter: `url(#${id}-matiere)` }, path('g-corps', BODY)),
   whole ? [
     shape('clipPath', { id: `${id}-corps` }, path('', BODY)),
@@ -199,26 +262,32 @@ const body = (id, { whole, traits, rooms }) => [
   ] : [],
 ].flat();
 
+const BODIES = { crayonne: pencilledBody, peint: paintedBody, grave: engravedBody };
+
 const MOONS = { gauche: { x: 97, y: 58, r: 18, side: -1 }, droite: { x: 141, y: 53, r: 15, side: 1 } };
 /** Une lune : 'calme' (paupière à mi-hauteur), 'close' ou 'ouverte'. */
-function moon(id, { x, y, r, side }, look) {
-  const hatches = Array.from({ length: 6 }, (_, index) => {
-    const line = y - r * 0.55 + index * r * 0.24;
+function moon(id, { x, y, r, side }, look, manner) {
+  const [cuts, reach] = manner === 'grave' ? [13, 0.5] : [6, 0.66]; // la gravure ombre plus serré, et plus loin
+  const hatches = Array.from({ length: cuts }, (_, index) => {
+    const line = y - r * 0.55 + index * r * (1.2 / (cuts - 1));
     const half = Math.sqrt(r * r - (line - y) ** 2);
-    return `M${round(x + side * half)} ${round(line)}L${round(x + side * half * 0.66)} ${round(line + 1)}`;
+    return `M${round(x + side * half)} ${round(line)}L${round(x + side * half * (reach + (manner === 'grave' && index % 2 ? 0.2 : 0)))} ${round(line + 1)}`;
   }).join('');
   const lid = round(y - r * 0.32);
+  const glint = manner === 'crayonne' ? null : disc('g-ivoire', round(x - r * 0.09), round(y + r * 0.07), round(r * 0.075));
+  const shade = manner === 'peint' ? path('g-paupiere', `M${x} ${y - r}A${r} ${r} 0 0 ${side > 0 ? 1 : 0} ${x} ${y + r}A${round(r * 1.25)} ${round(r * 1.25)} 0 0 ${side > 0 ? 0 : 1} ${x} ${y - r}Z`) : null;
   return [
-    disc('g-ivoire g-trait', x, y, r),
+    disc('g-ivoire g-trait', x, y, r), shade,
     ...(look === 'close'
       ? [path('g-trait', `M${round(x - r * 0.62)} ${y + 1}Q${x} ${round(y + r * 0.55)} ${round(x + r * 0.62)} ${y + 1}`), path('g-fin', `M${round(x - r * 0.4)} ${round(y + r * 0.3)}l-1.5 3M${x} ${round(y + r * 0.36)}v3.4M${round(x + r * 0.4)} ${round(y + r * 0.3)}l1.5 3`)]
-      : [disc('g-encre', x, round(y + r * 0.16), round(r * (look === 'calme' ? 0.27 : 0.2))),
+      : [disc('g-encre', x, round(y + r * 0.16), round(r * (look === 'calme' ? 0.27 : 0.2))), glint,
         look === 'calme' ? [shape('clipPath', { id: `${id}-lune` }, disc('', x, y, r)),
-          shape('g', { 'clip-path': `url(#${id}-lune)` }, path('g-paupiere g-trait', `M${x - r - 3} ${y - r - 4}H${x + r + 3}V${lid}Q${x} ${round(lid + r * 0.22)} ${x - r - 3} ${lid}Z`))] : []].flat()),
-    path('g-fin', hatches),
+          shape('g', { 'clip-path': `url(#${id}-lune)` }, path('g-paupiere g-trait', `M${x - r - 3} ${y - r - 4}H${x + r + 3}V${lid}Q${x} ${round(lid + r * 0.22)} ${x - r - 3} ${lid}Z`),
+            manner === 'grave' ? path('g-taille', Array.from({ length: 5 }, (_, index) => `M${x - r} ${round(lid - 2 - index * 2.3)}Q${x} ${round(lid - 2 - index * 2.3 + r * 0.2)} ${x + r} ${round(lid - 2 - index * 2.3)}`).join('')) : null)] : []].flat()),
+    manner === 'peint' ? null : path('g-fin', hatches),
     shape('circle', { class: 'g-trait', cx: x, cy: y, r }),
     path('g-fin', `M${round(x - side * r * 0.55)} ${round(y + r * 0.5)}a2 1.6 0 1 0 3 0`),
-  ];
+  ].filter(Boolean);
 }
 
 // --- Ses accessoires, quand il passe (js/ui/guardian-gestures.js) : un calque chacun, dans le même repère que lui ; le sol est à 254 ---
@@ -235,15 +304,18 @@ const PROPS = {
   partant: () => [path('g-ruban g-trait', 'M84 118H158V142H84Q78 130 84 118Z'), path('g-ivoire g-trait', 'M90 122H158V138H90Q86 130 90 122Z'), path('g-fin', 'M92 127H157M91 131H157M92 135H157'), path('g-ocre g-trait', 'M136 137V154L140 150L144 154V137Z')],
 };
 export const PROP_NAMES = Object.keys(PROPS);
-export function guardianProp(name) {
+export function guardianProp(name, style) {
+  const manner = mannerOf(style);
   drawn += 1;
   const id = `gardien-${drawn}-${name}`;
-  return shape('svg', { viewBox: '0 22 240 232', class: 'g-calque g-objet-tenu', 'aria-hidden': 'true', focusable: 'false' }, filters(id, false, [0, 22, 240, 240]), shape('g', { filter: `url(#${id}-trait)` }, PROPS[name]()));
+  return shape('svg', { viewBox: '0 22 240 232', class: `g-calque g-objet-tenu est-${manner}`, 'aria-hidden': 'true', focusable: 'false' },
+    manner !== 'grave' && filters(id, false, [0, 22, 240, 240], manner), shape('g', manner === 'grave' ? {} : { filter: `url(#${id}-trait)` }, PROPS[name]()));
 }
 
-/** stage : 'lunes', 'silhouette' ou 'entier' (stageOf) ; traits : { coiffe, objet, ailes }, chacun { motif } ou null ; rooms : [{ salle, nombre }] ; perles : leur nombre ;
+/** stage : 'lunes', 'silhouette' ou 'entier' (stageOf) ; traits : { coiffe, objet, ailes }, chacun { motif } ou null ; rooms : [{ salle, nombre }] ; perles : leur nombre ; style : 'cabinet', 'rayonnage' ou 'classique' ;
     hron : une de ses lunes se dédouble (brief § 5, le hrön de Borges : la copie n'est pas tout à fait pareille). */
-export function guardianFigure({ stage, traits, rooms = [], perles = 0, hron = false }) {
+export function guardianFigure({ stage, traits, rooms = [], perles = 0, hron = false, style }) {
+  const manner = mannerOf(style);
   drawn += 1;
   let layers = 0;
   const box = (className, ...children) => {
@@ -253,13 +325,15 @@ export function guardianFigure({ stage, traits, rooms = [], perles = 0, hron = f
     return node;
   };
   /** Un calque ; draw rend ses pièces, au trait tremblé sauf si rough est faux. */
-  const layer = (name, draw, { viewBox = '0 22 240 232', painted = false, rough = true, zone = null } = {}) => {
+  const layer = (name, draw, { viewBox = '0 22 240 232', painted = false, rough = manner !== 'grave', zone = null } = {}) => {
     layers += 1;
     const id = `gardien-${drawn}-${layers}`;
     return shape('svg', { viewBox, class: `g-calque ${name}`, 'aria-hidden': 'true', focusable: 'false' },
-      rough && filters(id, painted, zone), shape('g', rough ? { filter: `url(#${id}-trait)` } : {}, draw(id)));
+      rough && filters(id, painted, zone, manner), shape('g', rough ? { filter: `url(#${id}-trait)` } : {}, draw(id)));
   };
 
+  /** Une patte ; peinte, c'est une baguette de bois bordée. */
+  const limb = (className, d) => [manner === 'peint' ? path(className.replace('g-patte', 'g-patte-bord'), d) : null, path(className, d)].filter(Boolean);
   const whole = stage === 'entier';
   const known = rooms.filter(({ salle }) => Object.hasOwn(SALLES, salle));
   const travellers = !whole || !traits.coiffe ? [] : [
@@ -279,14 +353,14 @@ export function guardianFigure({ stage, traits, rooms = [], perles = 0, hron = f
   const being = stage === 'lunes' ? null : box('g-etre',
     whole && traits.ailes ? [
       layer('g-ciel', () => [[[14, 40], [34, 26], [52, 36], [44, 56]], [[190, 40], [208, 28], [226, 38], [216, 58]], [[14, 196], [34, 212], [24, 236]]].flatMap(sky)),
-      layer('g-aile is-gauche', WING), layer('g-aile is-droite', () => group('translate(240 -8) scale(-1 1)', ...WING())),
+      layer('g-aile is-gauche', () => wing(manner)), layer('g-aile is-droite', () => group('translate(240 -8) scale(-1 1)', ...wing(manner))),
     ] : [],
     orbit('fond'),
-    whole ? layer('g-signet', () => [...pearls(perles), ...RIBBON()]) : null,
-    ...Object.entries(LEGS).map(([side, [leg, foot]]) => box(`g-jambe is-${side}`, layer('g-pied', () => path('g-patte is-fine', foot), { zone: LEGS_ZONE }), layer('', () => path('g-patte', leg), { zone: LEGS_ZONE }))),
-    layer('', (id) => body(id, { whole, traits, rooms: known }), { painted: true }),
+    whole ? layer('g-signet', () => [...pearls(perles), ...ribbon(manner)]) : null,
+    ...Object.entries(LEGS).map(([side, [leg, foot]]) => box(`g-jambe is-${side}`, layer('g-pied', () => limb('g-patte is-fine', foot), { zone: LEGS_ZONE }), layer('', () => limb('g-patte', leg), { zone: LEGS_ZONE }))),
+    layer('', (id) => BODIES[manner](id, { whole, traits, rooms: known }), { painted: true }),
     orbit('devant'));
-  const eyes = Object.entries(MOONS).map(([side, where]) => box(`g-lune is-${side}`, ['calme', 'close', 'ouverte'].map((look) => layer(`is-${look}`, (id) => moon(id, where, look), { zone: [where.x - 26, where.y - 26, 52, 52] }))));
-  const twin = hron ? layer('g-hron', (id) => moon(id, { x: 178, y: 58, r: 17, side: 1 }, 'calme'), { zone: [150, 30, 56, 56] }) : null;
-  return box(`guardian-figure is-${stage}`, being, twin, ...eyes);
+  const eyes = Object.entries(MOONS).map(([side, where]) => box(`g-lune is-${side}`, ['calme', 'close', 'ouverte'].map((look) => layer(`is-${look}`, (id) => moon(id, where, look, manner), { zone: [where.x - 26, where.y - 26, 52, 52] }))));
+  const twin = hron ? layer('g-hron', (id) => moon(id, { x: 178, y: 58, r: 17, side: 1 }, 'calme', manner), { zone: [150, 30, 56, 56] }) : null;
+  return box(`guardian-figure is-${stage} est-${manner}`, being, twin, ...eyes);
 }

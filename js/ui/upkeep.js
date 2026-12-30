@@ -211,7 +211,7 @@ function hronNode() {
   const guardian = cleanGuardian(getGuardian());
   if (!growsHere() || !guardian.rencontre || getSettings().gardien !== 'passe') return '';
   const node = el('div', { className: 'card-hron', 'aria-hidden': 'true' });
-  node.append(guardianFigure({ stage: 'entier', traits: shownTraits(guardian), perles: shownPearls(guardian).length, rooms: rooms(getItems().filter(isOnShelf)), hron: true }));
+  node.append(guardianFigure({ stage: 'entier', traits: shownTraits(guardian), perles: shownPearls(guardian).length, rooms: rooms(getItems().filter(isOnShelf)), style: getSettings().style, hron: true }));
   return node;
 }
 

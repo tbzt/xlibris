@@ -20,10 +20,10 @@
 :is(.g-etre, .g-jambe, .g-lune) { position: absolute; inset: 0; }
 .g-satellite { inset: 0 auto auto 0; width: 18.333%; height: auto; }
 .g-calque:is(.is-close, .is-ouverte) { opacity: 0; }
+/* Trois faces superposées, chacune cachant celle de dessous : une seule apparaît ou s'efface à la fois, sans jour entre elles. */
 .is-greeted .is-ouverte { opacity: 1; }
-.is-greeted :is(.is-calme, .is-close) { opacity: 0; animation: none; }
 /* Il somnole : les paupières closes. */
-.is-dozing .is-close { opacity: 1; animation: none; } .is-dozing :is(.is-calme, .is-ouverte) { opacity: 0; animation: none; }
+.is-dozing .is-close { opacity: 1; }
 /* Points d'attache : les hanches, les chevilles, les épaules et la racine du ruban. */
 .g-etre { transform-origin: 49% 91%; }
 .g-jambe.is-gauche { transform-origin: 43.3% 71%; } .g-jambe.is-droite { transform-origin: 55.4% 71%; }
@@ -49,6 +49,20 @@
 .g-star.is-livres { fill: var(--gardien-livres); } .g-star.is-bd { fill: var(--gardien-bd); } .g-star.is-jdr { fill: var(--gardien-jdr); }
 .g-star.is-musique { fill: var(--gardien-musique); } .g-star.is-films { fill: var(--gardien-films); } .g-star.is-jeux { fill: var(--gardien-jeux); }
 
+/* Peint (Rayonnage) : un jouet de bois, bordé d'un ton plus sombre, sans encre. Gravé (Classique) : une estampe, à la taille-douce. */
+.g-ombre { fill: var(--gardien-ombre); } .g-paupiere-trait { fill: none; stroke: var(--gardien-paupiere); stroke-width: 2.6; }
+.g-patte-bord { fill: none; stroke: var(--gardien-trait); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; } .g-patte-bord.is-fine { stroke-width: 4.6; }
+.est-peint .g-trait { stroke-width: 1.7; }
+.est-peint .g-corps.g-trait, .est-peint .g-bord-corps { stroke: var(--gardien-bord-corps); } .est-peint .g-ruban.g-trait { stroke: var(--gardien-bord-ruban); }
+.est-peint :is(.g-ivoire.g-trait, .g-ocre.g-trait, .g-paupiere.g-trait, :is(.g-lune, .g-hron) circle.g-trait, .g-patte-bord, .g-tige-bord, .g-orbe-bord) { stroke: var(--gardien-bord-bois); }
+ .est-peint .g-patte { stroke-width: 3.4; } .est-peint .g-patte.is-fine { stroke-width: 2.2; }
+.est-peint .g-dore { stroke-width: 2.6; } .est-peint .g-lavis { flood-color: var(--gardien-ombre); }
+.est-peint .g-orbe-bord { stroke-width: 10; } .est-peint .g-orbe { stroke-width: 7; }
+.est-peint .g-orbe-degres { stroke-width: 2.8; stroke-linecap: round; stroke-dasharray: .1 9.9; opacity: .8; }
+.g-taille { fill: none; stroke: var(--gardien-trait); stroke-width: .75; stroke-linecap: round; }
+.est-grave .g-trait { stroke-width: 1.35; } .est-grave .g-fin { stroke-width: .6; opacity: .9; } .est-grave .g-patte { stroke-width: 2.4; } .est-grave .g-patte.is-fine { stroke-width: 1.5; }
+.est-grave .g-orbe-bord { stroke-width: 8; } .est-grave .g-orbe { stroke-width: 6; } .est-grave .g-orbe-degres { stroke-width: 6; stroke-dasharray: .7 4.3; opacity: 1; }
+
 /* Ses accessoires, et la lune en double devant un doublon (js/ui/upkeep.js). */
 .g-verre { fill: var(--gardien-lune); opacity: .3; } .g-tige.is-large { stroke-width: 2.4; }
 .card-hron { float: right; width: 6rem; margin: 0 0 .5rem 1rem; }
@@ -58,44 +72,52 @@
 .guardian-pearls { margin: .25rem 0 0; padding: 0; list-style: none; } .guardian-pearls li { padding: 0; border: 0; }
 
 /* De petites vies séparées : des durées qui ne tombent jamais ensemble, pour que rien ne se répète à l'identique. Les satellites font leur
-   tour dans guardian-figure.js. Mouvement réduit : il est là, immobile ; au toucher, il ouvre seulement les yeux. */
+   tour dans guardian-figure.js. Tout balancement va d'un bout à l'autre (alternate, --onde) : il ne s'arrête jamais au milieu. Le sursaut
+   passe par translate et rotate, à part de transform : il s'ajoute au mouvement en cours au lieu de le couper.
+   Mouvement réduit : il est là, immobile ; au toucher, il ouvre seulement les yeux. */
+.guardian-figure { --onde: cubic-bezier(.37, 0, .63, 1); }
 @media (prefers-reduced-motion: no-preference) {
-  .g-etre { animation: g-balance 7.3s ease-in-out infinite; }
-  .g-lune.is-gauche { animation: g-flotte 5.3s ease-in-out infinite; }
-  .g-lune.is-droite { animation: g-derive 6.9s ease-in-out -2.6s infinite; }
-  .is-calme { animation: g-calme 6.7s step-end infinite; }
-  .is-close { animation: g-close 6.7s step-end infinite; }
-  .g-signet { animation: g-signet 4.1s ease-in-out infinite; }
-  .g-jambe.is-gauche { animation: g-jambe 11s ease-in-out infinite; }
-  .g-jambe.is-droite { animation: g-jambe 13s ease-in-out -5s infinite reverse; }
-  .is-gauche > .g-pied { animation: g-tape 8.7s ease-in-out infinite; }
-  .is-droite > .g-pied { animation: g-tape 12.1s ease-in-out -7s infinite; }
-  .g-aile.is-gauche { animation: g-aile 4.7s ease-in-out infinite; }
-  .g-aile.is-droite { animation: g-aile-droite 4.7s ease-in-out infinite; }
-  .g-hron { animation: g-hron 6.1s ease-in-out infinite; }
-  .g-ciel { animation: g-ciel 5.9s ease-in-out infinite; }
-  /* Une graduation (10) en 1/48 de tour, comme les satellites ; devant vers la droite, derrière vers la gauche. */
-  .g-tourne .g-orbe-degres { animation: g-tourne 1.25s steps(8) infinite; }
+  .is-ouverte { transition: opacity .13s linear; }
+  .g-etre { animation: g-balance 3.65s var(--onde) infinite alternate; }
+  .g-lune.is-gauche { animation: g-flotte 2.65s var(--onde) infinite alternate, g-derive 4.3s var(--onde) -1.7s infinite alternate; }
+  .g-lune.is-droite { animation: g-flotte 3.45s var(--onde) -2.6s infinite alternate, g-derive 3.1s var(--onde) -.9s infinite alternate-reverse; }
+  .is-close { animation: g-close 6.7s linear infinite; }
+  .is-dozing .is-close { animation: g-ferme .4s var(--onde) both; }
+  .g-signet { animation: g-signet 2.05s var(--onde) infinite alternate, g-souffle 3.3s var(--onde) -1.1s infinite alternate; }
+  .g-jambe.is-gauche { animation: g-jambe 11s var(--onde) infinite; }
+  .g-jambe.is-droite { animation: g-jambe 13s var(--onde) -5s infinite reverse; }
+  .is-gauche > .g-pied { animation: g-tape 8.7s var(--onde) infinite; }
+  .is-droite > .g-pied { animation: g-tape 12.1s var(--onde) -7s infinite; }
+  .g-aile.is-gauche { animation: g-aile 2.35s var(--onde) infinite alternate; }
+  .g-aile.is-droite { animation: g-aile-droite 2.35s var(--onde) infinite alternate; }
+  .g-hron { animation: g-hron 6.1s var(--onde) infinite; }
+  .g-ciel { animation: g-ciel 2.95s var(--onde) infinite alternate; }
+  /* Une graduation (10) en 1/48 de tour, comme les satellites ; devant vers la droite, derrière vers la gauche. Seules pièces redessinées à
+     chaque image : will-change leur donne leur calque, sinon le crayonné de l'anneau se recalculerait avec elles. */
+  .g-tourne { will-change: transform; }
+  .g-tourne .g-orbe-degres { animation: g-tourne 1.25s linear infinite; }
   .g-tourne.is-fond .g-orbe-degres { animation-direction: reverse; }
-  .is-greeted .g-etre { animation: g-sursaut 1.2s ease; }
-  .is-greeted .g-lune { animation: g-etonne 1.2s ease; }
-  .is-greeted .g-lune.is-droite { animation-delay: .07s; }
+  :is(.guardian-visit, .card-hron) .g-orbe-degres { animation: none; } /* si petit, on ne les voit pas avancer */
+  .is-greeted .g-etre { animation: g-balance 3.65s var(--onde) infinite alternate, g-sursaut 1.3s var(--onde); }
+  .is-greeted .g-lune.is-gauche { animation: g-flotte 2.65s var(--onde) infinite alternate, g-derive 4.3s var(--onde) -1.7s infinite alternate, g-etonne 1.3s var(--onde); }
+  .is-greeted .g-lune.is-droite { animation: g-flotte 3.45s var(--onde) -2.6s infinite alternate, g-derive 3.1s var(--onde) -.9s infinite alternate-reverse, g-etonne 1.3s var(--onde) .07s; }
 }
-@keyframes g-balance { 50% { transform: rotate(.9deg); } }
-@keyframes g-flotte { 50% { transform: translateY(-2.4%); } }
-@keyframes g-derive { 35% { transform: translate(.7%, -1.9%); } 70% { transform: translate(-.4%, 1.1%); } }
-@keyframes g-calme { 0%, 97.5%, 100% { opacity: 1; } 95.5% { opacity: 0; } }
-@keyframes g-close { 0%, 97.5%, 100% { opacity: 0; } 95.5% { opacity: 1; } }
-@keyframes g-signet { 30% { transform: rotate(-5deg) skewX(3deg); } 65% { transform: rotate(3deg) skewX(-4deg); } }
-@keyframes g-jambe { 0%, 62%, 100% { transform: none; } 70%, 82% { transform: rotate(6deg); } }
+@keyframes g-balance { from { transform: rotate(-.45deg); } to { transform: rotate(.45deg); } }
+@keyframes g-flotte { from { transform: translateY(.6%); } to { transform: translateY(-1.8%); } }
+@keyframes g-derive { from { rotate: -.8deg; } to { rotate: .8deg; } }
+@keyframes g-close { 0%, 94.2%, 98.4%, 100% { opacity: 0; } 95.3%, 96.7% { opacity: 1; } }
+@keyframes g-ferme { from { opacity: 0; } to { opacity: 1; } }
+@keyframes g-signet { from { transform: rotate(-4deg) skewX(3deg); } to { transform: rotate(2.4deg) skewX(-3.6deg); } }
+@keyframes g-souffle { from { rotate: -1.1deg; } to { rotate: 1.1deg; } }
+@keyframes g-jambe { 0%, 60%, 100% { transform: none; } 70%, 82% { transform: rotate(6deg); } }
 @keyframes g-tape { 0%, 40%, 46%, 52%, 58%, 100% { transform: none; } 43%, 49%, 55% { transform: rotate(-13deg); } }
-@keyframes g-aile-droite { 50% { transform: rotate(-3.5deg); } }
-@keyframes g-aile { 50% { transform: rotate(3.5deg); } }
+@keyframes g-aile-droite { from { transform: none; } to { transform: rotate(-3.5deg); } }
+@keyframes g-aile { from { transform: none; } to { transform: rotate(3.5deg); } }
 @keyframes g-hron { 0%, 12%, 100% { transform: translate(-15.4%, -2.2%); } 38%, 78% { transform: none; } }
-@keyframes g-ciel { 50% { opacity: .55; } }
+@keyframes g-ciel { from { opacity: 1; } to { opacity: .55; } }
 @keyframes g-tourne { to { stroke-dashoffset: -10; } }
-@keyframes g-etonne { 25%, 60% { transform: translateY(-6%); } }
-@keyframes g-sursaut { 20% { transform: rotate(-3deg); } 45% { transform: rotate(2deg); } }
+@keyframes g-etonne { 28%, 55% { translate: 0 -5.5%; } }
+@keyframes g-sursaut { 22% { rotate: -2.6deg; } 50% { rotate: 1.6deg; } }
 /* Il passe dans la Collection : une fenêtre sans fond, que tout toucher traverse ; il y monte de derrière ce qui est dessous. */
 .guardian-visit { position: fixed; z-index: 3; overflow: hidden; pointer-events: none; }
 #guardian-setting { margin-top: 1rem; } #guardian-setting-title { margin: 0 0 .25rem; }

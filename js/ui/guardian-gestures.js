@@ -1,8 +1,9 @@
 // Les gestes du gardien quand il passe (docs/brief-gardien.md § 4 et 5) : des poses, des accessoires et des regards, sans rien qui touche à
 // la page. js/visits.js choisit lequel ; js/ui/guardian-visit.js le joue ; les accessoires sont dessinés dans js/ui/guardian-figure.js.
 //
-// Un geste : { duration: ms, shown: part du dessin à montrer, poses, looks: [[moment, 'is-greeted' | 'is-dozing' | '']], props }. Un
-// accessoire : { name, carried: il suit le corps, sinon il reste en place, devant ; origin: point d'attache, poses }. Moments de 0 à 1.
+// Un geste : { duration: ms, shown: part du dessin à montrer, poses, looks: [[moment, 'is-greeted' | 'is-dozing' | '']], props }. Une
+// pose { hit: true } est un choc ; entre les poses, l'allure vient de js/ui/guardian-motion.js. Un accessoire : { name, carried: il suit
+// le corps, sinon il reste en place, devant ; origin: point d'attache, poses }. Moments de 0 à 1.
 
 /** Part du dessin que montrent ses seuls yeux. */
 export const EYES = 0.42;
@@ -24,7 +25,7 @@ export const GESTURES = {
   grimper: {
     duration: 3200, shown: 1,
     poses: [OUT, at(0.09, rise(66, 6)), at(0.15, rise(70, 4)), at(0.24, rise(34, -6)), at(0.3, rise(38, -4)), at(0.39, rise(2)), at(0.48, rise(2, 5)), at(0.55, rise(4, 4)), at(0.62, rise(2)), at(0.84, rise(2)), OUT],
-    props: [{ name: 'drapeau', origin: pivot(214, 254), poses: [{ transform: 'translateY(-14%)', opacity: 0 }, at(0.44, 'translateY(-14%)', 0), at(0.48, 'translateY(-14%)', 1), at(0.55, 'none', 1), at(0.6, 'rotate(5deg)', 1), at(0.66, 'rotate(-3deg)', 1), at(0.72, 'none', 1), at(0.92, 'none', 1), { transform: 'translateY(45%)', opacity: 1 }] }],
+    props: [{ name: 'drapeau', origin: pivot(214, 254), poses: [{ transform: 'translateY(-14%)', opacity: 0 }, at(0.44, 'translateY(-14%)', 0), at(0.48, 'translateY(-14%)', 1), { ...at(0.55, 'none', 1), hit: true }, at(0.6, 'rotate(5deg)', 1), at(0.66, 'rotate(-3deg)', 1), at(0.72, 'none', 1), at(0.92, 'none', 1), { transform: 'translateY(45%)', opacity: 1 }] }],
   },
   flotter: { duration: 3000, shown: 1, poses: [OUT, at(0.28, rise(4)), at(0.52, rise(0, 180)), at(0.72, rise(3, 186)), OUT] },
   inspecter: {
@@ -37,7 +38,7 @@ export const GESTURES = {
   cacher: { duration: 2800, shown: EYES, looks: [[0, 'is-greeted']], poses: [OUT, at(0.12, rise(66)), at(0.3, rise(66)), at(0.36, rise(104)), at(0.52, rise(104)), at(0.64, rise(72)), at(0.86, rise(70, 2)), at(0.92, rise(104)), OUT] },
   renverser: {
     duration: 3200, shown: 1, looks: [[0.36, 'is-greeted'], [0.62, '']], poses: [OUT, at(0.16, rise(2)), at(0.26, rise(3, -8)), at(0.34, rise(2)), at(0.52, rise(2)), at(0.6, rise(6, -7)), at(0.74, rise(2)), at(0.84, rise(2)), OUT],
-    props: [{ name: 'livre', origin: pivot(30, 254), poses: standing(at(0.26, 'none'), at(0.36, 'rotate(90deg)'), at(0.39, 'rotate(84deg)'), at(0.42, 'rotate(90deg)'), at(0.58, 'rotate(90deg)'), at(0.7, 'none')) }],
+    props: [{ name: 'livre', origin: pivot(30, 254), poses: standing(at(0.26, 'none'), { ...at(0.36, 'rotate(90deg)'), hit: true }, at(0.39, 'rotate(84deg)'), { ...at(0.42, 'rotate(90deg)'), hit: true }, at(0.58, 'rotate(90deg)'), at(0.7, 'none')) }],
   },
   redresser: {
     duration: 3200, shown: 1, poses: [OUT, at(0.16, rise(2)), at(0.28, rise(3, -5)), at(0.62, rise(3, -3)), at(0.7, rise(2)), at(0.75, rise(-1)), at(0.8, rise(2)), at(0.85, rise(2)), OUT],

@@ -6,7 +6,7 @@ import { TASTE_NAMES } from '../exlibris-ideas.js';
 import { isOnShelf } from '../finds.js';
 import { TEMPERAMENTS, cleanGuardian, cleanName, rooms, shownPearls, shownTraits, stageOf, temperament, withName } from '../guardian.js';
 import { PROFILE_NAME_MAX } from '../profile.js';
-import { getGuardian, getItems, saveGuardian, subscribe } from '../store.js';
+import { getGuardian, getItems, getSettings, saveGuardian, subscribe } from '../store.js';
 import { SALLES } from '../style.js';
 import { capitalize, countOf } from '../words.js';
 import { bound, el } from './dom.js';
@@ -14,7 +14,7 @@ import { guardianFigure, objectText, satelliteText } from './guardian-figure.js'
 import { growsHere } from './guardian-watch.js';
 import { formatDay } from './view-helpers.js';
 
-const GREETING = 1200; // ms
+const GREETING = 1400; // ms : la durée du sursaut, plus son petit retard d'une lune à l'autre
 
 /** Ce qu'il porte : [{ quoi, pour, date }]. */
 const worn = ({ coiffe, objet, ailes }) => [
@@ -81,17 +81,19 @@ export function mountGuardian(node) {
     const met = Boolean(clean.rencontre);
     const mood = here && whole ? temperament(getItems()).id : null;
     const ranked = rooms(shelf);
-    const key = JSON.stringify([stage, traits, perles, clean.nom, met, naming, message, mood, ranked]);
+    const key = JSON.stringify([stage, traits, perles, clean.nom, met, naming, message, mood, ranked, getSettings().style]);
     if (key === shown) return;
     shown = key;
 
     const typed = node.querySelector('#guardian-name'); // un volume arrivé d'ailleurs n'efface pas le nom en cours
     const kept = typed && { value: typed.value, focused: typed === document.activeElement, start: typed.selectionStart, end: typed.selectionEnd };
     const figure = el('div', { className: 'guardian-place' });
-    figure.append(guardianFigure({ stage, traits, perles: perles.length, rooms: ranked }));
+    figure.append(guardianFigure({ stage, traits, perles: perles.length, rooms: ranked, style: getSettings().style }));
+    let calming = 0;
     figure.addEventListener('pointerdown', () => { // pour le plaisir : rien n'en dépend, rien ne s'y gagne
       figure.classList.add('is-greeted');
-      setTimeout(() => figure.classList.remove('is-greeted'), GREETING);
+      clearTimeout(calming);
+      calming = setTimeout(() => figure.classList.remove('is-greeted'), GREETING);
     });
     const form = whole && (naming || !met);
     const temper = mood && (TEMPERAMENTS[mood] ? `D'après vos lectures, il est plutôt ${TEMPERAMENTS[mood].nom}.` : 'Il est curieux de tout.');

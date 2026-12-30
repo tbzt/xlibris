@@ -1,6 +1,6 @@
 # Brief : Tlön et son gardien
 
-**État : conçu avec l'utilisateur le 29 décembre 2026, puis relu face au code le même jour (commit `a983a43`). Codé : ses règles et son relevé (`js/guardian.js`), puis sa page, son dessin, son baptême, sa synchronisation et sa sauvegarde (`js/ui/guardian.js`, `guardian-figure.js`, `guardian-watch.js`, `css/guardian.css`). Ses apparitions, puis le nom Tlön et l'icône (30 décembre 2026). Les perles et le Récit (S164). Ses gestes, un par caractère (S165).**
+**État : conçu avec l'utilisateur le 29 décembre 2026, puis relu face au code le même jour (commit `a983a43`). Codé : ses règles et son relevé (`js/guardian.js`), puis sa page, son dessin, son baptême, sa synchronisation et sa sauvegarde (`js/ui/guardian.js`, `guardian-figure.js`, `guardian-watch.js`, `css/guardian.css`). Ses apparitions, puis le nom Tlön et l'icône (30 décembre 2026). Les perles et le Récit (S164). Ses gestes, un par caractère (S165). Un dessin par style (S166).**
 
 Relevé de la vraie collection fait le 29 décembre 2026 : coiffe de la science-fiction, surtout reconnue à une seule gamme de jeu ; objet, le dé ; deux caractères à égalité, l'aventureux et le tête en l'air. Chaque point est marqué **[décidé]** (par l'utilisateur) ou **[proposé]** (à valider ou à régler).
 
@@ -149,10 +149,11 @@ Parler, notifier, réclamer, faire un reproche, être triste, avoir faim, dépé
 - SVG écrit à la main et animations CSS, sans image ni dépendance.
 - **Crayonné [décidé]** : trait tremblé et gouache grenue, par filtres SVG. Ils coûtent cher à recalculer : chaque pièce qui bouge est un calque dessiné une fois, et l'on n'anime que les calques.
 - **De petites vies séparées [décidé]** : chaque lune flotte à son rythme, un pied tapote, le ruban ondule, les satellites font le tour de l'anneau en une minute et passent derrière lui. Les durées ne tombent jamais ensemble.
+- **Fluide [décidé, S166]** : un balancement va d'un bout à l'autre sans s'arrêter au milieu ; un geste suit une courbe continue, sauf un choc voulu ; rien ne coupe un mouvement en cours, on lui en ajoute un.
 - **Expression** : une paupière, un regard, la hauteur des lunes. Rien d'autre.
 - **Palette** : encre bleue, ivoire, ocre, un peu de rose.
 - **Création originale** : ne pas le rapprocher d'un personnage existant.
-- **Un seul personnage dans les trois styles** : il vient d'un livre, pas de l'interface **[proposé]**. Couleurs dans `css/themes.css`, ambiances claires et sombres.
+- **Un seul personnage dans les trois styles**, dessiné par trois mains **[fait, S166]** : crayonné au Cabinet, jouet peint au Rayonnage, estampe au Classique. Silhouette, pièces, places et gestes sont communs (`MANNERS` de `js/ui/guardian-figure.js`) ; une pièce ajoutée se dessine pour les trois. Couleurs dans `css/themes.css`, ambiances claires et sombres.
 - Ses lunes sont claires : vérifier qu'elles se détachent dans chaque ambiance claire.
 - **Icône** : le « ö » seul, lisible à 48 px, avec une version `maskable`. *Fait : un « ö » stylisé, et non le personnage (choix de l'utilisateur, 30 décembre 2026) : un livre rond, le plat à gauche et les pages à droite, sous deux lunes inégales. Deux pages au lieu de quatre à 48 px. Sources : `docs/maquettes/icone-tlon.svg` et `icone-tlon-petite.svg`.*
 - **Forme solennelle [proposée]** : le même être en constellation, dans l'esprit des atlas célestes gravés, en filigrane sur l'ex-libris et en tête du Récit.
