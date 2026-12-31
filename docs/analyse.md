@@ -314,6 +314,18 @@ Les titres manquants de la page de droite sont sur des lignes bougées (« Night
 - **Temps** : 9 à 14 s par photo sur l'ordinateur. Téléphone non mesuré.
 - **Pages de livre** : essayées dessinées seulement ; aucune vraie page de titre ou de copyright.
 
+## S179 — les contreparties des campagnes (2026-12-31)
+
+- **Ulule** : `rewards` dans la réponse déjà lue (`/v1/projects/<slug>`) : `title.fr`, `price`, `description_fr` en HTML, un objet par point de liste (`docs/samples/ulule-contreparties.json`).
+- **Game On Tabletop** : la page déjà lue porte `ul.list-rewards` : nom, prix, une phrase (« A + B + C »), mois de livraison (`docs/samples/page-gameontabletop-contreparties.html`).
+- Une seule campagne relevée par site : d'autres peuvent écrire leur contenu autrement, d'où la relecture avant création. Kickstarter et Gamefound : à coller.
+
+## Veille des nouveaux tomes — ce qui a été vérifié (2026-12-31, rien de codé)
+
+- **Catalogue de la BnF (SRU)** : lisible depuis le navigateur (CORS ouvert), donne éditeur, collection, numéro, année et ISBN ; seulement pour ce qui est déjà catalogué, avec un retard non mesuré.
+- **« Nouveautés Éditeurs » (BnF)** : parutions déclarées par les éditeurs, recherche par collection ou série. Pas de CORS ; le flux RSS ne couvre que les annonces récentes, sans collection ni ISBN ; la recherche par simple adresse n'a pas donné de résultat exploitable aux essais du jour.
+- **Vérification application fermée** : `periodicSync`, Chrome seulement, application installée, fréquence décidée par Chrome selon l'usage. Non essayé.
+
 ## Lancer et tester
 
     python3 -m http.server 8000 --bind 127.0.0.1

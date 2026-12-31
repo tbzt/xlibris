@@ -5,7 +5,7 @@
 // Par le relais (S58), à partir de l'adresse collée : la page de Game On Tabletop, et la fiche du projet dans l'API publique
 // d'Ulule (docs/samples/ulule-projet.json), une campagne à la fois. Jamais Kickstarter ni Gamefound.
 
-import { openGraphTag, relayPage } from './productpage.js';
+import { openGraphTag, plain, relayPage } from './productpage.js';
 
 const SITES = [
   // Titre : « Nouvelles Fables (Les XII Singes) », le porteur du projet entre parenthèses (quatre pages relevées).
@@ -44,13 +44,43 @@ export function campaignFromUrl(url) {
   return { lien: site ? bare(url) : url, titre: words.charAt(0).toUpperCase() + words.slice(1), source: null };
 }
 
+// --- Les contreparties (S179) : [{ nom, montant, livraison, texte }], texte : un objet par ligne ---
+// Échantillons du 2026-12-31 : docs/samples/ulule-contreparties.json, page-gameontabletop-contreparties.html.
+
+const MONTHS = ['jan', 'fev', 'mar', 'avr', 'mai', 'juin', 'juil', 'aou', 'sep', 'oct', 'nov', 'dec'];
+/** « Fev 2027 » → 2027-02 ; null sinon. */
+function shortMonth(text) {
+  const [, word, year] = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/([a-z]{3,})\.?\s+(20\d\d)/) ?? [];
+  const month = word ? MONTHS.findIndex((name) => word.startsWith(name)) : -1;
+  return month < 0 ? null : `${year}-${String(month + 1).padStart(2, '0')}`;
+}
+const withLots = (lots) => (lots.length ? { lots } : {});
+/** Un paragraphe ou un point de liste par ligne. */
+const linesOfHtml = (html) => String(html ?? '').split(/<\/(?:li|p|div)>|<br[^>]*>/i).map(plain).filter(Boolean).join('\n');
+
+const ululeLots = (project) => (project.rewards ?? []).filter(({ is_hidden, is_archived }) => !is_hidden && !is_archived).map((reward) => ({
+  nom: reward.title?.[project.lang] ?? Object.values(reward.title ?? {})[0] ?? 'Contrepartie', montant: Number.isFinite(reward.price) ? reward.price : null, livraison: null,
+  texte: linesOfHtml(reward[`description_${project.lang}`] || reward.description_fr || reward.description_en),
+})).filter(({ texte }) => texte).sort((a, b) => (a.montant ?? 0) - (b.montant ?? 0));
+
+const tabletopLots = (html) => html.split(/<a class="reward-thumbnail"/).slice(1).map((rest) => {
+  const [block] = rest.split('</a>'); // la dernière contrepartie ne va pas jusqu'au bas de la page
+  const paragraphs = [...(block.split(/class="reward-title"/)[1] ?? '').matchAll(/<p([^>]*)>([\s\S]*?)<\/p>/g)];
+  const amount = plain(block.match(/reward-header"[^>]*>\s*<span>([\s\S]*?)<\/span>/)?.[1] ?? '').match(/(\d[\d\s]*(?:[.,]\d+)?)\s*€/)?.[1];
+  return {
+    nom: plain(block.match(/class="reward-title">([\s\S]*?)<\/h4>/)?.[1] ?? ''), montant: amount ? Number(amount.replace(/\s/g, '').replace(',', '.')) : null,
+    livraison: shortMonth(plain(paragraphs.find(([, attributes]) => /text-right/.test(attributes))?.[2] ?? '')),
+    texte: paragraphs.filter(([, attributes]) => !/text-right/.test(attributes)).map(([, , text]) => linesOfHtml(text)).join('\n'),
+  };
+}).filter(({ nom, texte }) => nom && texte);
+
 /** D'après la page copiée : { lien, titre, editeur, couvertureUrl, source } ; sans titre lisible, ce que dit l'adresse. */
 export function campaignFromPage(html, url) {
   const site = siteOf(url);
   const title = openGraphTag(html, 'og:title');
   if (!site || !title) return campaignFromUrl(url);
   const [, titre = title, editeur = null] = title.match(site.owner ?? /$^/) ?? [];
-  return { lien: bare(url), titre, editeur, couvertureUrl: openGraphTag(html, 'og:image'), source: site.source };
+  return { lien: bare(url), titre, editeur, couvertureUrl: openGraphTag(html, 'og:image'), source: site.source, ...withLots(site.source === 'gameontabletop' ? tabletopLots(html) : []) };
 }
 
 /** Fiche d'un projet Ulule (API) → comme campaignFromPage, avec le mois de livraison annoncé ; null sans titre. */
@@ -59,7 +89,7 @@ export function campaignFromUlule(project, url) {
   if (!titre) return null;
   return {
     lien: bare(url), titre, editeur: project.owner?.name || null, couvertureUrl: project.main_image?.full ?? project.image ?? null,
-    livraison: /^\d{4}-(0[1-9]|1[0-2])$/.test(project.date_delivery ?? '') ? project.date_delivery : null, source: 'ulule',
+    livraison: /^\d{4}-(0[1-9]|1[0-2])$/.test(project.date_delivery ?? '') ? project.date_delivery : null, source: 'ulule', ...withLots(ululeLots(project)),
   };
 }
 

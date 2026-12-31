@@ -1,0 +1,352 @@
+{
+ "_note": "https://api.ulule.com/v1/projects/thorgal-le-jeu-de-role, relevé le 2026-12-31 : le champ rewards, réduit aux clés utiles",
+ "lang": "fr",
+ "name_fr": "Thorgal, le jeu de rôle",
+ "name_en": "",
+ "rewards": [
+  {
+   "id": 5541423,
+   "title": {
+    "fr": "ODIN"
+   },
+   "price": 180,
+   "description_fr": "<ul><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">📗 Le Livre de base de </span></span><em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">Thorgal, le jeu de rôle</span></span></em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">, version collector.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">📙 La campagne </span></span><em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">Récits du Northland</span></span></em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🛡️ L'écran du MJ.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🃏Les cartes d'aides de jeu et de pouvoirs atlantes.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🎲 Un set de dés officiel </span></span><em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">Thorgal, le jeu de rôle</span></span></em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🎁 Le livret Supplément divin.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🎁 Un poster recto-verso des cartes du Northland.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">💾 Les versions numériques associées.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🎁 Des fiches de personnage et de communauté en PDF.</span></span></p></li></ul>",
+   "is_hidden": false,
+   "is_archived": false,
+   "shippings": {
+    "date_delivery": "2027-01",
+    "phone_number_required": false,
+    "shipping_type": "physical-delivery",
+    "tax_address_required": false,
+    "zones": [
+     {
+      "all_countries": [
+       "FR"
+      ],
+      "areas": null,
+      "countries": [
+       "FR"
+      ],
+      "home_delivery": {
+       "band_type": "priced_per_cart",
+       "bands": [
+        {
+         "id": 72466,
+         "price": 10,
+         "threshold": 0
+        },
+        {
+         "id": 72467,
+         "price": 12,
+         "threshold": 50.01
+        },
+        {
+         "id": 72468,
+         "price": 15,
+         "threshold": 120.01
+        }
+       ],
+       "id": 51652,
+       "is_default": true
+      },
+      "id": 129631,
+      "is_default": true
+     },
+     {
+      "all_countries": [
+       "BE",
+       "CH"
+      ],
+      "areas": null,
+      "countries": [
+       "BE",
+       "CH"
+      ],
+      "home_delivery": {
+       "band_type": "priced_per_cart",
+       "bands": [
+        {
+         "id": 72469,
+         "price": 12,
+         "threshold": 0
+        },
+        {
+         "id": 72470,
+         "price": 15,
+         "threshold": 50.01
+        },
+        {
+         "id": 72471,
+         "price": 18,
+         "threshold": 120.01
+        }
+       ],
+       "id": 51654,
+       "is_default": true
+      },
+      "id": 129633,
+      "is_default": false
+     }
+    ]
+   }
+  },
+  {
+   "id": 5544801,
+   "title": {
+    "fr": "FREYJA"
+   },
+   "price": 50,
+   "description_fr": "<ul><li><p><span style=\"text-transform: none;\">📘 </span>Le Livre de base de <em>Thorgal, le jeu de rôle</em>, en version imprimée</p></li><li><p><span style=\"text-transform: none;\">💾</span> La version numérique associée.</p></li></ul>",
+   "is_hidden": false,
+   "is_archived": false,
+   "shippings": {
+    "date_delivery": "2027-01",
+    "phone_number_required": false,
+    "shipping_type": "physical-delivery",
+    "tax_address_required": false,
+    "zones": [
+     {
+      "all_countries": [
+       "FR"
+      ],
+      "areas": null,
+      "countries": [
+       "FR"
+      ],
+      "home_delivery": {
+       "band_type": "priced_per_cart",
+       "bands": [
+        {
+         "id": 72466,
+         "price": 10,
+         "threshold": 0
+        },
+        {
+         "id": 72467,
+         "price": 12,
+         "threshold": 50.01
+        },
+        {
+         "id": 72468,
+         "price": 15,
+         "threshold": 120.01
+        }
+       ],
+       "id": 51652,
+       "is_default": true
+      },
+      "id": 129631,
+      "is_default": true
+     },
+     {
+      "all_countries": [
+       "BE",
+       "CH"
+      ],
+      "areas": null,
+      "countries": [
+       "BE",
+       "CH"
+      ],
+      "home_delivery": {
+       "band_type": "priced_per_cart",
+       "bands": [
+        {
+         "id": 72469,
+         "price": 12,
+         "threshold": 0
+        },
+        {
+         "id": 72470,
+         "price": 15,
+         "threshold": 50.01
+        },
+        {
+         "id": 72471,
+         "price": 18,
+         "threshold": 120.01
+        }
+       ],
+       "id": 51654,
+       "is_default": true
+      },
+      "id": 129633,
+      "is_default": false
+     }
+    ]
+   }
+  },
+  {
+   "id": 5544800,
+   "title": {
+    "fr": "FRIGG"
+   },
+   "price": 125,
+   "description_fr": "<ul><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">📘 Le Livre de base de </span></span><em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">Thorgal, le jeu de rôle</span></span></em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">📙 La campagne </span></span><em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">Récits du Northland</span></span></em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🛡️ L'écran du MJ.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🃏Les cartes d'aides de jeu et de pouvoirs atlantes.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🎁 Le livret Supplément divin.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🎁 Un poster recto-verso des cartes du Northland.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">💾 Les versions numériques associées.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🎁 Des fiches de personnage et de communauté en PDF.</span></span></p></li></ul>",
+   "is_hidden": false,
+   "is_archived": false,
+   "shippings": {
+    "date_delivery": "2027-01",
+    "phone_number_required": false,
+    "shipping_type": "physical-delivery",
+    "tax_address_required": false,
+    "zones": [
+     {
+      "all_countries": [
+       "FR"
+      ],
+      "areas": null,
+      "countries": [
+       "FR"
+      ],
+      "home_delivery": {
+       "band_type": "priced_per_cart",
+       "bands": [
+        {
+         "id": 72466,
+         "price": 10,
+         "threshold": 0
+        },
+        {
+         "id": 72467,
+         "price": 12,
+         "threshold": 50.01
+        },
+        {
+         "id": 72468,
+         "price": 15,
+         "threshold": 120.01
+        }
+       ],
+       "id": 51652,
+       "is_default": true
+      },
+      "id": 129631,
+      "is_default": true
+     },
+     {
+      "all_countries": [
+       "BE",
+       "CH"
+      ],
+      "areas": null,
+      "countries": [
+       "BE",
+       "CH"
+      ],
+      "home_delivery": {
+       "band_type": "priced_per_cart",
+       "bands": [
+        {
+         "id": 72469,
+         "price": 12,
+         "threshold": 0
+        },
+        {
+         "id": 72470,
+         "price": 15,
+         "threshold": 50.01
+        },
+        {
+         "id": 72471,
+         "price": 18,
+         "threshold": 120.01
+        }
+       ],
+       "id": 51654,
+       "is_default": true
+      },
+      "id": 129633,
+      "is_default": false
+     }
+    ]
+   }
+  },
+  {
+   "id": 6247824,
+   "title": {
+    "fr": "THOR"
+   },
+   "price": 165,
+   "description_fr": "<ul><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">📗 Le Livre de base de </span></span><em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">Thorgal, le jeu de rôle</span></span></em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">, version collector.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">📙 La campagne </span></span><em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">Récits du Northland</span></span></em><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🛡️ L'écran du MJ.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🃏Les cartes d'aides de jeu et de pouvoirs atlantes.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🎁 Le livret Supplément divin.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🎁 Un poster recto-verso des cartes du Northland.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">💾 Les versions numériques associées.</span></span></p></li><li><p><span style=\"text-decoration: none;\"><span style=\"text-transform: none;\">🎁 Des fiches de personnage et de communauté en PDF.</span></span></p></li></ul>",
+   "is_hidden": false,
+   "is_archived": false,
+   "shippings": {
+    "date_delivery": "2027-01",
+    "phone_number_required": false,
+    "shipping_type": "physical-delivery",
+    "tax_address_required": false,
+    "zones": [
+     {
+      "all_countries": [
+       "FR"
+      ],
+      "areas": null,
+      "countries": [
+       "FR"
+      ],
+      "home_delivery": {
+       "band_type": "priced_per_cart",
+       "bands": [
+        {
+         "id": 72466,
+         "price": 10,
+         "threshold": 0
+        },
+        {
+         "id": 72467,
+         "price": 12,
+         "threshold": 50.01
+        },
+        {
+         "id": 72468,
+         "price": 15,
+         "threshold": 120.01
+        }
+       ],
+       "id": 51652,
+       "is_default": true
+      },
+      "id": 129631,
+      "is_default": true
+     },
+     {
+      "all_countries": [
+       "BE",
+       "CH"
+      ],
+      "areas": null,
+      "countries": [
+       "BE",
+       "CH"
+      ],
+      "home_delivery": {
+       "band_type": "priced_per_cart",
+       "bands": [
+        {
+         "id": 72469,
+         "price": 12,
+         "threshold": 0
+        },
+        {
+         "id": 72470,
+         "price": 15,
+         "threshold": 50.01
+        },
+        {
+         "id": 72471,
+         "price": 18,
+         "threshold": 120.01
+        }
+       ],
+       "id": 51654,
+       "is_default": true
+      },
+      "id": 129633,
+      "is_default": false
+     }
+    ]
+   }
+  }
+ ]
+}

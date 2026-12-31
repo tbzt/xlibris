@@ -42,7 +42,7 @@ test('Fiche : le PDF sous le titre, le prêt en cours avant la lecture, « C\'es
   assert.ok(render.indexOf('pdfLead(item') < render.indexOf("strate('record-own'"), 'PDF dans l\'en-tête');
   assert.ok(render.indexOf("lendingNow && !staged ? loan : ''") < render.indexOf('readingBlock(item'), 'prêt en cours d\'abord');
   assert.ok(render.indexOf("className: 'record-side'") < render.indexOf("className: 'record-first'"), 'sur grand écran aussi (S137)');
-  const order = source.slice(source.indexOf('function orderBlock'), source.indexOf('function wishlistBlock'));
+  const order = source.slice(source.indexOf('function orderBlock'), source.indexOf('function lotBlock'));
   const last = order.slice(order.lastIndexOf("return el('div', { className: 'record-order' }"));
   assert.ok(last.indexOf('button)') < last.indexOf('checklist'), 'bouton avant la liste');
 });

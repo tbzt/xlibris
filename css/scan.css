@@ -188,3 +188,16 @@ main:has(.scan-result > .proposal) .order-entry { display: none; }
 .magazine-form .field { margin: .75rem 0; }
 .magazine-form .manual-photo[hidden] { display: none; }
 .magazine-form .field-row label.button { margin: 0; }
+
+/* S179 : le contenu d'un lot de souscription, relu avant de créer les fiches */
+.lot-details { margin: .75rem 0; }
+.lot-choices fieldset { margin: 0; padding: 0; border: 0; }
+.lot-choices legend { padding: 0; font-weight: 600; }
+.lot-choices .radio { align-items: center; min-height: 2.75rem; padding: 0; }
+.lot-form textarea { box-sizing: border-box; width: 100%; padding: .5rem .75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
+.lot-volumes { margin: .5rem 0; padding: 0; list-style: none; }
+.lot-volumes li { display: flex; align-items: center; gap: .75rem; min-height: 3rem; padding: .25rem 0; border-bottom: 1px solid var(--rule); }
+.lot-volumes li > input { flex: none; width: 1.25rem; height: 1.25rem; }
+.lot-volumes li > div { flex: 1; min-width: 0; }
+.lot-volumes div > input { box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: 0 .75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
+.lot-volumes li:has(> input:not(:checked)) div > input { color: var(--muted); }

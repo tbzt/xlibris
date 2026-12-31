@@ -5,10 +5,10 @@ import { el } from './dom.js';
 
 /**
  * prefix : identifiants des champs ; commande : valeurs de départ (sans jour connu, le champ reste vide), absente pour une
- * nouvelle commande, alors proposée à aujourd'hui (S86) ; campaigns : commandes en cours, dont le nom choisi reprend
- * les informations. Retourne { node, read() } ; read() rend les valeurs saisies et lève une erreur lisible.
+ * nouvelle commande, alors proposée à aujourd'hui (S86) ; onName() : le nom de la campagne change (S179) ; campaigns : commandes en cours, dont le nom choisi reprend
+ * les informations. Retourne { node, read(), set(valeurs), name() } ; read() rend les valeurs saisies et lève une erreur lisible.
  */
-export function orderFields(prefix, known, { campaigns = [], today }) {
+export function orderFields(prefix, known, { campaigns = [], today, onName = () => {} }) {
   const commande = known ?? { commandeLe: today };
   const input = (name, props) => el('input', { id: `${prefix}-${name}`, autocomplete: 'off', ...props });
   const inputs = {
@@ -28,6 +28,7 @@ export function orderFields(prefix, known, { campaigns = [], today }) {
     inputs.commandeLe.value = known.commandeLe ?? '';
     inputs.lien.value = known.lien ?? '';
   });
+  inputs.campagne.addEventListener('input', onName);
   const field = (name, label) => el('div', { className: 'order-field' }, el('label', { htmlFor: inputs[name].id }, label), inputs[name]);
   const node = el('div', { className: 'order-fields' },
     field('campagne', 'Souscription ou commande'),
@@ -39,6 +40,11 @@ export function orderFields(prefix, known, { campaigns = [], today }) {
   const values = () => Object.fromEntries(Object.entries(inputs).map(([name, { value }]) => [name, value]));
   return {
     node,
+    name: () => inputs.campagne.value.trim(),
+    set(next) {
+      if (next.montant != null) inputs.montant.value = next.montant.toLocaleString('fr', { useGrouping: false });
+      if (next.livraison) inputs.livraison.value = next.livraison;
+    },
     read() {
       readOrder(values());
       return values();

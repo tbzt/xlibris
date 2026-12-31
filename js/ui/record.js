@@ -32,7 +32,7 @@ import {
 import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
   getReadings,
-  addItems, askToBorrow, cancelGift, cancelRequest, canEditLibrary, clearGranted, getMyRequest, getSharing, memberProfile, ownsLibrary, requestsOpen, setRequestState, deletePhoto, getItems, getUpkeep, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
+  addItems, askToBorrow, cancelGift, cancelRequest, canEditLibrary, clearGranted, getMyRequest, getSharing, memberProfile, ownsLibrary, requestsOpen, setRequestState, deletePhoto, getItem, getItems, getUpkeep, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
 } from '../store.js';
 import { formatNumbers, seriesDocId, tomeNumber, wishlistTome } from '../series.js';
 import { seriesHref } from './series-album.js';
@@ -60,9 +60,11 @@ import { WISH_LABELS, siteOf, withWish } from '../wish.js';
 import { DUE_SOON_DAYS, borrow, daysBetween, dueText, extendBorrow, giveBackBorrowed, isAtHome } from '../borrow.js';
 import { alignCampaign, campaignMembers, deliveryText, isAwaited, isLate, knownCampaigns, placeOrder, receiveOrder } from '../orders.js';
 import { orderFields } from './order-form.js';
+import { lotEditor } from './lot-form.js';
+import { sharePrice, splitLot } from '../lots.js';
 import { attachPdf } from '../merge.js';
 import { cloudService } from '../pdf.js';
-import { isCampaignPage } from '../sources/campaign.js';
+import { campaignTarget, isCampaignPage, readCampaign } from '../sources/campaign.js';
 import { capitalize, countOf, firstNames, longestWord, ofName, splitLong } from '../words.js';
 import { around } from '../around.js';
 import { rangeHref, rangeSentence } from './range.js';
@@ -1091,7 +1093,7 @@ function borrowBlock(item, rerender) {
  * cochés de la même campagne. En consultation, les lignes d'état seules.
  */
 function orderBlock(item, rerender) {
-  if (!isAwaited(item)) return null;
+  if (!isAwaited(item)) return item.commande && canEditLibrary() ? arrivedLot(item, rerender) : null;
   const { campagne, lien, montant, commandeLe } = item.commande ?? {};
   const members = campaignMembers(getItems(), item);
   const others = members.filter((other) => other.id !== item.id);
@@ -1151,8 +1153,62 @@ function orderBlock(item, rerender) {
     }
   });
   // S83 (F4) : le bouton avant la liste des autres objets de la campagne, qui peut être longue.
-  return el('div', { className: 'record-order' }, ...lines, el('div', { className: 'actions' }, button), checklist,
+  return el('div', { className: 'record-order' }, ...lines, el('div', { className: 'actions' }, button), checklist, others.length ? '' : lotBlock(item, rerender),
     el('details', {}, el('summary', {}, `Modifier la ${isSubscription(item.commande) ? 'souscription' : 'commande'}`), form));
+}
+
+/** S179 : un lot noté comme un seul objet, éclaté en volumes. Les contreparties se lisent sur la page de la campagne, sur demande. */
+function lotBlock(item, rerender) {
+  const { lien, campagne } = item.commande;
+  const problem = el('p', { className: 'add-problem', role: 'alert', hidden: true });
+  const say = (text = '') => { problem.textContent = text; problem.hidden = !text; };
+  const make = el('button', { type: 'button', className: 'primary', hidden: true, onclick: () => {
+    try {
+      const { premier, autres } = splitLot(montant != null && item.commande.montant == null ? { ...item, commande: { ...item.commande, montant } } : item, lot.read(), { commun: lot.commun(), date: today() });
+      putItems([premier]);
+      const ids = addItems(autres);
+      rerender(premier);
+      offerUndoAdd(`${autres.length + 1} volumes notés dans « ${premier.commande.campagne} ».`, ids, () => { putItems([item]); rerender(item); });
+    } catch (error) { say(error.message); }
+  } });
+  let montant = null; // celui de la contrepartie choisie, si la souscription n'en avait pas
+  const lot = lotEditor(`lot-${item.id}`, {
+    onLot: (chosen) => { montant = chosen.montant; },
+    campagne: () => campagne ?? item.meta.titre, commun: item.meta.gamme ?? item.meta.serie ?? '',
+    onChange: (count) => { make.hidden = count < 2; make.textContent = `Créer les ${count} fiches`; },
+  });
+  const readable = lien && getRelay() && isCampaignPage(lien) && campaignTarget(lien);
+  const read = readable ? el('button', { type: 'button', onclick: async () => {
+    read.disabled = true;
+    say();
+    try {
+      const { lots = [] } = await readCampaign(lien, getRelay());
+      lot.setLots(lots);
+      if (lots.length) read.remove();
+      else say('Cette page ne détaille pas ses contreparties : collez le contenu du lot.');
+    } catch (error) { say(`${error.message}. Collez le contenu du lot.`); }
+    read.disabled = false;
+  } }, 'Lire les contreparties de la campagne') : '';
+  return el('details', { className: 'lot-details' }, el('summary', {}, 'C\'est un lot de plusieurs volumes'), read, lot.node,
+    el('p', { className: 'note' }, 'Cette fiche devient le premier volume et garde ses notes ; les autres ont la même souscription. Le montant n\'est compté qu\'une fois.'), problem, make);
+}
+/** Le lot est arrivé : l'éclater encore, ou partager son montant entre ses volumes. */
+function arrivedLot(item, rerender) {
+  const members = campaignMembers(getItems(), item);
+  if (members.length < 2) return isSubscription(item.commande) ? el('div', { className: 'record-order' }, lotBlock(item, rerender)) : null;
+  const shared = sharePrice(members);
+  if (!shared.length) return null;
+  const montant = members.find(({ commande }) => commande.montant != null).commande.montant;
+  const printed = shared.every(({ meta }) => meta.prixInitial?.montant > 0);
+  return el('div', { className: 'record-order' },
+    el('p', {}, `${money(montant, 'EUR')} pour ${members.length} objets.`),
+    el('div', { className: 'actions' }, el('button', { type: 'button', onclick: () => {
+      const before = members.filter(({ id }) => shared.some((other) => other.id === id));
+      putItems(shared);
+      rerender(shared.find(({ id }) => id === item.id) ?? item);
+      offerUndo('Prix réparti entre les volumes du lot.', () => { putItems(before); rerender(getItem(item.id) ?? item); });
+    } }, 'Répartir ce prix entre eux')),
+    el('p', { className: 'note' }, printed ? 'En proportion de leur prix imprimé.' : 'En parts égales : corrigez ensuite si vous le voulez.'));
 }
 
 /** Wishlist : « Je l'ai acheté » passe le volume dans la bibliothèque, avec la date et le prix payé facultatif. */

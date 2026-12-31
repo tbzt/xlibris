@@ -32,6 +32,8 @@ import { BORROW_DAYS, addDays, borrow, knownLenders, readOnSite } from '../borro
 import { alignCampaign, campaignMembers, deliveryText, isAwaited, knownCampaigns, placeOrder, receiveOrder, receiveWith } from '../orders.js';
 import { campaignFromPage, campaignFromUrl, campaignTarget, isCampaignPage, readCampaign } from '../sources/campaign.js';
 import { orderFields } from './order-form.js';
+import { lotEditor } from './lot-form.js';
+import { lotMeta } from '../lots.js';
 import { leatherFromCover } from '../cover-color.js';
 import { markWanted } from '../duplicates.js';
 import { photoToDataUrl } from '../photo.js';
@@ -45,7 +47,7 @@ import { distinctions, triage } from '../triage.js';
 import { queuedMatches } from '../burst.js';
 import { parseTitleQuery, sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
 import {
-  addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getFriendCatalogues, getItems, getItem, getLibraries, getLibrary, getPeriodicals, getSettings, getSync, getUser, putBurstEntry, putItems, saveItem, savePeriodical, savePhoto, saveSettings, subscribe,
+  addItem, addItems, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getFriendCatalogues, getItems, getItem, getLibraries, getLibrary, getPeriodicals, getSettings, getSync, getUser, putBurstEntry, putItems, saveItem, savePeriodical, savePhoto, saveSettings, subscribe,
 } from '../store.js';
 import { queueRecordOpen } from './collection.js';
 import { choiceBoard } from './choice-board.js';
@@ -755,10 +757,35 @@ export function renderScan(root) {
     const state = { kind: 'objet', noCode: true, code: null, objectType: type, objectChosen: Boolean(type), order: true };
     const title = el('input', { id: 'order-title', autocomplete: 'off', value: seed.titre ?? '' });
     const publisher = el('input', { id: 'order-publisher', autocomplete: 'off', value: seed.editeur ?? '', placeholder: 'facultatif' });
-    const fields = orderFields('order', commande ?? { commandeLe: today(), lien: seed.lien, campagne: seed.source || seed.lien ? seed.titre : '', livraison: seed.livraison }, { campaigns: knownCampaigns(getItems()), today: today() });
+    const fields = orderFields('order', commande ?? { commandeLe: today(), lien: seed.lien, campagne: seed.source || seed.lien ? seed.titre : '', livraison: seed.livraison }, { campaigns: knownCampaigns(getItems()), today: today(), onName: () => lot.follow() });
     const problem = el('p', { className: 'add-problem', role: 'alert', hidden: true });
+    // S179 : une contrepartie de plusieurs volumes, tous notés d'un coup
+    const lot = lotEditor('order', {
+      lots: seed.lots, campagne: () => fields?.name() || title.value.trim(), onLot: (chosen) => fields.set(chosen),
+      onChange: (count) => { single.hidden = count > 0; another.hidden = count > 0; main.textContent = count ? `Ajouter ${plural(count, 'volume')} aux attendus` : 'Ajouter aux attendus'; },
+    });
+    const addLot = (volumes) => {
+      const details = fields.read();
+      const campagne = details.campagne.trim() || title.value.trim();
+      if (!campagne) throw new Error('Nommez la souscription : elle réunit les volumes du lot.');
+      const kind = chosenType(state);
+      const items = volumes.map((volume) => {
+        const meta = lotMeta(volume, { type: resolveKind(kind).type, commun: lot.commun(), editeur: publisher.value });
+        const item = placeOrder(buildItem({ meta, ids: {}, sources: [{ nom: 'manuel', date: today(), champs: Object.keys(meta) }] }, { type: kind, possession: 'possede' }), { ...details, campagne }, today());
+        return volume.plusieurs ? markWanted(item) : item;
+      });
+      const members = campaignMembers(getItems(), { id: null, ...items[0] });
+      const aligned = alignCampaign(members, items[0].commande);
+      const before = members.filter(({ id }) => aligned.some((other) => other.id === id));
+      if (aligned.length) putItems(aligned);
+      const text = `${plural(items.length, 'volume')} de « ${campagne} » ${items.length > 1 ? 'notés' : 'noté'}, pas encore ${items.length > 1 ? 'arrivés' : 'arrivé'}.`;
+      offerUndoAdd(text, addItems(items), () => { if (before.length) putItems(before); });
+      closeCard(text);
+    };
     const add = (another) => () => {
       try {
+        const volumes = lot.read();
+        if (volumes.length) { addLot(volumes); return; }
         const values = { titre: title.value.trim(), editeur: publisher.value.trim(), ...(seed.couvertureUrl ? { couvertureUrl: seed.couvertureUrl } : {}) };
         if (!values.titre) throw new Error('Indiquez au moins un titre.');
         // Provenance : la page pour ce qu'elle a donné et qui n'a pas été changé, la saisie pour le reste.
@@ -778,20 +805,23 @@ export function renderScan(root) {
         problem.hidden = false;
       }
     };
+    const single = el('div', { className: 'order-field' }, el('label', { htmlFor: 'order-title' }, 'Titre'), title);
+    const main = el('button', { className: 'primary' }, 'Ajouter aux attendus');
+    const another = el('button', { type: 'button', onclick: add(true) }, 'Ajouter, puis un autre objet');
     status.textContent = note || 'Souscription ou commande à noter.';
     result.replaceChildren(el('form', { className: 'proposal order-form', onsubmit: (event) => { event.preventDefault(); add(false)(); } },
       el('h2', {}, 'Commandé, pas encore arrivé'),
       note ? el('p', {}, note) : '',
       seed.couvertureUrl ? el('img', { className: 'order-banner', src: seed.couvertureUrl, alt: '', referrerPolicy: 'no-referrer' }) : '',
-      el('div', { className: 'order-field' }, el('label', { htmlFor: 'order-title' }, 'Titre'), title),
+      single,
       seed.titre && !seed.source ? el('p', { className: 'note' }, 'Titre tiré de l\'adresse : corrigez-le.') : '',
       el('div', { className: 'order-field' }, el('label', { htmlFor: 'order-publisher' }, 'Éditeur'), publisher),
       typeSelect(state),
+      el('details', { className: 'lot-details', open: Boolean(seed.lots?.length) }, el('summary', {}, 'C\'est un lot de plusieurs volumes'), lot.node),
       fields.node,
       problem,
       el('div', { className: 'scan-actions' },
-        el('button', { className: 'primary' }, 'Ajouter aux attendus'),
-        el('button', { type: 'button', onclick: add(true) }, 'Ajouter, puis un autre objet'),
+        main, another,
         el('button', { type: 'button', className: 'link', onclick: () => closeCard() }, 'Abandonner'))));
     title.focus();
   }
