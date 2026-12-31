@@ -307,6 +307,13 @@ Casus Belli n° 48, photos de l'utilisateur en 1666 × 2212, ombre du téléphon
 
 Les titres manquants de la page de droite sont sur des lignes bougées (« Nightstalker », « Tamnis ») ; à gauche, sur de l'orange pâle. 2 à 3 secondes pour une zone, 7 à 11 pour une page entière, trois lectures lancées à la fois. **Temps sur le téléphone : non mesuré.**
 
+## S178 — la photo lue d'office (2026-12-31)
+
+- **Grandes lettres** : l'encre seule écarte comme une image tout trait trop gros. La page réduite à 700 points, traits de 40 : la couverture de Casus Belli n° 48 donne « casus » (10 % de la hauteur) ; à 450, rien ; à 1000, « asus ». « BELLI », en blanc sur l'image, et « #48 » ne sortent dans aucun essai. Un seul mot suffit pour un titre déjà connu.
+- **Pièges vus sur les vraies pages** : « EN DIRECT #7 » est une rubrique, « Dans Casus Belli n° 49 » annonce le suivant. Un numéro n'est proposé que près du titre ou seul sur sa ligne.
+- **Temps** : 9 à 14 s par photo sur l'ordinateur. Téléphone non mesuré.
+- **Pages de livre** : essayées dessinées seulement ; aucune vraie page de titre ou de copyright.
+
 ## Lancer et tester
 
     python3 -m http.server 8000 --bind 127.0.0.1

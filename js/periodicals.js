@@ -125,17 +125,18 @@ export function suggestedIssue(volumes) {
 }
 
 /**
- * Le volume à ajouter. values : { nom, numero, accroche, parution, prix, ean, issn, lus, fiche } ; lus : champs tenus du code-barres (S171) ; lève une erreur lisible sans titre de magazine ou sans
+ * Le volume à ajouter. values : { nom, numero, accroche, parution, prix, ean, issn, lus, fiche } ; lus : champs tenus du code-barres (S171), vus : d'une page en photo (S178) ; lève une erreur lisible sans titre de magazine ou sans
  * numéro. Rien d'autre n'est obligatoire.
  */
-export function buildIssue({ nom, numero, accroche = '', parution = '', prix = null, ean = null, fiche = null, issn = fiche?.issn, lus = [] }, date) {
+export function buildIssue({ nom, numero, accroche = '', parution = '', prix = null, ean = null, fiche = null, issn = fiche?.issn, lus = [], vus = [] }, date) {
   const serie = String(nom ?? '').replace(/\s+/g, ' ').trim();
   const tome = cleanIssue(numero);
   if (!serie) throw new Error('Quel magazine ? Écrivez son titre.');
   if (!tome) throw new Error('Quel numéro ? « 58 », « 4001-4002 » ou « HS 3 ».');
   const hook = accroche.replace(/\s+/g, ' ').trim();
   const annee = periodYear(parution);
-  const mine = ['titre', 'serie', 'tome', ...(parution ? ['parution'] : []), ...(annee ? ['annee'] : []), ...(prix != null ? ['prixInitial'] : [])].filter((field) => !lus.includes(field));
+  const seen = [...vus, ...(vus.includes('parution') && annee ? ['annee'] : [])];
+  const mine = ['titre', 'serie', 'tome', ...(parution ? ['parution'] : []), ...(annee ? ['annee'] : []), ...(prix != null ? ['prixInitial'] : [])].filter((field) => !lus.includes(field) && !seen.includes(field));
   return {
     type: 'magazine', possession: 'possede', supports: ['papier'],
     ids: { ...(ean ? { ean } : {}), ...(issn ? { issn } : {}) },
@@ -144,7 +145,7 @@ export function buildIssue({ nom, numero, accroche = '', parution = '', prix = n
       ...(fiche?.editeur ? { editeur: fiche.editeur } : {}), ...(prix != null ? { prixInitial: { montant: prix, devise: 'EUR', source: lus.includes('prixInitial') ? 'code-barres' : 'manuel' } } : {}),
     },
     lecture: { statut: null },
-    sources: [{ nom: 'manuel', date, champs: mine }, ...(lus.length ? [{ nom: 'code-barres', date, champs: lus }] : []),
+    sources: [{ nom: 'manuel', date, champs: mine }, ...(lus.length ? [{ nom: 'code-barres', date, champs: lus }] : []), ...(seen.length ? [{ nom: 'photo', date, champs: seen }] : []),
       ...(fiche?.bnfArk && (fiche.editeur || fiche.issn) ? [{ nom: 'bnf', date: fiche.date ?? date, champs: [...(fiche.editeur ? ['editeur'] : []), ...(fiche.issn ? ['issn'] : [])] }] : [])],
   };
 }

@@ -3,10 +3,11 @@
 
 import { fitsEra, knownPeriodicals, matchPeriodicals, nameAsWritten, periodicalFacts, periodicalRecord, plainName, periodicalId, resolveTitle, suggestedIssue, buildIssue } from '../periodicals.js';
 import { readIssue, readPrice } from '../press-code.js';
-import { cleanIssue, issueText, issueTitle, parsePeriod, sameIssue } from '../issues.js';
+import { cleanIssue, issueText, issueTitle, parsePeriod, periodText, sameIssue } from '../issues.js';
 import { POSSESSION_LABELS } from '../schema.js';
 import { countOf } from '../words.js';
 import { photoToDataUrl } from '../photo.js';
+import { withText } from '../texts.js';
 import { el } from './dom.js';
 
 const SHOWN = 6;
@@ -25,15 +26,18 @@ function priceIn(text) {
  * searchTitles(text) → propositions de la BnF ; onPhoto(dataUrl | null) ; onNext(item, fiche) : ajouter, puis le suivant ;
  * otherButtons(makeItem) : les autres façons d'ajouter (souhait, emprunt, commande) ; onAdd(item, fiche) : prévenu avant chaque ajout ;
  * onCancel() ; onSearch(text) ou null : chercher ce texte dans les catalogues ; exits : les sorties, à la place de « Fermer ».
- * S172 — onRead(remplir) : photographier la ligne imprimée près du code ; remplir({ nom, fiche, numero }) verse ce qui a été lu.
+ * S178 — onRead() : photographier le sommaire, l'ours ou la ligne près du code. form.fill({ nom, fiche, numero, parution }) verse ce qui a été lu,
+ * form.reading() dit où en est la saisie, form.showTexts([{ id, texte }]) montre les textes joints, gardés avec le numéro ; onDropText(id).
  * S171 — seed.press : ce que dit le code-barres (js/press-code.js) ; seed.among : les titres connus qu'il peut désigner.
  */
-export function magazineForm(seed, { items, records, today, note = '', photo = null, searchTitles, onPhoto, onNext, onAdd, otherButtons, onCancel, onSearch = null, exits = null, onRead = null }) {
+export function magazineForm(seed, { items, records, today, note = '', photo = null, searchTitles, onPhoto, onNext, onAdd, otherButtons, onCancel, onSearch = null, exits = null, onRead = null, onDropText = () => {} }) {
   const known = knownPeriodicals(items, records);
   let chosen = seed.nom ? { nom: seed.nom, fiche: seed.fiche ?? records.get(known.find(({ nom }) => plainName(nom) === plainName(seed.nom))?.id) ?? null } : null;
   let asked = 0;
   const { press = null, among = null } = seed;
-  const typed = { issue: false, price: false }; // ce que vous avez écrit vous-même n'est plus touché par le code
+  const seen = { tome: seed.vus?.numero ?? null, parution: seed.vus?.parution ?? null }; // S178 : lu en photo, tant que personne ne le change
+  let texts = [];
+  const typed = { issue: Boolean(seed.vus?.numero), price: false }; // ce que vous avez écrit vous-même n'est plus touché par le code
 
   const title = el('input', { id: 'magazine-title', autocomplete: 'off', value: seed.nom ?? seed.typed ?? '', placeholder: 'Casus Belli, Spirou… ou « casus 58 »' });
   const issue = el('input', { id: 'magazine-issue', autocomplete: 'off', value: seed.numero ?? '', placeholder: '58, 4001-4002 ou HS 3' });
@@ -137,12 +141,12 @@ export function magazineForm(seed, { items, records, today, note = '', photo = n
   issue.addEventListener('input', () => { typed.issue = true; say(''); showPress(); showFacts(); });
 
   const hook = el('input', { id: 'magazine-hook', autocomplete: 'off', value: '' });
-  const period = el('input', { id: 'magazine-period', autocomplete: 'off', placeholder: 'juin 2019' });
+  const period = el('input', { id: 'magazine-period', autocomplete: 'off', placeholder: 'juin 2019', value: periodText(seed.vus?.parution ?? '') });
   const price = el('input', { id: 'magazine-price', autocomplete: 'off', inputMode: 'decimal', placeholder: 'ex. 6,90', value: seed.prix ?? '' });
   price.addEventListener('input', () => { typed.price = true; showPress(); });
   period.addEventListener('input', () => showPress()); // une parution d'après 2001 : le prix du code est bien en euros
   const field = (label, input) => el('div', { className: 'order-field' }, el('label', { htmlFor: input.id }, label), input);
-  const details = el('details', { className: 'why', open: Boolean(seed.details) }, el('summary', {}, 'Accroche, date de parution, prix'),
+  const details = el('details', { className: 'why', open: Boolean(seed.details || seed.vus?.parution) }, el('summary', {}, 'Accroche, date de parution, prix'),
     el('div', { className: 'order-fields' }, field('Accroche de couverture', hook), field('Parution', period), field('Prix imprimé (€)', price)));
 
   const preview = el('img', { className: 'manual-photo', alt: 'Photo de la couverture', hidden: !photo });
@@ -169,12 +173,22 @@ export function magazineForm(seed, { items, records, today, note = '', photo = n
     if (parution === null) throw new Error('Parution illisible : « juin 2019 » ou « janvier-février 2025 ».');
     const prix = priceIn(price.value);
     const lus = press ? [press.numero != null && numero === String(press.numero) && 'tome', prix != null && prix === press.prix && 'prixInitial'].filter(Boolean) : [];
-    return { item: buildIssue({ nom, numero, accroche: hook.value, parution, prix, ean: seed.ean, issn: press?.issn ?? fiche?.issn, lus, fiche }, today), fiche };
+    const vus = [seen.tome && numero === seen.tome && !lus.includes('tome') && 'tome', seen.parution && parution === seen.parution && 'parution'].filter(Boolean);
+    const issueItem = buildIssue({ nom, numero, accroche: hook.value, parution, prix, ean: seed.ean, issn: press?.issn ?? fiche?.issn, lus, vus, fiche }, today);
+    return { item: texts.reduce((item, { texte }) => withText(item, { texte, origine: 'ocr' }, today), issueItem), fiche };
   }
-  function fill({ nom = null, fiche = null, numero = '' }) {
+  function fill({ nom = null, fiche = null, numero = '', parution = '' }) {
+    if (numero) seen.tome = cleanIssue(numero);
+    if (parution) { seen.parution = parution; period.value = periodText(parution); details.open = true; }
     if (nom) choose({ nom, fiche, numero: numero || issue.value.trim() });
     else if (numero) { issue.value = numero; typed.issue = true; showFacts(); }
   }
+  const joined = el('ul', { className: 'joined-texts' });
+  const showTexts = (next) => {
+    texts = next;
+    joined.replaceChildren(...texts.map(({ id, texte }) => el('li', {}, el('span', {}, `Texte joint : ${texte.trim().split('\n').slice(0, 3).join(' · ').slice(0, 90)}…`),
+      el('button', { type: 'button', className: 'link', onclick: () => { showTexts(texts.filter((text) => text.id !== id)); onDropText(id); } }, 'Retirer'))));
+  };
   const makeItem = (possession) => { const { item } = make(); return { ...item, possession }; };
 
   const form = el('form', { className: 'proposal magazine-form', onsubmit: (event) => {
@@ -194,7 +208,8 @@ export function magazineForm(seed, { items, records, today, note = '', photo = n
   el('div', { className: 'field' }, el('label', { htmlFor: 'magazine-issue' }, 'Numéro'),
     el('div', { className: 'field-row' }, issue, el('label', { htmlFor: 'magazine-photo', className: 'button' }, 'Photo de la couverture'), file)),
   preview, owned, details,
-  onRead ? el('p', { className: 'note press-line' }, 'Le code-barres ne se lit pas\u00a0? ', el('button', { type: 'button', className: 'link', onclick: () => onRead(fill) }, 'Photographier la ligne imprimée à côté')) : '',
+  onRead ? el('div', { className: 'read-page' }, joined, el('button', { type: 'button', onclick: onRead }, 'Photographier le sommaire'),
+    el('p', { className: 'note' }, 'Son texte sera gardé avec le numéro. L\'ours ou la ligne imprimée près du code donnent aussi le numéro et la date.')) : '',
   problem,
   el('div', { className: 'scan-actions' }, el('button', { className: 'primary' }, press ? 'Ajouter' : 'Ajouter et continuer')),
   otherButtons(makeItem, () => { const { item, fiche } = make(); onAdd(fiche, item); }),
@@ -203,6 +218,7 @@ export function magazineForm(seed, { items, records, today, note = '', photo = n
     exits ? '' : el('button', { type: 'button', className: 'link', onclick: onCancel }, 'Fermer')),
   exits ?? '');
 
+  Object.assign(form, { fill, showTexts, reading: () => ({ ...reading(), parution: parsePeriod(period.value) || '' }) });
   showPress();
   showFacts();
   if (!chosen) showKnown();

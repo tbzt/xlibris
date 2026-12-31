@@ -1,7 +1,7 @@
 // Scanner : mode Ajouter (sources → fiche ; tout objet reste dans la file jusqu'à son ajout, S52, queue-panel.js),
 // mode Vérifier (anti-doublon, sans écriture).
 
-import { issueText, issueTitle, nextIssue, parseIssue, sameIssue, titleWithTome, tomeText } from '../issues.js';
+import { issueText, issueTitle, nextIssue, parseIssue, periodText, sameIssue, titleWithTome, tomeText } from '../issues.js';
 import { knownPeriodicals, matchPeriodicals, periodicalId, resolveTitle } from '../periodicals.js';
 import { joinPress, parsePress, pressMemory, readIssue, samePressTitle, splitPress, titlesForPress } from '../press-code.js';
 import { searchPeriodicals } from '../sources/bnf.js';
@@ -51,8 +51,11 @@ import { queueRecordOpen } from './collection.js';
 import { choiceBoard } from './choice-board.js';
 import { coverChoices } from './trust-view.js';
 import { mountArrivalChoice } from './arrival-choice.js';
-import { MAGAZINE, forgetPhotos } from '../page-photos.js';
-import { findCodes, photoSources, pressLine, splitAuthors } from '../page-text.js';
+import { MAGAZINE, dropPhotos, forgetPhotos, keepPhoto, notePhoto, photosFor } from '../page-photos.js';
+import { PAGE_LINES, bookClues, knownNames, magazineClues } from '../page-clues.js';
+import { readKept } from '../page-reading.js';
+import { findCodes, linesOf, photoSources, splitAuthors } from '../page-text.js';
+import { TEXTS_MAX, TEXT_MAX } from '../texts.js';
 import { addTextTo, waitingPanel } from './page-texts.js';
 import { openTextDesk } from './text-desk.js';
 import { el } from './dom.js';
@@ -322,10 +325,11 @@ export function renderScan(root) {
   const waiting = waitingPanel({
     entryName: (code) => { const entry = queueEntry(code); return entry ? entryTitle(entry) : null; },
     openEntry: (code) => {
-      if (code === MAGAZINE) { setContext(); renderMagazine(); result.querySelector('.press-line button')?.click(); return; }
+      if (code === MAGAZINE) { setContext(); renderMagazine({ joints: true }); return; }
       openEntry(queueEntry(code));
       result.querySelector('.read-page button')?.click();
     },
+    isOpen: (code) => Boolean(result.querySelector('.magazine-form')) && code === (context.code ?? MAGAZINE),
   });
   const runQueue = () => processQueue((text) => queue.showProgress(text));
   const showQueue = () => {
@@ -339,6 +343,7 @@ export function renderScan(root) {
     context = next;
     showQueue();
     arrival.show();
+    waiting.refresh();
   };
   /** Ferme la carte sans rien perdre : l'objet, s'il était dans la file, y reste. */
   const closeCard = (text = '') => {
@@ -543,7 +548,7 @@ export function renderScan(root) {
     const gamme = item.type === 'jdr' && item.meta.gamme?.trim();
     const page = albumId ? [' ', el('a', { href: seriesHref(albumId, id) }, item.type === 'magazine' ? 'Voir tous les numéros' : 'Voir l\'album'), '.'] : gamme ? [' ', el('a', { href: rangeHref(gamme) }, 'Voir la gamme'), '.'] : [];
     const when = arrived ? ` Arrivé ${arrived === today() ? 'aujourd\'hui' : `le ${formatDay(arrived)}`}.` : '';
-    const moreText = [' ', el('button', { type: 'button', className: 'link', onclick: () => { const saved = getItem(id); if (saved) addTextTo(saved); } }, item.type === 'magazine' ? 'Ajouter le sommaire' : 'Ajouter du texte'), '.']; // S172 : son sommaire, tant qu'on l'a en main
+    const moreText = [' ', el('button', { type: 'button', className: 'link', onclick: () => { const saved = getItem(id); if (saved) addTextTo(saved); } }, item.type === 'magazine' && !item.textes ? 'Ajouter le sommaire' : 'Ajouter du texte'), '.']; // S172 : son sommaire, tant qu'on l'a en main
     closeCard([`${done} : `, recordLink(item, id), `.${when}${told}`, ...page, ...moreText, ' Au suivant.']);
     // S52 : en traitant la file, l'objet suivant à trancher s'ouvre de lui-même.
     const next = fromQueue ? nextToConfirm(ownedNote) : null;
@@ -810,7 +815,7 @@ export function renderScan(root) {
     const items = getItems();
     const { dernier } = seed; // le numéro tout juste ajouté n'est peut-être pas encore revenu dans la copie locale
     const form = magazineForm(seed, {
-      items: dernier && !items.some((item) => sameIssue(item, dernier)) ? [...items, dernier] : items, records: getPeriodicals(), today: today(), note, photo: context.photo ?? null, searchTitles: searchPeriodicals,
+      items: dernier && !items.some((item) => sameIssue(item, dernier)) ? [...items, dernier] : items, records: getPeriodicals(), today: today(), note, photo: context.keepPhoto === false ? null : context.photo ?? null, searchTitles: searchPeriodicals,
       onPhoto: (photo) => { context = { ...context, photo, keepPhoto: true }; },
       onAdd: keepTitle,
       onNext: (item, fiche, { details }) => {
@@ -827,29 +832,126 @@ export function renderScan(root) {
       otherButtons: (makeItem, before) => addButtons(makeItem, null, { main: false, close: !press, before }),
       onCancel: () => closeCard(),
       onSearch,
-      onRead: press ? null : (fill) => readPressLine(fill),
+      onRead: () => readMagazinePage(form),
+      onDropText: (id) => { dropPhotos([id]); },
       exits: press ? cardActions({}, { found: false }) || null : null,
     });
     result.replaceChildren(form);
     form.start();
+    if (seed.joints || context.code) showJoined(form); // une saisie neuve ne reprend pas le sommaire d'une autre
   }
 
-  /** S172, secours : la ligne imprimée près du code (« M 03868 - 246 - F: 6,50 € »). Le numéro se propose ; le titre aussi, si son code est connu. */
-  function readPressLine(fill) {
+  // S178 : les textes joints au magazine en cours restent avec leur photo, sur cet appareil, jusqu'à l'ajout
+  const pagesOf = (entree) => photosFor({ compte: getUser()?.uid, bibliotheque: getLibrary()?.id, entree }).catch(() => []);
+  async function showJoined(form) {
+    const pages = (await pagesOf(context.code ?? MAGAZINE)).filter(({ joint, texte }) => joint && texte?.trim());
+    if (form.isConnected) form.showTexts(pages.map(({ id, texte }) => ({ id, texte })));
+  }
+
+  /** Le titre, le numéro et la date qu'une page dit d'un magazine ; la ligne imprimée près du code désigne aussi son titre. */
+  function magazineFrom(texte, lignes, nom = '') {
+    const known = knownPeriodicals(getItems(), getPeriodicals());
+    const clues = magazineClues(texte, lignes, known, nom);
+    if (!clues.presse || clues.titres.length) return clues;
+    return { ...clues, titres: ['378', '379'].flatMap((prefix) => titlesForPress(known, { cle: `${prefix}${clues.presse.titre}`, issn: null })) };
+  }
+
+  /** S178 : une page du magazine en cours d'ajout. Son texte se joint au numéro ; ce qu'elle dit du numéro et de la date se reprend d'un geste. */
+  function readMagazinePage(form) {
+    const entree = context.code ?? MAGAZINE;
     openTextDesk({
-      entree: MAGAZINE, nom: 'Un magazine à ajouter', onClose: () => waiting.refresh(),
+      entree, nom: form.reading().nom || 'Un magazine à ajouter', onClose: () => waiting.refresh(),
       fiche: {
         cibles: [['titre', 'Magazine'], ['numero', 'Numéro']],
-        verser: (name, value) => { fill(name === 'titre' ? { nom: value } : { numero: value }); },
-        proposer: (text) => {
-          const line = pressLine(text);
-          if (!line) return [];
-          const known = knownPeriodicals(getItems(), getPeriodicals());
-          const title = ['378', '379'].flatMap((prefix) => titlesForPress(known, { cle: `${prefix}${line.titre}`, issn: null }))[0] ?? null;
-          return [{ label: `Reprendre ${title ? `${title.nom}, ` : ''}${issueText(line.numero)}`, faire: () => { fill({ nom: title?.nom, fiche: title?.fiche, numero: String(line.numero) }); return 'Repris : vérifiez sur la couverture.'; } }];
+        verser: (name, value) => { form.fill(name === 'titre' ? { nom: value } : { numero: value }); },
+        proposer: () => [],
+        indices: (texte, lignes) => {
+          const now = form.reading();
+          const { titres, numero, parution } = magazineFrom(texte, lignes, now.choix ? '' : now.nom);
+          const title = !now.nom && titres.length === 1 ? titres[0] : null;
+          const faits = [title && ['Magazine', title.nom], numero && numero !== now.numero && ['Numéro', issueText(numero)], parution && parution !== now.parution && ['Parution', periodText(parution)]].filter(Boolean);
+          return { faits, gestes: [{ label: 'Tout reprendre', faire: () => { form.fill({ nom: title?.nom, fiche: title?.fiche, numero, parution }); return 'Repris dans le formulaire : vérifiez sur la couverture.'; } }] };
+        },
+        joindre: async ({ id, texte }) => {
+          const { length } = texte.trim();
+          if (length > TEXT_MAX) throw new Error(`Texte trop long de ${(length - TEXT_MAX).toLocaleString('fr')} caractères : raccourcissez-le.`);
+          if ((await pagesOf(entree)).filter((photo) => photo.joint && photo.id !== id).length >= TEXTS_MAX) throw new Error(`${TEXTS_MAX} textes au plus par numéro.`);
+          await notePhoto(id, { texte, joint: true });
+          await showJoined(form);
         },
       },
     });
+  }
+
+  /**
+   * S178 : la photo d'un objet sans code-barres. Lue d'office ; un ISBN lance la recherche, un magazine connu ouvre son formulaire, sinon ses plus
+   * grandes lignes se proposent comme titre. first : elle vient d'être prise, et rien n'a encore été tapé ; ensuite, on ne fait que proposer.
+   */
+  async function readObject(photo, first = false) {
+    const code = photo.entree;
+    const open = () => context.code === code && result.isConnected;
+    const say = (text) => { if (open()) status.textContent = text; };
+    try {
+      await readKept(photo, { titres: true, onStep: first ? say : undefined });
+    } catch (error) {
+      if (first) say(`${error.message} En attendant, cherchez son titre.`);
+      return;
+    }
+    if (!open()) return;
+    const { texte, lignes } = photo;
+    const book = bookClues(texte, lignes, knownNames(getItems()), today());
+    const magazine = book.isbn.length ? null : magazineFrom(texte, lignes);
+    const page = linesOf(texte).length >= PAGE_LINES || book.isbn.length > 0; // une page n'est pas une couverture
+    if (page) {
+      context.keepPhoto = false;
+      const box = result.querySelector('#keep-photo');
+      if (box) box.checked = false;
+    }
+    const asIssue = magazine && (magazine.titres.length || magazine.presse || magazine.sommaire) ? async () => {
+      const { titres, numero, parution } = magazine;
+      if (page) await notePhoto(photo.id, { joint: true }).catch(() => {});
+      if (!open()) return;
+      const [title] = titres.length === 1 ? titres : [];
+      renderMagazine({ ...(title ? { nom: title.nom, fiche: title.fiche } : titres.length ? { among: titres.map(({ nom }) => nom) } : {}), numero, vus: { numero, parution } }, {
+        note: 'D\'après la photo : vérifiez sur la couverture.',
+        onSearch: async () => { await notePhoto(photo.id, { joint: false }).catch(() => {}); if (open()) openEntry(queueEntry(code)); },
+      });
+      status.textContent = title ? `Magazine reconnu sur la photo : ${issueTitle(title.nom, numero)}.` : 'La photo semble être celle d\'un magazine : dites lequel.';
+    } : null;
+    context.read = { book, asIssue, name: magazine?.titres.length === 1 ? issueTitle(magazine.titres[0].nom, magazine.numero) : 'à choisir', texte };
+    context.showRead?.();
+    if (!first) return;
+    const title = result.querySelector('#manual-title');
+    if (!title || title.value.trim()) return say('Photo lue.'); // on cherche déjà soi-même
+    if (book.isbn.length === 1) { searchIsbn(book.isbn[0]); return; }
+    if (asIssue) { await asIssue(); return; }
+    say(texte ? 'Pas de code-barres : voici ce que dit la photo. L\'objet est gardé dans la file.' : 'Ni code-barres ni texte lisible : l\'objet est gardé dans la file. Cherchez son titre.');
+  }
+  /** Un ISBN lu sur une page : déjà possédé, ou à chercher. */
+  function searchIsbn(isbn) {
+    if (findByCode(getItems(), isbn).length) { addFromCode(isbn); return; }
+    lookup(isbn);
+    status.textContent = `ISBN lu sur la photo : ${isbn}.`;
+  }
+  /** Ce que la photo a dit, dans la carte de saisie : des recherches prêtes, à toucher. */
+  function readClues(state) {
+    if (!context.read) return [];
+    const { book, asIssue, name, texte } = context.read;
+    const button = (label, onclick) => el('button', { type: 'button', onclick }, label);
+    const isbns = book.isbn.filter((isbn) => isbn !== state.code);
+    const { titre } = book;
+    const lines = [...new Set([...(titre ? [titre] : []), ...book.lignes])].slice(0, 5);
+    if (!isbns.length && !asIssue && !lines.length) {
+      return [el('p', { className: 'note' }, `${texte ? 'Aucun titre lisible' : 'Rien de lisible'} sur cette photo. La page de titre ou de copyright d'un livre, le sommaire d'un magazine se lisent bien mieux qu'une couverture.`)];
+    }
+    return [
+      isbns.length || asIssue ? el('div', { className: 'scan-actions' }, ...isbns.map((isbn) => button(`Chercher l'ISBN ${isbn}`, () => searchIsbn(isbn))), asIssue ? button(`Magazine : ${name}`, asIssue) : '') : '',
+      lines.length ? el('p', {}, 'Lu sur la photo. Touchez le titre pour le chercher :') : '',
+      lines.length ? el('ul', { className: 'desk-lines' }, ...lines.map((line) => el('li', {}, button(line, () => {
+        state.titre = line;
+        searchText([line, line === titre ? splitAuthors(book.auteurs)[0] : ''].filter(Boolean).join(' '), { forState: state, titre: line });
+      })))) : '',
+    ];
   }
 
   /**
@@ -859,6 +961,7 @@ export function renderScan(root) {
   function readTitlePage(state, progress) {
     const { code } = context;
     const still = () => context.code === code;
+    const names = knownNames(getItems()); // S178 : les auteurs et les éditeurs de la bibliothèque aident à reconnaître les siens
     openTextDesk({
       entree: code, nom: state.titre || (state.code ? `Code ${state.code}` : 'Un objet à identifier'), onClose: () => waiting.refresh(),
       fiche: {
@@ -870,6 +973,33 @@ export function renderScan(root) {
           if (name === 'titre') state.titre = value;
           renderManual(state, progress);
           return null;
+        },
+        indices: (texte, lignes, close) => {
+          const book = bookClues(texte, lignes, names, today());
+          const found = [['titre', 'Titre'], ...PAGE_TARGETS].filter(([name]) => book[name] && !(name === 'titre' ? state.titre?.trim() : context.saisi?.[name]?.trim()));
+          const titre = state.titre?.trim() || book.titre;
+          const take = () => {
+            for (const [name] of found) {
+              context.lu = { ...context.lu, [name]: book[name] };
+              context.saisi = { ...context.saisi, [name]: book[name] };
+              if (name === 'titre') state.titre = book.titre;
+            }
+            renderManual(state, progress);
+          };
+          return {
+            faits: found.map(([name, label]) => [label, book[name]]),
+            gestes: [
+              { label: found.length > 1 ? 'Tout reprendre' : 'Reprendre', faire: () => { if (!still()) return 'Cet objet n\'est plus ouvert dans le Scanner.'; take(); return 'Repris dans la fiche, à corriger s\'il le faut.'; } },
+              ...(titre ? [{ label: 'Reprendre et chercher ce titre', faire: () => {
+                if (!still()) return 'Cet objet n\'est plus ouvert dans le Scanner.';
+                take();
+                close();
+                const auteur = splitAuthors(context.saisi?.auteurs ?? '')[0];
+                searchText([titre, auteur].filter(Boolean).join(' '), { forState: state, titre });
+                return null;
+              } }] : []),
+            ],
+          };
         },
         proposer: (text) => {
           const { isbn, issn } = findCodes(text);
@@ -1124,6 +1254,9 @@ export function renderScan(root) {
     const manualPage = pageField(state, () => title.value.trim());
     title.addEventListener('input', () => manualPage.refreshLinks());
     // S44 (C8) : toutes les sources en panne n'est pas « aucune ne connaît ce code ».
+    const clues = el('div', { className: 'read-clues' }); // S178 : arrive après, sans redessiner ce que l'on tape
+    context.showRead = () => clues.replaceChildren(...readClues(state));
+    context.showRead();
     const outage = state.sources.length > 0 && state.sources.every(({ name }) => state.errors[name]);
     result.replaceChildren(el('article', { className: 'proposal' },
       context.photo && el('img', { className: 'manual-photo', src: context.photo, alt: 'Votre photo de l\'objet' }),
@@ -1132,6 +1265,7 @@ export function renderScan(root) {
         ? `Recherche impossible : aucune source n'a répondu. ${navigator.onLine ? 'Réessayez dans un instant, ou saisissez' : 'Cet appareil est hors ligne. Saisissez'} le volume simplement.`
         : `Aucune source ne connaît ${state.label}. Cherchez le titre, ou saisissez-le simplement.`),
       state.noCode || state.refused ? '' : why('Les catalogues interrogés (BnF, Sudoc, Open Library, Inventaire…) ignorent souvent les livres récents ou de petits éditeurs. Chercher par titre trouve une autre édition : on en reprend l\'œuvre (titre, auteurs, série) en gardant l\'ISBN scanné.'),
+      clues,
       manualPage,
       publisher && el('div', {},
         el('p', { className: 'note' }, `Éditeur probable : ${publisher.editeur}. Il sera repris dans la fiche, modifiable.`),
@@ -1139,8 +1273,8 @@ export function renderScan(root) {
       el('div', { className: 'field' }, el('label', { htmlFor: 'manual-title' }, 'Titre'),
         el('div', { className: 'field-row' }, title, search)),
       read.length ? el('div', { className: 'order-fields' }, ...read) : '',
-      context.code && !pdfContext ? el('div', { className: 'read-page' }, el('button', { type: 'button', onclick: () => readTitlePage(state, progress) }, 'Lire la page de titre en photo'),
-        el('p', { className: 'note' }, 'La page de copyright porte souvent un ISBN, l\'éditeur et l\'année.')) : '',
+      context.code && !pdfContext ? el('div', { className: 'read-page' }, el('button', { type: 'button', onclick: () => readTitlePage(state, progress) }, 'Lire une page en photo'),
+        el('p', { className: 'note' }, 'La page de titre donne le titre et l\'auteur ; celle de copyright, l\'éditeur, l\'année et souvent un ISBN.')) : '',
       typeSelect(state),
       price?.node ?? '',
       addButtons((possession) => buildItem(written(), { type: chosenType(state), possession }), price),
@@ -1394,12 +1528,13 @@ export function renderScan(root) {
     // La liste est plus bas : la carte vient à l'écran, et le focus avec elle.
     result.scrollIntoView({ block: 'start' });
     result.focus({ preventScroll: true });
+    if (noCode) pagesOf(entry.code).then((photos) => { const photo = photos.find(({ objet }) => objet); if (photo) readObject(photo); }); // S178
   }
 
   /** Recherche par titre. Avec forState (code inconnu des sources), le résultat choisi garde le code scanné. */
-  async function searchText(text, { forState = null } = {}) {
+  async function searchText(text, { forState = null, titre = text } = {}) {
     const token = ++lookupToken;
-    if (forState && context.code) patchEntry(context.code, { titre: text }); // retrouvé si l'on remet à plus tard (S52)
+    if (forState && context.code) patchEntry(context.code, { titre }); // retrouvé si l'on remet à plus tard (S52)
     if (!forState) setContext();
     status.textContent = `Recherche de « ${text} »…`;
     result.replaceChildren();
@@ -1437,7 +1572,7 @@ export function renderScan(root) {
         closeCard(`« ${text} » est gardé dans la file, à identifier.`);
       },
     }, forState ? 'Garder pour plus tard' : `Garder « ${text} » pour plus tard`),
-    forState ? el('button', { type: 'button', onclick: () => renderManual({ ...forState, titre: text }, '') }, 'Saisir sans notice') : '') : '';
+    forState ? el('button', { type: 'button', onclick: () => renderManual({ ...forState, titre }, '') }, 'Saisir sans notice') : '') : '';
     result.replaceChildren(keepTitle, rpgPages && !candidates.length ? rpgPages : '', el('ol', { className: 'search-results' }, ...candidates.map((candidate) => {
       const { meta, ids } = candidate.fields;
       const choose = () => {
@@ -1658,8 +1793,12 @@ export function renderScan(root) {
       else if (mode() === 'verifier' || !canEditLibrary()) status.textContent = 'Aucun code-barres lisible sur cette photo : rapprochez-vous et évitez les reflets.';
       else {
         // S52 : pas de code, pas d'impasse ; l'objet entre dans la file avec sa photo.
-        openEntry(keepObject({ photo: await photoToDataUrl(file) }));
-        status.textContent = 'Pas de code-barres sur cette photo : l\'objet est gardé dans la file. Cherchez son titre.';
+        const entry = keepObject({ photo: await photoToDataUrl(file) });
+        openEntry(entry);
+        status.textContent = 'Pas de code-barres sur cette photo : lecture de son texte…';
+        // S178 : la photo entière, pour la lire ; sans base locale, elle se lit quand même tout de suite.
+        const page = { compte: getUser()?.uid, bibliotheque: getLibrary()?.id, entree: entry.code, nom: 'Objet photographié', image: file, objet: true };
+        await readObject(await keepPhoto(page).catch(() => ({ id: crypto.randomUUID(), tours: 0, zone: null, ...page })), true);
       }
     } catch (error) {
       status.textContent = error.message;

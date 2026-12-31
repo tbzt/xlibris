@@ -1,9 +1,10 @@
 // Photos de pages en attente de relecture (S172) : IndexedDB, sur cet appareil seulement. Jamais dans Firestore ni dans la sauvegarde. Une photo
 // est effacée quand son texte est gardé ou qu'on l'abandonne, jamais juste après la lecture.
 //
-// { id, compte, bibliotheque, volume?, entree?, nom, date, image: Blob, tours, zone, disposition, texte? }
+// { id, compte, bibliotheque, volume?, entree?, nom, date, image: Blob, tours, zone, disposition, texte?, lignes?, brut?, joint?, objet? }
 //   volume : la fiche à compléter ; entree : l'objet du Scanner pas encore ajouté (son code dans la file, ou MAGAZINE).
-//   texte : ce qui a été lu et corrigé, pas encore gardé.
+//   texte : ce qui a été lu et corrigé, pas encore gardé ; lignes : leurs tailles ; brut : personne ne l'a encore corrigé (S178).
+//   joint : texte à garder avec le magazine en cours d'ajout ; objet : la photo même d'un objet sans code-barres, qu'on retrouve par la file.
 
 const NAME = 'bibliotheque-photos';
 const STORE = 'photos';

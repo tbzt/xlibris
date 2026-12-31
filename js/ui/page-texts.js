@@ -42,14 +42,16 @@ export function textsOfRecord(item, { editable, rerender, fold }) {
 
 /**
  * Au Scanner : ce qui reste à relire, sur cet appareil. entryName(code) : le nom d'un objet de la file, ou null s'il n'y est plus ;
- * openEntry(code) : l'ouvre dans la carte. Retourne { node, refresh, stop }.
+ * openEntry(code) : l'ouvre dans la carte ; isOpen(code) : il y est déjà. Retourne { node, refresh, stop }.
  */
-export function waitingPanel({ entryName, openEntry }) {
+export function waitingPanel({ entryName, openEntry, isOpen = () => false }) {
   const node = el('section', { className: 'photos-waiting', hidden: true, 'aria-label': 'Photos à relire' });
   let token = 0;
   async function refresh() {
     const mine = token += 1;
-    const all = await photosFor({ compte: getUser()?.uid }).catch(() => []);
+    const kept = await photosFor({ compte: getUser()?.uid }).catch(() => []);
+    // S178 : la photo d'un objet de la file se retrouve par la file ; un texte joint au formulaire ouvert se voit dans le formulaire
+    const all = kept.filter(({ entree, objet, joint }) => !(objet && entryName(entree)) && !(joint && isOpen(entree)));
     if (mine !== token) return;
     const here = all.filter(({ bibliotheque }) => bibliotheque === getLibrary()?.id);
     const groups = Map.groupBy ? Map.groupBy(here, keyOf) : here.reduce((map, photo) => map.set(keyOf(photo), [...(map.get(keyOf(photo)) ?? []), photo]), new Map());

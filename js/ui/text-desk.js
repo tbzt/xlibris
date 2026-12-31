@@ -3,8 +3,9 @@
 // Pour un livre introuvable, la même table sert à verser des lignes de la page de titre dans la fiche en cours (fiche).
 
 import { localDay } from '../day.js';
-import { closeReader, openPhoto, readPage, turned } from '../ocr.js';
+import { openPhoto, readPage, turned } from '../ocr.js';
 import { dropPhotos, keepPhoto, notePhoto, photosFor } from '../page-photos.js';
+import { readKept } from '../page-reading.js';
 import { DEFAULT_LAYOUT, LAYOUTS, linesOf, turnZone, valueFor, zoneBetween } from '../page-text.js';
 import { getItem, getLibrary, getUser, saveItem } from '../store.js';
 import { TEXT_MAX, withText } from '../texts.js';
@@ -27,7 +28,8 @@ export const waitingPhotos = ({ volume, entree }) => photosFor({ compte: getUser
 /**
  * Ouvre la table. volume : la fiche à compléter ; nom : son titre ; texte : { id, texte, url } à corriger.
  * entree et fiche : { cibles: [[champ, libellé]], verser(champ, ligne) → erreur ou rien, proposer(texte) → [{ label, faire }] }, pour un
- * objet du Scanner pas encore ajouté ; rien n'est alors gardé que ce qui est versé. onChange(volume) : la fiche a changé. onClose().
+ * objet du Scanner pas encore ajouté ; rien n'est alors gardé que ce qui est versé. S178 — fiche.indices(texte, lignes, fermer) → ce que la page
+ * semble dire, { faits: [[libellé, valeur]], gestes: [{ label, faire }] } ; fiche.joindre({ id, texte }) : garder le texte avec le magazine. onChange(volume) : la fiche a changé. onClose().
  */
 export async function openTextDesk({ volume = null, entree = null, nom, texte: edited = null, fiche = null, onChange = () => {}, onClose = () => {} }) {
   if (document.querySelector('.text-desk')) return; // une seule table à la fois
@@ -46,12 +48,12 @@ export async function openTextDesk({ volume = null, entree = null, nom, texte: e
     token += 1;
     flush();
     layer.sync(false);
-    closeReader();
     sheet.node.remove();
     onClose();
   } });
   sheet.node.classList.add('text-desk');
   sheet.body.append(el('p', { className: 'note desk-name' }, nom), place, problem);
+
 
   /** Le texte rejoint la fiche telle qu'elle est maintenant, même modifiée entre-temps. */
   function keep({ id, texte, origine, url }) {
@@ -89,6 +91,12 @@ export async function openTextDesk({ volume = null, entree = null, nom, texte: e
     if (first) await showPhoto(first);
   }));
 
+  // S178 : les photos se lisent d'elles-mêmes, à la suite, pendant que l'on corrige la première
+  const autoRead = (photo, onStep) => readKept(photo, { titres: Boolean(fiche), onStep });
+  const readOthers = () => { for (const photo of photos) if (photo !== shown && photo.texte === undefined) autoRead(photo).catch(() => {}); };
+
+  place.before(photoInput); // hors de la partie redessinée : une autre page peut se prendre à tout moment
+
   function showStart() {
     token += 1;
     shown = null;
@@ -100,7 +108,7 @@ export async function openTextDesk({ volume = null, entree = null, nom, texte: e
       el('h3', {}, 'Photographier une page'),
       el('p', { className: 'note' }, 'La lecture se fait sur cet appareil : aucune photo n\'est envoyée. La première fois, le lecteur se télécharge (environ 5 Mo).'),
       advised() ? '' : el('p', { className: 'note' }, 'Le plus important est la netteté : page à plat, bien éclairée, téléphone immobile. Une photo par page.'),
-      photoInput, el('label', { htmlFor: 'desk-photo', className: 'button' }, photos.length ? 'Prendre une autre photo' : 'Prendre ou choisir une photo'));
+      el('label', { htmlFor: 'desk-photo', className: 'button' }, photos.length ? 'Prendre une autre photo' : 'Prendre ou choisir une photo'));
     if (fiche) { place.replaceChildren(waiting, take); return; }
     const area = el('textarea', { id: 'desk-text', rows: edited ? 14 : 6, value: edited?.texte ?? '' });
     const url = el('input', { id: 'desk-url', type: 'url', inputMode: 'url', autocomplete: 'off', placeholder: 'https://…', value: edited?.url ?? '' });
@@ -154,7 +162,7 @@ export async function openTextDesk({ volume = null, entree = null, nom, texte: e
       whole.disabled = !zone;
       if (zone) for (const [name, value] of Object.entries({ left: zone.x, top: zone.y, width: zone.l, height: zone.h })) frame.style[name] = `${value * 100}%`;
       for (const radio of layouts.querySelectorAll('input')) radio.checked = radio.value === (photo.disposition ?? DEFAULT_LAYOUT);
-      read.textContent = `${zone ? 'Lire cette zone' : 'Lire toute la page'}${area.value.trim() ? ', à la suite' : ''}`;
+      read.textContent = photo.brut && area.value.trim() ? (zone ? 'Lire seulement cette zone' : 'Relire toute la page') : `${zone ? 'Lire cette zone' : 'Lire toute la page'}${area.value.trim() ? ', à la suite' : ''}`;
     };
     const draw = () => {
       const canvas = turned(bitmap, photo.tours, STAGE_SIDE);
@@ -209,24 +217,46 @@ export async function openTextDesk({ volume = null, entree = null, nom, texte: e
     const showResult = () => {
       result.hidden = !area.value.trim() && photo.texte === undefined;
       finish.hidden = result.hidden;
+      join.hidden = result.hidden || !fiche?.joindre || !area.value.trim();
       if (fiche) showLines(found, area.value);
     };
-    area.addEventListener('input', () => { note({ texte: area.value }); showZone(); if (fiche) showLines(found, area.value); });
+    area.addEventListener('input', () => { note({ texte: area.value, brut: false }); join.hidden = !fiche?.joindre || !area.value.trim(); showZone(); if (fiche) showLines(found, area.value); });
 
-    const read = el('button', { type: 'button', className: 'primary', onclick: () => attempt(async () => {
+    const showQuality = ({ confiance, duree }) => {
+      status.textContent = confiance === undefined ? '' : `Lu en ${countOf(Math.max(1, Math.round(duree / 1000)), 'seconde')}, confiance ${confiance} %.${confiance < 70 ? ' À relire de près : une photo bien nette, ou une seule colonne entourée, se lit mieux.' : ''}`;
+    };
+    /** Dès que la photo est là ; sans lecteur (hors ligne au premier usage), le bouton reste. */
+    const readFirst = async () => {
       read.disabled = true;
       try {
-        const answer = await readPage(bitmap, { tours: photo.tours, zone: photo.zone, disposition: photo.disposition ?? undefined, onStep: (text) => { if (mine === token) status.textContent = text; } });
+        await autoRead(photo, (text) => { if (mine === token) status.textContent = text; });
+        if (mine !== token) return;
+        area.value = photo.texte;
+        recount();
+        if (photo.texte) showQuality(photo);
+        else status.textContent = 'Rien de lisible. Entourez seulement le texte, ou tournez la photo.';
+        showResult();
+      } catch (error) {
+        if (mine === token) { status.textContent = ''; say(error.message); }
+      } finally {
+        read.disabled = false;
+        if (mine === token) showZone();
+      }
+    };
+    const read = el('button', { type: 'button', onclick: () => attempt(async () => {
+      read.disabled = true;
+      try {
+        const answer = await readPage(bitmap, { titres: Boolean(fiche), tours: photo.tours, zone: photo.zone, disposition: photo.disposition ?? undefined, onStep: (text) => { if (mine === token) status.textContent = text; } });
         if (mine !== token) return;
         if (!answer.texte) {
           status.textContent = 'Rien de lisible ici. Entourez seulement le texte, ou tournez la photo.';
           return;
         }
-        area.value = [area.value.trim(), answer.texte].filter(Boolean).join('\n\n');
+        // La première lecture, faite d'office, laisse la place ; ce que l'on a corrigé ou entouré s'ajoute.
+        area.value = [photo.brut ? '' : area.value.trim(), answer.texte].filter(Boolean).join('\n\n');
         recount();
-        note({ texte: area.value }, false);
-        const seconds = Math.max(1, Math.round(answer.duree / 1000));
-        status.textContent = `Lu en ${countOf(seconds, 'seconde')}, confiance ${answer.confiance} %.${answer.confiance < 70 ? ' À relire de près : une photo bien nette, ou une seule colonne entourée, se lit mieux.' : ''}`;
+        note({ texte: area.value, lignes: [...(photo.brut ? [] : photo.lignes ?? []), ...answer.lignes], brut: false }, false);
+        showQuality(answer);
         showResult();
       } finally {
         read.disabled = false;
@@ -235,12 +265,12 @@ export async function openTextDesk({ volume = null, entree = null, nom, texte: e
     }) });
 
     /** La photo a servi, ou est abandonnée : elle est effacée, et la suivante vient. */
-    const done = async () => {
+    const done = async (kept = false) => {
       token += 1;
       pending = {};
       clearTimeout(timer);
       flush = () => {};
-      await dropPhotos([photo.id]);
+      if (!kept) await dropPhotos([photo.id]);
       photos = photos.filter(({ id }) => id !== photo.id);
       bitmap.close();
       if (photos.length) await showPhoto(photos[0]);
@@ -252,25 +282,37 @@ export async function openTextDesk({ volume = null, entree = null, nom, texte: e
         noteAdvice();
       }
       await done();
-    }) }, fiche ? 'Terminé, effacer la photo' : 'Garder ce texte');
+    }) }, fiche?.joindre ? 'Ne pas garder le texte' : fiche ? 'Terminé, effacer la photo' : 'Garder ce texte');
+    if (fiche?.joindre) finish.className = '';
+    const join = el('button', { type: 'button', className: 'primary', hidden: true, onclick: () => attempt(async () => {
+      await fiche.joindre({ id: photo.id, texte: area.value });
+      flush();
+      noteAdvice();
+      await done(true);
+    }) }, 'Joindre ce texte au magazine');
 
     const rank = photos.findIndex(({ id }) => id === photo.id);
     place.replaceChildren(
       photos.length > 1 ? el('p', { className: 'desk-rank' }, `Photo ${rank + 1} sur ${photos.length}`,
         el('button', { type: 'button', className: 'link', onclick: () => attempt(() => showPhoto(photos[(rank + 1) % photos.length])) }, 'Passer à la suivante')) : '',
-      el('p', { className: 'desk-help' }, 'Lisez toute la page, ou entourez une partie en glissant sur la photo.'),
-      stage, el('div', { className: 'desk-tools' }, turn, whole), layouts, read, status, result, finish,
+      el('p', { className: 'desk-help' }, 'La page se lit toute seule. Pour n\'en lire qu\'une partie, entourez-la en glissant sur la photo.'),
+      stage, el('div', { className: 'desk-tools' }, turn, whole), layouts, read, status, result, el('div', { className: 'scan-actions' }, join, finish),
       el('div', { className: 'card-exits' },
+        el('label', { htmlFor: 'desk-photo', className: 'button' }, 'Prendre une autre page'),
         el('button', { type: 'button', className: 'link', onclick: () => sheet.toggle(false) }, 'Plus tard'),
-        el('button', { type: 'button', className: 'link', onclick: () => attempt(done) }, 'Effacer cette photo')));
+        el('button', { type: 'button', className: 'link', onclick: () => attempt(() => done()) }, 'Effacer cette photo')));
     draw();
     showResult();
     showZone();
     sheet.body.scrollTop = 0;
+    if (photo.texte === undefined) readFirst();
+    else if (photo.brut) showQuality(photo);
+    readOthers();
   }
 
   /** Les lignes lues, à verser dans la fiche : on en touche une ou plusieurs, puis on dit ce qu'elles sont. */
   const picked = new Set();
+  let unfolded = false;
   function showLines(root, text) {
     const lines = linesOf(text);
     for (const line of picked) if (!lines.includes(line)) picked.delete(line);
@@ -293,17 +335,24 @@ export async function openTextDesk({ volume = null, entree = null, nom, texte: e
       } }, line);
       return el('li', {}, button);
     }));
+    const clues = fiche.indices?.(text, shown?.lignes ?? [], () => sheet.toggle(false));
+    const guess = clues?.faits.length ? el('div', { className: 'read-clues' }, el('p', {}, 'Ce que cette page semble dire :'),
+      el('dl', {}, ...clues.faits.map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, value)))),
+      el('div', { className: 'scan-actions' }, ...clues.gestes.map(({ label, faire }) => el('button', { type: 'button', onclick: () => { const said = faire(); if (!sheet.node.isConnected) return; showLines(root, text); root.querySelector('.desk-said').textContent = said ?? ''; } }, label)))) : '';
     const sure = fiche.proposer(text).map(({ label, faire }) => el('button', { type: 'button', onclick: () => { answer.textContent = faire(() => sheet.toggle(false)) ?? ''; } }, label));
     root.replaceChildren(...(lines.length ? [
+      guess, el('p', { className: 'note desk-said', role: 'status' }),
       sure.length ? el('div', { className: 'desk-sure' }, ...sure) : '',
-      el('p', {}, 'Touchez une ligne, puis dites où la mettre.'), list, targets, answer] : []));
+      ...(fiche.joindre // un sommaire a quarante lignes, et une seule peut dire le numéro : repliées
+        ? [el('details', { className: 'why', open: unfolded, ontoggle: (event) => { unfolded = event.currentTarget.open; } }, el('summary', {}, 'Prendre le titre ou le numéro dans une ligne'), list, targets)]
+        : [el('p', {}, 'Touchez une ligne, puis dites où la mettre.'), list, targets]), answer] : []));
   }
 
   document.body.append(sheet.node);
   sheet.toggle(true);
   layer.sync(true);
   await attempt(async () => {
-    if (!edited) photos = await waitingPhotos({ volume, entree }).catch(() => []); // sans base locale, coller reste possible
+    if (!edited) photos = (await waitingPhotos({ volume, entree }).catch(() => [])).filter(({ joint, objet }) => !joint && !(objet && fiche?.joindre)); // la couverture d'un magazine n'est pas son sommaire // sans base locale, coller reste possible
     if (photos.length) await showPhoto(photos[0]);
     else showStart();
   });

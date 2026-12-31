@@ -86,8 +86,17 @@ export function sureLines(lines) {
   return cleanRead(kept.join('\n'));
 }
 
+const LARGE_LINE = 0.03; // part de la hauteur : plus petit, c'est du texte ordinaire, déjà lu en mieux
+/** Les grandes lettres lues à part, ajoutées en tête si la première lecture ne les a pas. */
+export function withTitles(read, large) {
+  const plain = (text) => text.normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+  const known = plain(read.texte);
+  const more = large.lignes.filter(({ texte, taille }) => taille >= LARGE_LINE && !known.includes(plain(texte)));
+  return more.length ? { ...read, texte: [...more.map(({ texte }) => texte), read.texte].filter(Boolean).join('\n'), lignes: [...more, ...read.lignes] } : read;
+}
+
 /** Texte rendu par le lecteur, sans les lignes où il n'a vu que des signes. */
-export const cleanRead = (text) => String(text ?? '').split('\n').map((line) => line.trim()).filter((line, index, all) => (line ? /[\p{L}\p{N}]{2}|\d/u.test(line) : all[index - 1])).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+export const cleanRead = (text) => String(text ?? '').split('\n').map((line) => line.trim().replace(/^(?:[.,;:|£*‘’'_~=]+\s+)+/, '')).filter((line, index, all) => (line ? /[\p{L}\p{N}]{2}|\d/u.test(line) : all[index - 1])).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
 export const linesOf = (text) => String(text ?? '').split('\n').map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
 

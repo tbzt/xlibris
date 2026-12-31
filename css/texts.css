@@ -65,3 +65,15 @@
   [data-style="rayonnage"] #view[data-screen="collection"] > .text-hits { padding-block: .5rem .75rem; color: var(--ink); }
   [data-style="classique"] #view[data-screen="collection"] > .text-hits { padding: .5rem 1rem .75rem; background: var(--bg); }
 }
+
+/* S178 : ce qu'une page semble dire, et les textes joints à un magazine pas encore ajouté */
+.read-clues:not(:empty) { margin: .75rem 0; padding: .5rem .75rem .75rem; background: var(--bg); border-radius: var(--r); }
+.read-clues p { margin: 0 0 .5rem; }
+.read-clues dl { margin: 0 0 .75rem; }
+.read-clues dl div { display: flex; flex-wrap: wrap; gap: 0 .75rem; }
+.read-clues dt { flex: 0 0 5rem; color: var(--muted); }
+.read-clues dd { flex: 1 1 10rem; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.desk-said:empty { display: none; }
+.joined-texts { margin: 0 0 .5rem; padding: 0; list-style: none; }
+.joined-texts li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .75rem; }
+.joined-texts li > span { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }

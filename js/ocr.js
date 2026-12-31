@@ -2,7 +2,7 @@
 // français compris), puis sw.js le garde. Toutes les adresses sont épinglées, celles que la bibliothèque choisirait elle-même comprises.
 
 import { addInk, printed } from './page-ink.js';
-import { CHANNELS, DEFAULT_LAYOUT, GOOD_ENOUGH, LAYOUTS, POOR, cropOf, greyOf, passesFor, scoreOf, spreadOf, stretched, strokeOf, sureLines } from './page-text.js';
+import { CHANNELS, DEFAULT_LAYOUT, GOOD_ENOUGH, LAYOUTS, POOR, cropOf, greyOf, passesFor, scoreOf, spreadOf, stretched, strokeOf, sureLines, withTitles } from './page-text.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/';
 const LIBRARY = `${CDN}tesseract.js@7.0.0/dist/tesseract.esm.min.js`;
@@ -14,6 +14,9 @@ const PATHS = {
 };
 const LOAD_MS = 120_000; // un réseau lent
 const SCATTERED = 1.1; // en mots épars, les colonnes s'entremêlent : il faut nettement plus de texte pour le préférer
+const LARGE_SIDE = 700; // px : une page réduite, pour ses grandes lettres
+const LARGE_STROKE = 40;
+const IDLE_MS = 60_000;
 const READ_MS = 90_000; // un passage
 
 const late = (promise, delay, message) => {
@@ -23,6 +26,8 @@ const late = (promise, delay, message) => {
 
 let engine = null; // promesse du lecteur prêt
 let listener = null; // avancement du passage en cours
+let queue = Promise.resolve(); // une lecture à la fois : le lecteur n'a qu'un réglage
+let idle = 0; // le lecteur rend sa mémoire quand plus rien n'est à lire
 let failed = () => {}; // la bibliothèque n'annonce certaines pannes (langue introuvable) que par errorHandler
 
 async function start() {
@@ -40,8 +45,8 @@ function ready() {
   });
   return engine;
 }
-/** Rend la mémoire du lecteur, une fois la relecture finie. */
-export function closeReader() {
+/** Rend la mémoire du lecteur. */
+function closeReader() {
   engine?.then((worker) => worker.terminate()).catch(() => {});
   engine = null;
 }
@@ -116,15 +121,35 @@ async function inkImage(source, dark, r) {
   canvas.getContext('2d').putImageData(image, 0, 0);
   return canvas;
 }
+/** La même page en petit : les lettres d'un grand titre y ont la taille d'un texte. */
+async function largeImage(cut, dark) {
+  const small = turned(cut, 0, LARGE_SIDE);
+  return inkImage(small.getContext('2d').getImageData(0, 0, small.width, small.height), dark, LARGE_STROKE);
+}
+/** Hauteur d'une ligne, en part de la page : le titre est ce qui est écrit le plus gros. */
+const heightOf = (words, height) => {
+  const sizes = words.filter(({ confidence }) => confidence >= 60).map(({ bbox }) => bbox.y1 - bbox.y0).sort((a, b) => a - b);
+  return (sizes[Math.floor(sizes.length / 2)] ?? 0) / height;
+};
 const linesIn = (blocks) => (blocks ?? []).flatMap(({ paragraphs }) => paragraphs.flatMap(({ lines }) => lines.map(({ words }) => words)));
 
 /**
  * Lit une zone de la photo : l'encre seule (js/page-ink.js), relue en mots épars si le premier passage hésite, puis la photo telle quelle si rien
  * n'en sort. Le meilleur passage est gardé.
  * tours : quarts de tour ; zone : sur la photo tournée, null pour toute la page ; disposition : clé de LAYOUTS ; onStep(phrase).
- * → { texte, confiance, passages, duree } (duree en millisecondes, chargement du lecteur non compris).
+ * titres : lire aussi les grandes lettres, que l'encre seule écarte comme des images (couverture, page de titre).
+ * → { texte, lignes: [{ texte, taille }], confiance, passages, duree } (taille : part de la hauteur ; duree en millisecondes, chargement non compris).
  */
-export async function readPage(bitmap, { tours = 0, zone = null, disposition = DEFAULT_LAYOUT, onStep = () => {} } = {}) {
+export function readPage(bitmap, options = {}) {
+  clearTimeout(idle);
+  const mine = queue.then(() => readNow(bitmap, options));
+  queue = mine.catch(() => {}).then(() => {
+    clearTimeout(idle);
+    idle = setTimeout(closeReader, IDLE_MS);
+  });
+  return mine;
+}
+async function readNow(bitmap, { tours = 0, zone = null, disposition = DEFAULT_LAYOUT, titres = false, onStep = () => {} } = {}) {
   onStep('Ouverture du lecteur de texte…');
   listener = ({ status, progress }) => { if (/loading/.test(status) && progress < 1) onStep('Chargement du lecteur de texte, la première fois seulement…'); };
   const worker = await ready();
@@ -139,13 +164,17 @@ export async function readPage(bitmap, { tours = 0, zone = null, disposition = D
   const spreads = Object.fromEntries(CHANNELS.map((name) => [name, spreadOf(counts[name])]));
   let best = null;
   let passages = 0;
-  const pass = async (image, layout) => {
+  const recognize = async (image, layout) => {
     passages += 1;
     listener = ({ status, progress }) => { if (status === 'recognizing text') onStep(`Lecture, passage ${passages} : ${Math.round(progress * 100)} %`); };
     await worker.setParameters({ tessedit_pageseg_mode: LAYOUTS[layout].psm, preserve_interword_spaces: '0' });
     const { data } = await late(worker.recognize(image, {}, { text: true, blocks: true }), READ_MS, 'délai dépassé');
     const lines = linesIn(data.blocks);
-    const read = { texte: sureLines(lines), confiance: data.confidence ?? 0, score: scoreOf(lines.flat()) };
+    const lignes = lines.map((words) => ({ texte: sureLines([words]), taille: heightOf(words, image.height) })).filter(({ texte }) => texte);
+    return { texte: sureLines(lines), lignes, confiance: data.confidence ?? 0, score: scoreOf(lines.flat()) };
+  };
+  const pass = async (image, layout) => {
+    const read = await recognize(image, layout);
     if (!best || read.score > best.score * (layout === 'epars' ? SCATTERED : 1)) best = read;
   };
   const settled = (level) => best.texte && best.confiance >= level;
@@ -161,6 +190,7 @@ export async function readPage(bitmap, { tours = 0, zone = null, disposition = D
         if (settled(GOOD_ENOUGH)) break;
       }
     }
+    if (titres) best = withTitles(best, await recognize(await largeImage(cut, spreads.gris.sombre), 'epars'));
   } catch (error) {
     console.warn('Lecture de la page :', error);
     closeReader(); // un lecteur en panne ne sert plus
@@ -168,5 +198,5 @@ export async function readPage(bitmap, { tours = 0, zone = null, disposition = D
   } finally {
     listener = null;
   }
-  return { texte: best.texte, confiance: Math.round(best.confiance), passages, duree: Math.round(performance.now() - begun) };
+  return { texte: best.texte, lignes: best.lignes, confiance: Math.round(best.confiance), passages, duree: Math.round(performance.now() - begun) };
 }
