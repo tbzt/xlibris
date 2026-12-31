@@ -18,7 +18,7 @@ export const addTextTo = (item, options = {}) => openTextDesk({ volume: item.id,
 export function textsOfRecord(item, { editable, rerender, fold }) {
   const texts = textsOf(item);
   const open = (options) => addTextTo(item, { onChange: rerender, ...options });
-  const label = () => (texts.length ? 'Ajouter un autre texte' : 'Ajouter du texte');
+  const label = () => (texts.length ? 'Ajouter un autre texte' : item.type === 'magazine' ? 'Ajouter le sommaire' : 'Ajouter du texte');
   const button = editable ? el('button', { type: 'button', className: 'add-text', onclick: () => open() }, label()) : '';
   if (editable) waitingPhotos({ volume: item.id }).then((photos) => { if (photos.length) button.textContent = `Relire ${countOf(photos.length, 'photo')}`; }).catch(() => {});
   const add = editable ? el('div', { className: 'record-page' }, button, texts.length ? '' : el('p', { className: 'note' }, 'Un sommaire collé ou une page photographiée, pour retrouver ce volume par son contenu.')) : '';

@@ -1689,6 +1689,7 @@ export function renderRecord(root, item, options) {
       reviewBlock(item, rerender, { justFinished }),
       el('div', { className: 'record-actions' },
         phone ? '' : edit,
+        editable ? el('a', { className: 'button', href: `#/entretien?volume=${encodeURIComponent(item.id)}` }, 'Collationner') : '', // S173
         lendingNow ? '' : loan,
         options.onTake ? el('button', { type: 'button', onclick: () => options.onTake(item.id) }, 'Prendre en main') : '')),
   ];

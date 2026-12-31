@@ -3,8 +3,8 @@
 
 import { titleWithTome } from '../issues.js';
 import { localDay } from '../day.js';
-import { CATEGORY_LABELS, peopleLabel, publisherLabel } from '../catalog.js';
-import { allowMobileData, compareAll, getSearch, holdItem, isMobileAllowed, onSearch, pauseSearch, pilesNow, readPages, reviseAll, searchNow } from '../background-search.js';
+import { ADD_CHOICES, CATEGORY_LABELS, peopleLabel, publisherLabel } from '../catalog.js';
+import { allowMobileData, collateNow, compareAll, getSearch, holdItem, isMobileAllowed, onSearch, pauseSearch, pilesNow, readPages, reviseAll, searchNow } from '../background-search.js';
 import { isOnShelf } from '../finds.js';
 import { cleanGuardian, rooms, shownPearls, shownTraits } from '../guardian.js';
 import { FIELD_LABELS, codeOf } from '../completion.js';
@@ -12,7 +12,7 @@ import { ANOMALIES, unmarkNormal } from '../diagnosis.js';
 import { markWanted, unmarkWanted } from '../duplicates.js';
 import { linkEditions } from '../work.js';
 import { genreSuggestions } from '../genre.js';
-import { PILES, isSingleGenre, leaveCard, putOffRest, settleCard } from '../piles.js';
+import { PILES, isSingleGenre, leaveCard, putOffRest, settleCard, singleCard } from '../piles.js';
 import { detailsOf, headOf } from '../notice.js';
 import { markOf, questionOf } from '../question.js';
 import { POSSESSION_LABELS } from '../schema.js';
@@ -281,6 +281,12 @@ const FIELD_NAMES = { isbn: 'ISBN', ean: 'Code-barres (EAN)', titre: 'Titre', an
 /** Case à remplir : vide si le champ manque, avec sa valeur s'il paraît faux. */
 function fieldNode(item, field, prefix) {
   const id = `${prefix}-${field}`;
+  if (field === 'type') { // S173 : seulement en collationnant un volume depuis sa fiche
+    const choices = ADD_CHOICES.livre.filter(([value]) => value !== 'magazine');
+    if (!choices.some(([value]) => value === item.type)) choices.unshift([item.type, CATEGORY_LABELS[item.type]]);
+    return el('div', { className: 'field' }, el('label', { htmlFor: id }, 'Catégorie'),
+      el('select', { id, name: field, 'data-before': item.type }, ...choices.map(([value, text]) => el('option', { value, selected: value === item.type }, text))));
+  }
   const label = field === 'auteurs' ? peopleLabel(item) : field === 'editeur' ? publisherLabel(item) : FIELD_NAMES[field];
   const known = { genre: () => genreSuggestions(getItems(), item.type), serie: () => names('serie', item), gamme: () => names('gamme', item), editeur: () => names('editeur', item) }[field]?.();
   const value = fieldText(item, field);
@@ -312,10 +318,10 @@ const volumeHead = (item, ...text) => el('div', { className: 'upkeep-volume' },
 let cardCount = 0; // identifiants uniques d'une carte à l'autre
 /** Une carte ; act : { save, later, leave, rerender }. */
 function cardNode(card, act) {
-  const { item, lignes, problemes, champs, doublon, versions } = card;
+  const { item, lignes, problemes, champs, doublon, versions, envie, seul } = card;
   const prefix = `card${(cardCount += 1)}`;
   const title = (text) => el('div', { className: 'upkeep-head' }, el('h2', { id: 'upkeep-task', tabIndex: -1 }, text.replaceAll(/-(?=t-|il\b)/g, '-\u2060'))); // « manque-t-il » d'un seul tenant
-  const later = el('button', { type: 'button', className: 'link', onclick: () => act.later(card) }, 'Plus tard');
+  const later = el('button', { type: 'button', className: 'link', onclick: () => act.later(card) }, seul ? 'Revenir à la fiche' : 'Plus tard');
   const open = el('a', { href: '#/', onclick: () => queueRecordOpen(item.id) }, 'Ouvrir la fiche');
 
   if (isSingleGenre(card)) { // S110 : un genre seul se tranche d'un glissement, ou par deux boutons équivalents
@@ -338,9 +344,14 @@ function cardNode(card, act) {
   const simple = proposals.filter(({ sorte }) => sorte !== 'desaccord');
   const confirm = lignes.filter(({ sorte }) => sorte === 'autre');
   const form = el('form', { className: 'upkeep-card', 'data-salle': salleOf(item.type), 'aria-labelledby': 'upkeep-task', noValidate: true },
-    title(questionOf(card)), volumeHead(item, el('p', {}, open)),
+    title(questionOf(card)), volumeHead(item, seul ? '' : el('p', {}, open)),
     versions ? conflictBlock(item, act.rerender) : '',
     doublon ? duplicateEntry(doublon, act.rerender) : '',
+    envie ? el('div', { className: 'card-duplicate' }, el('p', {}, unbreakable(envie)), el('button', { type: 'button', className: 'danger', onclick: async ({ target }) => { // annulable quelques secondes
+      target.disabled = true;
+      await deleteWithUndo(item);
+      act.rerender();
+    } }, 'Retirer de la wishlist')) : '',
     simple.length ? el('div', { className: 'card-lines' }, ...simple.map((line) => lineNode(line, prefix))) : '',
     board?.node ?? '',
     ...problemes.map(({ anomalie, texte }) => el('p', { className: 'card-problem' }, anomalie === 'incomplet' ? '' : el('strong', {}, `${ANOMALIES[anomalie].titre}. `), unbreakable(texte))),
@@ -348,13 +359,15 @@ function cardNode(card, act) {
     champs.length ? el('div', { className: 'card-fields' }, ...champs.map((field) => fieldNode(item, field, prefix))) : '',
     alert,
     el('div', { className: 'actions' },
-      proposals.length || confirm.length || champs.length ? el('button', { className: 'primary' }, 'Enregistrer', el('span', { className: 'label-more' }, ' et suivant')) : '',
-      (doublon || versions) && !proposals.length && !champs.length ? '' : el('button', { type: 'button', onclick: () => act.leave(card) }, 'Laisser tel quel'), later));
+      proposals.length || confirm.length || champs.length ? el('button', { className: 'primary' }, ...(seul ? ['Enregistrer'] : ['Enregistrer', el('span', { className: 'label-more' }, ' et suivant')])) : '',
+      (doublon || versions) && !proposals.length && !champs.length || (seul && !lignes.length && !problemes.length && !envie) ? '' : el('button', { type: 'button', onclick: () => act.leave(card) }, envie ? 'La garder' : 'Laisser tel quel'), later));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     alert.textContent = '';
     const coches = new Set([...form.querySelectorAll('[data-line]:checked')].map((box) => box.dataset.line));
     const saisies = Object.fromEntries([...form.querySelectorAll('.card-fields input')].filter((input) => input.value.trim() !== input.defaultValue.trim()).map((input) => [input.name, input.value]));
+    const category = form.querySelector('.card-fields select');
+    if (category && category.value !== category.dataset.before) saisies.type = category.value;
     try {
       act.save(card, { coches, choix: board?.read() ?? {}, saisies });
     } catch (error) {
@@ -367,7 +380,8 @@ function cardNode(card, act) {
 // --- La pile en liste ---
 
 const safeLines = ({ lignes }) => lignes.filter(({ sur }) => sur);
-const summaryOf = ({ lignes, problemes, doublon, versions }) => [
+const summaryOf = ({ lignes, problemes, doublon, versions, envie }) => [
+  envie ?? '',
   ...lignes.filter(({ sorte }) => sorte !== 'autre').map(({ sorte, texte, conflict }) => (sorte === 'desaccord' ? `désaccord sur ${{ titre: 'le titre', auteurs: 'l\'auteur', editeur: 'l\'éditeur', annee: 'l\'année', pages: 'les pages', tome: 'le tome', langue: 'la langue' }[conflict.field]}` : texte)),
   ...problemes.map(({ texte }) => texte.replace(/\.$/, '')), doublon ? 'doublon possible' : '', versions ? 'modifié sur deux appareils' : '',
 ].filter(Boolean).join(' ; ');
@@ -494,7 +508,70 @@ function asideSection(items) {
 }
 const seriesNameOf = (items, key) => items.find((item) => `serie:${seriesDocId(item)}` === key)?.meta.serie ?? 'Une série';
 
+/**
+ * Un seul volume, depuis sa fiche (S173, « #/entretien?volume=… ») : les catalogues sont interrogés tout de suite, puis la même carte que
+ * dans les piles, avec toujours de quoi corriger ce qui le range. On revient à la fiche.
+ */
+function renderSingle(root, id) {
+  const place = el('div', { className: 'upkeep-place' });
+  const status = el('p', { className: 'note', role: 'status' });
+  const find = () => getItems().find((item) => item.id === id);
+  let gone = false;
+  let card = null; // une fois montrée, elle ne se redessine plus d'elle-même : une saisie peut être en cours
+  const back = () => { queueRecordOpen(id); location.hash = '#/'; };
+  const write = (changed, upkeep, message) => {
+    const memory = getUpkeep() ?? null;
+    const before = changed.map((item) => getItems().find((entry) => entry.id === item.id));
+    if (changed.length) putItems(changed);
+    if (upkeep !== memory) saveUpkeep(upkeep ?? {});
+    if (changed.length || upkeep !== memory) offerUndo(message, () => { if (before.length) putItems(before); if (upkeep !== memory) saveUpkeep(memory ?? {}); });
+    back();
+  };
+  const act = {
+    rerender: () => (find() ? show() : back()),
+    save(shown, answers) {
+      // Ce que montre la carte s'applique à la fiche telle qu'elle est maintenant.
+      const { item, upkeep } = settleCard({ ...shown, item: find() ?? shown.item }, answers, getUpkeep() ?? null, today());
+      write(item === find() ? [] : [item], upkeep, `${titleOf(item)} : enregistré.`);
+    },
+    leave(shown) {
+      const { changed, upkeep } = leaveCard({ ...shown, item: find() ?? shown.item }, getUpkeep() ?? null, today());
+      write(changed, upkeep, `${titleOf(shown.item)} : laissé tel quel.`);
+    },
+    later: back,
+  };
+  function show() {
+    card = singleCard(getItems(), getUpkeep() ?? null, today(), id);
+    if (!card) { place.replaceChildren(el('p', {}, 'Ce volume n\'est plus dans cette bibliothèque. ', el('a', { href: '#/' }, 'Voir la Collection'))); return; }
+    holdItem(id);
+    place.replaceChildren(cardNode(card, act));
+    place.querySelector('#upkeep-task').focus({ preventScroll: true });
+  }
+  async function start() {
+    const item = find();
+    if (!item || !canEditLibrary()) return show();
+    if (!canRevise(item)) { status.textContent = 'Sans ISBN ni code-barres, les catalogues ne peuvent pas être interrogés.'; return show(); }
+    if (!navigator.onLine) { status.textContent = 'Hors ligne : les catalogues n\'ont pas été interrogés.'; return show(); }
+    const skip = el('button', { type: 'button', onclick: () => { status.textContent = 'La réponse des catalogues, si elle vient, attendra à la Collation.'; show(); } }, 'Corriger sans attendre');
+    place.replaceChildren(el('div', { className: 'upkeep-card' }, volumeHead(item), el('p', { role: 'status' }, 'Les catalogues sont interrogés…'), el('div', { className: 'actions' }, skip)));
+    try {
+      const pannes = await collateNow(id);
+      if (gone || card) return undefined;
+      status.textContent = pannes.length ? `Sans réponse de ${pannes.map(sourceName).join(', ')}.` : codeOf(item) ? 'Les catalogues ont répondu.' : 'Sans ISBN ni code-barres, seul son univers a pu être cherché.';
+    } catch (error) {
+      if (gone || card) return undefined;
+      status.textContent = `Les catalogues n'ont pas pu être interrogés : ${error.message}.`;
+    }
+    return show();
+  }
+  root.replaceChildren(el('h1', {}, 'Collation'), status, place, el('p', { className: 'note' }, el('a', { href: '#/entretien' }, 'Toute la Collation')));
+  start();
+  return () => { gone = true; holdItem(null); };
+}
+
 export function renderMaintenance(root) {
+  const single = new URLSearchParams(location.hash.split('?')[1] ?? '').get('volume');
+  if (single && canEditLibrary()) return renderSingle(root, single);
   const editable = canEditLibrary();
   let quiet = false; // plusieurs écritures pour un seul geste : un seul dessin
   let shownCard = null; // carte affichée : gardée telle quelle tant qu'elle ne change pas, une saisie peut être en cours

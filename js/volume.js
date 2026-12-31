@@ -33,6 +33,13 @@ export function splitVolume(title) {
  */
 export function withVolume(meta) {
   const found = splitVolume(meta?.titre);
+  if (!found && meta?.titre && meta.tome == null) { // S173 : « Tome 1 », « Tome ll » (deux L pour deux I) en guise de sous-titre
+    const said = String(meta.sousTitre ?? '').trim().replace(/^((?:tome|volume)\s+)([il]{1,3})$/i, (_, word, digits) => `${word}${'I'.repeat(digits.length)}`);
+    const tome = /^(?:tome|volume|vol\.|t\.)/i.test(said) ? volumeNumber(said) : null;
+    if (!tome) return meta;
+    const { sousTitre, ...rest } = meta;
+    return { ...rest, serie: meta.serie ?? meta.titre, tome };
+  }
   if (!found) return meta;
   if (meta.tome != null && volumeNumber(meta.tome) !== found.tome) return meta; // la notice dit autre chose : on n'y touche pas
   return { ...meta, titre: found.rest ?? found.base, serie: meta.serie ?? found.base, tome: meta.tome ?? found.tome };

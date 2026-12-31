@@ -4,8 +4,8 @@
 // remplir : à compléter à la main. Un volume est dans la première pile où il a quelque chose, et dans une seule ; les autres
 // exemplaires d'un doublon sont montrés sur la carte du premier et n'ont la leur qu'une fois le doublon tranché.
 
-import { applyCompletion, describeFields, findingOf, missingFields, styleRefusal, toSearch, toSharpen, withoutFinding } from './completion.js';
-import { isMusicType } from './catalog.js';
+import { applyCompletion, describeFields, findingOf, missingFields, styleRefusal, toPlace, toSearch, toSharpen, withoutFinding } from './completion.js';
+import { isMusicType, rayonOfType } from './catalog.js';
 import { diagnose, incomplete, markNormal } from './diagnosis.js';
 import { findDuplicates, markWanted } from './duplicates.js';
 import { settleAll } from './choices.js';
@@ -13,8 +13,10 @@ import { disagreements } from './evidence.js';
 import { conflictsOf } from './revision.js';
 import { parseCode } from './isbn.js';
 import { applyEdit } from './item-edit.js';
+import { applyBulk } from './bulk.js';
+import { needlessWishes } from './filing.js';
 import { localProposals } from './proposals.js';
-import { findingKey, isPostponed, leaveAsIs, postpone, refuseGenre, refusedFor } from './upkeep.js';
+import { findingKey, isLeft, isPostponed, leaveAsIs, postpone, refuseGenre, refusedFor } from './upkeep.js';
 
 export const PILES = ['valider', 'chercher', 'remplir'];
 
@@ -91,6 +93,7 @@ export function buildPiles(items, upkeep, today, absents = new Set()) {
     }
   }
   for (const item of here) if (conflictsOf(item).length) cardOf(item).versions = true; // S129 : modifié sur deux appareils à la fois
+  for (const { item, raison } of needlessWishes(items)) if (visible.has(item.id) && !isLeft(upkeep, `envie:${item.id}`)) cardOf(item).envie = raison; // S173
   // Ce que la réponse des sources laisse vide se remplit sur la même carte.
   for (const [id, finding] of found) {
     const card = cards.get(id);
@@ -103,17 +106,39 @@ export function buildPiles(items, upkeep, today, absents = new Set()) {
     const problems = Object.fromEntries(card.problemes.map(({ anomalie }) => [anomalie, true]));
     const proposed = new Set(card.lignes.flatMap(({ field, proposal }) => proposal?.champs ?? [field]));
     card.champs = fieldsToFill(card.item, problems, proposed);
-    if (card.versions || card.doublon || card.lignes.some(({ sorte }) => sorte !== 'autre')) piles.valider.push(card);
+    if (card.versions || card.doublon || card.envie || card.lignes.some(({ sorte }) => sorte !== 'autre')) piles.valider.push(card);
   }
   const answered = new Set(piles.valider.map(({ item }) => item.id));
   const byCode = toSearch(here, today);
   const coded = new Set(byCode);
-  piles.chercher = [...byCode, ...toSharpen(here, today).filter((item) => !coded.has(item))].filter(({ id }) => !answered.has(id) && !absents.has(id));
+  piles.chercher = [...byCode, ...[...new Set([...toSharpen(here, today), ...toPlace(here, today)])].filter((item) => !coded.has(item))].filter(({ id }) => !answered.has(id) && !absents.has(id));
   const searched = new Set(piles.chercher.map(({ id }) => id));
   piles.remplir = [...cards.values()].filter(({ item }) => !answered.has(item.id) && !searched.has(item.id));
   const weight = ({ lignes, versions }) => (versions ? -1 : ['trouve', 'local', 'desaccord'].findIndex((sorte) => lignes.some((ligne) => ligne.sorte === sorte)) >>> 0); // doublon seul : à la fin
   piles.valider.sort((a, b) => weight(a) - weight(b));
   return piles;
+}
+
+/** Cases toujours offertes quand un volume se collationne depuis sa fiche : ce qui le range. */
+function placingFields({ type }) {
+  if (isMusicType(type) || rayonOfType(type) === 'films') return ['titre', 'auteurs', 'genre'];
+  if (type === 'jdr') return ['type', 'titre', 'gamme', 'genre'];
+  return ['jeu', 'jeuvideo', 'magazine'].includes(type) ? ['titre'] : ['type', 'titre', 'auteurs', 'serie', 'tome', 'genre'];
+}
+/**
+ * Un seul volume, depuis sa fiche (S173) : sa carte, même s'il est remis à plus tard ou s'il n'a rien à se reprocher ; null s'il n'est plus là.
+ * Les doublons sont montrés aussi quand sa fiche n'est pas la première du groupe.
+ */
+export function singleCard(items, upkeep, today, id) {
+  const item = items.find((entry) => entry.id === id);
+  if (!item) return null;
+  const group = findDuplicates(items).find((entry) => entry.items.some((member) => member.id === id));
+  const here = group ? items.filter((entry) => entry.id === id || !group.items.some((member) => member.id === entry.id)) : items;
+  const { [id]: _, ...later } = upkeep?.plusTard ?? {};
+  const { valider, remplir } = buildPiles(here, { ...upkeep, plusTard: later }, today);
+  const card = [...valider, ...remplir].find((entry) => entry.item.id === id) ?? { item, lignes: [], problemes: [], champs: [], doublon: null };
+  const taken = new Set(card.lignes.flatMap(({ sorte, field, proposal, conflict }) => (sorte === 'desaccord' ? [conflict.field] : proposal?.champs ?? [field])));
+  return { ...card, seul: true, doublon: group ?? null, champs: [...new Set([...placingFields(item).filter((field) => !taken.has(field)), ...card.champs])] };
 }
 
 export const COLLATION_MIN = 5; // réponses prêtes avant d'inviter : une ou deux attendent sans déranger
@@ -131,7 +156,7 @@ export function collationInvite({ valider }, dates, today) {
 }
 
 /** Un seul genre à trancher et rien d'autre : la carte peut se glisser (S110). */
-export const isSingleGenre = ({ lignes, champs, problemes, doublon, versions }) => !versions && !doublon && !champs.length && !problemes.length && lignes.length === 1 && lignes[0].proposal?.kind === 'genre';
+export const isSingleGenre = ({ lignes, champs, problemes, doublon, versions, envie }) => !versions && !doublon && !envie && !champs.length && !problemes.length && lignes.length === 1 && lignes[0].proposal?.kind === 'genre';
 
 /**
  * Applique une carte en une fois. coches : clés des lignes cochées ; choix : { champ: valeur } des désaccords ; saisies : { champ: texte },
@@ -159,7 +184,9 @@ export function settleCard({ item: before, lignes }, { coches, choix = {}, saisi
     else if (!partiel) memory = leaveProposal(memory, proposal, today);
   }
   item = settleAll(item, choix, today);
-  if (Object.keys(saisies).length) item = applyEdit(item, saisies, today);
+  const { type, ...typed } = saisies;
+  if (type) item = applyBulk([item], 'type', type, today).changed[0]?.after ?? item; // S173 : avec les supports de sa nouvelle catégorie
+  if (Object.keys(typed).length) item = applyEdit(item, typed, today);
   if (coches.has('autre') && item.soupcon) item = markNormal(item, 'autre', today);
   return { item, upkeep: memory };
 }
@@ -169,7 +196,8 @@ export const leaveProposal = (upkeep, { item, kind, genre, cle, text }, today) =
 
 /** « Laisser tel quel » pour tout le volume : rien de ce que montre la carte ne reviendra. → { changed: [volume], upkeep }. */
 export function leaveCard(card, upkeep, today) {
-  const { item, upkeep: memory } = settleCard(card, { coches: new Set() }, upkeep, today);
+  const { item, upkeep: settled } = settleCard(card, { coches: new Set() }, upkeep, today);
+  const memory = card.envie ? leaveAsIs(settled, `envie:${item.id}`, { id: item.id, texte: 'envie gardée' }, today) : settled;
   const names = [...card.problemes.map(({ anomalie }) => anomalie), ...(card.lignes.some(({ sorte }) => sorte === 'desaccord') ? ['desaccord'] : [])];
   const normal = names.reduce((current, anomalie) => markNormal(current, anomalie, today), item);
   if (!card.doublon) return { changed: normal === card.item ? [] : [normal], upkeep: memory };

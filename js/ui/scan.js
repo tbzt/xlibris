@@ -38,6 +38,7 @@ import { formatNumbers, numberOf, seriesDocId } from '../series.js';
 import { seriesHref } from './series-album.js';
 import { rangeHref } from './range.js';
 import { inFamily } from '../deduce.js';
+import { supposedType } from '../filing.js';
 import { answersOf, choicesOf, settleAll } from '../choices.js';
 import { distinctions, triage } from '../triage.js';
 import { queuedMatches } from '../burst.js';
@@ -541,7 +542,7 @@ export function renderScan(root) {
     const gamme = item.type === 'jdr' && item.meta.gamme?.trim();
     const page = albumId ? [' ', el('a', { href: seriesHref(albumId, id) }, item.type === 'magazine' ? 'Voir tous les numéros' : 'Voir l\'album'), '.'] : gamme ? [' ', el('a', { href: rangeHref(gamme) }, 'Voir la gamme'), '.'] : [];
     const when = arrived ? ` Arrivé ${arrived === today() ? 'aujourd\'hui' : `le ${formatDay(arrived)}`}.` : '';
-    const moreText = [' ', el('button', { type: 'button', className: 'link', onclick: () => { const saved = getItem(id); if (saved) addTextTo(saved); } }, 'Ajouter du texte'), '.']; // S172 : son sommaire, tant qu'on l'a en main
+    const moreText = [' ', el('button', { type: 'button', className: 'link', onclick: () => { const saved = getItem(id); if (saved) addTextTo(saved); } }, item.type === 'magazine' ? 'Ajouter le sommaire' : 'Ajouter du texte'), '.']; // S172 : son sommaire, tant qu'on l'a en main
     closeCard([`${done} : `, recordLink(item, id), `.${when}${told}`, ...page, ...moreText, ' Au suivant.']);
     // S52 : en traitant la file, l'objet suivant à trancher s'ouvre de lui-même.
     const next = fromQueue ? nextToConfirm(ownedNote) : null;
@@ -556,7 +557,7 @@ export function renderScan(root) {
    * Type de la fiche : pour un code hors ISBN, celui que donne la source ou l'utilisateur, null sinon (S50) ; livres, celui que propose une page (GRoG, Philibert : jeu de
    * rôle, 1.20.2) tant que l'utilisateur ne l'a pas changé, sinon celui mémorisé dans les réglages.
    */
-  const typeOf = (state) => (state.kind === 'objet' ? state.objectType ?? null : state.bookType ?? state.defaut ?? getSettings().ajoutType);
+  const typeOf = (state) => (state.kind === 'objet' ? state.objectType ?? null : state.bookType ?? state.supposed ?? state.defaut ?? getSettings().ajoutType);
   /** Type choisi ; lève une erreur lisible s'il manque. */
   const chosenType = (state) => {
     const type = typeOf(state);
@@ -998,6 +999,7 @@ export function renderScan(root) {
     if (state.kind !== 'objet' && !state.bookChosen) {
       const proposed = detectedKind(allPicks);
       state.bookType = ADD_CHOICES.livre.some(([value]) => value === proposed) ? proposed : null;
+      state.supposed = null;
     }
     const { picks, rejected } = consistentPicks(allPicks, typeOf(state), { trusted: state.trusted });
     const progress = el('ul', { className: 'scan-sources note' }, ...state.sources.map(({ name }) => {
@@ -1015,7 +1017,14 @@ export function renderScan(root) {
       return renderManual(state, progress);
     }
 
-    const merged = mergeCandidates(picks, typeOf(state), today());
+    let merged = mergeCandidates(picks, typeOf(state), today());
+    if (state.kind !== 'objet' && !state.bookChosen && !state.bookType) { // S173 : la catégorie du scan d'avant ne vaut pas pour celui-ci si sa série ou sa notice en disent une autre
+      const type = supposedType(typeOf(state), merged, getItems());
+      if (type !== typeOf(state)) {
+        state.supposed = type;
+        merged = mergeCandidates(picks, type, today());
+      }
+    }
     const chosen = shownWith(state, merged);
     const { meta } = chosen;
     // S117 : les choix se comparent à la fiche des sources, pas à la fiche déjà tranchée : ils restent visibles et modifiables.

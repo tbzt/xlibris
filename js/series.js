@@ -7,12 +7,15 @@ import { isMusicType } from './catalog.js';
 import { normalize } from './search.js';
 import { cleanIssue, isMagazine, issueNumber } from './issues.js';
 import { MANUAL_SOURCE } from './item-edit.js';
+import { volumeNumber } from './volume.js';
 
 const MAX_TOME = 300; // au-delà : numéro douteux (année, référence), ignoré
 
 /** Numéro de tome, ou null s'il n'est pas un simple nombre. */
 export function tomeNumber(tome) {
-  const match = String(tome ?? '').trim().match(/^(?:t(?:ome)?\.?\s*)?0*(\d{1,3})$/i);
+  const text = String(tome ?? '').trim();
+  if (/^(?=[IVX])X{0,3}(?:IX|IV|V?I{0,3})$/.test(text)) return Number(volumeNumber(`tome ${text}`)); // S173 : « I », « IV »
+  const match = text.match(/^(?:t(?:ome)?\.?\s*)?0*(\d{1,3})$/i);
   if (!match) return null;
   const number = Number(match[1]);
   return number >= 1 && number <= MAX_TOME ? number : null;
@@ -36,6 +39,59 @@ function commonName(items) {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr'))[0][0];
 }
 
+const nameKey = (text) => normalize(String(text ?? '')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const firstAuthor = ({ meta }) => nameKey(meta.auteurs?.[0]);
+
+/**
+ * Des tomes d'une même série dont chaque titre a servi de nom de série (S173) : « Le Chevalier de Valbrume » 3 et « Les Masques de Valbrume » 2.
+ * Même auteur, et un nom propre commun dans des titres différents ; l'un au moins est un tome 2 ou plus. → [{ serie: le nom commun, volumes }].
+ */
+export function apartFromSeries(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const { titre, serie } = item.meta;
+    if (item.type !== 'livre' || item.possession === 'wishlist' || !firstAuthor(item) || (serie?.trim() && nameKey(serie) !== nameKey(titre))) continue;
+    for (const word of new Set(titre.trim().split(/[^\p{L}\p{N}-]+/u).slice(1).filter((part) => /^\p{Lu}\p{Ll}{3,}/u.test(part)))) {
+      const key = `${firstAuthor(item)}|${nameKey(word)}`;
+      groups.set(key, { serie: word, volumes: [...(groups.get(key)?.volumes ?? []), item] });
+    }
+  }
+  return [...groups.values()].filter(({ volumes }) => new Set(volumes.map(({ meta }) => nameKey(meta.titre))).size > 1
+    && volumes.some(({ meta }) => meta.serie?.trim() && tomeNumber(meta.tome) > 1));
+}
+
+const withoutNew = (serie) => nameKey(serie).split(' ').filter((word) => !/^nouve(?:lle?s?|aux?|l)$/.test(word)).join(' ');
+/**
+ * Livres d'une suite (« Le nouveau cycle de… ») dont vous avez davantage de tomes sous le nom d'origine, du même auteur :
+ * [{ item, serie, volumes }].
+ */
+export function sequels(items) {
+  const books = items.filter(({ type, possession, meta }) => type === 'livre' && possession !== 'wishlist' && meta.serie?.trim() && tomeNumber(meta.tome));
+  const byName = new Map();
+  for (const item of books) byName.set(`${nameKey(item.meta.serie)}|${firstAuthor(item)}`, [...(byName.get(`${nameKey(item.meta.serie)}|${firstAuthor(item)}`) ?? []), item]);
+  return books.flatMap((item) => {
+    const name = withoutNew(item.meta.serie);
+    const volumes = name === nameKey(item.meta.serie) ? null : byName.get(`${name}|${firstAuthor(item)}`);
+    return volumes && volumes.length > byName.get(`${nameKey(item.meta.serie)}|${firstAuthor(item)}`).length ? [{ item, serie: volumes[0].meta.serie.trim(), volumes }] : [];
+  });
+}
+
+/** Tomes rangés à part de leur série, faute de la bonne catégorie : clé « série|auteur » → { livre: [n], dessine: [n] }. */
+function acrossTypes(items) {
+  const found = new Map();
+  for (const item of items) {
+    const n = tomeNumber(item.meta.tome);
+    const kind = ['bd', 'manga', 'comics'].includes(item.type) ? 'dessine' : item.type === 'livre' && !item.meta.genre?.trim() && !item.meta.forme ? 'livre' : null;
+    if (!kind || n == null || !item.meta.serie?.trim()) continue;
+    for (const nom of item.meta.auteurs ?? []) {
+      const key = `${nameKey(item.meta.serie)}|${nameKey(nom)}`;
+      if (!found.has(key)) found.set(key, { livre: [], dessine: [] });
+      found.get(key)[kind].push(n);
+    }
+  }
+  return found;
+}
+
 /**
  * Séries où il manque des tomes entre 1 et le plus grand possédé ou souhaité :
  * [{ key, type, serie, possedes: [n], wishlist: [n], attendus: [n], manquants: [n], modele }], par nom.
@@ -49,7 +105,13 @@ export function missingTomes(items) {
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
   const result = [];
+  const apart = new Set([...apartFromSeries(items).flatMap(({ volumes }) => volumes), ...sequels(items).map(({ item }) => item)].map(seriesId).filter(Boolean)); // S173 : leur tome 1 a un autre titre
+  const across = acrossTypes(items);
   for (const [key, members] of groups) {
+    if (apart.has(key)) continue;
+    const drawn = members[0].type !== 'livre';
+    const elsewhere = members.flatMap(({ meta }) => (meta.auteurs ?? []).flatMap((nom) => across.get(`${nameKey(meta.serie)}|${nameKey(nom)}`)?.[drawn ? 'livre' : 'dessine'] ?? []));
+    if (!drawn && elsewhere.length && members.every(({ meta }) => !meta.genre?.trim() && !meta.forme)) continue; // un comics rangé en livre
     const numbers = (possession) => [...new Set(members.filter((item) => item.possession === possession)
       .map(({ meta }) => tomeNumber(meta.tome)))].sort((a, b) => a - b);
     const possedes = numbers('possede');
@@ -57,7 +119,7 @@ export function missingTomes(items) {
     const attendus = numbers('attendu'); // S57 : commandés, donc ni possédés ni manquants
     const known = new Set([...possedes, ...wishlist, ...attendus]);
     const max = Math.max(...known);
-    const manquants = Array.from({ length: max }, (_, index) => index + 1).filter((n) => !known.has(n));
+    const manquants = Array.from({ length: max }, (_, index) => index + 1).filter((n) => !known.has(n) && !elsewhere.includes(n));
     if (!manquants.length || !possedes.length) continue;
     const modele = members.find(({ possession }) => possession === 'possede');
     result.push({ key, type: modele.type, serie: commonName(members), possedes, wishlist, attendus, manquants, modele });

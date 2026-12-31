@@ -118,6 +118,12 @@ export function toSharpen(items, today) {
     && !(item.soupcon && !item.verifie?.autre) && !searchedRecently(item, 'precis', today) && !genreInStyles(item, solidStyles(item)));
 }
 
+/** Un livre ou une bande dessinée sans série ni tome, dont la BnF ne connaît pas l'exemplaire : une autre édition peut les dire (S173). */
+export const lacksPlace = ({ type, ids, meta, sources = [] }) => Boolean(parseCode(ids?.isbn ?? '')) && ['livre', 'bd', 'manga', 'comics'].includes(type) && !meta.serie?.trim() && !meta.tome && Boolean(meta.titre && meta.auteurs?.length)
+  && !sources.some(({ nom, champs, accord }) => nom === 'bnf' && [...(champs ?? []), ...(accord ?? [])].includes('titre'));
+/** Ceux qui restent à chercher ; une fois par six mois. */
+export const toPlace = (items, today) => items.filter((item) => lacksPlace(item) && !item.trouve?.champs?.serie && !item.verifie?.incomplet && !searchedRecently(item, 'edition', today));
+
 /** La réponse des sources, gardée sur la fiche jusqu'à ce qu'on la valide : trouve { date, champs, sources }. */
 export const withFinding = (item, { fields, sources, oeuvre = item.trouve?.oeuvre }, date) => ({ ...item, trouve: { date, champs: fields, sources, ...(oeuvre ? { oeuvre } : {}) } }); // oeuvre : identifiant Wikidata, avec un univers (S152)
 export function withoutFinding(item) {
@@ -234,4 +240,34 @@ export function genreAnswer(item, found, date) {
   const given = sources.some(({ nom }) => nom === first) ? sources.map((entry) => (entry.nom === first ? { ...entry, champs: [...entry.champs, 'genre'] } : entry))
     : [...sources, { nom: first, date, champs: ['genre'] }];
   return withFinding(searched, { fields: { ...champs, genre: found.genre }, sources: given }, item.trouve?.date ?? date);
+}
+
+/** Fiche après la recherche de sa série dans ses autres éditions (S173) : elle rejoint la réponse à valider. found : findSeries(), ou null. */
+export function placeAnswer(item, found, date) {
+  let searched = markSearched(item, 'edition', date);
+  if (!found || !lacksPlace(item) || item.trouve?.champs?.serie) return searched;
+  if (item.soupcon && !item.verifie?.autre) {
+    if (!namesSeries(item.soupcon.titre, found.serie)) return searched; // peut-être un autre ouvrage : rien à ranger d'ici là
+    const { soupcon, ...cleared } = searched;
+    searched = cleared;
+  }
+  const { champs = {}, sources = [] } = item.trouve ?? {};
+  const given = Object.keys(found);
+  const others = sources.filter(({ nom }) => nom !== 'bnf');
+  const bnf = sources.find(({ nom }) => nom === 'bnf');
+  return withFinding(searched, { fields: { ...champs, ...found }, sources: [...others, { nom: 'bnf', date, champs: [...new Set([...(bnf?.champs ?? []), ...given])] }] }, item.trouve?.date ?? date);
+}
+
+const namesSeries = (titre, serie) => [...words(serie)].some((word) => words(titre).has(word));
+
+/**
+ * La réponse des sources (answer), puis celle des autres éditions. Une source qui nomme le volume par sa série (« Cycle, tome 1 ») semble parler d'un
+ * autre ouvrage tant que la série n'est pas connue : elle est alors relue avec elle, pour garder ce qu'elle apporte.
+ */
+export function answerWithPlace(item, answer, found, date) {
+  const first = answer(item);
+  const placed = placeAnswer(first, found, date);
+  if (!found || item.soupcon || !first.soupcon || placed.soupcon) return placed;
+  const again = answer({ ...item, meta: { ...item.meta, ...found } });
+  return again.soupcon ? placed : placeAnswer({ ...again, meta: item.meta }, found, date);
 }

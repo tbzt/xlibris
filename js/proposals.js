@@ -6,6 +6,7 @@ import { CATEGORY_LABELS, isMusicType, rayonOf } from './catalog.js';
 import { deduceGenre, deduceStyles, genreIndex, outdatedGenre, outdatedStyles, styleIndex, withDeducedGenre, withDeducedStyles } from './deduce.js';
 import { genreSpellings, harmonize } from './diagnosis.js';
 import { deducedStyles, solidGenre, solidStyles } from './evidence.js';
+import { betterType, nameBook, seriesProposals, typeText, writtenBetter } from './filing.js';
 import { spellingKey } from './genre.js';
 import { markManual } from './item-edit.js';
 import { genreInStyles, sharpen } from './precise.js';
@@ -67,7 +68,19 @@ export function localProposals(items, refusals, date) {
     text: `styles : ${found.styles.join(', ')}${found.ancien ? ` au lieu de « ${found.ancien.join(', ')} » (${found.ancien.length > 1 ? 'déduits' : 'déduit'})` : ''}, comme ${found.nombre > 1 ? `${found.nombre} autres volumes` : 'un autre volume'} ${found.raison}`,
     apply: (current) => withDeducedStyles(current, found, date),
   }));
-  const volumes = items.filter(({ type, meta }) => !isMusicType(type) && rayonOf({ type }) !== 'films' && withVolume(meta) !== meta).map((item) => {
+  // S173 : ce qu'un catalogue a mal écrit ; le tome que le titre portait suit du même coup.
+  const known = nameBook(items.flatMap(({ meta }) => (meta.contributions ?? []).map(({ nom }) => nom)));
+  const written = items.filter(({ type }) => !isMusicType(type) && rayonOf({ type }) !== 'films').map((item) => ({ item, better: writtenBetter(item, known) })).filter(({ better }) => better).map(({ item, better: { meta, champs } }) => ({
+    item, cle: `${champs.includes('tome') ? 'tome' : 'ecrit'}:${item.id}:${champs.join(',')}`, champs,
+    text: [champs.includes('titre') && `titre « ${meta.titre} »`, champs.includes('serie') && `série « ${meta.serie} »`, champs.includes('tome') && `tome ${meta.tome}`,
+      champs.includes('auteurs') && `${meta.auteurs.length > 1 ? 'auteurs' : 'auteur'} : ${meta.auteurs.join(', ')}`, champs.includes('editeur') && `éditeur : ${meta.editeur}`].filter(Boolean).join(', '),
+    apply: (current) => {
+      const next = writtenBetter(current, known);
+      return next ? { ...current, meta: next.meta, sources: markManual(current.sources ?? [], next.champs, date) } : current;
+    },
+  }));
+  const rewritten = new Set(written.filter(({ champs }) => champs.includes('titre')).map(({ item }) => item.id));
+  const volumes = items.filter(({ id }) => !rewritten.has(id)).filter(({ type, meta }) => !isMusicType(type) && rayonOf({ type }) !== 'films' && withVolume(meta) !== meta).map((item) => {
     const meta = withVolume(item.meta);
     return {
       item, cle: `tome:${item.id}`, champs: ['serie', 'tome'],
@@ -92,6 +105,17 @@ export function localProposals(items, refusals, date) {
       return { ...current, meta: { ...current.meta, [champ]: valeur, ...(alsoTitle ? { titre: valeur } : {}) }, sources: markManual(current.sources ?? [], alsoTitle ? [champ, 'titre'] : [champ], date) };
     },
   }));
+  // S173 : au bon rayon, d'après la notice ou vos volumes ; la série d'un tome qui n'en a pas, ou qui porte son propre titre.
+  const placed = items.map((item) => ({ item, better: betterType(item, items) })).filter(({ better }) => better).map(({ item, better }) => ({
+    item, unsure: !better.sur, cle: `accord:${item.id}:type:${better.valeur}`, champs: ['type'], text: typeText(better),
+    apply: (current) => applyBulk([current], 'type', better.valeur, date).changed[0]?.after ?? current,
+  }));
+  const already = new Set(placed.map(({ cle }) => cle));
+  const joined = seriesProposals(items).map(({ item, serie, tome, raison }) => ({
+    item, unsure: true, cle: `serie:${item.id}:${serie}`, champs: ['serie', ...(tome ? ['tome'] : [])],
+    text: `série « ${serie} »${tome ? `, tome ${tome}` : ''} : ${raison}`,
+    apply: (current) => ({ ...current, meta: { ...current.meta, serie, ...(tome ? { tome } : {}) }, sources: markManual(current.sources ?? [], ['serie', ...(tome ? ['tome'] : [])], date) }),
+  }));
   // S119 : genres et styles écrits de plusieurs façons ; un volume dont le genre ou les styles sont déjà à revoir attend son tour.
   const chosen = genreSpellings(items);
   const busy = new Set([...genres, ...styles].map(({ item }) => item.id));
@@ -105,5 +129,5 @@ export function localProposals(items, refusals, date) {
       apply: (current) => respell(current, chosen, date),
     }];
   });
-  return [...[...volumes, ...uniform, ...styles, ...spelled].filter(({ cle }) => !isLeft(refusals, cle)), ...genres];
+  return [...[...written, ...volumes, ...placed, ...joined, ...uniform.filter(({ cle }) => !already.has(cle)), ...styles, ...spelled].filter(({ cle }) => !isLeft(refusals, cle)), ...genres];
 }

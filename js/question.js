@@ -29,8 +29,10 @@ function between({ field, options }, item) {
 /** Titre de la carte : une question précise s'il n'y a qu'un point à trancher, sinon ce qui l'attend en un mot. */
 export function questionOf(card) {
   const { item, lignes, champs, doublon, versions } = card;
+  if (card.seul && !versions && !lignes.length && !card.problemes.length && !doublon && !card.envie) return 'Tout est-il juste\u00a0?'; // S173
   if (versions) return 'Deux versions\u00a0: laquelle garder\u00a0?';
   if (isSingleGenre(card)) return 'Quel genre\u00a0?';
+  if (card.envie) return 'Encore une envie\u00a0?';
   const conflicts = lignes.filter(({ sorte }) => sorte === 'desaccord');
   const found = lignes.filter(({ sorte }) => sorte === 'trouve' || sorte === 'local');
   if (doublon && !found.length && !conflicts.length && !champs.length) return 'Un doublon\u00a0?';
@@ -62,6 +64,7 @@ export function markOf(card, sourceName = (name) => name) {
   const { item, lignes = [], champs = [], doublon, versions } = card;
   const mark = (signet, marge, detail, field = null, faux = false) => ({ signet, marge: marge || signet, detail, field, faux });
   if (versions) return mark('2 versions', '', 'modifié sur deux appareils');
+  if (card.envie) return mark(ask('envie'), '', 'n\'a sans doute plus lieu d\'être');
   const conflict = lignes.find(({ sorte }) => sorte === 'desaccord');
   const found = lignes.find(({ sorte }) => sorte === 'trouve' || sorte === 'local');
   if (found) {

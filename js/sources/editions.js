@@ -3,10 +3,16 @@
 // Essai du 2026-12-26 : 25 titres sur 30 ont ainsi un genre précis, contre à peu près un sur deux avec une seule édition.
 
 import { parseCode } from '../isbn.js';
+import { electSeries } from '../filing.js';
 import { electGenre, sameBook } from '../precise.js';
 import { editionsOf } from './bnf.js';
 import { genresOfIsbns as fromInventaire } from './inventaire.js';
 import { genresOfIsbns as fromSudoc } from './sudoc.js';
+
+/** S173 : la série et le tome qu'une autre édition porte, à la BnF ; une seule requête. → { serie, tome? } ou null. */
+export async function findSeries(item, items) {
+  return electSeries(await editionsOf(item.meta.titre, item.meta.auteurs[0]), item, items);
+}
 
 const MAX_EDITIONS = 8;
 

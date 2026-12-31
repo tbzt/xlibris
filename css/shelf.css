@@ -1327,11 +1327,13 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .pile-tab[aria-pressed="true"] { color: var(--bg); background: var(--ink); border-color: var(--ink); }
 .upkeep-card .note { overflow-wrap: anywhere; }
 .card-lines, .card-fields { margin: 1rem 0; }
+.card-lines { display: grid; justify-items: start; gap: .5rem; }
 .card-lines > .check { margin: 0; padding: .5rem 0; border-top: 1px solid var(--rule); }
 .upkeep-card .actions { align-items: center; }
 .card-problem { margin: 1rem 0 .5rem; }
 .card-fields .field { margin: .75rem 0; }
-.card-fields input { width: 100%; }
+.card-fields :is(input, select) { width: 100%; }
+.card-fields select { box-sizing: border-box; min-height: 2.75rem; padding: 0 .75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
 .card-error { margin: .5rem 0; font-weight: 600; }
 .card-error:empty { display: none; }
 .card-duplicate { margin: 1rem 0; }

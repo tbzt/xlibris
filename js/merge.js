@@ -6,6 +6,7 @@ import { validateItem } from './schema.js';
 import { cleanStyles, mostPrecise, musicStyles } from './genre.js';
 import { printed } from './media.js';
 import { normalize } from './search.js';
+import { cleanNotice, nameBook } from './filing.js';
 import { withVolume } from './volume.js';
 
 /** Ordre de confiance des sources par type ; une source absente de la liste passe après. */
@@ -129,7 +130,8 @@ export function mergeCandidates(picks, type, date) {
   // S54 : un titre qui porte son tome (« James Cook - Tome 01 ») donne la série et le numéro. Pas pour un disque ni un film.
   const { type: category } = resolveKind(type);
   if (!isMusicType(category) && rayonOfType(category) !== 'films') {
-    picks = Object.fromEntries(Object.entries(picks).map(([source, pick]) => [source, { ...pick, fields: { ...pick.fields, meta: withVolume(pick.fields.meta) } }]));
+    const known = nameBook(Object.values(picks).flatMap(({ fields }) => (fields.meta?.contributions ?? []).map(({ nom }) => nom))); // S173
+    picks = Object.fromEntries(Object.entries(picks).map(([source, pick]) => [source, { ...pick, fields: { ...pick.fields, meta: withVolume(cleanNotice(pick.fields.meta, known)) } }]));
   }
   const order = [...new Set([...priorityOf(type), ...Object.keys(picks)])].filter((source) => picks[source]);
   const meta = {};

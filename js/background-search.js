@@ -7,7 +7,7 @@
 // Seuls les champs de la recherche sont écrits : une fiche modifiée au même moment sur un autre appareil n'est pas écrasée.
 
 import { isMusicType } from './catalog.js';
-import { answerItem, codeOf, findingOf, genreAnswer, toSearch, toSharpen } from './completion.js';
+import { answerItem, answerWithPlace, codeOf, findingOf, genreAnswer, lacksPlace, toPlace, toSearch, toSharpen } from './completion.js';
 import { localDay } from './day.js';
 import { withSuspicion } from './diagnosis.js';
 import { disagreements } from './evidence.js';
@@ -16,7 +16,7 @@ import { getRelay } from './keys.js';
 import { pagesProgress, readInto, shopPageOf, speaksOf, toReadFirst, toReadPages } from './pages.js';
 import { compareToSources, lacksRoles } from './recheck.js';
 import { repriseProgress, reviseItem, toRevise, universeAsWritten, wantsUniverse } from './reprise.js';
-import { findGenre } from './sources/editions.js';
+import { findGenre, findSeries } from './sources/editions.js';
 import { lookupReport } from './sources/index.js';
 import { fromUrl } from './sources/productpage.js';
 import { findForItem, rangeNamesFor } from './sources/wikidata.js';
@@ -223,6 +223,17 @@ async function search(item) {
     other = Boolean(answer(item).soupcon) && !item.soupcon;
     steps.push(answer);
   }
+  if (toPlace([apply(item)], date).length) { // avant le genre : la série peut lever un soupçon
+    try {
+      const place = await findSeries(item, getItems());
+      const answer = steps.pop() ?? ((current) => current);
+      steps.push((current) => answerWithPlace(current, answer, place, date));
+      other = Boolean(apply(item).soupcon) && !item.soupcon;
+    } catch (error) {
+      if (!steps.length) throw error;
+      pannes = [...new Set([...pannes, 'bnf'])];
+    }
+  }
   if (!other && toSharpen([apply(item)], date).length) {
     try {
       const found = await findGenre(item);
@@ -254,22 +265,42 @@ async function compare(item) {
 /** S152 : la fiche entière, redemandée à ses sources, et son univers à Wikidata. */
 async function revise(item) {
   const date = today();
-  const [asked, found] = await Promise.allSettled([
+  const [asked, found, placed] = await Promise.allSettled([
     parseCode(codeOf(item)) ? lookupReport(codeOf(item)) : null,
     wantsUniverse(item) ? findForItem(item, rangeNamesFor(item)) : null,
+    lacksPlace(item) ? findSeries(item, getItems()) : null,
   ]);
   if (asked.status === 'rejected') throw asked.reason;
   const report = asked.value;
-  const pannes = [...(report?.pannes ?? []), ...(found.status === 'rejected' ? ['wikidata'] : [])];
+  const pannes = [...new Set([...(report?.pannes ?? []), ...(found.status === 'rejected' ? ['wikidata'] : []), ...(placed.status === 'rejected' ? ['bnf'] : [])])];
   if (pannes.length && isCutOff()) throw new Error('connexion perdue');
   const work = found.value?.monde ? { wikidata: found.value.wikidata, univers: universeAsWritten(found.value.monde, getItems()) } : null;
   noteOutages(pannes);
-  const apply = (current) => reviseItem(current, { report, work, pannes }, date, { refused: refused(current.id) });
+  const apply = (current) => {
+    const answer = (now) => reviseItem(now, { report, work, pannes }, date, { refused: refused(now.id) });
+    return placed.status === 'fulfilled' && lacksPlace(current) ? answerWithPlace(current, answer, placed.value, date) : answer(current);
+  };
   const next = apply(item);
   if (!next.recherches?.reprise || next.recherches.reprise < date) revisedInVain.set(item.id, pannes); // une source nécessaire manquait
   if (next.soupcon && !item.soupcon) state.others += 1;
   else if (findingOf(next, refused(item.id))) state.found += 1;
   return apply;
+}
+
+/** S173 : un volume collationné depuis sa fiche, demandé tout de suite aux catalogues. → sources qui n'ont pas répondu. */
+export async function collateNow(id) {
+  const item = getItems().find((entry) => entry.id === id);
+  revisedInVain.delete(id);
+  const apply = await revise(item);
+  const current = getItems().find((entry) => entry.id === id);
+  const next = current && codeOf(current) === codeOf(item) ? apply(current) : current;
+  if (next !== current) patchItems([[current, next]]);
+  results = results.filter((entry) => entry.id !== id); // la même réponse, demandée plus tôt en fond
+  tried.add(keyOf(item));
+  revised.add(id);
+  const pannes = revisedInVain.get(id) ?? [];
+  notify();
+  return pannes;
 }
 
 /** S153 : la page de boutique que la fiche garde, relue par le relais. */

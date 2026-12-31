@@ -17,6 +17,7 @@ import {
 } from '../store.js';
 import { triage } from '../triage.js';
 import { inFamily } from '../deduce.js';
+import { supposedType } from '../filing.js';
 import { placeText } from '../finds.js';
 import { disagreements } from '../evidence.js';
 import { forgetPhotos } from '../page-photos.js';
@@ -149,13 +150,17 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
   const unchecked = new Set(); // sûrs que l'utilisateur a décochés
   const progress = el('p', { className: 'note queue-progress', role: 'status' });
 
+  /** S173 : celle du moment du scan, sauf si la notice ou la série du volume en disent une autre. */
+  const supposed = (entry) => supposedType(entry.defaut ?? getSettings().ajoutType, entry.fiche ?? {}, getItems());
+  const settledType = (entry) => (entry.kind === 'isbn' && !entry.choix && !entry.type ? { ...entry, defaut: supposed(entry) } : entry);
+
   /**
    * Catégorie supposée d'un livre (aucune source ne la dit : celle du moment du scan), à corriger sur place ; '' quand une
    * source l'a donnée : elle est alors dite dans la ligne, et se change dans la fiche ouverte.
    */
   function typeField(entry, title) {
     if (entry.kind !== 'isbn' || entry.type) return '';
-    const value = entry.choix ?? entry.defaut ?? getSettings().ajoutType;
+    const value = entry.choix ?? supposed(entry);
     const select = el('select', { id: `queue-type-${entry.code}`, 'aria-label': `Catégorie de ${title}${entry.choix ? '' : ' (supposée)'}` },
       ...ADD_CHOICES.livre.map(([key, text]) => el('option', { value: key, selected: key === value }, !entry.choix && key === value ? `${text} ?` : text)));
     select.addEventListener('change', () => patchEntry(entry.code, { choix: select.value }));
@@ -219,7 +224,7 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
   }
 
   function addSure(entries, possession) {
-    const items = entries.map((entry) => arrivedOn(inFamily(entryToItem(entry, { bookType: getSettings().ajoutType, possession }), getItems(), today()), entryArrival(entry))); // S54
+    const items = entries.map((entry) => arrivedOn(inFamily(entryToItem(settledType(entry), { bookType: getSettings().ajoutType, possession }), getItems(), today()), entryArrival(entry))); // S54
     const ids = addItems(items);
     deleteBurstEntries(entries.map(({ code }) => code));
     for (const { code } of entries) forgetPhotos({ compte: getUser()?.uid, entree: code });
