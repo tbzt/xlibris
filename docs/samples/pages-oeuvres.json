@@ -1,0 +1,197 @@
+{
+ "releve": "2026-12-31, blocs JSON-LD réduits (sans acteurs, avis ni pistes)",
+ "jeuvideo": {
+  "@context": "http://schema.org",
+  "@type": "VideoGame",
+  "alternateName": "Star Fox",
+  "creator": [
+   {
+    "@type": "Organization",
+    "name": "Nintendo EAD",
+    "url": "https://www.senscritique.com/contact/Nintendo_EAD/1155336"
+   },
+   {
+    "@type": "Organization",
+    "name": "Katsuya Eguchi",
+    "url": "https://www.senscritique.com/contact/Katsuya_Eguchi/4033566"
+   },
+   {
+    "@type": "Organization",
+    "name": "Nintendo",
+    "url": "https://www.senscritique.com/contact/Nintendo/240815"
+   }
+  ],
+  "dateCreated": "2014-07-30T18:10:04.000Z",
+  "dateModified": "2026-12-21T13:01:13.000Z",
+  "datePublished": "1993-02-21",
+  "description": "Vous piloterez les nouveaux vaisseaux de la Star Fox, les Ar",
+  "gamePlatform": [
+   "Super Nintendo",
+   "Nintendo Switch",
+   "Nintendo Switch 2"
+  ],
+  "genre": [
+   "Shoot'em up"
+  ],
+  "image": "https://media.senscritique.com/media/000007074081/300/star_wing.png",
+  "name": "Star Wing",
+  "url": "https://www.senscritique.com/jeuvideo/star_wing/125150"
+ },
+ "album": {
+  "@context": "http://schema.org",
+  "@type": "MusicAlbum",
+  "creator": [
+   {
+    "@type": "Person",
+    "name": "The Beatles",
+    "url": "https://www.senscritique.com/contact/The_Beatles/555458"
+   }
+  ],
+  "dateCreated": "2014-07-30T23:22:04.000Z",
+  "dateModified": "2026-12-30T13:01:22.000Z",
+  "datePublished": "1970-05-08",
+  "description": "",
+  "genre": [
+   "Rock",
+   "Pop rock"
+  ],
+  "image": "https://media.senscritique.com/media/000004795056/300/let_it_be.jpg",
+  "name": "Let It Be",
+  "url": "https://www.senscritique.com/album/let_it_be/1382179"
+ },
+ "livre": {
+  "@context": "http://schema.org",
+  "@type": "Book",
+  "alternateName": "Pride and Prejudice",
+  "creator": [
+   {
+    "@type": "Person",
+    "name": "Jane Austen",
+    "url": "https://www.senscritique.com/contact/Jane_Austen/135946"
+   }
+  ],
+  "dateCreated": "2014-07-30T20:20:05.000Z",
+  "dateModified": "2026-12-31T01:01:26.000Z",
+  "datePublished": null,
+  "description": "Pour les Anglaises du XIXe siècle, hors du mariage, point de",
+  "genre": [
+   "Roman",
+   "Romance"
+  ],
+  "image": "https://media.senscritique.com/media/000007027428/300/orgueil_et_prejuges.jpg",
+  "isbn": "9782264023827",
+  "name": "Orgueil et Préjugés",
+  "url": "https://www.senscritique.com/livre/orgueil_et_prejuges/262879"
+ },
+ "serie": {
+  "@context": "http://schema.org",
+  "@type": "TVSeries",
+  "alternateName": "Ojingeo Game",
+  "creator": [
+   {
+    "@type": "Person",
+    "name": "Hwang Dong-Hyuk",
+    "url": "https://www.senscritique.com/contact/Hwang_DongHyuk/1485773"
+   }
+  ],
+  "dateCreated": "2021-08-11T08:07:25.000Z",
+  "dateModified": "2026-12-31T13:03:06.000Z",
+  "datePublished": "2021-09-17",
+  "description": "Tentés par un prix alléchant en cas de victoire, des centain",
+  "genre": [
+   "Action",
+   "Thriller",
+   "Drame"
+  ],
+  "image": "https://media.senscritique.com/media/000021637905/300/squid_game.png",
+  "name": "Squid Game",
+  "numberOfEpisodes": 9,
+  "numberOfSeasons": 1,
+  "url": "https://www.senscritique.com/serie/squid_game/45353208"
+ },
+ "film": {
+  "@context": "http://schema.org",
+  "@type": "Movie",
+  "dateCreated": "2014-07-31T06:21:03.000Z",
+  "dateModified": "2026-12-31T13:01:19.000Z",
+  "datePublished": "1999-09-10",
+  "description": "Insomniaque, désillusionné par sa vie personnelle et profess",
+  "director": [
+   {
+    "@type": "Person",
+    "name": "David Fincher",
+    "url": "https://www.senscritique.com/contact/David_Fincher/26972"
+   }
+  ],
+  "duration": "PT2H19M",
+  "genre": [
+   "Drame",
+   "Thriller"
+  ],
+  "image": "https://media.senscritique.com/media/000023112135/300/fight_club.png",
+  "name": "Fight Club",
+  "url": "https://www.senscritique.com/film/fight_club/363185"
+ },
+ "letterboxd": {
+  "image": "https://a.ltrbxd.com/resized/film-poster/5/1/5/6/8/51568-fight-club-0-600-0-900-crop.jpg?v=768b32dfa4",
+  "@type": "Movie",
+  "director": [
+   {
+    "@type": "Person",
+    "name": "David Fincher",
+    "sameAs": "https://letterboxd.com/director/david-fincher/"
+   }
+  ],
+  "description": "A ticking-time-bomb insomniac and a slippery soap salesman c",
+  "inLanguage": [
+   "en"
+  ],
+  "productionCompany": [
+   {
+    "@type": "Organization",
+    "name": "Fox 2000 Pictures",
+    "sameAs": "https://letterboxd.com/studio/fox-2000-pictures/"
+   },
+   {
+    "@type": "Organization",
+    "name": "Regency Enterprises",
+    "sameAs": "https://letterboxd.com/studio/regency-enterprises/"
+   },
+   {
+    "@type": "Organization",
+    "name": "Linson Entertainment",
+    "sameAs": "https://letterboxd.com/studio/the-linson-company/"
+   },
+   {
+    "@type": "Organization",
+    "name": "20th Century Fox",
+    "sameAs": "https://letterboxd.com/studio/20th-century-fox/"
+   },
+   {
+    "@type": "Organization",
+    "name": "Taurus Film",
+    "sameAs": "https://letterboxd.com/studio/taurus-film/"
+   }
+  ],
+  "@context": "https://schema.org",
+  "url": "https://letterboxd.com/film/fight-club/",
+  "duration": "PT2H19M",
+  "dateCreated": "1999-09-10",
+  "name": "Fight Club",
+  "genre": [
+   "Drama",
+   "Thriller"
+  ],
+  "@id": "https://letterboxd.com/film/fight-club/",
+  "countryOfOrigin": [
+   {
+    "@type": "Country",
+    "name": "Germany"
+   },
+   {
+    "@type": "Country",
+    "name": "USA"
+   }
+  ]
+ }
+}

@@ -82,7 +82,7 @@ const template = `
 
   <h3>Relais de lecture</h3>
   <p class="note">Facultatif. Votre propre relais Cloudflare Worker (voir <code>worker/README.md</code> dans le dépôt) :
-    il permet de lire une page produit (Black Book Éditions, Philibert) dont vous collez l'adresse dans Ajouter.
+    il permet de lire une page dont vous collez l'adresse dans Ajouter (Black Book Éditions, Philibert, SensCritique, Letterboxd…), et de compléter vos bandes dessinées depuis la Bédéthèque.
     Enregistré dans ce navigateur uniquement.</p>
   <form id="relay-form" class="field">
     <label for="relay-url">Adresse du relais</label>

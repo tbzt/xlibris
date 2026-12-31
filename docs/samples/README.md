@@ -78,3 +78,5 @@ par recherche web limitée au site (`site:decitre.fr` …).
 
 `bnf-periodique-casus.xml` et `bnf-periodique-okapi.xml` : réponses réelles du SRU à `bib.title all "…" and bib.recordtype any "per"`.
 Numérotations en 207 $a (une sous-zone par époque), ISSN en 011 $a, périodicité en 326 $a, éditeurs datés en 210. Base de `js/periodicals.js`.
+
+S175 (relevé du 2026-12-31) : `bedetheque-serie.html`, `bedetheque-album.html`, `bedetheque-index.html` (pages réduites), `pages-oeuvres.json` (blocs JSON-LD de SensCritique et de Letterboxd, réduits).

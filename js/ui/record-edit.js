@@ -296,7 +296,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       return;
     }
     if (!clip && !isKnownPage(url)) {
-      say(el('p', {}, 'Pages lisibles par le relais : GRoG, Black Book Éditions, Philibert. Pour un autre site, collez la fiche copiée par le favori « Copier la fiche ».'));
+      say(el('p', {}, 'Pages lisibles par le relais : GRoG, Black Book Éditions, Philibert, Bédéthèque (un album), SensCritique, Letterboxd. Pour un autre site, collez la fiche copiée par le favori « Copier la fiche ».'));
       return;
     }
     readPage.disabled = true;

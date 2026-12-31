@@ -14,7 +14,9 @@ import { philibertTopFeatures } from '../games.js';
 import { parseCode } from '../isbn.js';
 import { normalize } from '../search.js';
 import { candidate, fetchFrom, htmlToText, innerDiv, yearFrom } from './common.js';
+import { bedethequePageToFields } from './bedetheque.js';
 import { grogPageToFields } from './grog.js';
+import { workToFields } from './works-pages.js';
 import { parseClip } from '../pageclip.js';
 
 export const name = 'page';
@@ -25,6 +27,10 @@ export const SITES = {
   'www.philibertnet.com': { source: 'philibert', label: 'Philibert' },
   // GRoG : pas de JSON-LD, lecture propre au site (grog.js) ; usage non commercial admis par ses conditions.
   'www.legrog.org': { source: 'grog', label: 'GRoG', parse: grogPageToFields },
+  // S175 : albums de BD et comics ; films, séries, livres, jeux vidéo, disques.
+  'www.bedetheque.com': { source: 'bedetheque', label: 'Bédéthèque', parse: bedethequePageToFields },
+  'www.senscritique.com': { source: 'senscritique', label: 'SensCritique', parse: (html, url) => workToFields(jsonLdBlocks(html), url) },
+  'letterboxd.com': { source: 'letterboxd', label: 'Letterboxd', parse: (html, url) => workToFields(jsonLdBlocks(html), url) },
 };
 export const SITE_LABELS = Object.fromEntries(Object.values(SITES).map(({ source, label }) => [source, label]));
 
@@ -35,7 +41,7 @@ export function jsonLdBlocks(html) {
   const blocks = [];
   for (const [, body] of html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
     try {
-      const data = JSON.parse(body);
+      const data = JSON.parse(body.replace(/^\s*\/\*.*?\*\//, '').replace(/\/\*[^"]*?\*\/\s*$/, '')); // Letterboxd l'entoure de commentaires CDATA
       for (const block of [data].flat()) blocks.push(...(block?.['@graph'] ?? [block]));
     } catch { /* bloc mal formé : ignoré */ }
   }
@@ -242,6 +248,7 @@ export async function relayPage(url, relay, label, reasons = {}) {
       400: 'adresse non admise par le relais (seules les pages produit sont lues)',
       403: 'le relais refuse cette origine',
       404: 'page introuvable',
+      429: 'le site refuse les demandes pour l\'instant ; réessayez demain',
       502: 'le site n\'a pas répondu au relais',
       ...reasons,
     };
@@ -294,6 +301,17 @@ export function pageSearchLinks(query) {
     { label: 'Philibert', url: `https://www.philibertnet.com/fr/recherche?search_query=${encodeURIComponent(text)}` },
     { label: 'Black Book', url: webSearch(text, 'shop.black-book-editions.fr') },
   ];
+}
+
+/** Où chercher soi-même la page d'une œuvre que le relais sait lire (S175) ; recherche web limitée au site, nouvel onglet. */
+export function workSearchLinks(query, type) {
+  const text = String(query ?? '').trim();
+  const sites = [
+    ['bd', 'comics', 'manga'].includes(type) && ['Bédéthèque', 'bedetheque.com'],
+    ['film', 'serie', 'docu', 'spectacle', 'livre', 'bd', 'comics', 'manga', 'jeuvideo', 'album', 'single', 'compilation', 'bo'].includes(type) && ['SensCritique', 'senscritique.com'],
+    ['film', 'serie', 'docu', 'spectacle'].includes(type) && ['Letterboxd', 'letterboxd.com/film'],
+  ].filter(Boolean);
+  return text ? sites.map(([label, site]) => ({ label, url: webSearch(text, site) })) : [];
 }
 
 /**

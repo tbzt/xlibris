@@ -18,7 +18,8 @@ import { markNormal } from '../diagnosis.js';
 import { compareToSources, noticesOf, replaceNotice } from '../recheck.js';
 import { getRelay } from '../keys.js';
 import { gainText, isGrogPage, readInto, shopPageOf, speaksOf } from '../pages.js';
-import { SITE_LABELS, fromUrl } from '../sources/productpage.js';
+import { applySeries, readSeries, seriesOf } from '../sources/bedetheque-series.js';
+import { SITE_LABELS, fromUrl, workSearchLinks } from '../sources/productpage.js';
 import { refusedFor } from '../upkeep.js';
 import { openPageFor } from './page-session.js';
 import { FIELD_LABELS, applyCompletion, completionFor, describeFields } from '../completion.js';
@@ -32,7 +33,7 @@ import {
 import { familyMembers, loanDuration, memberNamed, reservationState, sharesLibrary } from '../family.js';
 import {
   getReadings,
-  addItems, askToBorrow, cancelGift, cancelRequest, canEditLibrary, clearGranted, getMyRequest, getSharing, memberProfile, ownsLibrary, requestsOpen, setRequestState, deletePhoto, getItems, getUpkeep, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
+  addItems, askToBorrow, cancelGift, cancelRequest, canEditLibrary, clearGranted, getMyRequest, getSharing, memberProfile, ownsLibrary, requestsOpen, setRequestState, deletePhoto, getItem, getItems, getUpkeep, getLibraries, getLibrary, getReservation, getSettings, getPhoto, getLibraryReader, getUser, putItems, reserveGift, restoreItem, saveItem, saveReading,
 } from '../store.js';
 import { formatNumbers, seriesDocId, tomeNumber, wishlistTome } from '../series.js';
 import { seriesHref } from './series-album.js';
@@ -1409,6 +1410,41 @@ function pageBlock(item, rerender) {
   });
   return el('div', { className: 'record-page' }, button, status);
 }
+
+/** S175 : la série entière demandée à la Bédéthèque, d'un clic ; ce qu'elle apporte attend dans la Collation, pour tous ses tomes. */
+function bedethequeBlock(item, rerender) {
+  if (!canEditLibrary() || !getRelay() || !['bd', 'comics', 'manga'].includes(item.type)) return '';
+  const mine = bedethequeRead?.id === item.id ? bedethequeRead : null;
+  const status = el('p', { className: 'note', role: 'status' }, mine?.texte ?? '');
+  const [search] = workSearchLinks([item.meta.serie, item.meta.titre].filter(Boolean).join(' '), item.type);
+  const button = el('button', { type: 'button', disabled: Boolean(mine?.enCours) }, 'Compléter depuis la Bédéthèque');
+  // La fiche peut se redessiner pendant la lecture : on écrit dans celle qui est à l'écran.
+  if (mine) Object.assign(mine, { status, button, rerender });
+  button.addEventListener('click', async () => {
+    const run = bedethequeRead = { id: item.id, enCours: true, texte: 'Lecture de la Bédéthèque…', status, button, rerender };
+    const say = (texte, enCours) => {
+      Object.assign(run, { texte, enCours });
+      run.status.textContent = texte;
+      run.button.disabled = enCours;
+    };
+    say(run.texte, true);
+    try {
+      const group = seriesOf(getItems(), item);
+      const page = await readSeries(group, getRelay(), { pause: () => new Promise((resolve) => { setTimeout(resolve, 2000); }) });
+      const fresh = group.map(({ id }) => getItem(id)).filter(Boolean);
+      const { next, reconnus } = applySeries(fresh, page, today(), { refusedOf: (id) => refusedFor(getUpkeep(), id) });
+      const gained = next.filter((one, index) => one.trouve && one.trouve !== fresh[index].trouve).length;
+      say(!reconnus ? 'La Bédéthèque n\'a pas de série de ce nom où se trouve ce volume. Cherchez sa page, puis collez son adresse dans « Modifier ».'
+        : `${reconnus > 1 ? `${reconnus} volumes reconnus` : 'Volume reconnu'} ; ${gained ? `${gained > 1 ? `${gained} fiches ont` : 'une fiche a'} du nouveau, à valider dans la Collation` : 'rien de nouveau'}.`, false);
+      putItems(next.filter((one, index) => one !== fresh[index]));
+      if (run.status.isConnected) run.rerender(getItem(item.id) ?? item);
+    } catch (error) {
+      say(`${error.message}.`, false);
+    }
+  });
+  return el('div', { className: 'record-page' }, button, search ? el('a', { href: search.url, target: '_blank', rel: 'noopener noreferrer' }, 'Y chercher sa page') : '', status);
+}
+let bedethequeRead = null; // { id, texte, enCours, status, button, rerender }
 let pageRead = null; // { id, texte } : la phrase survit au redessin de la fiche
 
 /**
@@ -1719,7 +1755,7 @@ export function renderRecord(root, item, options) {
         el('summary', {}, el('span', {}, el('span', { className: 'record-label' }, 'Notice complète'), scopeTag('commun'))), notice(item, options.onBrowse)),
       loanHistory(item) ?? '',
       circleToggle(item, rerender),
-      works.links, editable ? pageBlock(item, rerender) : '', kept ? '' : texts.add),
+      works.links, editable ? pageBlock(item, rerender) : '', editable ? bedethequeBlock(item, rerender) : '', kept ? '' : texts.add),
   ];
   // S137 : sur grand écran, au Rayonnage et au Classique, chaque groupe a sa colonne ; ailleurs, les blocs se suivent.
   root.replaceChildren(...(staged ? [

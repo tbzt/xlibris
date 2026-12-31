@@ -21,10 +21,12 @@ import { toCopyAgain } from '../pages.js';
 import { bookmarkletHref, canReadClipboard } from '../pageclip.js';
 import { seriesDocId } from '../series.js';
 import { SOURCE_LABELS, currentKeys } from '../sources/index.js';
-import { canEditLibrary, getGuardian, getItems, getSettings, getUpkeep, putItems, saveItem, saveUpkeep, subscribe } from '../store.js';
+import { canEditLibrary, getGuardian, getItems, getLibrary, getSettings, getUpkeep, putItems, saveItem, saveUpkeep, subscribe } from '../store.js';
 import { coverRatio, createColorLookup, describeItem, spineSize, spineTitle } from '../spine.js';
 import { salleOf, spineCloth } from '../style.js';
-import { LATER_DAYS, postpone, resume, setAside } from '../upkeep.js';
+import { getRelay } from '../keys.js';
+import { applySeries, readSeries, toAskSeries } from '../sources/bedetheque-series.js';
+import { LATER_DAYS, postpone, refusedFor, resume, setAside } from '../upkeep.js';
 import { agree, capitalize, countOf } from '../words.js';
 import { explain, lineButton } from './answers.js';
 import { conflictBlock } from './conflict-block.js';
@@ -137,6 +139,7 @@ function searchSection({ onAnswers }) {
     redoStop.hidden = !reprise || over;
     drawGrog(toCopyAgain(items));
     drawShops(getSearch().pages);
+    drawSeries();
   }
 
   // S153 : les pages des sites. Le GRoG, d'un clic par page ; les boutiques, toutes seules, par le relais.
@@ -192,9 +195,65 @@ function searchSection({ onAnswers }) {
     shopErrors.hidden = !erreurs.length;
     if (erreurs.length) shopErrors.replaceChildren(el('summary', {}, `${countOf(erreurs.length, 'page')} sans réponse utile`), el('ul', { className: 'record-list' }, ...erreurs.map((error) => el('li', {}, error))));
   }
+  // S175 : les séries de BD et de comics, une à la fois, tant que cet écran reste ouvert.
+  const BDT_GAP_MS = 10000;
+  let bdtRun = null; // { faites, total, gains, erreur }
+  const bdtLine = el('p', { role: 'status' });
+  const bdtBar = el('progress', { 'aria-label': 'Séries demandées' });
+  const bdtStart = el('button', { type: 'button', onclick: () => askSeries() });
+  const bdtStop = el('button', { type: 'button', className: 'link', onclick: () => { bdtRun = null; drawSeries(); } }, 'Arrêter');
+  const bdtBox = el('div', { className: 'pages-box' }, el('h3', {}, 'Compléter depuis la Bédéthèque'),
+    el('p', { className: 'note' }, 'Vos séries de bande dessinée et de comics où il manque une couverture, un tome, un auteur ou un éditeur, par votre relais de lecture, une page toutes les dix secondes. Gardez cet écran ouvert ; les réponses attendent dans « À valider ».'),
+    bdtLine, bdtBar, el('div', { className: 'actions' }, bdtStart, bdtStop));
+  function drawSeries() {
+    const left = toAskSeries(getItems(), today());
+    const running = bdtRun && !bdtRun.finie;
+    bdtBox.hidden = !left.length && !bdtRun;
+    const text = !getRelay() ? 'Il faut d\'abord un relais de lecture : Menu → Avancé.' : !bdtRun ? ''
+      : [running ? `${bdtRun.faites} sur ${countOf(bdtRun.total, 'série')}.` : bdtRun.faites < bdtRun.total ? `Lecture arrêtée après ${countOf(bdtRun.faites, 'série')}.` : `${countOf(bdtRun.faites, 'série')} : lecture terminée.`, bdtRun.gains ? `${countOf(bdtRun.gains, 'fiche')} à valider.` : '', bdtRun.erreur ? `${bdtRun.erreur}.` : ''].filter(Boolean).join(' ');
+    if (bdtLine.textContent !== text) bdtLine.textContent = text;
+    bdtLine.hidden = !text;
+    bdtBar.hidden = !running;
+    if (running) Object.assign(bdtBar, { max: Math.max(1, bdtRun.total), value: bdtRun.faites });
+    bdtStart.hidden = !getRelay() || Boolean(running) || !left.length;
+    bdtStart.textContent = `Demander ${countOf(left.length, 'série')}`;
+    bdtStop.hidden = !running;
+  }
+  async function askSeries() {
+    const groups = toAskSeries(getItems(), today());
+    const run = bdtRun = { faites: 0, total: groups.length, gains: 0, erreur: '', finie: false };
+    const library = getLibrary()?.id;
+    const pause = () => new Promise((resolve) => { setTimeout(resolve, BDT_GAP_MS); });
+    const still = () => bdtRun === run && bdtBox.isConnected && getLibrary()?.id === library && canEditLibrary();
+    let misses = 0;
+    drawSeries();
+    for (const group of groups) {
+      if (!still()) return;
+      try {
+        const page = await readSeries(group, getRelay(), { pause });
+        if (!still()) return;
+        const fresh = group.map(({ id }) => getItems().find((item) => item.id === id)).filter(Boolean);
+        const { next } = applySeries(fresh, page, today(), { refusedOf: (id) => refusedFor(getUpkeep(), id) });
+        run.gains += next.filter((item, index) => item.trouve && item.trouve !== fresh[index].trouve).length;
+        run.faites += 1;
+        putItems(next);
+        misses = 0;
+      } catch (error) { // rien n'est marqué : la série se redemandera une autre fois. Un refus arrête tout de suite, on n'insiste pas ; une panne, à la deuxième de suite
+        run.erreur = error.message;
+        misses += 1;
+        if (misses === 2 || [400, 403, 429].includes(error.status)) break;
+        run.faites += 1;
+      }
+      drawSeries();
+      await pause();
+    }
+    run.finie = true;
+    if (bdtBox.isConnected) drawSeries();
+  }
+
   const redoBox = el('section', { className: 'reprise', 'aria-labelledby': 'reprise-title' }, el('h3', { id: 'reprise-title' }, 'Tout reprendre'),
     el('p', { className: 'note' }, 'Redemande chaque fiche à ses catalogues, et son univers à Wikidata. Traducteurs, illustrateurs et préfaciers s\'ajoutent aux fiches ; champs vides, univers et désaccords attendent dans « À valider ». Rien de ce que vous avez rempli n\'est remplacé.'),
-    redoLine, redoBar, el('div', { className: 'actions' }, redoStart, redoStop), shopBox, grogBox);
+    redoLine, redoBar, el('div', { className: 'actions' }, redoStart, redoStop), bdtBox, shopBox, grogBox);
 
   const compareBox = el('details', { className: 'why' }, el('summary', {}, 'Comparer aussi les fiches déjà remplies'),
     el('p', { className: 'note' }, 'Quand deux catalogues se contredisent (année, éditeur, titre…), la fiche garde la valeur du plus fiable et le désaccord vient dans « À valider ». Les traducteurs, illustrateurs et préfaciers que nomme la BnF rejoignent la fiche et l\'Index. Rien ne presse. La comparaison avance aussi en fond.'),

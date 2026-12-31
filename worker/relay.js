@@ -28,10 +28,14 @@ const SITES = {
   'www.gameontabletop.com': { allow: /^\/cf\d+\/[^/?]+\.html$/ },
   'api.ulule.com': { allow: /^\/v1\/projects\/[a-z0-9-]+$/ },
   'www.legrog.org': { allow: /^\/(jeux|recherche)(\/|\?|$)/ },
+  // S175 (demandés par l'utilisateur, robots.txt relevés le 2026-12-31) : une série ou un album, et l'index d'une lettre ; ni recherche, ni membres.
+  'www.bedetheque.com': { allow: /^\/(?:serie-\d+-BD-[^/?]*\.html|BD-[^/?]+-\d+\.html|bandes_dessinees_[A-Z0]\.html)$/ },
+  'www.senscritique.com': { allow: /^\/(?:film|serie|livre|bd|jeuvideo|album)\/[^/?]+\/\d+$/ },
+  'letterboxd.com': { allow: /^\/film\/[a-z0-9-]+\/$/ },
 };
 
 const USER_AGENT = 'xlibris-relay/1.0 (+https://tbzt.github.io/xlibris/ ; bibliotheque personnelle, une page a la fois)';
-const MAX_BYTES = 3 * 1024 * 1024;
+const MAX_BYTES = 6 * 1024 * 1024; // l'index d'une lettre de la Bédéthèque approche 3 Mo
 const CACHE_SECONDS = 24 * 60 * 60;
 
 const corsHeaders = (origin) => ({
@@ -85,6 +89,8 @@ export default {
     }
     // Une redirection ne doit pas faire sortir de la liste.
     if (upstream.url && checkTarget(upstream.url).error) return reply(502, 'redirection hors des sites admis', origin);
+    // Refus du site (contrôle anti-robot, trop de demandes) : dit tel quel, pour que l'application s'arrête au lieu d'insister.
+    if ([401, 403, 429].includes(upstream.status)) return reply(429, `le site refuse (${upstream.status})`, origin);
     if (!upstream.ok) return reply(upstream.status === 404 ? 404 : 502, `le site a répondu ${upstream.status}`, origin);
     const length = Number(upstream.headers.get('Content-Length') ?? 0);
     if (length > MAX_BYTES) return reply(502, 'page trop volumineuse', origin);

@@ -52,7 +52,7 @@ Site : https://tbzt.github.io/xlibris/ — version 1.138.0.
 | MusicBrainz, Cover Art Archive | CD, vinyles, pochettes | aucune |
 | Discogs | CD, vinyles, cote | jeton personnel de l'utilisateur |
 | Wikidata | jeux de société, univers, liens (GRoG, Bédéthèque), faits sur une personne, un univers, une gamme ou une série | aucune |
-| Philibert, Black Book, GRoG, Ulule, Game On Tabletop | page dont vous collez l'adresse, ou fiche copiée par un favori | relais de lecture facultatif (`worker/`), à déployer soi-même |
+| Philibert, Black Book, GRoG, Ulule, Game On Tabletop, Bédéthèque, SensCritique, Letterboxd | page dont vous collez l'adresse, ou fiche copiée par un favori | relais de lecture facultatif (`worker/`), à déployer soi-même |
 
 Les clés se saisissent dans **Réglages** et restent dans le `localStorage` de l'appareil : jamais dans Firestore, le dépôt ou les journaux. À saisir sur chaque appareil. Aucun service payant n'est utilisé (décision du 2026-12-19 : pas d'API Claude).
 

@@ -1730,6 +1730,8 @@ button.twin-isle[aria-pressed="true"] { border-color: var(--accent); box-shadow:
 .pages-box { margin-top: var(--s-4); }
 .reprise .actions > [hidden], .reprise details[hidden] { display: none; }
 .record-page .note:empty { display: none; }
+.record-page > button:has(+ a) { margin-inline-end: .75rem; }
+.record-page > button + a { display: inline-block; padding-block: .5rem; }
 .reprise progress { display: block; width: 100%; height: .75rem; margin: .75rem 0; accent-color: var(--accent); }
 .reprise progress[hidden] { display: none; }
 
