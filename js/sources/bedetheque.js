@@ -61,6 +61,13 @@ export function seriesNamed(entries, serie, { langue = 'fr', editeurs = [], aute
 /** Adresse d'une série avec tous ses albums sur une page. */
 export const wholeSeries = (url) => url.replace(/(?:__\d+)?\.html$/, '__10000.html');
 
+/** Ce que l'en-tête d'une page de série dit d'elle : { serie, finie } ; finie : true, false (en cours), ou null si la page n'en dit rien. */
+export function seriesState(html) {
+  const heading = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? '';
+  const state = plain(textOf(html.match(/class="bdt-sh-parution"[^>]*>([\s\S]*?)<\/b>/)?.[1]));
+  return { serie: seriesName(textOf(heading.replace(/<span class="bdt-ah-type">[\s\S]*?<\/span>/, ''))).nom || null, finie: /\bfinie\b/.test(state) ? true : /\ben cours\b/.test(state) ? false : null };
+}
+
 const editionBlocks = (html) => [...html.matchAll(/<article class="bdt-edition[^"]*"[^>]*id="ed-(\d+)"[^>]*>([\s\S]*?)<\/article>/g)];
 
 /** Les albums d'une page (série ou album) → [{ id, type?, meta, ids }]. */

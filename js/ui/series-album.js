@@ -9,7 +9,7 @@
 import { friendsWith } from '../circle.js';
 import { localDay } from '../day.js';
 import { cleanIssue } from '../issues.js';
-import { albumLine, declareTotal, formatNumbers, missingTomes, seriesAlbum, seriesDocId, seriesList, wishlistTome } from '../series.js';
+import { albumLine, declareTotal, formatNumbers, missingTomes, publishedTome, seriesAlbum, seriesDocId, seriesList, wishlistTome } from '../series.js';
 import { coverRatio, createColorLookup, describeItem, spineTitle } from '../spine.js';
 import { addItems, canEditLibrary, getFriendCatalogues, getItems, getSeriesTotals, getUpkeep, saveSeriesTotal, subscribe } from '../store.js';
 import { salleOf, toCloth } from '../style.js';
@@ -33,7 +33,7 @@ const param = (name) => new URLSearchParams(location.hash.split('?')[1] ?? '').g
 /** Séries à trou, sauf celles remises à plus tard ou laissées telles quelles (S113). Dans l'Entretien jusqu'à S114. */
 function missingHere() {
   const upkeep = getUpkeep();
-  return missingTomes(getItems()).filter((entry) => !isPostponed(upkeep, seriesKeyOf(entry), localDay()) && !isLeft(upkeep, seriesKeyOf(entry)));
+  return missingTomes(getItems(), getSeriesTotals()).filter((entry) => !isPostponed(upkeep, seriesKeyOf(entry), localDay()) && !isLeft(upkeep, seriesKeyOf(entry)));
 }
 const seriesKeyOf = (entry) => `serie:${seriesDocId(entry.modele)}`;
 
@@ -45,7 +45,7 @@ const STRIP = 40; // places montrées sur l'étagère d'une série ; l'album mon
 /** Ce qui manque à une série, et de quoi répondre, sur sa propre ligne. */
 function missingActions(entry) {
   const { serie, manquants, modele } = entry;
-  const add = () => offerUndoAdd(`${serie} : ${manquants.length > 1 ? `${manquants.length} tomes ajoutés` : `tome ${manquants[0]} ajouté`} en wishlist.`, addItems(manquants.map((number) => wishlistTome(modele, number, localDay()))));
+  const add = () => offerUndoAdd(`${serie} : ${manquants.length > 1 ? `${manquants.length} tomes ajoutés` : `tome ${manquants[0]} ajouté`} en wishlist.`, addItems(manquants.map((number) => wishlistTome(modele, number, localDay(), publishedTome(getSeriesTotals().get(seriesDocId(modele)), number)))));
   return el('div', { className: 'actions' },
     lineButton(manquants.length > 1 ? `Ajouter les ${manquants.length} en wishlist` : `Ajouter le tome ${manquants[0]} en wishlist`, serie, add),
     lineButton('Plus tard', serie, () => putOff([seriesKeyOf(entry)], serie)),
@@ -78,7 +78,7 @@ function renderIndex(root) {
       type: 'button', id: `series-${name}`, 'aria-pressed': String(name === wanted), onclick: () => { wanted = name; renderIndex(root); document.getElementById(`series-${name}`)?.focus(); },
     }, `${label} ${counts[name].toLocaleString('fr')}`))) : '',
     list.length ? el('ul', { className: 'range-index series-shelves' }, ...list.filter(kept[wanted]).map(row)) : emptyPlace('Aucune série : le champ « Série » des fiches est vide.', { label: 'Séries' }),
-    counts.trous ? explain('Un vide est un tome absent entre le premier et le dernier que vous avez, d\'après les champs « Série » et « Tome ». Ce qui a paru après votre dernier tome n\'est pas connu de l\'application : dites dans l\'album en combien de tomes la série est finie.', true) : ''));
+    counts.trous ? explain('Un vide est un tome absent entre le premier et le dernier que vous avez, d\'après les champs « Série » et « Tome ». Ce qui a paru après votre dernier tome n\'est connu que des séries lues à la Bédéthèque (« Collationner » l\'un de leurs volumes) ; pour les autres, dites dans l\'album en combien de tomes la série est finie.', true) : ''));
 }
 
 export function renderSeriesAlbum(root) {
@@ -93,15 +93,18 @@ export function renderSeriesAlbum(root) {
   /** Sous une silhouette touchée : wishlist, et qui l'a dans le cercle. */
   function offer(album, n) {
     const modele = album.slots.find(({ item }) => item)?.item ?? album.horsNumero[0];
+    const paru = publishedTome(getSeriesTotals().get(id), n);
     const friends = friendsWith(getFriendCatalogues(), { titre: album.nom, tome: String(n) });
     const wish = () => {
       offered = null; // fermé avant l'ajout : le magasin redessine aussitôt
-      const ids = addItems([wishlistTome(modele, n, localDay())]);
+      const ids = addItems([wishlistTome(modele, n, localDay(), paru)]);
       offerUndoAdd(`${album.nom} : tome ${n} ajouté en wishlist.`, ids);
       root.querySelector(`.album-slots > li:nth-child(${n}) a`)?.focus();
     };
     return el('div', { className: 'album-offer', id: 'album-offer' },
-      el('h2', {}, `Tome ${n}`),
+      paru?.couvertureUrl ? coverImage({ type: album.type, meta: paru }, { className: 'album-offer-cover', alt: '' }) : '',
+      el('h2', {}, `Tome ${n}`, paru ? ` : ${paru.titre}` : ''),
+      paru ? el('p', { className: 'note' }, [paru.editeur, paru.annee].filter(Boolean).join(', '), paru.editeur || paru.annee ? ' · ' : '', el('a', { href: paru.pageUrl ?? getSeriesTotals().get(id).parus.url, target: '_blank', rel: 'noopener noreferrer' }, 'Bédéthèque')) : '',
       el('div', { className: 'actions' },
         canEditLibrary() && modele ? el('button', { type: 'button', className: 'primary', onclick: wish }, 'Ajouter en wishlist') : '',
         ...friends.map(({ catalogue }) => el('a', { href: `#/cercle?ami=${encodeURIComponent(catalogue.de)}` }, `Chez ${catalogue.nom || 'un ami'}`)),
@@ -111,10 +114,11 @@ export function renderSeriesAlbum(root) {
 
   function slot(album, { n, item }, colorOf) {
     if (!item) {
+      const paru = publishedTome(getSeriesTotals().get(id), n);
       return el('li', { className: 'album-slot is-empty' },
         el('button', {
           type: 'button', className: 'album-silhouette', 'data-n': n, 'aria-expanded': String(offered === n), 'aria-controls': 'album-offer',
-          'aria-label': `Tome ${n}, absent`, onclick: () => { offered = offered === n ? null : n; render(); root.querySelector('#album-offer button, #album-offer a')?.focus(); },
+          'aria-label': `Tome ${n}${paru ? ` : ${paru.titre}` : ''}, absent`, title: paru?.titre ?? '', onclick: () => { offered = offered === n ? null : n; render(); root.querySelector('#album-offer button, #album-offer a')?.focus(); },
         }, el('span', { 'aria-hidden': 'true' }, String(n))));
     }
     const face = coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), spineTitle(item));
@@ -125,7 +129,7 @@ export function renderSeriesAlbum(root) {
       el('p', { className: 'album-number', 'aria-hidden': 'true' }, album.type === 'magazine' ? cleanIssue(item.meta.tome) : String(n))); // un numéro double : « 4001-4002 »
   }
 
-  /** « Série finie en … tomes » : la seule façon de dire « complète ». */
+  /** « Série finie en … tomes » : dit par vous, ou par la page de la série à la Bédéthèque (S176) ; votre réponse passe avant. */
   function totalPart(album) {
     const problem = el('p', { className: 'add-problem', role: 'alert', hidden: true });
     const save = (value, text) => {
@@ -138,16 +142,20 @@ export function renderSeriesAlbum(root) {
         problem.hidden = false;
       }
     };
-    if (album.total != null) {
-      const highest = album.slots.findLast(({ item }) => item)?.n;
+    const highest = album.slots.findLast(({ item }) => item)?.n;
+    const read = getSeriesTotals().get(id)?.parus;
+    const source = read ? el('a', { href: read.url, target: '_blank', rel: 'noopener noreferrer' }, 'la Bédéthèque') : null;
+    if (album.selon === 'vous') {
       return el('div', { className: 'album-total' },
         el('p', {}, `Finie en ${countOf(album.total, 'tome')}, selon vous.`),
         album.depasse ? el('p', {}, `Le tome ${highest} est chez vous. `, el('button', { type: 'button', className: 'link', onclick: () => save(highest, `${album.nom} : finie en ${highest} tomes.`) }, `Passer à ${highest}`)) : '',
         el('button', { type: 'button', className: 'link', onclick: () => save(null, `${album.nom} : nombre de tomes retiré.`) }, 'Ne plus le dire'), problem);
     }
     const input = el('input', { id: 'album-total', type: 'number', min: '1', max: '300', step: '1', inputMode: 'numeric', value: album.slots.length || '' });
+    const said = !read ? '' : el('p', {}, album.total != null ? `Finie en ${countOf(album.total, 'tome')}, d'après ` : `${countOf(read.tomes.at(-1).n, 'tome paru', 'tomes parus')}, d'après `, source, `, page lue le ${new Date(`${read.date}T12:00`).toLocaleDateString('fr')}.`,
+      read.finie === false ? ' Série en cours.' : '', album.depasse ? ` Le tome ${highest} est pourtant chez vous.` : '');
     return el('form', { className: 'album-total', onsubmit: (event) => { event.preventDefault(); save(input.value, `${album.nom} : finie en ${input.value} tomes.`); } },
-      el('label', { htmlFor: 'album-total' }, 'Série finie en'), input, el('span', {}, 'tomes'),
+      said, el('label', { htmlFor: 'album-total' }, read ? 'Selon vous, finie en' : 'Série finie en'), input, el('span', {}, 'tomes'),
       el('button', {}, 'Enregistrer'), problem);
   }
 

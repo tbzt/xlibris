@@ -25,10 +25,12 @@ import { canEditLibrary, getGuardian, getItems, getLibrary, getSettings, getUpke
 import { coverRatio, createColorLookup, describeItem, spineSize, spineTitle } from '../spine.js';
 import { salleOf, spineCloth } from '../style.js';
 import { getRelay } from '../keys.js';
-import { applySeries, readSeries, toAskSeries } from '../sources/bedetheque-series.js';
-import { LATER_DAYS, postpone, refusedFor, resume, setAside } from '../upkeep.js';
+import { toAskSeries } from '../sources/bedetheque-series.js';
+import { workSearchLinks } from '../sources/productpage.js';
+import { LATER_DAYS, postpone, resume, setAside } from '../upkeep.js';
 import { agree, capitalize, countOf } from '../words.js';
 import { explain, lineButton } from './answers.js';
+import { askSeriesOf, canAskSeries } from './ask-series.js';
 import { conflictBlock } from './conflict-block.js';
 import { headNode } from './catalogue-view.js';
 import { choiceBoard } from './choice-board.js';
@@ -178,8 +180,8 @@ function searchSection({ onAnswers }) {
   const shopStart = el('button', { type: 'button', onclick: () => readPages() });
   const shopStop = el('button', { type: 'button', className: 'link', onclick: () => readPages(false) }, 'Arrêter la lecture');
   const shopErrors = el('details', {});
-  const shopBox = el('div', { className: 'pages-box' }, el('h3', {}, 'Relire les pages Philibert et Black Book'),
-    el('p', { className: 'note' }, 'Les pages dont vos fiches gardent l\'adresse, une toutes les quatre secondes, par votre relais de lecture. Illustrateurs ajoutés, champs vides à valider.'),
+  const shopBox = el('div', { className: 'pages-box' }, el('h3', {}, 'Relire les pages gardées'),
+    el('p', { className: 'note' }, 'Les pages Philibert, Black Book, SensCritique et Letterboxd dont vos fiches gardent l\'adresse, une à la fois, par votre relais de lecture. Illustrateurs ajoutés, champs vides à valider.'),
     shopLine, shopBar, el('div', { className: 'actions' }, shopStart, shopStop), shopErrors);
   function drawShops({ depuis, total, faites, nouvelles, relais, erreurs }) {
     shopBox.hidden = !total;
@@ -203,7 +205,7 @@ function searchSection({ onAnswers }) {
   const bdtStart = el('button', { type: 'button', onclick: () => askSeries() });
   const bdtStop = el('button', { type: 'button', className: 'link', onclick: () => { bdtRun = null; drawSeries(); } }, 'Arrêter');
   const bdtBox = el('div', { className: 'pages-box' }, el('h3', {}, 'Compléter depuis la Bédéthèque'),
-    el('p', { className: 'note' }, 'Vos séries de bande dessinée et de comics où il manque une couverture, un tome, un auteur ou un éditeur, par votre relais de lecture, une page toutes les dix secondes. Gardez cet écran ouvert ; les réponses attendent dans « À valider ».'),
+    el('p', { className: 'note' }, 'Vos séries de bande dessinée et de comics où il manque une couverture, un tome, un auteur, un éditeur, un genre ou les contributeurs, par votre relais de lecture, une page toutes les dix secondes. Gardez cet écran ouvert ; les réponses attendent dans « À valider ».'),
     bdtLine, bdtBar, el('div', { className: 'actions' }, bdtStart, bdtStop));
   function drawSeries() {
     const left = toAskSeries(getItems(), today());
@@ -230,13 +232,10 @@ function searchSection({ onAnswers }) {
     for (const group of groups) {
       if (!still()) return;
       try {
-        const page = await readSeries(group, getRelay(), { pause });
-        if (!still()) return;
-        const fresh = group.map(({ id }) => getItems().find((item) => item.id === id)).filter(Boolean);
-        const { next } = applySeries(fresh, page, today(), { refusedOf: (id) => refusedFor(getUpkeep(), id) });
-        run.gains += next.filter((item, index) => item.trouve && item.trouve !== fresh[index].trouve).length;
+        const answer = await askSeriesOf(group[0], { pause, still });
+        if (!answer) return;
+        run.gains += answer.gains;
         run.faites += 1;
-        putItems(next);
         misses = 0;
       } catch (error) { // rien n'est marqué : la série se redemandera une autre fois. Un refus arrête tout de suite, on n'insiste pas ; une panne, à la deuxième de suite
         run.erreur = error.message;
@@ -609,18 +608,37 @@ function renderSingle(root, id) {
   async function start() {
     const item = find();
     if (!item || !canEditLibrary()) return show();
-    if (!canRevise(item)) { status.textContent = 'Sans ISBN ni code-barres, les catalogues ne peuvent pas être interrogés.'; return show(); }
+    const drawn = canAskSeries(item);
+    if (!canRevise(item) && !drawn) { status.textContent = 'Sans ISBN ni code-barres, les catalogues ne peuvent pas être interrogés.'; return show(); }
     if (!navigator.onLine) { status.textContent = 'Hors ligne : les catalogues n\'ont pas été interrogés.'; return show(); }
-    const skip = el('button', { type: 'button', onclick: () => { status.textContent = 'La réponse des catalogues, si elle vient, attendra à la Collation.'; show(); } }, 'Corriger sans attendre');
-    place.replaceChildren(el('div', { className: 'upkeep-card' }, volumeHead(item), el('p', { role: 'status' }, 'Les catalogues sont interrogés…'), el('div', { className: 'actions' }, skip)));
-    try {
-      const pannes = await collateNow(id);
-      if (gone || card) return undefined;
-      status.textContent = pannes.length ? `Sans réponse de ${pannes.map(sourceName).join(', ')}.` : codeOf(item) ? 'Les catalogues ont répondu.' : 'Sans ISBN ni code-barres, seul son univers a pu être cherché.';
-    } catch (error) {
-      if (gone || card) return undefined;
-      status.textContent = `Les catalogues n'ont pas pu être interrogés : ${error.message}.`;
+    const skip = el('button', { type: 'button', onclick: () => { status.textContent = 'Les réponses, si elles viennent, attendront à la Collation.'; show(); } }, 'Corriger sans attendre');
+    const step = el('p', { role: 'status' }, 'Les catalogues sont interrogés…');
+    place.replaceChildren(el('div', { className: 'upkeep-card' }, volumeHead(item), step, el('div', { className: 'actions' }, skip)));
+    const over = () => gone || card;
+    const said = [];
+    if (canRevise(item)) {
+      try {
+        const pannes = await collateNow(id);
+        said.push(pannes.length ? `Sans réponse de ${pannes.map(sourceName).join(', ')}.` : codeOf(item) ? 'Les catalogues ont répondu.' : 'Sans ISBN ni code-barres, seul son univers a pu être cherché.');
+      } catch (error) {
+        said.push(`Les catalogues n'ont pas pu être interrogés : ${error.message}.`);
+      }
+      if (over()) return undefined;
     }
+    if (drawn) { // S176 : sa série entière, une page toutes les deux secondes ; un refus n'est pas insisté
+      step.textContent = 'La Bédéthèque est interrogée…';
+      try {
+        const answer = await askSeriesOf(find() ?? item, { pause: () => new Promise((resolve) => { setTimeout(resolve, 2000); }), still: () => !gone });
+        const others = answer ? answer.reconnus - 1 : 0;
+        const [search] = workSearchLinks([item.meta.serie, item.meta.titre].filter(Boolean).join(' '), item.type);
+        said.push(answer?.reconnus ? `La Bédéthèque a reconnu ${others > 0 ? `${answer.reconnus} volumes de la série` : 'le volume'}${answer.parus ? ` et donné ${countOf(answer.parus.tomes.length, 'tome paru', 'tomes parus')}` : ''}.`
+          : el('span', {}, 'La Bédéthèque ne l\'a pas sous ce nom : ', el('a', { href: search.url, target: '_blank', rel: 'noopener noreferrer' }, 'cherchez sa page'), ', puis collez son adresse dans « Modifier ».'));
+      } catch (error) {
+        said.push(`${error.message}.`);
+      }
+      if (over()) return undefined;
+    }
+    status.replaceChildren(...said.flatMap((part) => [part, ' ']));
     return show();
   }
   root.replaceChildren(el('h1', {}, 'Collation'), status, place, el('p', { className: 'note' }, el('a', { href: '#/entretien' }, 'Toute la Collation')));

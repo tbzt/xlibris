@@ -38,8 +38,15 @@ export function createBackup(items, settings, photos = {}, library = null, { gam
   );
 }
 
+/** S176 : tomes parus d'une série (js/series.js, publishedOf). */
+const isText = (value, max = 500) => value === null || (typeof value === 'string' && value.length <= max);
+const isLink = (value) => value === null || (typeof value === 'string' && value.length <= 500 && value.startsWith('https://'));
+const isPublished = (value) => isObject(value) && value.source === 'bedetheque' && isLink(value.url) && typeof value.date === 'string' && [true, false, null].includes(value.finie)
+  && Array.isArray(value.tomes) && value.tomes.length >= 1 && value.tomes.length <= 300 && value.tomes.every((tome) => isObject(tome) && Number.isInteger(tome.n) && tome.n >= 1 && tome.n <= 300
+    && isText(tome.titre) && isText(tome.editeur) && isText(tome.isbn, 20) && (tome.annee === null || Number.isInteger(tome.annee)) && isLink(tome.couvertureUrl) && isLink(tome.pageUrl));
 /** S106 : total d'une série finie, tel que l'enregistre js/series.js (declareTotal). */
-const isSeriesTotal = (value) => isObject(value) && Number.isInteger(value.total) && value.total >= 1 && value.total <= 300 && typeof value.date === 'string' && Object.keys(value).every((key) => ['total', 'date'].includes(key));
+const isSeriesTotal = (value) => isObject(value) && ('total' in value || 'parus' in value) && Object.keys(value).every((key) => ['total', 'date', 'parus'].includes(key))
+  && (!('total' in value) || (Number.isInteger(value.total) && value.total >= 1 && value.total <= 300 && typeof value.date === 'string')) && (!('parus' in value) || isPublished(value.parus));
 
 const validOf = (values, isValid) => Object.fromEntries(Object.entries(isObject(values) ? values : {}).filter(([id, value]) => isDocumentId(id) && isValid(value)));
 

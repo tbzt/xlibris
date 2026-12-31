@@ -11,7 +11,7 @@ import { isOnShelf } from './finds.js';
 import { isMagazine, weighed, weightOf } from './issues.js';
 import { archived, timesRead } from './reading.js';
 import { normalize } from './search.js';
-import { seriesAlbum, seriesDocId, tomeNumber } from './series.js';
+import { knownTotal, seriesAlbum, seriesDocId, tomeNumber } from './series.js';
 
 const SLEEP_DAYS = 365;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -99,7 +99,7 @@ export function gaps(items, totals = new Map()) {
     sansGenre: shelf.filter((item) => !shown(item, 'genre') && fieldState(item, 'genre') !== 'deduit').length,
     sansAuteur: shelf.filter((item) => !isMagazine(item) && !shown(item, 'auteurs')).length,
     series: ids.length,
-    seriesTotalDit: ids.filter((id) => totals.has(id)).length,
+    seriesTotalDit: ids.filter((id) => knownTotal(totals.get(id))).length,
     seriesSansTrou: ids.filter((id) => { const album = seriesAlbum(shelf, id); return album.slots.length > 1 && !album.manquants.length && album.slots.every(({ item }) => isOnShelf(item)); }).length,
     seriesLuesSansTotal: seriesRead(items, totals, { loose: true }),
     pretsEnCours: items.reduce((sum, item) => sum + (item.prets ?? []).filter(({ rendu }) => !rendu).length, 0),

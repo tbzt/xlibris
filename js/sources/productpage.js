@@ -33,6 +33,8 @@ export const SITES = {
   'letterboxd.com': { source: 'letterboxd', label: 'Letterboxd', parse: (html, url) => workToFields(jsonLdBlocks(html), url) },
 };
 export const SITE_LABELS = Object.fromEntries(Object.values(SITES).map(({ source, label }) => [source, label]));
+/** Le nom du site d'une adresse que l'application sait lire. */
+export const siteLabelOf = (url) => SITES[new URL(url).hostname]?.label ?? 'gardée';
 
 const LANGUAGES = { francais: 'fr', anglais: 'en', allemand: 'de', espagnol: 'es', italien: 'it' };
 

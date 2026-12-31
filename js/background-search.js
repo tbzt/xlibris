@@ -37,6 +37,7 @@ const MAX_REST_MS = 60 * 60 * 1000;
 const SAME_SOURCE_DOWN = 5; // volumes de suite où la même source manque : on l'attend une fois, plutôt que de tout reporter de sept jours
 const IDLE_MS = 30 * 1000; // sans geste : l'écran peut être redessiné
 const PAGE_GAP_MS = 4000; // entre deux pages d'une boutique
+const SLOW_GAP_MS = 10000; // SensCritique, Letterboxd (S176)
 const PAGES_KEY = 'bibliotheque.relecture'; // { bibliothèque: jour } ; sur cet appareil, comme l'adresse du relais
 const MOBILE_KEY = 'bibliotheque.horsWifi'; // sur cet appareil
 const PAUSE_KEY = 'bibliotheque.rechercheEnPause'; // sur cet appareil
@@ -51,6 +52,8 @@ const revised = new Set(); // S152 : repris pendant cette visite, ou essayés sa
 const revisedInVain = new Map(); // id → sources qui manquaient
 const pagesTried = new Map(); // S153 : id → erreur, ou null ; pages lues ou essayées pendant cette visite
 let lastPage = 0;
+const refusing = new Set(); // sites qui ont refusé une page : on ne leur demande plus rien avant la prochaine ouverture (S176)
+const hostOf = (item) => new URL(shopPageOf(item)).hostname;
 const listeners = new Set();
 let results = []; // réponses pas encore écrites : [{ id, code, apply }]
 let inHand = null; // fiche affichée dans l'Entretien : ce qu'on y coche ou tape ne doit pas être redessiné
@@ -112,7 +115,7 @@ function waiting() {
 /** Pages de boutique (S153) : jour où leur lecture a été lancée ici, ou null ; celles qui restent. */
 const readDays = () => { try { return JSON.parse(localStorage.getItem(PAGES_KEY)) ?? {}; } catch { return {}; } };
 const pagesDay = () => readDays()[getLibrary()?.id] ?? null;
-const pagesLeft = () => (getRelay() ? toReadPages(getItems(), pagesDay()).filter(({ id }) => !pagesTried.has(id)) : []);
+const pagesLeft = () => (getRelay() ? toReadPages(getItems(), pagesDay()).filter((item) => !pagesTried.has(item.id) && !refusing.has(hostOf(item))) : []);
 function pagesState() {
   const depuis = pagesDay();
   const { total, faites } = pagesProgress(getItems(), depuis ?? '');
@@ -320,13 +323,14 @@ export async function collateNow(id) {
 async function readPage(item) {
   const date = today();
   const url = shopPageOf(item);
-  await new Promise((resolve) => { setTimeout(resolve, Math.max(0, lastPage + PAGE_GAP_MS - Date.now())); });
+  await new Promise((resolve) => { setTimeout(resolve, Math.max(0, lastPage + (/senscritique|letterboxd/.test(url) ? SLOW_GAP_MS : PAGE_GAP_MS) - Date.now())); });
   if (isCutOff()) throw new Error('connexion perdue');
   lastPage = Date.now();
   let page;
   try {
     [page] = await fromUrl(url, getRelay());
   } catch (error) {
+    if (error.status === 429) refusing.add(new URL(url).hostname);
     if (![200, 404].includes(error.status)) throw error;
     pagesTried.set(item.id, `${item.meta.titre} : ${error.message}`);
     return (current) => ({ ...current, recherches: { ...current.recherches, page: date } }); // page retirée ou devenue autre chose : inutile d'y revenir

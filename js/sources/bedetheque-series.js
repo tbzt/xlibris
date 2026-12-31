@@ -4,7 +4,7 @@
 import { markSearched } from '../completion.js';
 import { readInto } from '../pages.js';
 import { normalize } from '../search.js';
-import { albumFor, albumsOf, indexEntries, indexUrl, seriesNamed, wholeSeries } from './bedetheque.js';
+import { albumFor, albumsOf, indexEntries, indexUrl, seriesNamed, seriesState, wholeSeries } from './bedetheque.js';
 import { candidate } from './common.js';
 import { relayPage } from './productpage.js';
 
@@ -15,8 +15,12 @@ const OLD_RELAY = 'votre relais ne connaît pas encore ce site ; republiez-y wor
 
 const nameOf = ({ meta, trouve }) => meta.serie?.trim() || trouve?.champs?.serie || meta.titre;
 const keyOf = (item) => `${item.type}|${normalize(nameOf(item)).trim()}`;
-const lacksSomething = ({ meta, manuel }) => (!meta.couvertureUrl && !manuel?.photoCouverture) || !meta.serie?.trim() || !meta.tome || !meta.auteurs?.length || !meta.editeur;
-const isDrawn = ({ type, possession }) => DRAWN.includes(type) && possession !== 'wishlist';
+/** S176 : le genre et les contributeurs aussi. Un champ dont une réponse attend déjà ne manque plus. */
+const lacksSomething = ({ meta, manuel, trouve }) => {
+  const lacks = (field) => { const value = meta[field] ?? trouve?.champs?.[field]; return !(typeof value === 'string' ? value.trim() : Array.isArray(value) ? value.length : value); };
+  return (lacks('couvertureUrl') && !manuel?.photoCouverture) || ['serie', 'tome', 'auteurs', 'editeur', 'genre', 'contributions'].some(lacks);
+};
+export const isDrawn = ({ type, possession }) => DRAWN.includes(type) && possession !== 'wishlist';
 
 /** Les volumes de la même série que celui-ci, et lui. */
 export const seriesOf = (items, item) => items.filter((other) => other.id === item.id || (isDrawn(other) && keyOf(other) === keyOf(item)));
@@ -29,7 +33,7 @@ export function toAskSeries(items, today) {
 }
 
 const indexes = new Map(); // une lettre, une fois par session
-/** Les albums de la série de ces volumes : { nom, url, albums }, ou null si le site n'en a pas de ce nom qui contienne l'un d'eux. */
+/** Les albums de la série de ces volumes : { nom, url, serie, finie, albums, vous } (vous : un de vos volumes y est, chez son éditeur), ou null si le site n'en a pas de ce nom qui contienne l'un d'eux. */
 export async function readSeries(group, relay, { pause = () => {} } = {}) {
   const nom = nameOf(group[0]);
   const address = indexUrl(nom);
@@ -40,10 +44,11 @@ export async function readSeries(group, relay, { pause = () => {} } = {}) {
   let best = null;
   for (const { url } of found.slice(0, PAGES_TRIED)) {
     await pause();
-    const albums = albumsOf(await read(wholeSeries(url)));
+    const html = await read(wholeSeries(url));
+    const albums = albumsOf(html);
     const matches = group.map((item) => albumFor(item, albums)).filter(Boolean);
     const score = matches.reduce((sum, { sur, proche }) => sum + (sur ? 100 : proche ? 10 : 1), 0);
-    if (score > (best?.score ?? 0)) best = { nom, url, albums, score };
+    if (score > (best?.score ?? 0)) best = { nom, url, ...seriesState(html), albums, score, vous: matches.some(({ sur, proche }) => sur || proche) };
     if (matches.some(({ sur }) => sur) || (matches.length === group.length && matches.every(({ proche }) => proche))) break;
   }
   return best;

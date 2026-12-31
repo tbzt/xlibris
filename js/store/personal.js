@@ -157,15 +157,27 @@ export function saveExpeditions(libraryId, entry) {
 
 // --- Séries finies (S106) : le nombre de tomes, dit par l'utilisateur ; espace personnel, déjà couvert par les règles ---
 
-/** Totaux dits : Map id de série (js/series.js, seriesDocId) → { total, date }. */
+/** Map id de série (js/series.js, seriesDocId) → { total, date } dits par vous, et { parus } lus à la Bédéthèque (S176). */
 export const getSeriesTotals = () => state.series;
 
-/** Enregistre le total d'une série ; null l'efface. */
-export function saveSeriesTotal(id, total) {
+const seriesRef = (id) => doc(db, 'users', state.user.uid, 'series', id);
+function keepSeries(id, entry) {
   const series = new Map(state.series);
-  if (total) series.set(id, total);
+  if (entry) series.set(id, entry);
   else series.delete(id);
   update({ series }); // affichage immédiat
-  const ref = doc(db, 'users', state.user.uid, 'series', id);
-  return track(total ? setDoc(ref, total) : deleteDoc(ref));
+}
+
+/** Enregistre le total d'une série ; null l'efface. La liste des tomes parus n'est pas touchée : chaque écriture ne porte que ses champs. */
+export function saveSeriesTotal(id, told) {
+  const parus = state.series.get(id)?.parus;
+  const total = Number.isInteger(told?.total) ? { total: told.total, date: told.date } : null;
+  keepSeries(id, total || parus ? { ...total, ...(parus ? { parus } : {}) } : null);
+  if (!total && !parus) return track(deleteDoc(seriesRef(id)));
+  return track(setDoc(seriesRef(id), total ?? { total: deleteField(), date: deleteField() }, { mergeFields: ['total', 'date'] }));
+}
+/** S176 : les tomes parus (js/series.js, publishedOf) ; le total que vous avez dit reste. */
+export function saveSeriesPublished(id, parus) {
+  keepSeries(id, { ...state.series.get(id), parus });
+  return track(setDoc(seriesRef(id), { parus }, { mergeFields: ['parus'] }));
 }

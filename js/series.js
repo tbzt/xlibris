@@ -96,8 +96,9 @@ function acrossTypes(items) {
  * Séries où il manque des tomes entre 1 et le plus grand possédé ou souhaité :
  * [{ key, type, serie, possedes: [n], wishlist: [n], attendus: [n], manquants: [n], modele }], par nom.
  * modele : un volume de la série, pour préremplir l'ajout en wishlist.
+ * declared : Map id → { total, parus } (S176) ; avec elle, les tomes parus après votre dernier manquent aussi.
  */
-export function missingTomes(items) {
+export function missingTomes(items, declared = new Map()) {
   const groups = new Map();
   for (const item of items) {
     const key = seriesId(item);
@@ -119,7 +120,9 @@ export function missingTomes(items) {
     const attendus = numbers('attendu'); // S57 : commandés, donc ni possédés ni manquants
     const known = new Set([...possedes, ...wishlist, ...attendus]);
     const max = Math.max(...known);
-    const manquants = Array.from({ length: max }, (_, index) => index + 1).filter((n) => !known.has(n) && !elsewhere.includes(n));
+    const { total } = knownTotal(declared.get(seriesDocId(members[0]))) ?? {};
+    const later = (declared.get(seriesDocId(members[0]))?.parus?.tomes ?? []).map(({ n }) => n).filter((n) => n > max && (total == null || n <= total));
+    const manquants = [...Array.from({ length: max }, (_, index) => index + 1), ...later].filter((n) => !known.has(n) && !elsewhere.includes(n));
     if (!manquants.length || !possedes.length) continue;
     const modele = members.find(({ possession }) => possession === 'possede');
     result.push({ key, type: modele.type, serie: commonName(members), possedes, wishlist, attendus, manquants, modele });
@@ -194,9 +197,11 @@ export function formatNumbers(numbers) {
   return parts.join(', ');
 }
 
-/** Volume de wishlist pour un tome manquant, d'après un volume de la même série (sans id : addItem le donne). */
-export function wishlistTome(modele, number, date) {
+/** Volume de wishlist pour un tome manquant, d'après un volume de la même série (sans id : addItem le donne). paru : ce que la Bédéthèque dit de ce tome (S176). */
+export function wishlistTome(modele, number, date, paru = null) {
   const { meta } = modele;
+  const told = Object.fromEntries(['titre', 'editeur', 'annee', 'couvertureUrl'].filter((field) => paru?.[field]).map((field) => [field, paru[field]]));
+  const ids = Object.fromEntries(['isbn', 'pageUrl'].filter((field) => paru?.[field]).map((field) => [field, paru[field]]));
   return {
     type: modele.type,
     possession: 'wishlist',
@@ -208,10 +213,13 @@ export function wishlistTome(modele, number, date) {
       ...(meta.auteurs?.length ? { auteurs: [...meta.auteurs] } : {}),
       ...(meta.editeur ? { editeur: meta.editeur } : {}),
       ...(meta.langue ? { langue: meta.langue } : {}),
+      ...told,
     },
+    ...(Object.keys(ids).length ? { ids } : {}),
     ...(modele.univers ? { univers: { ...modele.univers } } : {}),
     ...(!isMusicType(modele.type) ? { lecture: { statut: null } } : {}),
-    sources: [{ nom: MANUAL_SOURCE, date, champs: ['titre', 'serie', 'tome', 'auteurs', 'editeur'] }],
+    sources: [{ nom: MANUAL_SOURCE, date, champs: ['titre', 'serie', 'tome', 'auteurs', 'editeur'].filter((field) => !(field in told)) },
+      ...(paru ? [{ nom: 'bedetheque', date, champs: [...Object.keys(told), ...Object.keys(ids)] }] : [])],
   };
 }
 
@@ -219,7 +227,8 @@ export function wishlistTome(modele, number, date) {
 //
 // Une page par série : un emplacement par tome numéroté, une silhouette numérotée pour un tome absent. On ne connaît pas
 // le nombre de tomes parus : une série n'est « complète » que si l'utilisateur dit en combien de tomes elle est finie
-// (users/{uid}/series/{id} : { total, date }), et que chaque tome jusque-là est sur l'étagère. Jamais autrement.
+// (users/{uid}/series/{id} : { total, date }), et que chaque tome jusque-là est sur l'étagère. S176 : ou si la page de la série à la Bédéthèque la
+// dit finie ; le même document garde alors ses tomes parus ({ parus }, publishedOf).
 
 const MAX_SERIES_ID = 120;
 const onShelf = (item) => item.possession === 'possede' || (item.possession === 'emprunte' && Boolean(item.emprunt) && !item.emprunt.rendu);
@@ -243,9 +252,33 @@ export function declareTotal(total, date) {
 }
 
 /**
+ * S176 : les tomes parus, d'après la page de la série à la Bédéthèque : { source, url, date, finie, tomes: [{ n, titre, editeur, annee, isbn, couvertureUrl, pageUrl }] },
+ * ou null. page : readSeries() ; il faut qu'un de vos volumes y soit chez son éditeur, une autre édition pouvant se découper autrement.
+ */
+export function publishedOf(page, date) {
+  if (!page?.vous) return null;
+  const tomes = new Map();
+  for (const { meta, ids } of page.albums) {
+    const n = tomeNumber(meta.tome);
+    if (n == null || tomes.has(n)) continue; // la première impression d'un tome
+    tomes.set(n, { n, titre: meta.titre, editeur: meta.editeur ?? null, annee: meta.annee ?? null, isbn: ids.isbn ?? null, couvertureUrl: meta.couvertureUrl ?? null, pageUrl: ids.pageUrl ?? null });
+  }
+  return tomes.size ? { source: 'bedetheque', url: page.url, date, finie: page.finie ?? null, tomes: [...tomes.values()].sort((a, b) => a.n - b.n) } : null;
+}
+const lastPublished = (declared) => declared?.parus?.tomes?.at(-1)?.n ?? null;
+/** Le tome n tel que la liste le décrit, ou null. */
+export const publishedTome = (declared, n) => declared?.parus?.tomes?.find((tome) => tome.n === n) ?? null;
+/** Nombre de tomes d'une série finie : { total, selon: 'vous' | 'bedetheque' }, ou null. Votre réponse passe toujours avant. */
+export function knownTotal(declared) {
+  if (Number.isInteger(declared?.total)) return { total: declared.total, selon: 'vous' };
+  return declared?.parus?.finie && lastPublished(declared) ? { total: lastPublished(declared), selon: declared.parus.source } : null;
+}
+
+/**
  * L'album d'une série, d'après tous les volumes : { id, nom, type, slots: [{ n, item | null }], horsNumero: [item],
  * total | null, manquants: [n], surEtagere: n, complete, depasse }, ou null si la série n'a aucun volume.
  * manquants : emplacements sans aucun volume (ni possédé, ni attendu, ni souhaité). depasse : un tome au-delà du total dit.
+ * selon : qui dit le total (S176). parus : dernier tome paru d'une série que l'on ne sait pas finie, ou null.
  */
 export function seriesAlbum(items, id, declared = null) {
   const members = items.filter((item) => seriesDocId(item) === id);
@@ -260,13 +293,14 @@ export function seriesAlbum(items, id, declared = null) {
   const known = [...byNumber.keys()];
   if (isMagazine(members[0])) return magazineAlbum(id, members, byNumber);
   const highest = known.length ? Math.max(...known) : 0;
-  const total = Number.isInteger(declared?.total) ? declared.total : null;
-  const slots = Array.from({ length: Math.max(highest, total ?? 0) }, (_, index) => ({ n: index + 1, item: byNumber.get(index + 1) ?? null }));
+  const { total = null, selon = null } = knownTotal(declared) ?? {};
+  const parus = total == null ? lastPublished(declared) : null;
+  const slots = Array.from({ length: Math.max(highest, total ?? parus ?? 0) }, (_, index) => ({ n: index + 1, item: byNumber.get(index + 1) ?? null }));
   const horsNumero = members.filter((item) => tomeNumber(item.meta.tome) == null)
     .sort((a, b) => String(a.meta.titre ?? '').localeCompare(String(b.meta.titre ?? ''), 'fr', { numeric: true }));
   const depasse = total != null && highest > total;
   return {
-    id, nom: commonName(members), type: members[0].type, slots, horsNumero, total,
+    id, nom: commonName(members), type: members[0].type, slots, horsNumero, total, selon, parus,
     manquants: slots.filter(({ item }) => !item).map(({ n }) => n),
     surEtagere: slots.filter(({ item }) => item && onShelf(item)).length,
     complete: total != null && !depasse && slots.every(({ item }) => item && onShelf(item)),
@@ -283,7 +317,7 @@ function magazineAlbum(id, members, byNumber) {
   const horsNumero = members.filter((item) => numberOf(item) == null)
     .sort((a, b) => cleanIssue(a.meta.tome).localeCompare(cleanIssue(b.meta.tome), 'fr', { numeric: true }));
   return {
-    id, nom: commonName(members), type: members[0].type, slots, horsNumero, total: null, manquants: [],
+    id, nom: commonName(members), type: members[0].type, slots, horsNumero, total: null, selon: null, parus: null, manquants: [],
     surEtagere: slots.filter(({ item }) => onShelf(item)).length, complete: false, depasse: false,
   };
 }
@@ -303,12 +337,12 @@ export function seriesList(items, declared = new Map()) {
 }
 
 /** « 7 tomes · il manque le 4 », « 9 sur 9 · complète » : la ligne de l'album, des nombres seulement. */
-export function albumLine({ type, slots, horsNumero, manquants, surEtagere, total, complete, depasse }) {
+export function albumLine({ type, slots, horsNumero, manquants, surEtagere, total, parus, complete, depasse }) {
   if (type === 'magazine') {
     const count = surEtagere + horsNumero.filter(onShelf).length;
     return `${count} numéro${count > 1 ? 's' : ''}`;
   }
-  const head = total != null && !depasse ? `${surEtagere} sur ${total}` : `${surEtagere} tome${surEtagere > 1 ? 's' : ''}`;
+  const head = total != null && !depasse ? `${surEtagere} sur ${total}` : parus && parus === slots.length ? `${surEtagere} sur ${parus} parus` : `${surEtagere} tome${surEtagere > 1 ? 's' : ''}`;
   if (complete) return `${head} · complète`;
   if (!slots.length) return 'Aucun tome numéroté';
   return manquants.length ? `${head} · il manque ${manquants.length > 1 ? 'les' : 'le'} ${formatNumbers(manquants)}` : head;

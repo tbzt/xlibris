@@ -59,7 +59,7 @@ export {
 } from './store/showcases.js';
 export {
   getPhrases, savePhrase, putBurstEntry, deleteBurstEntries, saveRange, savePeriodical, getTrophies, saveTrophies, getGuardian, saveGuardian, getUpkeep, saveUpkeep, claimSearch,
-  releaseSearch, getIslandPlaces, saveIslandPlaces, getExpeditions, saveExpeditions, getSeriesTotals, saveSeriesTotal,
+  releaseSearch, getIslandPlaces, saveIslandPlaces, getExpeditions, saveExpeditions, getSeriesTotals, saveSeriesTotal, saveSeriesPublished,
 } from './store/personal.js';
 
 const SYNCED_KEY = 'bibliotheque.synchro.'; // + id de bibliothèque : date de la copie locale (Vérifier, S20)

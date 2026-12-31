@@ -1136,6 +1136,7 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 @media (hover: hover) { .album-silhouette:hover { color: var(--ink); border-color: var(--ink); background: none; } }
 .album-offer-row { grid-column: 1 / -1; }
 .album-offer { padding: var(--s-3); border: 1px solid var(--rule); border-radius: var(--r, 2px); }
+.album-offer-cover { float: inline-end; width: 5rem; height: auto; margin: 0 0 var(--s-2) var(--s-3); }
 .album-offer h2 { margin: 0 0 var(--s-2); font-size: var(--t-name); }
 .album-offer .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
 .album-offer .note { margin: var(--s-2) 0 0; }
@@ -1730,8 +1731,6 @@ button.twin-isle[aria-pressed="true"] { border-color: var(--accent); box-shadow:
 .pages-box { margin-top: var(--s-4); }
 .reprise .actions > [hidden], .reprise details[hidden] { display: none; }
 .record-page .note:empty { display: none; }
-.record-page > button:has(+ a) { margin-inline-end: .75rem; }
-.record-page > button + a { display: inline-block; padding-block: .5rem; }
 .reprise progress { display: block; width: 100%; height: .75rem; margin: .75rem 0; accent-color: var(--accent); }
 .reprise progress[hidden] { display: none; }
 

@@ -218,9 +218,8 @@ function seriesFacts(volumes, totals) {
   const groups = Map.groupBy(volumes.filter((item) => !item.depart && item.possession === 'possede' && seriesDocId(item)), seriesDocId);
   return [...groups].flatMap(([id, members]) => {
     const total = totals.get(id);
-    if (!total || total.total < THRESHOLDS.tomes) return [];
-    const album = seriesAlbum(members, id, total);
-    if (!album?.complete) return [];
+    const album = total && seriesAlbum(members, id, total);
+    if (!album?.complete || album.total < THRESHOLDS.tomes) return [];
     const tomes = album.slots.map(({ item }) => ({ item, arrival: arrivalOf(item), since: presentSince(item) }));
     const known = tomes.filter(({ arrival }) => arrival && isFullDay(arrival.date)).sort((a, b) => a.arrival.date.localeCompare(b.arrival.date));
     const last = known.at(-1)?.arrival.date;

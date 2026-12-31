@@ -1,6 +1,6 @@
 // Pages gardées par les fiches (S153) : relire la page d'un site dont l'adresse est déjà là, et ranger ce qu'elle dit. Fonctions pures.
 //
-// Philibert et Black Book se relisent par le relais, à la suite, quand on le demande dans la Collation (js/background-search.js). Le GRoG, jamais
+// Philibert, Black Book, SensCritique et Letterboxd (S176) se relisent par le relais, à la suite, quand on le demande dans la Collation (js/background-search.js). Le GRoG, jamais
 // à la suite : chaque page y est ouverte, et envoyée d'un geste sur le favori (js/ui/page-session.js).
 // Contributeurs : ajoutés. Champs vides : « À valider ». Rien de rempli n'est remplacé. recherches.page : jour de la dernière lecture.
 
@@ -8,11 +8,12 @@ import { completionFor, markSearched, withFinding } from './completion.js';
 import { addRoles } from './recheck.js';
 import { normalize } from './search.js';
 
-const SHOPS = { 'shop.black-book-editions.fr': /^\/produit\//, 'www.philibertnet.com': /^\/fr\/.+\.html$/ };
+const SHOPS = { 'shop.black-book-editions.fr': /^\/produit\//, 'www.philibertnet.com': /^\/fr\/.+\.html$/,
+  'www.senscritique.com': /^\/(?:film|serie|livre|bd|jeuvideo|album)\/[^/]+\/\d+$/, 'letterboxd.com': /^\/film\/[a-z0-9-]+\/$/ }; // S176, comme worker/relay.js
 const urlOf = (text) => { try { return new URL(text); } catch { return null; } };
 
 export const isGrogPage = (text) => { const url = urlOf(text); return url?.protocol === 'https:' && url.hostname === 'www.legrog.org'; };
-/** Adresse de la page de boutique d'une fiche, telle que le relais l'admet ; null sinon. */
+/** Adresse de la page d'une fiche (boutique, SensCritique, Letterboxd), telle que le relais l'admet ; null sinon. */
 export function shopPageOf({ ids }) {
   const url = urlOf(ids?.pageUrl);
   return url && SHOPS[url.hostname]?.test(url.pathname) ? `https://${url.hostname}${url.pathname}` : null;
