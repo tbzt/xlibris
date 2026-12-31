@@ -285,6 +285,17 @@ Décisions (voir `docs/proposition-famille.md`) : D1 a, D2 a, D3 a, D4 a.
 - **Même code, autre numéro** : la caméra ignore un code qui reste à l'image. Pour un magazine, après 0,6 s d'absence, elle relit l'extension et signale un numéro différent.
 - **Vrais magazines scannés** : aucun encore (relevé à remplir : titre, code, extension, numéro et prix imprimés).
 
+## S172 — le texte lu en photo (2026-12-31)
+
+- **Poids** : environ 4,7 Mo au premier usage (moteur 3,9 Mo, français 0,7 Mo, `4.0.0_best_int`), gardés dans un cache à part (`lecteur-texte-7.0.0`) que les mises à jour n'effacent pas. Vérifié sous Chrome : chargement à froid, puis lecture avec jsDelivr coupé. jsDelivr remplacé par une copie locale pour cet essai, le réseau de la machine étant instable.
+- **Moteur** : chargé par `importScripts`, donc sans CORS ; `sw.js` le redemande avec CORS, sinon sa réponse ne se garde pas. `createWorker` ne finit jamais si la langue manque : seul `errorHandler` l'annonce, d'où l'attente bornée.
+- **Passages** : gris, puis les deux canaux où l'encre se détache le mieux, trois au plus ; arrêt dès 85 % de confiance. Bornes de contraste à un pour mille : à 2 %, trois lignes sur une page blanche étaient prises pour du bruit et rien n'était lu.
+- **Pages dessinées** (ordinateur) : texte noir tourné d'un quart, jaune sur bleu entouré, page de titre, ligne de presse : tout lu juste, 94 et 95 % sur les deux premières ; 3 s chargement compris, 1 s ensuite. **Cela ne dit rien des vraies pages.**
+
+| Vraie page | Appareil | Titres retrouvés | Temps | Remarque |
+|---|---|---|---|---|
+| *à remplir* | | | | |
+
 ## Lancer et tester
 
     python3 -m http.server 8000 --bind 127.0.0.1

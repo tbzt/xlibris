@@ -1,6 +1,6 @@
 # Brief : les magazines, et le texte lu en photo
 
-**État : conçu avec l'utilisateur dans le chat le 31 décembre 2026, vérifié face au code (commit `8d7e8d8`, version 1.139.0). ** **S170 faite le 31 décembre 2026 (1.140.0) ; S171 écrite le même jour (1.141.0), à éprouver sur cinq vrais magazines ; S172 reste à faire.** Poids des magazines : décision de l'utilisateur dans `ROADMAP.md`, S170. À déposer dans `docs/brief-magazines.md`.
+**État : conçu avec l'utilisateur dans le chat le 31 décembre 2026, vérifié face au code (commit `8d7e8d8`, version 1.139.0). ** **S170 faite le 31 décembre 2026 (1.140.0) ; S171 écrite le même jour (1.141.0), à éprouver sur cinq vrais magazines ; S172 écrite le même jour (1.142.0), à éprouver sur de vraies pages. `textes` y est une table par identifiant et non la liste du § 5 (`BRIEF.md` § 3).** Poids des magazines : décision de l'utilisateur dans `ROADMAP.md`, S170. À déposer dans `docs/brief-magazines.md`.
 
 Chaque point est marqué **[décidé]** (par l'utilisateur), **[proposé]** (à valider avec lui), **[mesuré]** (essai fait le 31 décembre 2026) ou **[non vérifié]**.
 

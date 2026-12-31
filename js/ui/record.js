@@ -69,6 +69,7 @@ import { rangeHref, rangeSentence } from './range.js';
 import { nameHref, tiesOf } from '../names.js';
 import { ROLES, contributionsOf, othersOf } from '../roles.js';
 import { conflictBlock } from './conflict-block.js';
+import { textsOfRecord } from './page-texts.js';
 import { formatDay } from './view-helpers.js';
 
 const wideScreen = window.matchMedia('(min-width: 64rem)');
@@ -1667,6 +1668,8 @@ export function renderRecord(root, item, options) {
   const reading = readingBlock(item, rerender) ?? '';
   const statuses = (phone || hung) && reading ? statusesOf(reading, item, phone) : '';
   if (hung && statuses) top.find((part) => part.className === 'record-summary').querySelector('.record-text').append(statuses); // S157 : au mur, sous le titre
+  const texts = textsOfRecord(item, { editable, rerender, fold: folding }); // S172
+  const kept = texts.list ? strate('record-texts', ['Textes gardés', scopeTag('commun')], '', texts.list, texts.add) : '';
   const urgent = [
     editable ? conflictBlock(item, rerender) : '',
     editable ? '' : el('p', { className: 'note' }, `En consultation (« ${getLibrary()?.nom ?? ''} ») : seuls vos statuts de lecture sont modifiables.`),
@@ -1715,7 +1718,7 @@ export function renderRecord(root, item, options) {
         el('summary', {}, el('span', {}, el('span', { className: 'record-label' }, 'Notice complète'), scopeTag('commun'))), notice(item, options.onBrowse)),
       loanHistory(item) ?? '',
       circleToggle(item, rerender),
-      works.links, editable ? pageBlock(item, rerender) : ''),
+      works.links, editable ? pageBlock(item, rerender) : '', kept ? '' : texts.add),
   ];
   // S137 : sur grand écran, au Rayonnage et au Classique, chaque groupe a sa colonne ; ailleurs, les blocs se suivent.
   root.replaceChildren(...(staged ? [
@@ -1724,8 +1727,8 @@ export function renderRecord(root, item, options) {
     el('div', { className: 'record-side' }, el('div', { className: 'loan-paper' }, pagesOf(item, rerender), lendingNow ? loan : ''), notesBlock(item)),
     el('div', { className: 'record-first' }, ...urgent, ...first),
     el('div', { className: 'record-verso' }, ...verso),
-    el('div', { className: 'record-end' }, ...end),
-  ] : [...top, ...urgent, tiesFirst ? related : '', ...first, ...early.map((name) => blocks[name]), notesBlock(item), ...verso, ...end,
+    el('div', { className: 'record-end' }, kept, ...end),
+  ] : [...top, ...urgent, tiesFirst ? related : '', ...first, ...early.map((name) => blocks[name]), notesBlock(item), kept, ...verso, ...end,
     phone && (statuses || edit) ? el('div', { className: 'record-bar' }, statuses, edit) : '']));
   if (options.ahead) return; // S158 : d'avance, elle n'est pas encore dans la page ; qui la pose la règle (settleRecord)
   root.hidden = false;

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { household, settle, volume } from './outils/appareils.mjs';
 import { applyEdit, giveBack, lend, withReview } from '../js/item-edit.js';
+import { withText, withoutText } from '../js/texts.js';
 import { addPlay } from '../js/play.js';
 import { conflictsOf, headsOf } from '../js/revision.js';
 import { setReadingStatus } from '../js/reading.js';
@@ -372,4 +373,22 @@ test('Code de presse (S171) : deux codes du même titre appris hors ligne resten
     assert.deepEqual([...store.getPeriodicals().get('svd').codes].sort(), ['37815488', '37915488']);
     assert.deepEqual(store.getBurst().map(({ extension }) => extension).sort(), ['03370', '03380']);
   }
+});
+
+test('S172 : deux textes gardés sur deux appareils restent tous les deux ; en corriger un n\'écrit que lui', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  phone.cut();
+  const add = ({ store }, id, texte) => store.saveItem(withText(store.getItem('v1'), { id, texte, origine: 'ocr' }, DAY));
+  add(phone, 'a', 'Le club des poneys');
+  add(desk, 'b', 'Tralaland');
+  await settle();
+  await phone.reconnect();
+  assert.deepEqual(Object.keys(home.itemOnServer('v1').textes).sort(), ['a', 'b']);
+  assert.deepEqual(conflictsOf(phone.store.getItem('v1')), []);
+  desk.store.saveItem(withText(desk.store.getItem('v1'), { id: 'b', texte: 'Tralala' }, DAY));
+  await settle();
+  const last = home.itemOnServer('v1').revisions.at(-1);
+  assert.deepEqual(Object.keys(last.champs), ['textes.b']);
+  for (const id of ['a', 'b']) { desk.store.saveItem(withoutText(desk.store.getItem('v1'), id)); await settle(); }
+  assert.equal(phone.store.getItem('v1').textes, undefined);
 });

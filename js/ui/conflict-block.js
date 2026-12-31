@@ -13,7 +13,7 @@ import { offerUndo } from './undo.js';
 import { formatDay } from './view-helpers.js';
 
 const NAMES = { type: 'Catégorie', possession: 'Possession', univers: 'Univers', estimation: 'Estimation', serie: 'Série', tome: 'Tome', collection: 'Collection de l\'éditeur', couvertureUrl: 'Couverture', etat: 'État', notes: 'Notes', emplacement: 'Emplacement', prixPaye: 'Prix payé', dateAchat: 'Date d\'achat', arrivee: 'Arrivée', lien: 'Lien du PDF', forme: 'Forme', contributions: 'Autres contributeurs', oeuvre: 'Autres éditions' };
-const nameOf = (unit) => { const field = unit.split('.').at(-1); return NAMES[field] ?? PAGE_FIELDS[field] ?? 'Autre champ'; };
+const nameOf = (unit) => { if (unit.startsWith('textes.')) return 'Texte gardé'; const field = unit.split('.').at(-1); return NAMES[field] ?? PAGE_FIELDS[field] ?? 'Autre champ'; };
 
 /** Ce que dit une version, en clair. */
 function say(unit, valeurs) {
@@ -23,6 +23,7 @@ function say(unit, valeurs) {
   if (value === undefined || value === null || value === '') return '(vide)';
   if (unit === 'oeuvre') return 'reliée à une autre édition';
   if (unit === 'meta.contributions') return value.map(({ nom }) => nom).join(', ');
+  if (unit.startsWith('textes.')) return value.texte.length > 160 ? `${value.texte.slice(0, 160)}…` : value.texte;
   if (Array.isArray(value)) return value.join(', ');
   if (typeof value === 'object') return value.valeur ?? (value.montant != null ? `${value.montant.toLocaleString('fr')} ${value.devise ?? '€'}` : value.date ? `du ${formatDay(value.date)}` : 'une autre valeur');
   return String(value);

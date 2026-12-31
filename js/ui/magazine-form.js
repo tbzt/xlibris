@@ -25,9 +25,10 @@ function priceIn(text) {
  * searchTitles(text) → propositions de la BnF ; onPhoto(dataUrl | null) ; onNext(item, fiche) : ajouter, puis le suivant ;
  * otherButtons(makeItem) : les autres façons d'ajouter (souhait, emprunt, commande) ; onAdd(item, fiche) : prévenu avant chaque ajout ;
  * onCancel() ; onSearch(text) ou null : chercher ce texte dans les catalogues ; exits : les sorties, à la place de « Fermer ».
+ * S172 — onRead(remplir) : photographier la ligne imprimée près du code ; remplir({ nom, fiche, numero }) verse ce qui a été lu.
  * S171 — seed.press : ce que dit le code-barres (js/press-code.js) ; seed.among : les titres connus qu'il peut désigner.
  */
-export function magazineForm(seed, { items, records, today, note = '', photo = null, searchTitles, onPhoto, onNext, onAdd, otherButtons, onCancel, onSearch = null, exits = null }) {
+export function magazineForm(seed, { items, records, today, note = '', photo = null, searchTitles, onPhoto, onNext, onAdd, otherButtons, onCancel, onSearch = null, exits = null, onRead = null }) {
   const known = knownPeriodicals(items, records);
   let chosen = seed.nom ? { nom: seed.nom, fiche: seed.fiche ?? records.get(known.find(({ nom }) => plainName(nom) === plainName(seed.nom))?.id) ?? null } : null;
   let asked = 0;
@@ -170,6 +171,10 @@ export function magazineForm(seed, { items, records, today, note = '', photo = n
     const lus = press ? [press.numero != null && numero === String(press.numero) && 'tome', prix != null && prix === press.prix && 'prixInitial'].filter(Boolean) : [];
     return { item: buildIssue({ nom, numero, accroche: hook.value, parution, prix, ean: seed.ean, issn: press?.issn ?? fiche?.issn, lus, fiche }, today), fiche };
   }
+  function fill({ nom = null, fiche = null, numero = '' }) {
+    if (nom) choose({ nom, fiche, numero: numero || issue.value.trim() });
+    else if (numero) { issue.value = numero; typed.issue = true; showFacts(); }
+  }
   const makeItem = (possession) => { const { item } = make(); return { ...item, possession }; };
 
   const form = el('form', { className: 'proposal magazine-form', onsubmit: (event) => {
@@ -188,7 +193,9 @@ export function magazineForm(seed, { items, records, today, note = '', photo = n
   choices, facts, pressNote,
   el('div', { className: 'field' }, el('label', { htmlFor: 'magazine-issue' }, 'Numéro'),
     el('div', { className: 'field-row' }, issue, el('label', { htmlFor: 'magazine-photo', className: 'button' }, 'Photo de la couverture'), file)),
-  preview, owned, details, problem,
+  preview, owned, details,
+  onRead ? el('p', { className: 'note press-line' }, 'Le code-barres ne se lit pas\u00a0? ', el('button', { type: 'button', className: 'link', onclick: () => onRead(fill) }, 'Photographier la ligne imprimée à côté')) : '',
+  problem,
   el('div', { className: 'scan-actions' }, el('button', { className: 'primary' }, press ? 'Ajouter' : 'Ajouter et continuer')),
   otherButtons(makeItem, () => { const { item, fiche } = make(); onAdd(fiche, item); }),
   el('div', { className: 'card-exits' },

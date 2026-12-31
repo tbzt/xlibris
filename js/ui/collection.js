@@ -14,7 +14,7 @@ import { foldAll, rayonKey, shelfKey, toggleFold } from '../folding.js';
 import { syncFolds } from './fold-view.js';
 import { categoryOf, RAYON_LABELS, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownStyles, knownTags, searchExamples, searchItems, stateView, suggestQuery } from '../search.js';
+import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownStyles, knownTags, searchExamples, searchItems, searchTexts, stateView, suggestQuery } from '../search.js';
 import { candidatesFor } from '../next-read.js';
 import { NOW_LABELS, activitiesNow, canSwap, cardsNow, drawFor, kindsFor, swapPick } from '../now.js';
 import { replace as replaceExpedition, settle as settleExpeditions } from '../expeditions.js';
@@ -374,6 +374,8 @@ export function renderCollection(root) {
 
   let picking = null; // ids sélectionnés en mode sélection (S28), sinon null
   let found = [];
+  let inTexts = []; // S172 : trouvés par un texte gardé seulement
+  const textHits = el('section', { className: 'text-hits', hidden: true, 'aria-label': 'Trouvé dans les textes gardés' });
   const bulk = createBulkBar({
     getSelected: () => heldItems(),
     getVisible: () => found,
@@ -389,7 +391,7 @@ export function renderCollection(root) {
       onReturn: (id) => { if (!staleClick()) togglePick(id); }, // S160 : le volume part de sous le doigt ; levé pendant le trajet, le clic tombait sur sa copie en main et la reposait
     },
   });
-  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, readOnlyNote, backupNote, collationNote, reminder, nextRead, elsewhere, content, record, bulk.node);
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, readOnlyNote, backupNote, collationNote, reminder, nextRead, elsewhere, content, textHits, record, bulk.node);
 
   /** En mode sélection, chaque dos, couverture ou titre devient une case à cocher. */
   function markPicked() {
@@ -1243,6 +1245,8 @@ export function renderCollection(root) {
     if (asked !== notesFor) notesFor = null;
     const inNotes = Boolean(asked) && (notesFor === asked || !searchItems(all, { query: asked }).length);
     found = searchItems(all, criteria, { notes: inNotes });
+    const here = new Set(found.map(({ id }) => id));
+    inTexts = asked ? searchTexts(all, { ...criteria, ...(criteria.possession === 'chez_moi' ? { possession: '' } : {}) }).filter(({ item }) => !here.has(item.id)) : [];
     if (!found.length) { // S84 (F2) : on ne garde pas une recherche qui ne trouve rien
       keepSearch.hidden = true;
       saveForm.hidden = true;
@@ -1321,7 +1325,7 @@ export function renderCollection(root) {
     if (vue !== 'archipel') leaveArchipelago(content);
     if (!found.length) {
       if (picking) bulk.refresh();
-      content.replaceChildren(noResult(all, criteria, active));
+      content.replaceChildren(inTexts.length ? el('p', { className: 'no-result' }, `« ${asked} » n'est dans aucun titre ni aucun nom${active ? ' avec ces filtres' : ''}, mais dans les textes gardés de ${countOf(inTexts.length, 'volume')} :`) : noResult(all, criteria, active));
     } else if (vue === 'liste') {
       renderList(content, found, ctx);
     } else if (vue === 'archipel') {
@@ -1343,6 +1347,7 @@ export function renderCollection(root) {
       const groups = getSettings().style !== 'classique' && rangement === 'type' ? intoSalles(sorted) : sorted;
       ({ mur: renderWall, catalogue: renderCatalogue }[vue] ?? renderShelves)(content, groups, ctx);
     }
+    showTextHits();
     form.querySelector('.fold-slot').replaceChildren(content.querySelector('.folding-view > .shelf-tools') ?? '');
 
     if (picking) {
@@ -1357,7 +1362,7 @@ export function renderCollection(root) {
 
   /** Recherche ou filtre changé par l'utilisateur : la fiche d'un volume qui n'est plus affiché se ferme. */
   function closeIfHidden() {
-    if (selectedId && record.dataset.mode !== 'edit' && !found.some(({ id }) => id === selectedId)) select(null);
+    if (selectedId && record.dataset.mode !== 'edit' && !found.some(({ id }) => id === selectedId) && !inTexts.some(({ item }) => item.id === selectedId)) select(null);
   }
 
   /** Pose les filtres (les autres reviennent à leur valeur de départ) et redessine. */
@@ -1390,6 +1395,7 @@ export function renderCollection(root) {
     const known = asked ? namesMatching(all, asked) : [];
     const nameParts = known.length ? [el('span', { className: 'search-names' }, 'Dans l\'index : ', ...known.flatMap(({ kind, nom, roles, autorite }, index) => [index ? ' · ' : '', el('a', { href: nameHref(kind, nom, autorite) }, nom), roles.length ? ` (${rolesText(roles.slice(0, 2))})` : ''])), ' '] : [];
     stateParts.unshift(...nameParts);
+    if (inTexts.length && found.length) stateParts.push(`Et dans les textes gardés de ${countOf(inTexts.length, 'autre volume', 'autres volumes')}. `, el('button', { type: 'button', className: 'link', onclick: () => { textHits.scrollIntoView({ block: 'start' }); textHits.querySelector('button')?.focus({ preventScroll: true }); } }, 'Voir l\'extrait'), ' ');
     elsewhere.hidden = !hidden && !notes.length && !stateParts.length;
     if (elsewhere.hidden) return;
     if (!hidden) {
@@ -1402,6 +1408,16 @@ export function renderCollection(root) {
     const parts = [wished && `${wished.toLocaleString('fr')} en wishlist`, awaited && countOf(awaited, 'attendu'), returned && plural(returned, 'emprunt') + (returned > 1 ? ' rendus' : ' rendu')];
     elsewhere.replaceChildren(...stateParts, `${found.length ? 'Aussi' : 'Pas chez vous'} : ${parts.filter(Boolean).join(', ')}. `,
       el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...criteria, possession: '' }) }, 'Tout montrer'), ...(notes.length ? [' ', ...notes] : []));
+  }
+
+  /** S172 : sous les volumes trouvés par leur fiche, ceux que seul un texte gardé contient, avec l'extrait. */
+  function showTextHits() {
+    textHits.hidden = !inTexts.length;
+    textHits.classList.toggle('is-alone', !found.length);
+    textHits.replaceChildren(...(inTexts.length ? [found.length ? el('h2', {}, 'Dans les textes gardés') : '', el('ul', {}, ...inTexts.map(({ item, extrait }) => el('li', {},
+      el('button', { type: 'button', className: 'link', onclick: () => openRecord(item.id) }, titleWithTome(item.meta, item.type)),
+      item.possession === 'possede' ? '' : el('span', { className: 'note' }, ` ${POSSESSION_LABELS[item.possession].toLowerCase()}`),
+      extrait ? el('p', {}, extrait.avant, el('mark', {}, extrait.mot), extrait.apres) : '')))] : []));
   }
 
   /** S44 (C2) : une recherche sans résultat propose des suites, de la plus probable à la plus large. */

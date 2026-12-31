@@ -5,12 +5,15 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.141.0';
+const VERSION = '1.142.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
 const COVERS = 'couvertures-1';
 const MAX_COVERS = 1000;
+// Lecteur de texte (S172, js/ocr.js) : 4,7 Mo, gardés eux aussi d'une version à l'autre. Changer ce nom si l'on change de lecteur.
+const READER = 'lecteur-texte-7.0.0';
+const READER_FILES = ['tesseract.js@7.0.0/', 'tesseract.js-core@7.0.0/', '@tesseract.js-data/fra@1.0.0/'].map((name) => `https://cdn.jsdelivr.net/npm/${name}`);
 
 const APP_FILES = [
   './',
@@ -19,7 +22,7 @@ const APP_FILES = [
   'css/classique.css',
   'css/rayonnage.css',
   'css/fonts.css',
-  'css/scan.css',
+  'css/scan.css', 'css/texts.css',
   'css/shelf.css',
   'css/themes.css',
   'fonts/cormorant-garamond-italic-latin-ext.woff2',
@@ -130,7 +133,7 @@ const APP_FILES = [
   'js/market.js',
   'js/merge.js',
   'js/pdf.js',
-  'js/photo.js',
+  'js/photo.js', 'js/texts.js', 'js/page-text.js', 'js/ocr.js', 'js/page-photos.js', 'js/ui/text-desk.js', 'js/ui/page-texts.js',
   'js/words.js',
   'js/proposals.js',
   'js/publisher.js',
@@ -272,7 +275,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key.startsWith('bibliotheque-') && key !== CACHE) await caches.delete(key);
+    for (const key of await caches.keys()) if ((key.startsWith('bibliotheque-') && key !== CACHE) || (key.startsWith('lecteur-texte-') && key !== READER)) await caches.delete(key);
     await self.clients.claim();
   })());
 });
@@ -327,6 +330,19 @@ async function cacheFirst(request) {
   return response;
 }
 
+/**
+ * Un fichier du lecteur de texte : la copie d'abord. Demandé avec CORS : son moteur se charge par importScripts, dont la réponse ne se laisse
+ * pas garder autrement.
+ */
+async function reader(request) {
+  const cache = await caches.open(READER);
+  const cached = await cache.match(request.url);
+  if (cached) return cached;
+  const response = await fetch(request.url, { mode: 'cors', credentials: 'omit' });
+  if (response.ok) await cache.put(request.url, response.clone());
+  return response;
+}
+
 const closedHosts = new Set(); // sites dont les images ne se laissent pas garder (sans CORS)
 let sinceTrim = 0;
 
@@ -377,6 +393,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(networkFirst(new Request(self.registration.scope), { pageId: event.resultingClientId }));
     return;
   }
-  if (PINNED.some((prefix) => request.url.startsWith(prefix))) event.respondWith(cacheFirst(request));
+  if (READER_FILES.some((prefix) => request.url.startsWith(prefix))) event.respondWith(reader(request));
+  else if (PINNED.some((prefix) => request.url.startsWith(prefix))) event.respondWith(cacheFirst(request));
   else if (isAppFile(url)) event.respondWith(networkFirst(request, { clientId: event.clientId, pageId: request.mode === 'navigate' ? event.resultingClientId : '' }));
 });

@@ -9,6 +9,7 @@ import { borrowErrors } from './borrow.js';
 import { orderErrors } from './orders.js';
 import { handsErrors } from './hands.js';
 import { isContribution } from './roles.js';
+import { textErrors } from './texts.js';
 
 // S27 : le type est la catégorie (catalog.js) ; rayons, supports et libellés y sont définis.
 export const TYPE_LABELS = CATEGORY_LABELS;
@@ -104,6 +105,7 @@ export function validateItem(raw) {
     && values.every((entry) => isObject(entry) && typeof entry.source === 'string' && entry.valeur != null)))) errors.push('preuves invalides');
   if (item.oeuvre != null && !(typeof item.oeuvre === 'string' && item.oeuvre && item.oeuvre.length <= 700)) errors.push('œuvre invalide'); // S169
   if (item.univers != null && !(typeof item.univers.valeur === 'string' && item.univers.valeur.trim())) errors.push('univers invalide');
+  errors.push(...textErrors(item.textes)); // S172
   errors.push(...wishErrors(item.souhait)); // S25 : envie, prix visé, lien
   errors.push(...borrowErrors(item.emprunt)); // S29 : médiathèque
   errors.push(...orderErrors(item.commande)); // S57 : précommande, financement participatif

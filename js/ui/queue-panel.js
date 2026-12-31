@@ -13,12 +13,13 @@ import { isPeriodical } from '../isbn.js';
 import { findByCode } from '../search.js';
 import { currentKeys, sourcePhrase, sourcesForCode } from '../sources/index.js';
 import {
-  addItems, canEditLibrary, deleteBurstEntries, getBurst, getItems, getLibrary, getPeriodicals, getSettings, putBurstEntry,
+  addItems, canEditLibrary, deleteBurstEntries, getBurst, getItems, getLibrary, getPeriodicals, getSettings, getUser, putBurstEntry,
 } from '../store.js';
 import { triage } from '../triage.js';
 import { inFamily } from '../deduce.js';
 import { placeText } from '../finds.js';
 import { disagreements } from '../evidence.js';
+import { forgetPhotos } from '../page-photos.js';
 import { isArriving } from './arrival-choice.js';
 import { el, icon } from './dom.js';
 import { disagreementText } from './trust-view.js';
@@ -132,6 +133,7 @@ export function keepObject({ photo = null, titre = '' }) {
 /** Retire une entrée, avec annulation. */
 export function dropEntry(entry, title) {
   deleteBurstEntries([entry.code]);
+  forgetPhotos({ compte: getUser()?.uid, entree: entry.code }); // S172 : la page photographiée pour cet objet est abandonnée avec lui
   offerUndo(`${title} : retiré de la file.`, () => putBurstEntry(entry));
 }
 
@@ -220,6 +222,7 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
     const items = entries.map((entry) => arrivedOn(inFamily(entryToItem(entry, { bookType: getSettings().ajoutType, possession }), getItems(), today()), entryArrival(entry))); // S54
     const ids = addItems(items);
     deleteBurstEntries(entries.map(({ code }) => code));
+    for (const { code } of entries) forgetPhotos({ compte: getUser()?.uid, entree: code });
     const done = `${plural(items.length, 'volume')} ajouté${items.length > 1 ? 's' : ''} ${possession === 'wishlist' ? 'à la wishlist' : 'à la bibliothèque'}.`;
     // Annuler : volumes retirés, objets remis dans la file (S20).
     offerUndoAdd(done, ids, () => {

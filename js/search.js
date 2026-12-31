@@ -8,6 +8,7 @@ import { listenedRecently } from './reading.js';
 import { holdsIssue, isMagazine } from './issues.js';
 import { tomeNumber } from './series.js';
 import { othersOf } from './roles.js';
+import { excerpt, textWith } from './texts.js';
 
 /** Minuscules, sans accents, ligatures ni apostrophes (« Cœur » = « coeur », S44) : base de toute comparaison de textes. */
 export const normalize = (text) => text
@@ -247,6 +248,28 @@ export function searchItems(items, { query = '', ...filters }, { notes = false }
     if (refused.some((matches) => matches(item, text))) return false;
     const wider = notes ? `${text} ${ownWords(item)}` : text;
     return wanted.every((matches) => matches(item, wider));
+  });
+}
+
+/**
+ * S172 : volumes que la recherche ordinaire (searchItems) ne trouve pas, mais dont un texte gardé (sommaire, page lue) contient les mots :
+ * [{ item, extrait: { avant, mot, apres } }]. À part, et montrés après : un mot perdu dans un sommaire ne passe pas devant un titre.
+ * Un nombre ne se cherche pas dans les textes, pleins de numéros de page : « casus 12 » ne rend pas tout sommaire qui a une page 12.
+ * Comme searchItems, réservé à la Collection : Vérifier n'y lit pas.
+ */
+export function searchTexts(items, { query = '', ...filters }) {
+  const { kept, excluded } = splitExclusions(query);
+  const words = queryWords(kept);
+  if (!words.some((word) => word.length >= 3 && /\p{L}/u.test(word))) return [];
+  const inFile = words.map(wideMatcher);
+  const refused = excluded.map(wideMatcher);
+  return filterItems(items.filter(({ textes }) => textes), filters).flatMap((item) => {
+    const text = `${searchableText(item)} ${dealWords(item)} ${otherNames(item)}`;
+    const left = words.filter((word, index) => !inFile[index](item, text));
+    if (!left.length || left.some((word) => !/\p{L}/u.test(word) || !textWith(item, word, normalize))) return [];
+    if (refused.some((matches) => matches(item, text)) || excluded.some((word) => textWith(item, word, normalize))) return [];
+    const word = left.reduce((longest, one) => (one.length > longest.length ? one : longest));
+    return [{ item, extrait: excerpt(textWith(item, word, normalize), word, normalize) }];
   });
 }
 

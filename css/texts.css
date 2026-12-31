@@ -1,0 +1,67 @@
+/* Texte lu ou collé (S172) : la table de lecture, les textes dans la fiche, les photos à relire, les extraits trouvés. */
+
+/* La table : une feuille haute, la photo d'abord */
+.text-desk { max-width: 46rem; max-height: 94dvh; }
+.text-desk h3 { margin: 1.25rem 0 .25rem; }
+.text-desk .desk-name { margin: 0; }
+.text-desk label { display: block; }
+.text-desk :is(textarea, input[type="url"]) { box-sizing: border-box; width: 100%; padding: .5rem .75rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--muted); border-radius: var(--r); }
+.text-desk input[type="url"] { min-height: 2.75rem; }
+.text-desk textarea { resize: vertical; }
+.text-desk label.button { display: inline-flex; }
+.desk-count { margin: .125rem 0 .5rem; }
+.desk-count:empty { display: none; }
+.desk-count.is-over { color: var(--ink); font-weight: 700; }
+.desk-waiting { margin: .75rem 0; padding: .5rem .75rem .75rem; background: var(--bg); border-radius: var(--r); }
+.desk-waiting p { margin: 0 0 .5rem; }
+.desk-rank { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; margin: .25rem 0; font-weight: 600; }
+.desk-help { margin: .5rem 0; }
+/* La photo garde une marge de chaque côté : on y fait défiler la feuille sans dessiner de zone */
+.desk-stage { position: relative; width: min(100% - 2.5rem, 62dvh * var(--ratio, .75)); aspect-ratio: var(--ratio, .75); margin: 0 auto; touch-action: none; cursor: crosshair; user-select: none; overflow: hidden; }
+.desk-stage canvas { display: block; width: 100%; height: 100%; }
+.desk-zone { position: absolute; box-sizing: border-box; border: 2px solid var(--bg); outline: 2px solid var(--ink); box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--veil) 55%, transparent); pointer-events: none; }
+.desk-zone[hidden] { display: none; }
+.desk-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin: .75rem 0; }
+.desk-layouts { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: .5rem 0 1rem; padding: 0; border: 0; }
+.desk-layouts legend { padding: 0; font-weight: 600; }
+.desk-layouts .radio { align-items: center; min-height: 2.75rem; padding: 0; }
+.desk-text { margin: .75rem 0; }
+.desk-text[hidden] { display: none; }
+.desk-lines { margin: .5rem 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+.desk-lines li { border-bottom: 1px solid var(--rule); }
+.desk-lines button { width: 100%; min-height: 2.75rem; padding: .375rem .5rem; color: inherit; background: none; border: 0; border-radius: 0; text-align: left; overflow-wrap: anywhere; }
+.desk-lines button[aria-pressed="true"] { color: var(--bg); background: var(--accent); }
+.desk-targets, .desk-sure { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+.desk-targets { position: sticky; bottom: calc(-1rem - env(safe-area-inset-bottom)); margin: 0; padding: .75rem 0; background: var(--card); } /* à portée des lignes, même sur une longue page */
+
+/* Dans la fiche */
+.kept-texts { display: grid; gap: .25rem; }
+.kept-texts summary { min-width: 0; }
+.kept-first { min-width: 0; max-width: calc(100% - 2rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.kept-text { max-width: 42rem; margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Au Scanner */
+.photos-waiting { margin: 1.5rem 0; }
+.photos-waiting[hidden] { display: none; }
+.photos-waiting ul { margin: .5rem 0; padding: 0; list-style: none; }
+.photos-waiting li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; min-height: 2.75rem; border-top: 1px solid var(--rule); }
+.photos-waiting li > span { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.read-page { margin: .75rem 0; }
+.read-page .note { margin: .25rem 0 0; }
+
+/* Trouvé par un texte gardé */
+.text-hits { margin: 1.5rem 0; }
+.text-hits[hidden] { display: none; }
+.text-hits.is-alone { margin-top: 0; }
+.text-hits ul { margin: 0; padding: 0; list-style: none; }
+.text-hits li { max-width: 46rem; padding: .5rem 0 .75rem; border-top: 1px solid var(--rule); }
+.text-hits li > button { min-height: 2.75rem; padding: 0; font-weight: 600; text-align: left; }
+.text-hits p { margin: 0; overflow-wrap: anywhere; }
+.text-hits mark { padding: 0 .125em; color: var(--bg); background: var(--accent); }
+[data-style="rayonnage"] .text-hits, [data-style="cabinet"] .text-hits { margin-inline: 1.25rem; }
+/* Grand écran : aligné sur le reste de la collection ; au Rayonnage et au Classique, sur une feuille claire */
+@media (min-width: 64rem) {
+  [data-style="rayonnage"] .text-hits, [data-style="cabinet"] .text-hits { margin-inline: 2.5rem; }
+  [data-style="rayonnage"] #view[data-screen="collection"] > .text-hits { padding-block: .5rem .75rem; color: var(--ink); }
+  [data-style="classique"] #view[data-screen="collection"] > .text-hits { padding: .5rem 1rem .75rem; background: var(--bg); }
+}

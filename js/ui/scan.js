@@ -43,12 +43,16 @@ import { distinctions, triage } from '../triage.js';
 import { queuedMatches } from '../burst.js';
 import { parseTitleQuery, sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
 import {
-  addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getFriendCatalogues, getItems, getItem, getLibraries, getLibrary, getPeriodicals, getSettings, getSync, putBurstEntry, putItems, saveItem, savePeriodical, savePhoto, saveSettings, subscribe,
+  addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getFriendCatalogues, getItems, getItem, getLibraries, getLibrary, getPeriodicals, getSettings, getSync, getUser, putBurstEntry, putItems, saveItem, savePeriodical, savePhoto, saveSettings, subscribe,
 } from '../store.js';
 import { queueRecordOpen } from './collection.js';
 import { choiceBoard } from './choice-board.js';
 import { coverChoices } from './trust-view.js';
 import { mountArrivalChoice } from './arrival-choice.js';
+import { MAGAZINE, forgetPhotos } from '../page-photos.js';
+import { findCodes, photoSources, pressLine, splitAuthors } from '../page-text.js';
+import { addTextTo, waitingPanel } from './page-texts.js';
+import { openTextDesk } from './text-desk.js';
 import { el } from './dom.js';
 import {
   claimCode, dropEntry, enqueueCode, entryTitle, keepObject, keepPress, mountQueuePanel, nextToConfirm, patchEntry, processQueue, queueEntries, queueEntry, settleEntry, withPressTitles,
@@ -61,6 +65,7 @@ import { formatDay, plural } from './view-helpers.js';
 
 const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier' };
 const HISTORY_SIZE = 5;
+const PAGE_TARGETS = [['auteurs', 'Auteur'], ['editeur', 'Éditeur'], ['annee', 'Année']]; // S172 : ce qu'une page lue peut donner, avec le titre
 
 const loanText = (item) => {
   const loan = currentLoan(item);
@@ -311,6 +316,15 @@ export function renderScan(root) {
   const ownedNote = (entry) => (entry.fiche ? sameWorkNote(entry.choix ?? entry.type, entry.fiche.meta, entry.kind === 'sans-code' ? null : entry.code) : null);
   const queueBox = el('div', { className: 'queue' });
   const queue = mountQueuePanel(queueBox, { onOpen: (entry) => openEntry(entry), openCode: () => context.code ?? null, ownedNote });
+  // S172 : les pages photographiées et pas encore relues
+  const waiting = waitingPanel({
+    entryName: (code) => { const entry = queueEntry(code); return entry ? entryTitle(entry) : null; },
+    openEntry: (code) => {
+      if (code === MAGAZINE) { setContext(); renderMagazine(); result.querySelector('.press-line button')?.click(); return; }
+      openEntry(queueEntry(code));
+      result.querySelector('.read-page button')?.click();
+    },
+  });
   const runQueue = () => processQueue((text) => queue.showProgress(text));
   const showQueue = () => {
     queueBox.hidden = mode() !== 'ajouter';
@@ -502,6 +516,7 @@ export function renderScan(root) {
       });
     }
     extra?.forEach((copy) => saveItem(markWanted(copy)));
+    if (queuedCode || item.type === 'magazine') forgetPhotos({ compte: getUser()?.uid, entree: queuedCode ?? MAGAZINE }); // S172 : la page lue a servi
     closePdf();
     // S50 : un objet n'est retiré de la file qu'ici, une fois ajouté ; « Annuler » l'y remet.
     const queued = getBurst().filter(({ code }) => code === queuedCode || code === item.ids?.isbn || (code === item.ids?.ean && !extra && !isPeriodical(code))); // S171 : l'EAN d'un magazine vaut pour d'autres numéros
@@ -526,12 +541,13 @@ export function renderScan(root) {
     const gamme = item.type === 'jdr' && item.meta.gamme?.trim();
     const page = albumId ? [' ', el('a', { href: seriesHref(albumId, id) }, item.type === 'magazine' ? 'Voir tous les numéros' : 'Voir l\'album'), '.'] : gamme ? [' ', el('a', { href: rangeHref(gamme) }, 'Voir la gamme'), '.'] : [];
     const when = arrived ? ` Arrivé ${arrived === today() ? 'aujourd\'hui' : `le ${formatDay(arrived)}`}.` : '';
-    closeCard([`${done} : `, recordLink(item, id), `.${when}${told}`, ...page, ' Au suivant.']);
+    const moreText = [' ', el('button', { type: 'button', className: 'link', onclick: () => { const saved = getItem(id); if (saved) addTextTo(saved); } }, 'Ajouter du texte'), '.']; // S172 : son sommaire, tant qu'on l'a en main
+    closeCard([`${done} : `, recordLink(item, id), `.${when}${told}`, ...page, ...moreText, ' Au suivant.']);
     // S52 : en traitant la file, l'objet suivant à trancher s'ouvre de lui-même.
     const next = fromQueue ? nextToConfirm(ownedNote) : null;
     if (next) {
       openEntry(next);
-      status.replaceChildren(`${done} : `, recordLink(item, id), `.${when}${told}`, ...page, ` Suivant : ${entryTitle(next)}.`);
+      status.replaceChildren(`${done} : `, recordLink(item, id), `.${when}${told}`, ...page, ...moreText, ` Suivant : ${entryTitle(next)}.`);
     }
   }
 
@@ -698,6 +714,7 @@ export function renderScan(root) {
     const next = receiveWith(item, notice, today(), { alone: isAlone(item) });
     const queued = getBurst().filter(({ code }) => [context.code, notice.ids?.isbn, notice.ids?.ean].includes(code));
     if (queued.length) deleteBurstEntries(queued.map(({ code }) => code));
+    for (const { code } of queued) forgetPhotos({ compte: getUser()?.uid, entree: code });
     saveItem(next);
     offerUndo(`Arrivé : ${summaryOf(next)}.`, () => {
       saveItem(item);
@@ -807,10 +824,66 @@ export function renderScan(root) {
       otherButtons: (makeItem, before) => addButtons(makeItem, null, { main: false, close: !press, before }),
       onCancel: () => closeCard(),
       onSearch,
+      onRead: press ? null : (fill) => readPressLine(fill),
       exits: press ? cardActions({}, { found: false }) || null : null,
     });
     result.replaceChildren(form);
     form.start();
+  }
+
+  /** S172, secours : la ligne imprimée près du code (« M 03868 - 246 - F: 6,50 € »). Le numéro se propose ; le titre aussi, si son code est connu. */
+  function readPressLine(fill) {
+    openTextDesk({
+      entree: MAGAZINE, nom: 'Un magazine à ajouter', onClose: () => waiting.refresh(),
+      fiche: {
+        cibles: [['titre', 'Magazine'], ['numero', 'Numéro']],
+        verser: (name, value) => { fill(name === 'titre' ? { nom: value } : { numero: value }); },
+        proposer: (text) => {
+          const line = pressLine(text);
+          if (!line) return [];
+          const known = knownPeriodicals(getItems(), getPeriodicals());
+          const title = ['378', '379'].flatMap((prefix) => titlesForPress(known, { cle: `${prefix}${line.titre}`, issn: null }))[0] ?? null;
+          return [{ label: `Reprendre ${title ? `${title.nom}, ` : ''}${issueText(line.numero)}`, faire: () => { fill({ nom: title?.nom, fiche: title?.fiche, numero: String(line.numero) }); return 'Repris : vérifiez sur la couverture.'; } }];
+        },
+      },
+    });
+  }
+
+  /**
+   * S172 : la page de titre ou de copyright d'un livre que les sources ne connaissent pas. Rien ne se remplit seul : une ligne touchée va dans le
+   * champ que l'on dit ; un ISBN à la clé juste relance d'abord les sources.
+   */
+  function readTitlePage(state, progress) {
+    const { code } = context;
+    const still = () => context.code === code;
+    openTextDesk({
+      entree: code, nom: state.titre || (state.code ? `Code ${state.code}` : 'Un objet à identifier'), onClose: () => waiting.refresh(),
+      fiche: {
+        cibles: [['titre', 'Titre'], ...PAGE_TARGETS],
+        verser: (name, value) => {
+          if (!still()) return 'Cet objet n\'est plus ouvert dans le Scanner.';
+          context.lu = { ...context.lu, [name]: value };
+          context.saisi = { ...context.saisi, [name]: value };
+          if (name === 'titre') state.titre = value;
+          renderManual(state, progress);
+          return null;
+        },
+        proposer: (text) => {
+          const { isbn, issn } = findCodes(text);
+          return [...isbn.map((found) => ({
+            label: found === state.code ? `ISBN ${found}, déjà cherché` : `Chercher l'ISBN ${found}`,
+            faire: (close) => {
+              if (!still()) return 'Cet objet n\'est plus ouvert dans le Scanner.';
+              if (found === state.code) return 'C\'est le code scanné : les sources ne le connaissent pas.';
+              close();
+              if (findByCode(getItems(), found).length) addFromCode(found);
+              else lookup(found);
+              return '';
+            },
+          })), ...issn.map((found) => ({ label: `Garder l'ISSN ${found}`, faire: () => { if (!still()) return ''; context.lu = { ...context.lu, issn: found }; return `ISSN ${found} gardé avec la fiche.`; } }))];
+        },
+      },
+    });
   }
 
   /**
@@ -1005,6 +1078,29 @@ export function renderScan(root) {
 
   function renderManual(state, progress) {
     const title = el('input', { id: 'manual-title', required: true, autocomplete: 'off', placeholder: state.kind === 'objet' ? 'Titre, artiste ou auteur' : 'Titre, auteur', value: state.titre ?? '' });
+    title.addEventListener('input', () => { state.titre = title.value; });
+    // S172 : ce qui a été versé depuis la photo d'une page, à corriger ici
+    const read = PAGE_TARGETS.filter(([name]) => context.saisi?.[name] !== undefined).map(([name, label]) => {
+      const input = el('input', { id: `manual-${name}`, autocomplete: 'off', value: context.saisi[name], ...(name === 'annee' ? { inputMode: 'numeric' } : {}) });
+      input.addEventListener('input', () => { context.saisi[name] = input.value; });
+      return el('div', { className: 'order-field' }, el('label', { htmlFor: input.id }, label), input);
+    });
+    /** La fiche saisie : le titre, ce qui vient de la photo, et l'éditeur probable à défaut. */
+    const written = () => {
+      const { auteurs = '', editeur = '', annee = '' } = Object.fromEntries(Object.entries(context.saisi ?? {}).map(([name, value]) => [name, value.trim()]));
+      if (annee && !/^\d{4}$/.test(annee)) throw new Error('Année illisible : quatre chiffres, par exemple 1998.');
+      const guessed = publisher && !editeur;
+      const { issn } = context.lu ?? {};
+      return {
+        meta: {
+          titre: title.value.trim(), ...(auteurs ? { auteurs: splitAuthors(auteurs) } : {}), ...(annee ? { annee: Number(annee) } : {}),
+          ...(editeur || guessed ? { editeur: editeur || publisher.editeur } : {}),
+        },
+        ids: { ...(state.code ? { [state.kind === 'objet' ? 'ean' : 'isbn']: state.code } : {}), ...(issn ? { issn } : {}) },
+        sources: [...photoSources(context.lu ?? {}, { titre: title.value.trim(), auteurs, editeur, annee, ...(issn ? { issn } : {}) }, today()),
+          ...(guessed ? [{ nom: 'prefixe-isbn', date: today(), champs: ['editeur'], deduit: true }] : [])],
+      };
+    };
     const price = state.kind === 'objet' ? null : priceField(state, '');
     const search = el('button', { type: 'button', onclick: () => {
       const text = title.value.trim();
@@ -1031,15 +1127,12 @@ export function renderScan(root) {
         why(`Déduit du début de l'ISBN (${publisher.prefixe}), attribué à cet éditeur : ${plural(publisher.volumes, 'volume')} de votre collection le portent aussi.`)),
       el('div', { className: 'field' }, el('label', { htmlFor: 'manual-title' }, 'Titre'),
         el('div', { className: 'field-row' }, title, search)),
+      read.length ? el('div', { className: 'order-fields' }, ...read) : '',
+      context.code && !pdfContext ? el('div', { className: 'read-page' }, el('button', { type: 'button', onclick: () => readTitlePage(state, progress) }, 'Lire la page de titre en photo'),
+        el('p', { className: 'note' }, 'La page de copyright porte souvent un ISBN, l\'éditeur et l\'année.')) : '',
       typeSelect(state),
       price?.node ?? '',
-      addButtons((possession) => buildItem(
-        {
-          meta: { titre: title.value.trim(), ...(publisher && { editeur: publisher.editeur }) },
-          ids: state.code ? { [state.kind === 'objet' ? 'ean' : 'isbn']: state.code } : {},
-          sources: publisher ? [{ nom: 'prefixe-isbn', date: today(), champs: ['editeur'], deduit: true }] : [],
-        },
-        { type: chosenType(state), possession }), price),
+      addButtons((possession) => buildItem(written(), { type: chosenType(state), possession }), price),
       photoChoice(false),
       cardActions(state, { found: false }),
       progress));
@@ -1590,7 +1683,7 @@ export function renderScan(root) {
       el('label', { htmlFor: 'scan-pdf', className: 'button' }, ...twoLabels('Importer un PDF', 'PDF')),
       pdfInput,
       clipButton),
-    viewfinder ? '' : video, form, phone ? arrival.node : '', magazineEntry, orderEntry, status, pdfBox, result, queueBox);
+    viewfinder ? '' : video, form, phone ? arrival.node : '', magazineEntry, orderEntry, status, pdfBox, result, waiting.node, queueBox);
   showMode();
   // Lancé depuis l'icône (appui long) : la caméra s'ouvre d'elle-même ; sans caméra, le champ de saisie prend le focus.
   if (shared) receiveShared(shared);
@@ -1611,12 +1704,14 @@ export function renderScan(root) {
     if (getBurst() === shown) return;
     shown = getBurst();
     showQueue();
+    waiting.refresh();
   });
 
   return () => {
     lookupToken += 1;
     stopCamera?.();
     stopWatch();
+    waiting.stop();
     window.removeEventListener('online', runQueue);
     window.removeEventListener('offline', showQueue);
   };

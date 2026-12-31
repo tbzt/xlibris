@@ -13,8 +13,8 @@
 /** Combien de révisions un document garde. Au-delà, les plus anciennes partent ; une copie plus en retard sera dite simultanée, à raison. */
 export const KEPT_REVISIONS = 8;
 
-// Sections comparées champ par champ ; tout le reste l'est en bloc.
-const SECTIONS = new Set(['meta', 'ids', 'manuel', 'pdf', 'verifie', 'recherches', 'suivi', 'avis', 'ecoute', 'lecture']);
+// Sections comparées champ par champ ; tout le reste l'est en bloc. textes (S172) : un champ par texte, sous son identifiant.
+const SECTIONS = new Set(['meta', 'ids', 'manuel', 'pdf', 'verifie', 'recherches', 'suivi', 'avis', 'ecoute', 'lecture', 'textes']);
 /** Champs qui n'ont de sens qu'ensemble : si l'un change, tous sont écrits, et tous viennent du même geste. */
 const GROUPS = {
   type: ['type', 'supports'],

@@ -15,7 +15,8 @@ Lire `BRIEF.md` avant toute session, puis la session courante dans `ROADMAP.md`.
 - **Dépendances externes autorisées**, chargées par CDN avec version épinglée :
   - SDK Firebase (modulaire) ;
   - pdf.js (Mozilla) ;
-  - un polyfill de lecture de code-barres (zxing-wasm ou équivalent), chargé **uniquement** si `BarcodeDetector` est absent.
+  - un polyfill de lecture de code-barres (zxing-wasm ou équivalent), chargé **uniquement** si `BarcodeDetector` est absent ;
+  - `tesseract.js` 7.0.0 (Apache-2.0) et son français, pour lire une page en photo (accord de l'utilisateur le 2026-12-31, S172) : sur l'appareil, aucune photo n'est envoyée ; chargé au premier usage seulement (environ 5 Mo), puis gardé hors ligne.
   Toute autre dépendance doit être proposée et justifiée avant ajout.
 - **Clés et jetons** (Google Books, Discogs ; pas d'API Claude depuis le 2026-12-19) : saisis dans l'écran Réglages, stockés dans `localStorage` de l'appareil, **jamais** écrits dans Firestore, dans le dépôt ou dans les journaux. Chaque utilisateur fournit ses propres clés.
 - **PDF** : jamais stockés par l'application. La fiche conserve un lien vers le service cloud de l'utilisateur.

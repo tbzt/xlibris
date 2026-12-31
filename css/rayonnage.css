@@ -181,7 +181,7 @@
     & .search:has(.view-bar:not([hidden]), .filters-panel:not([hidden])) > .filters-line { flex-basis: 100%; }
     & .search .filters-line > :is(.view-bar, .filters-panel) { order: 9; flex-basis: 100%; }
     & .filters-line > .display-toggle { margin-right: .75rem; }
-    & #view[data-screen="collection"] > :is(.save-search, .loan-reminder, .next-read, .search-elsewhere, .no-result, .empty-collection) { flex-basis: calc(100% - 5rem); margin: .25rem 2.5rem .75rem; padding-inline: .75rem; background: var(--bg); }
+    & #view[data-screen="collection"] > :is(.save-search, .loan-reminder, .next-read, .search-elsewhere, .no-result, .empty-collection, .text-hits) { flex-basis: calc(100% - 5rem); margin: .25rem 2.5rem .75rem; padding-inline: .75rem; background: var(--bg); }
     & #view[data-screen="collection"] > [data-skip-target]:not(:has(.folding-view)) { min-height: calc(100vh - var(--head) - 4rem); padding-block: 1.5rem; background: var(--bg); } /* Liste et Archipel : sur le papier */
     /* S138 : la table devant le meuble, vue sans défiler ; basse, pour que la première tablette reste entière à l'écran */
     & .table { display: grid; align-items: end; grid-template-columns: auto auto minmax(0, 24rem); justify-content: space-between; gap: 0 2.5rem; margin: 0; padding: 1.125rem 2.5rem 1.25rem; background: var(--wood); border: 0; border-bottom: 10px solid var(--wood-edge); box-shadow: none; }
