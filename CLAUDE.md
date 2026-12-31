@@ -39,6 +39,13 @@ Lire `BRIEF.md` avant toute session, puis la session courante dans `ROADMAP.md`.
 - Une estimation sans comparable sourcé (URL + date + prix) n'est pas affichée.
 - En cas d'incertitude sur une API, un comportement de navigateur ou une règle CORS : le signaler dans le compte rendu de session plutôt que de contourner silencieusement.
 
+## Tests
+
+- Pendant le travail : seulement les tests du sujet. La suite complète (`node --test tests/*.test.mjs`) une seule fois, juste avant un commit qui touche au code : `main` est mis en ligne tel quel et rien d'autre ne le contrôle.
+- Documentation seule : aucun test.
+- Ils voient peu l'écran : un changement d'interface s'essaie aussi dans l'application.
+- Compte rendu : n'en parler que si un test échoue ou si quelque chose n'a pas pu être vérifié.
+
 ## Fin de session
 
 Chaque session se termine par : la liste des fichiers modifiés, les tests manuels effectués, les points non vérifiés, la mise à jour de la case correspondante dans `ROADMAP.md`.
