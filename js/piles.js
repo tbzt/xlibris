@@ -4,7 +4,7 @@
 // remplir : à compléter à la main. Un volume est dans la première pile où il a quelque chose, et dans une seule ; les autres
 // exemplaires d'un doublon sont montrés sur la carte du premier et n'ont la leur qu'une fois le doublon tranché.
 
-import { applyCompletion, describeFields, findingOf, missingFields, styleRefusal, toPlace, toSearch, toSharpen, withoutFinding } from './completion.js';
+import { applyCompletion, describeFields, findingOf, missingFields, styleRefusal, toCover, toPlace, toSearch, toSharpen, withoutFinding } from './completion.js';
 import { isMusicType, rayonOfType } from './catalog.js';
 import { diagnose, incomplete, markNormal } from './diagnosis.js';
 import { findDuplicates, markWanted } from './duplicates.js';
@@ -111,7 +111,7 @@ export function buildPiles(items, upkeep, today, absents = new Set()) {
   const answered = new Set(piles.valider.map(({ item }) => item.id));
   const byCode = toSearch(here, today);
   const coded = new Set(byCode);
-  piles.chercher = [...byCode, ...[...new Set([...toSharpen(here, today), ...toPlace(here, today)])].filter((item) => !coded.has(item))].filter(({ id }) => !answered.has(id) && !absents.has(id));
+  piles.chercher = [...byCode, ...[...new Set([...toSharpen(here, today), ...toPlace(here, today), ...toCover(here, today)])].filter((item) => !coded.has(item))].filter(({ id }) => !answered.has(id) && !absents.has(id));
   const searched = new Set(piles.chercher.map(({ id }) => id));
   piles.remplir = [...cards.values()].filter(({ item }) => !answered.has(item.id) && !searched.has(item.id));
   const weight = ({ lignes, versions }) => (versions ? -1 : ['trouve', 'local', 'desaccord'].findIndex((sorte) => lignes.some((ligne) => ligne.sorte === sorte)) >>> 0); // doublon seul : à la fin

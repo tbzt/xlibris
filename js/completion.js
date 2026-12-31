@@ -271,3 +271,45 @@ export function answerWithPlace(item, answer, found, date) {
   const again = answer({ ...item, meta: { ...item.meta, ...found } });
   return again.soupcon ? placed : placeAnswer({ ...again, meta: item.meta }, found, date);
 }
+
+// --- La couverture (S174) ---
+
+const COVER_AGAIN_DAYS = 30;
+const isSince = (day, today, days) => Boolean(day) && (Date.parse(today) - Date.parse(day)) / 86400000 < days;
+/** Une source de couvertures n'a pas répondu : son silence ne dit pas que l'image n'existe pas. */
+const COVER_SOURCES = ['bnf', 'openlibrary', 'inventaire', 'googlebooks'];
+export const lacksCover = (item) => !isMusicType(item.type) && Boolean(parseCode(item.ids?.isbn ?? '')) && missingFields(item).includes('couvertureUrl');
+/** Livres sans couverture à redemander, sans attendre les sept jours d'une panne ; en vain, un mois plus tard. Rien si toutes les sources ont déjà répondu. */
+export const toCover = (items, today) => items.filter((item) => lacksCover(item) && !item.trouve?.champs?.couvertureUrl && !item.verifie?.incomplet && !(item.soupcon && !item.verifie?.autre)
+  && !searchedRecently(item, 'tout', today) && !isSince(item.recherches?.couverture, today, COVER_AGAIN_DAYS));
+
+const samePerson = (one, other) => (one ?? []).some((nom) => (other ?? []).some((autre) => normalize(nom) === normalize(autre)));
+/**
+ * La couverture trouvée rejoint la réponse à valider. report : lookupCovers(). Le titre peut différer (une source nomme parfois le volume par sa série)
+ * si l'auteur est le même ; sinon l'image est celle d'un autre ouvrage.
+ */
+export function coverAnswer(item, { groups, pannes }, date) {
+  const done = (next) => (pannes.some((name) => COVER_SOURCES.includes(name)) ? next : markSearched(next, 'couverture', date));
+  if (!lacksCover(item) || item.trouve?.champs?.couvertureUrl) return done(item);
+  const mine = words([item.meta.titre, item.meta.serie, item.meta.gamme].filter(Boolean).join(' '));
+  const right = Object.fromEntries(Object.entries(groups).map(([name, list]) => [name, list.filter(({ fields: { meta } }) => meta.couvertureUrl && (
+    samePerson(meta.auteurs, item.meta.auteurs) || [...words([meta.titre, meta.serie].filter(Boolean).join(' '))].some((word) => mine.has(word))))]));
+  const picks = Object.fromEntries(Object.entries(right).filter(([, list]) => list.length).map(([name, [first]]) => [name, { ...first, fields: { meta: { titre: item.meta.titre, couvertureUrl: first.fields.meta.couvertureUrl } } }]));
+  if (!Object.keys(picks).length) return done(item);
+  const merged = mergeCandidates(picks, item.type, date);
+  const { couvertureUrl } = merged.meta;
+  if (!couvertureUrl) return done(item);
+  const nom = Object.keys(picks).find((name) => picks[name].fields.meta.couvertureUrl === couvertureUrl);
+  const { champs = {}, sources = [] } = item.trouve ?? {};
+  const known = sources.find((entry) => entry.nom === nom);
+  return withFinding(done(item), { fields: { ...champs, couvertureUrl }, sources: [...sources.filter((entry) => entry !== known), { nom, date, champs: [...(known?.champs ?? []), 'couvertureUrl'] }] }, item.trouve?.date ?? date);
+}
+
+/**
+ * Un volume ajouté avant que toutes les sources aient répondu (S174) : ses champs encore vides prennent ce qu'on aurait eu en attendant.
+ * groups : les réponses reçues, réduites à la notice retenue. La même fiche si rien ne s'ajoute.
+ */
+export function completeLate(item, groups, date) {
+  const completion = completionFor(item, groups, date);
+  return completion.status === 'found' ? applyCompletion(item, completion, Object.keys(completion.fields).filter((field) => isEmpty(item.meta[field]))) : item;
+}

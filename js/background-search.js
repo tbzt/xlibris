@@ -7,7 +7,7 @@
 // Seuls les champs de la recherche sont écrits : une fiche modifiée au même moment sur un autre appareil n'est pas écrasée.
 
 import { isMusicType } from './catalog.js';
-import { answerItem, answerWithPlace, codeOf, findingOf, genreAnswer, lacksPlace, toPlace, toSearch, toSharpen } from './completion.js';
+import { answerItem, answerWithPlace, codeOf, coverAnswer, findingOf, genreAnswer, lacksPlace, toCover, toPlace, toSearch, toSharpen } from './completion.js';
 import { localDay } from './day.js';
 import { withSuspicion } from './diagnosis.js';
 import { disagreements } from './evidence.js';
@@ -16,6 +16,7 @@ import { getRelay } from './keys.js';
 import { pagesProgress, readInto, shopPageOf, speaksOf, toReadFirst, toReadPages } from './pages.js';
 import { compareToSources, lacksRoles } from './recheck.js';
 import { repriseProgress, reviseItem, toRevise, universeAsWritten, wantsUniverse } from './reprise.js';
+import { lookupCovers } from './sources/covers.js';
 import { findGenre, findSeries } from './sources/editions.js';
 import { lookupReport } from './sources/index.js';
 import { fromUrl } from './sources/productpage.js';
@@ -208,6 +209,9 @@ function flush() {
   if (pairs.length) patchItems(pairs);
 }
 
+/** Les sources de couvertures viennent d'être demandées avec les autres : une seule muette, et l'image se redemandera (S174). */
+const withReportCover = (item, report, date) => (toCover([item], date).length ? coverAnswer(item, report, date) : item);
+
 /** Un volume : ce que disent les sources de son code, puis le genre de ses autres éditions s'il n'en a toujours pas de précis. */
 async function search(item) {
   const date = today();
@@ -219,7 +223,7 @@ async function search(item) {
     const report = await lookupReport(codeOf(item));
     pannes = report.pannes;
     if (pannes.length && isCutOff()) throw new Error('connexion perdue');
-    const answer = (current) => answerItem(current, report, date, { withSuspicion, refused: refused(current.id) });
+    const answer = (current) => withReportCover(answerItem(current, report, date, { withSuspicion, refused: refused(current.id) }), report, date);
     other = Boolean(answer(item).soupcon) && !item.soupcon;
     steps.push(answer);
   }
@@ -233,6 +237,12 @@ async function search(item) {
       if (!steps.length) throw error;
       pannes = [...new Set([...pannes, 'bnf'])];
     }
+  }
+  if (!steps.length && toCover([item], date).length) {
+    const covers = await lookupCovers(item);
+    if (covers.pannes.length && isCutOff()) throw new Error('connexion perdue');
+    pannes = covers.pannes;
+    steps.push((current) => coverAnswer(current, covers, date));
   }
   if (!other && toSharpen([apply(item)], date).length) {
     try {
@@ -277,7 +287,10 @@ async function revise(item) {
   const work = found.value?.monde ? { wikidata: found.value.wikidata, univers: universeAsWritten(found.value.monde, getItems()) } : null;
   noteOutages(pannes);
   const apply = (current) => {
-    const answer = (now) => reviseItem(now, { report, work, pannes }, date, { refused: refused(now.id) });
+    const answer = (now) => {
+      const next = reviseItem(now, { report, work, pannes }, date, { refused: refused(now.id) });
+      return report ? withReportCover(next, report, date) : next;
+    };
     return placed.status === 'fulfilled' && lacksPlace(current) ? answerWithPlace(current, answer, placed.value, date) : answer(current);
   };
   const next = apply(item);

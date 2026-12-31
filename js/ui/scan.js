@@ -14,6 +14,7 @@ import { createLayer } from './back-stack.js';
 import { ageText, durationText, playersText } from '../games.js';
 import { isPeriodical, parseCode } from '../isbn.js';
 import { currentLoan } from '../item-edit.js';
+import { completeLate } from '../completion.js';
 import { agreeingChoice, asOtherEdition, attachPdf, buildItem, consistentPicks, detectedKind, mergeCandidates, withPdf, withPrintedPrice } from '../merge.js';
 import { cloudService, identifyPdf } from '../pdf.js';
 import { probablePublisher } from '../publisher.js';
@@ -550,6 +551,7 @@ export function renderScan(root) {
       openEntry(next);
       status.replaceChildren(`${done} : `, recordLink(item, id), `.${when}${told}`, ...page, ...moreText, ` Suivant : ${entryTitle(next)}.`);
     }
+    return id;
   }
 
 
@@ -619,7 +621,7 @@ export function renderScan(root) {
   }
 
   /** main : l'ajout à la bibliothèque est-il le geste principal de la carte ? before() : juste avant un ajout qui aboutit. */
-  function addButtons(makeItem, price = null, { main = true, close = true, before = () => {} } = {}) {
+  function addButtons(makeItem, price = null, { main = true, close = true, before = () => {}, added = () => {} } = {}) {
     // S50 : la ligne d'état est masquée quand une carte s'affiche (S41) ; un refus se dit donc dans la carte.
     const problem = el('p', { className: 'add-problem', hidden: true });
     // then : transformation après construction (emprunt, S29) ; la fiche est d'abord bâtie comme possédée.
@@ -628,7 +630,7 @@ export function renderScan(root) {
         const item = then(makeItem(['emprunte', 'attendu'].includes(possession) ? 'possede' : possession));
         const priced = price ? withPrintedPrice(item, price.read(), today()) : item;
         before();
-        addDone(priced, possession);
+        added(addDone(priced, possession));
       } catch (error) {
         status.textContent = error.message;
         problem.textContent = error.message;
@@ -1063,7 +1065,7 @@ export function renderScan(root) {
             ...(borrowed ? [`Aucune source ne connaît ce code ; ${SOURCE_LABELS[borrowed.source]} connaît une autre édition, dont on garde l'œuvre (${Object.keys(borrowed.fields.meta).join(', ')}). L'ISBN scanné est conservé, et la fiche garde la trace de chaque source.`] : [])))),
       // S41 (D19) : catégorie et prix sur une ligne, puis l'action principale ; les éditions possibles ensuite.
       el('div', { className: 'proposal-options' }, typeSelect(state), price?.node ?? ''),
-      addButtons((possession) => buildItem(withScannedCode(settled(state, mergeCandidates(picks, typeOf(state), today())), state), { type: chosenType(state), possession }), price),
+      addButtons((possession) => buildItem(withScannedCode(settled(state, mergeCandidates(picks, typeOf(state), today())), state), { type: chosenType(state), possession }), price, { added: (id) => { state.added = id; } }),
       ...editions,
       // Les réponses complètes seulement : une liste qui change sous le doigt se touche mal.
       board ? el('div', { className: 'proposal-choices' }, el('h3', {}, 'Les sources se contredisent'), el('p', { className: 'note' }, 'Sans choix de votre part, la valeur en place est gardée et le désaccord reste à trancher plus tard.'), board.node)
@@ -1212,6 +1214,16 @@ export function renderScan(root) {
     return pageBlock;
   }
 
+  /** S174 : ajouté avant la dernière réponse (la couverture vient souvent après le titre), le volume prend ce qui manquait ; rien si l'ajout est annulé. */
+  function completeAdded(state) {
+    const item = getItem(state.added);
+    if (!item || !canEditLibrary()) return;
+    const retained = { ...agreeingChoice(state.groups), ...state.choice };
+    const groups = Object.fromEntries(Object.entries(state.groups).map(([source, list]) => [source, [list[retained[source] ?? 0]]]));
+    const next = completeLate(item, groups, today());
+    if (next !== item) saveItem(next);
+  }
+
   /** Interroge toutes les sources en parallèle ; la fiche s'affiche dès la première réponse. */
   function lookup(code, preferred = null, seed = null) {
     const parsed = parseCode(code);
@@ -1249,6 +1261,7 @@ export function renderScan(root) {
           state.pending.delete(source.name);
           // S52 : la réponse range aussi l'objet dans la file, même si l'on est déjà passé au suivant.
           if (!state.pending.size) settleEntry(value, Object.fromEntries(Object.entries(state.groups).filter(([, list]) => !list.some((item) => item === seed))), { failures: Object.keys(state.errors).length, total: sources.length });
+          if (!state.pending.size && state.added) completeAdded(state);
           if (token === lookupToken) renderProposal(state);
         });
     }
