@@ -18,6 +18,7 @@ import { sharesLibrary } from '../family.js';
 import { BORROW_DAYS, DEFAULT_LENDER, addDays, knownLenders } from '../borrow.js';
 import { SOURCE_LABELS, activeSources, currentKeys } from '../sources/index.js';
 import { getRelay } from '../keys.js';
+import { coversOfVolume, isDrawn } from '../sources/bedetheque-series.js';
 import { SITE_LABELS, fromClip, fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
 import { canReadClipboard, clipFromClipboard, isClip, parseClip } from '../pageclip.js';
 import { capitalize, countOf } from '../words.js';
@@ -205,7 +206,8 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   const relay = getRelay();
   let pageImport = null; // { source, fields } de la dernière page lue (S34)
   const found = el('div', { className: 'cover-choices' });
-  const offerCovers = (covers) => found.replaceChildren(...covers.map(([src, { source, title }]) => el('button', {
+  const offerCovers = (covers) => found.replaceChildren(...choicesOf(covers));
+  const choicesOf = (covers) => covers.map(([src, { source, title }]) => el('button', {
     type: 'button',
     className: 'cover-choice',
     'aria-label': `Choisir la couverture de ${SOURCE_LABELS[source] ?? source} (« ${title} »)`,
@@ -219,7 +221,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       if (photoChange === 'keep' && !manuel?.photoCouverture) showPreview(src);
       coverStatus.textContent = `Couverture de ${SOURCE_LABELS[source] ?? source} retenue, enregistrée avec la fiche.`;
     },
-  }, el('img', { src, alt: '' }), el('span', {}, SOURCE_LABELS[source] ?? source), el('small', {}, title ?? ''))));
+  }, el('img', { src, alt: '' }), el('span', {}, SOURCE_LABELS[source] ?? source), el('small', {}, title ?? '')));
   function usePhoto(src) {
     photoChange = src;
     showPreview(src);
@@ -233,7 +235,9 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     .map(({ source, fields }) => [fields.meta.couvertureUrl, { source, title: fields.meta.titre }])).entries()];
 
   const knownPage = ids?.pageUrl && relay && isKnownPage(ids.pageUrl) ? ids.pageUrl : null;
-  const findCovers = el('button', { type: 'button', hidden: !ids?.isbn && !knownPage }, 'Chercher une couverture');
+  // S177 : une BD, un comics ou un manga se cherche aussi à la Bédéthèque, par sa série ; sa page d'album, si la fiche la garde, suffit.
+  const askSeries = Boolean(relay) && isDrawn({ type: item.type }) && !(knownPage && new URL(knownPage).hostname === 'www.bedetheque.com');
+  const findCovers = el('button', { type: 'button', hidden: !ids?.isbn && !knownPage && !askSeries }, 'Chercher une couverture');
   findCovers.addEventListener('click', async () => {
     const isbn = form.elements.isbn.value.trim() || ids?.isbn;
     findCovers.disabled = true;
@@ -244,12 +248,29 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     if (knownPage) lookups.push(fromProductPage(knownPage, relay));
     const outcomes = await Promise.allSettled(lookups);
     const covers = coversOf(outcomes.flatMap((outcome) => outcome.value ?? []));
+    offerCovers(covers);
+    const count = (list) => `${countOf(list.length, 'couverture trouvée', 'couvertures trouvées')} : choisissez-en une.`;
+    let refusal = '';
+    if (askSeries) { // plus lente (plusieurs pages) : les autres se choisissent déjà
+      const waiting = `${covers.length ? count(covers) : ''} La Bédéthèque est interrogée…`.trim();
+      coverStatus.textContent = waiting;
+      try {
+        const value = (name) => form.elements[name]?.value?.trim();
+        const asked = { ...item, ids: { ...ids, isbn }, meta: { ...meta, titre: value('titre') || meta.titre, serie: value('serie') ?? meta.serie, tome: value('tome') ?? meta.tome } };
+        const more = coversOf(await coversOfVolume(asked, relay, { pause: () => new Promise((resolve) => { setTimeout(resolve, 2000); }) })).filter(([src]) => !covers.some(([known]) => known === src));
+        covers.push(...more);
+        found.append(...choicesOf(more));
+      } catch (error) {
+        refusal = ` ${error.message}.`;
+      }
+      if (coverStatus.textContent !== waiting) { // une couverture a été choisie entre-temps : on ne l'efface pas
+        findCovers.disabled = false;
+        return;
+      }
+    }
     findCovers.disabled = false;
     const keyHint = keys.googlebooks ? '' : ' Une clé Google Books (Menu → Avancé) élargit la recherche.';
-    coverStatus.textContent = covers.length
-      ? `${countOf(covers.length, 'couverture trouvée', 'couvertures trouvées')} : choisissez-en une.`
-      : `Aucune couverture trouvée : collez l'adresse d'une page, prenez une photo ou collez l'adresse d'une image.${keyHint}`;
-    offerCovers(covers);
+    coverStatus.textContent = (covers.length ? count(covers) : `Aucune couverture trouvée : collez l'adresse d'une page, prenez une photo ou collez l'adresse d'une image.${keyHint}`) + refusal;
   });
 
   const pageInput = el('input', {

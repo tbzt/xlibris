@@ -65,3 +65,10 @@ export function applySeries(group, page, date, { refusedOf = () => () => false }
   });
   return { next, reconnus };
 }
+
+/** S177 : la couverture d'un seul volume, cherchée depuis sa fiche → [candidat], vide si la Bédéthèque ne l'a pas chez son éditeur. Rien n'est écrit. */
+export async function coversOfVolume(item, relay, options) {
+  const page = await readSeries([item], relay, options);
+  const match = page && albumFor(item, page.albums);
+  return match?.album.meta.couvertureUrl ? [candidate('bedetheque', match.sur ? 0.9 : 0.6, { meta: match.album.meta, ids: match.album.ids })] : [];
+}
