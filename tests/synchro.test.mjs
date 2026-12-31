@@ -354,3 +354,22 @@ test('Magazines (S170) : deux numéros ajoutés hors ligne et leurs fiches de ti
   assert.deepEqual([...phone.store.getPeriodicals().keys()].sort(), ['okapi', 'spirou']);
   assert.deepEqual(Object.keys(phone.store.getPersonalData().periodiques).sort(), ['okapi', 'spirou']);
 });
+
+test('Code de presse (S171) : deux codes du même titre appris hors ligne restent ; deux numéros au même prix ne s\'écrasent pas dans la file', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  const entry = (extension) => ({ code: `3781548805957-${extension}`, ean: '3781548805957', extension, kind: 'periodique', bibliotheque: 'moi', ajoute: '2026-12-31', statut: 'inconnu', essais: 0 });
+  phone.cut();
+  phone.store.savePeriodical('svd', { nom: 'S&V Découvertes', codes: ['37815488'], extension: 'numero', date: '2026-12-31' });
+  phone.store.putBurstEntry(entry('03370'));
+  desk.store.savePeriodical('svd', { nom: 'S&V Découvertes', codes: ['37915488'], date: '2026-12-31' });
+  desk.store.putBurstEntry(entry('03380'));
+  await settle();
+  await phone.reconnect();
+  await settle();
+  const saved = home.server.documents.get('users/moi/periodiques/svd');
+  assert.deepEqual([[...saved.codes].sort(), saved.extension], [['37815488', '37915488'], 'numero']);
+  for (const { store } of [phone, desk]) {
+    assert.deepEqual([...store.getPeriodicals().get('svd').codes].sort(), ['37815488', '37915488']);
+    assert.deepEqual(store.getBurst().map(({ extension }) => extension).sort(), ['03370', '03380']);
+  }
+});

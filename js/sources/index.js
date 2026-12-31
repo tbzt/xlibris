@@ -17,7 +17,7 @@ import { CAMPAIGN_LABELS } from './campaign.js';
 const ALL_SOURCES = [bnf, sudoc, openlibrary, googlebooks, inventaire, discogs, musicbrainz, wikidatagames]; // S35 : jeux de société par Wikidata
 const MUSIC = ['cd', 'vinyle'];
 
-export const SOURCE_LABELS = { bnf: 'BnF', sudoc: 'Sudoc', inventaire: 'Inventaire', openlibrary: 'Open Library', googlebooks: 'Google Books', musicbrainz: 'MusicBrainz', discogs: 'Discogs', wikidata: 'Wikidata', 'prefixe-isbn': 'Préfixe ISBN (déduit)', 'vos-volumes': 'Vos autres volumes (déduit)', page: 'Page produit', tableur: 'Import d\'un tableur', ...SITE_LABELS, ...CAMPAIGN_LABELS };
+export const SOURCE_LABELS = { bnf: 'BnF', sudoc: 'Sudoc', inventaire: 'Inventaire', openlibrary: 'Open Library', googlebooks: 'Google Books', musicbrainz: 'MusicBrainz', discogs: 'Discogs', wikidata: 'Wikidata', 'prefixe-isbn': 'Préfixe ISBN (déduit)', 'vos-volumes': 'Vos autres volumes (déduit)', page: 'Page produit', 'code-barres': 'Code-barres', tableur: 'Import d\'un tableur', ...SITE_LABELS, ...CAMPAIGN_LABELS };
 
 /** Clés saisies sur cet appareil, à passer aux adaptateurs (interface BRIEF.md § 4). */
 export const currentKeys = () => Object.fromEntries(KEY_SERVICES.map(({ id }) => [id, getKey(id)]));
@@ -32,7 +32,7 @@ const codesOf = (source) => source.codes ?? (source.handles.some((type) => MUSIC
 
 /**
  * Sources à interroger pour un code : ISBN → livres ; EAN / UPC hors ISBN → disques, vidéos et jeux. code (S50) : un code
- * de magazine (977) n'est pas demandé aux sources de disques et de jeux, où il ne peut mener qu'à une erreur.
+ * de magazine (977, 378, 379) n'est pas demandé aux sources de disques et de jeux, où il ne peut mener qu'à une erreur.
  */
 export function sourcesForCode(kind, keys = currentKeys(), code = null) {
   return activeSources(keys).filter((source) => codesOf(source).includes(kind) && (!isPeriodical(code) || source === bnf));

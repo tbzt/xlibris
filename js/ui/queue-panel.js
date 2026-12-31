@@ -2,16 +2,18 @@
 // sort qu'ajouté ou retiré. Triée en clair : sûrs (ajout groupé), à confirmer, à identifier, en attente du réseau.
 // La file est dans le compte (users/{uid}/rafale) : retrouvée hors ligne et sur les autres appareils.
 
-import { titleWithTome } from '../issues.js';
+import { issueTitle, titleWithTome } from '../issues.js';
+import { knownPeriodicals } from '../periodicals.js';
+import { parsePress, readIssue, titlesForPress } from '../press-code.js';
 import { arrivedOn, entryArrival } from '../arrival.js';
 import { localDay } from '../day.js';
-import { entryToItem, newEntry, newObject, resolveEntry, toResolve } from '../burst.js';
+import { entryToItem, newEntry, newObject, newPress, pressKey, resolveEntry, toResolve } from '../burst.js';
 import { ADD_CHOICES, CATEGORY_LABELS, kindLabel } from '../catalog.js';
 import { isPeriodical } from '../isbn.js';
 import { findByCode } from '../search.js';
 import { currentKeys, sourcePhrase, sourcesForCode } from '../sources/index.js';
 import {
-  addItems, canEditLibrary, deleteBurstEntries, getBurst, getItems, getLibrary, getSettings, putBurstEntry,
+  addItems, canEditLibrary, deleteBurstEntries, getBurst, getItems, getLibrary, getPeriodicals, getSettings, putBurstEntry,
 } from '../store.js';
 import { triage } from '../triage.js';
 import { inFamily } from '../deduce.js';
@@ -31,8 +33,23 @@ const now = () => new Date().toISOString();
 const today = () => localDay();
 
 const entryOf = (code) => getBurst().find((entry) => entry.code === code) ?? null;
+/**
+ * S171 : magazines de la file avec le titre et le numéro que leur code désigne aujourd'hui. Relus à chaque fois : nommer un magazine nomme aussi
+ * ceux du même titre qui attendent.
+ */
+export function withPressTitles(entries) {
+  if (!entries.some(({ kind }) => kind === 'periodique')) return entries;
+  const known = knownPeriodicals(getItems(), getPeriodicals());
+  return entries.map((entry) => {
+    const press = entry.kind === 'periodique' && parsePress(entry.ean, entry.extension);
+    const titles = press ? titlesForPress(known, press) : [];
+    if (titles.length !== 1) return press && press.numero ? { ...entry, numero: String(press.numero) } : entry;
+    const { numero } = readIssue(press, titles[0]);
+    return { ...entry, titre: titles[0].nom, numero: numero == null ? null : String(numero) };
+  });
+}
 /** Entrées de la bibliothèque affichée, la plus récente d'abord. */
-export const queueEntries = () => getBurst().filter(({ bibliotheque }) => bibliotheque === (getLibrary()?.id ?? ''))
+export const queueEntries = () => withPressTitles(getBurst()).filter(({ bibliotheque }) => bibliotheque === (getLibrary()?.id ?? ''))
   .sort((a, b) => b.ajoute.localeCompare(a.ajoute));
 export const queueEntry = entryOf;
 
@@ -96,6 +113,15 @@ export function enqueueCode(code) {
   return { ok: true, text: `${entry.code} gardé${navigator.onLine ? '' : ' (hors ligne : cherché au retour du réseau)'}.`, code: entry.code };
 }
 
+/** Garde un magazine d'après son code (S171) ; retourne { entry, known } — known : ce numéro y était déjà. */
+export function keepPress(press) {
+  const already = pressKey(press) && entryOf(pressKey(press));
+  if (already) return { entry: already, known: true };
+  const entry = { ...newPress(press, getLibrary()?.id ?? '', now(), crypto.randomUUID()), ...(isArriving() ? { arrive: true } : {}) };
+  putBurstEntry(entry);
+  return { entry, known: false };
+}
+
 /** Garde un objet sans code-barres (photo, titre) ; retourne l'entrée. */
 export function keepObject({ photo = null, titre = '' }) {
   const entry = { ...newObject({ photo, titre }, getLibrary()?.id ?? '', now(), crypto.randomUUID()), defaut: getSettings().ajoutType, ...(isArriving() ? { arrive: true } : {}) };
@@ -109,7 +135,7 @@ export function dropEntry(entry, title) {
   offerUndo(`${title} : retiré de la file.`, () => putBurstEntry(entry));
 }
 
-export const entryTitle = ({ fiche, titre, code, kind }) => (fiche
+export const entryTitle = ({ fiche, titre, code, kind, numero }) => (kind === 'periodique' ? issueTitle(titre ?? 'Magazine', numero) : fiche
   ? titleWithTome(fiche.meta, fiche.type)
   : titre || (kind === 'sans-code' ? 'Objet photographié' : code));
 
@@ -155,7 +181,7 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
     const meta = entry.fiche?.meta;
     const kind = entry.choix ?? entry.type;
     const facts = meta ? [kind && (entry.kind !== 'isbn' || entry.type) && (entry.kind === 'isbn' ? CATEGORY_LABELS[kind] : kindLabel(kind)), meta.gamme, meta.auteurs?.slice(0, 2).join(', '), meta.editeur, meta.annee].filter(Boolean).join(' · ')
-      : entry.kind === 'sans-code' ? '' : entry.titre ? entry.code : '';
+      : entry.kind === 'sans-code' ? '' : entry.kind === 'periodique' ? `code ${entry.ean}` : entry.titre ? entry.code : '';
     const image = meta?.couvertureUrl ?? entry.photo;
     const box = etat === 'sur' ? el('input', { type: 'checkbox', id: `queue-${entry.code}`, checked: !unchecked.has(entry.code), 'aria-label': `Ajouter ${title}` }) : '';
     if (box) {
@@ -182,7 +208,7 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
         type,
         etat === 'confirmer' ? el('button', { type: 'button', onclick: () => onOpen(entry) }, 'Trancher') : '',
         etat === 'identifier' ? el('button', { type: 'button', onclick: () => onOpen(entry) }, 'Identifier') : '',
-        etat === 'identifier' && entry.kind !== 'sans-code' ? el('button', {
+        etat === 'identifier' && !['sans-code', 'periodique'].includes(entry.kind) ? el('button', {
           type: 'button',
           'aria-label': `Relancer la recherche de ${title}`,
           onclick: () => { putBurstEntry({ ...entry, statut: 'attente', refusee: false }); processQueue(showProgress); },

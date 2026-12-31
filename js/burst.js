@@ -5,6 +5,8 @@
 // au retour du réseau ; l'utilisateur coche puis ajoute. Rien n'entre dans la bibliothèque sans son geste.
 
 import { parseCode } from './isbn.js';
+import { issueNumber } from './issues.js';
+import { splitPress } from './press-code.js';
 import { buildItem, consistentPicks, defaultPicks, detectedKind, mergeCandidates } from './merge.js';
 import { normalize } from './search.js';
 import { tomeNumber } from './series.js';
@@ -27,6 +29,15 @@ export function newEntry(code, libraryId, date) {
   if (!found) return null;
   return { code: found.code, kind: found.kind, bibliotheque: libraryId, ajoute: date, statut: 'attente', essais: 0 };
 }
+
+/**
+ * Entrée d'un magazine (S171) : l'EAN vaut pour tous les numéros d'un prix, l'entrée est donc rangée sous l'EAN et son extension, ou sous un
+ * identifiant quand elle n'est pas lue : deux numéros ne s'écrasent pas. Aucun catalogue ne le connaît, rien n'est cherché.
+ */
+export const pressKey = ({ ean, extension }) => (extension ? `${ean}-${extension}` : null);
+export const newPress = (press, libraryId, date, id) => ({
+  code: pressKey(press) ?? `${press.ean}-${id}`, ean: press.ean, extension: press.extension ?? null, kind: 'periodique', bibliotheque: libraryId, ajoute: date, statut: 'inconnu', essais: 0,
+});
 
 /**
  * Entrée d'un objet sans code-barres (S52) : une photo, un titre, ou les deux ; à identifier. id : identifiant de document,
@@ -92,6 +103,8 @@ export const toResolve = (entries) => entries
  * (« cartographe 3 »). Un objet scanné mais pas encore ajouté n'est pas « absent » : on l'a peut-être déjà acheté.
  */
 export function queuedMatches(entries, { code = null, title = null }) {
+  const press = code && splitPress(code);
+  if (press) return entries.filter((entry) => (entry.ean ?? entry.code) === press.ean && (!press.extension || !entry.extension || entry.extension === press.extension));
   if (code) {
     const wanted = canonical(code)?.code;
     return wanted ? entries.filter((entry) => entry.code === wanted) : [];
@@ -100,8 +113,8 @@ export function queuedMatches(entries, { code = null, title = null }) {
   if (!words.length) return [];
   return entries.filter((entry) => {
     const meta = entry.fiche?.meta ?? {};
-    const text = normalize([meta.titre, meta.sousTitre, meta.serie, meta.gamme, entry.titre].filter(Boolean).join(' '));
+    const text = normalize([meta.titre, meta.sousTitre, meta.serie, meta.gamme, entry.titre, entry.numero].filter(Boolean).join(' '));
     if (!words.every((word) => text.includes(word))) return false;
-    return tome == null || tomeNumber(meta.tome) === tome;
+    return tome == null || tomeNumber(meta.tome) === tome || (entry.kind === 'periodique' && issueNumber(entry.numero) === tome);
   });
 }

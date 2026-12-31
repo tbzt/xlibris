@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.140.0';
+const VERSION = '1.141.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -123,6 +123,7 @@ const APP_FILES = [
   'js/isbn.js',
   'js/issues.js',
   'js/periodicals.js',
+  'js/press-code.js',
   'js/item-edit.js',
   'js/keys.js',
   'js/libraries.js',
@@ -255,6 +256,7 @@ const PINNED = [
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/',
   'https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/',
   'https://cdn.jsdelivr.net/npm/zxing-wasm@',
+  'https://fastly.jsdelivr.net/npm/zxing-wasm@', // S171 : son fichier .wasm vient de là
 ];
 const FIREBASE_SDK = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js']
   .map((file) => `https://www.gstatic.com/firebasejs/13.5.1/${file}`);

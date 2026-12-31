@@ -1,7 +1,8 @@
 // Les titres de magazines (S170) : ceux que l'on connaît déjà, et leurs époques d'après la BnF. Fonctions pures.
 //
 // Fiche de titre (users/{uid}/periodiques/{id}), espace personnel comme les gammes :
-//   { nom, issn, editeur, periodicite, bnfArk, codes: [], premier, dernier, date }
+//   { nom, issn, editeur, periodicite, bnfArk, codes: [], extension, premier, dernier, date }
+// codes : ce qui désigne le titre dans un code-barres de presse ; extension : 'numero' si elle a donné le bon numéro, 'autre' sinon (S171).
 // Un magazine qui a recommencé à 1 a deux numérotations, donc deux séries : « Casus Belli » et « Casus Belli (2011) ». La BnF les réunit dans
 // une seule notice, zone 207 ; l'application les propose, vous choisissez.
 
@@ -79,6 +80,7 @@ export const periodicalRecord = (found, nom, date) => ({
 });
 export const isPeriodicalRecord = (value) => Boolean(value) && typeof value === 'object' && typeof value.nom === 'string' && Boolean(value.nom.trim())
   && (value.codes == null || (Array.isArray(value.codes) && value.codes.every((code) => typeof code === 'string')))
+  && (value.extension == null || typeof value.extension === 'string')
   && ['issn', 'editeur', 'periodicite', 'bnfArk'].every((field) => value[field] == null || typeof value[field] === 'string')
   && ['premier', 'dernier'].every((field) => value[field] == null || Number.isInteger(value[field]));
 
@@ -123,26 +125,26 @@ export function suggestedIssue(volumes) {
 }
 
 /**
- * Le volume à ajouter. values : { nom, numero, accroche, parution, prix, ean, fiche } ; lève une erreur lisible sans titre de magazine ou sans
+ * Le volume à ajouter. values : { nom, numero, accroche, parution, prix, ean, issn, lus, fiche } ; lus : champs tenus du code-barres (S171) ; lève une erreur lisible sans titre de magazine ou sans
  * numéro. Rien d'autre n'est obligatoire.
  */
-export function buildIssue({ nom, numero, accroche = '', parution = '', prix = null, ean = null, fiche = null }, date) {
+export function buildIssue({ nom, numero, accroche = '', parution = '', prix = null, ean = null, fiche = null, issn = fiche?.issn, lus = [] }, date) {
   const serie = String(nom ?? '').replace(/\s+/g, ' ').trim();
   const tome = cleanIssue(numero);
   if (!serie) throw new Error('Quel magazine ? Écrivez son titre.');
   if (!tome) throw new Error('Quel numéro ? « 58 », « 4001-4002 » ou « HS 3 ».');
   const hook = accroche.replace(/\s+/g, ' ').trim();
   const annee = periodYear(parution);
-  const mine = ['titre', 'serie', 'tome', ...(parution ? ['parution'] : []), ...(annee ? ['annee'] : []), ...(prix != null ? ['prixInitial'] : [])];
+  const mine = ['titre', 'serie', 'tome', ...(parution ? ['parution'] : []), ...(annee ? ['annee'] : []), ...(prix != null ? ['prixInitial'] : [])].filter((field) => !lus.includes(field));
   return {
     type: 'magazine', possession: 'possede', supports: ['papier'],
-    ids: { ...(ean ? { ean } : {}), ...(fiche?.issn ? { issn: fiche.issn } : {}) },
+    ids: { ...(ean ? { ean } : {}), ...(issn ? { issn } : {}) },
     meta: {
       titre: hook || issueTitle(serie, tome), serie, tome, ...(parution ? { parution } : {}), ...(annee ? { annee } : {}),
-      ...(fiche?.editeur ? { editeur: fiche.editeur } : {}), ...(prix != null ? { prixInitial: { montant: prix, devise: 'EUR', source: 'manuel' } } : {}),
+      ...(fiche?.editeur ? { editeur: fiche.editeur } : {}), ...(prix != null ? { prixInitial: { montant: prix, devise: 'EUR', source: lus.includes('prixInitial') ? 'code-barres' : 'manuel' } } : {}),
     },
     lecture: { statut: null },
-    sources: [{ nom: 'manuel', date, champs: mine },
+    sources: [{ nom: 'manuel', date, champs: mine }, ...(lus.length ? [{ nom: 'code-barres', date, champs: lus }] : []),
       ...(fiche?.bnfArk && (fiche.editeur || fiche.issn) ? [{ nom: 'bnf', date: fiche.date ?? date, champs: [...(fiche.editeur ? ['editeur'] : []), ...(fiche.issn ? ['issn'] : [])] }] : [])],
   };
 }

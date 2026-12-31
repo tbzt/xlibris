@@ -52,6 +52,10 @@ export function triage(entry, { label = (source) => source, owned = null } = {})
   if (entry.statut === 'attente' || entry.statut === 'erreur') {
     return { etat: 'attente', raisons: [entry.statut === 'erreur' ? 'Aucune source n\'a répondu : nouvel essai au retour du réseau.' : 'Recherche à venir.'], confirme: null };
   }
+  if (entry.kind === 'periodique') { // S171 : titre et numéro d'après son code ; toujours un regard avant l'ajout
+    return entry.titre && entry.numero ? { etat: 'confirmer', raisons: ['Titre et numéro d\'après le code-barres.'], confirme: null }
+      : { etat: 'identifier', raisons: [entry.titre ? 'Numéro à dire.' : 'Magazine à nommer, une fois pour ce titre.'], confirme: null };
+  }
   if (entry.statut !== 'trouve' || !entry.fiche) {
     return { etat: 'identifier', raisons: [entry.refusee ? 'Notice écartée : ce n\'était pas le bon ouvrage.' : entry.kind === 'sans-code' ? 'Sans code-barres.' : 'Aucune source ne connaît ce code.'], confirme: null };
   }

@@ -31,10 +31,10 @@ export function expandUpcE(code) {
 }
 
 /**
- * Code d'un périodique (EAN en 977, tiré de l'ISSN). Il désigne le titre, pas le numéro : deux numéros d'un même magazine
- * le partagent (S50).
+ * Code d'un périodique : 977 (tiré de l'ISSN), ou 378 et 379 pour la presse française (S171). Il désigne le titre, pas le
+ * numéro : deux numéros d'un même magazine le partagent (S50). Ce qu'il porte : js/press-code.js.
  */
-export const isPeriodical = (input) => /^977\d{10}$/.test(cleanCode(input ?? ''));
+export const isPeriodical = (input) => /^(?:37[89]|977)\d{10}$/.test(cleanCode(input ?? ''));
 
 export const isbn10To13 = (isbn10) => {
   const twelve = `978${isbn10.slice(0, 9)}`;

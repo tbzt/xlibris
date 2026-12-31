@@ -1,6 +1,6 @@
 // Espace personnel, hors volumes et lectures : phrases du Récit, file du Scanner, gammes, titres de magazines, trophées, Collation, archipel, expéditions, séries.
 
-import { collection, deleteDoc, deleteField, doc, runTransaction, setDoc } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import { arrayUnion, collection, deleteDoc, deleteField, doc, runTransaction, setDoc } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 import { commitInBatches, db, state, track, update } from './core.js';
 import { DEVICE } from '../device.js';
 import { guardianPatch } from '../guardian.js';
@@ -59,14 +59,15 @@ export function saveRange(id, range) {
 
 // --- Titres de magazines (S170) : espace personnel, déjà couvert par les règles ---
 
-/** Enregistre une fiche de titre (js/periodicals.js) par-dessus l'ancienne ; null l'efface. */
+/** Enregistre une fiche de titre (js/periodicals.js) par-dessus l'ancienne ; ses codes s'ajoutent (S171) ; null l'efface. */
 export function savePeriodical(id, record) {
   const periodiques = new Map(state.periodiques);
-  if (record) periodiques.set(id, { ...periodiques.get(id), ...record });
+  const codes = record?.codes?.length ? { codes: [...new Set([...(periodiques.get(id)?.codes ?? []), ...record.codes])] } : {};
+  if (record) periodiques.set(id, { ...periodiques.get(id), ...record, ...codes });
   else periodiques.delete(id);
   update({ periodiques }); // affichage immédiat
   const ref = doc(db, 'users', state.user.uid, 'periodiques', id);
-  return track(record ? setDoc(ref, record, { merge: true }) : deleteDoc(ref));
+  return track(record ? setDoc(ref, { ...record, ...(record.codes?.length ? { codes: arrayUnion(...record.codes) } : {}) }, { merge: true }) : deleteDoc(ref));
 }
 
 // --- Trophées (S107) : seuls les paliers obtenus s'enregistrent ; espace personnel, déjà couvert par les règles ---

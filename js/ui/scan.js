@@ -1,8 +1,9 @@
 // Scanner : mode Ajouter (sources → fiche ; tout objet reste dans la file jusqu'à son ajout, S52, queue-panel.js),
 // mode Vérifier (anti-doublon, sans écriture).
 
-import { nextIssue, parseIssue, sameIssue, titleWithTome, tomeText } from '../issues.js';
+import { issueText, issueTitle, nextIssue, parseIssue, sameIssue, titleWithTome, tomeText } from '../issues.js';
 import { knownPeriodicals, matchPeriodicals, periodicalId, resolveTitle } from '../periodicals.js';
+import { joinPress, parsePress, pressMemory, readIssue, samePressTitle, splitPress, titlesForPress } from '../press-code.js';
 import { searchPeriodicals } from '../sources/bnf.js';
 import { magazineForm } from './magazine-form.js';
 import { arrivalOf, arrivedOn, entryArrival } from '../arrival.js';
@@ -50,7 +51,7 @@ import { coverChoices } from './trust-view.js';
 import { mountArrivalChoice } from './arrival-choice.js';
 import { el } from './dom.js';
 import {
-  claimCode, dropEntry, enqueueCode, entryTitle, keepObject, mountQueuePanel, nextToConfirm, patchEntry, processQueue, queueEntries, queueEntry, settleEntry,
+  claimCode, dropEntry, enqueueCode, entryTitle, keepObject, keepPress, mountQueuePanel, nextToConfirm, patchEntry, processQueue, queueEntries, queueEntry, settleEntry, withPressTitles,
 } from './queue-panel.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { cutShelving, shelveAdded } from './shelve-scene.js';
@@ -90,14 +91,36 @@ function verifyGroups() {
   return [{ library: active ?? { id: '', nom: '' }, items: getItems() }, ...otherGroups.filter(({ library }) => library.id !== active?.id)];
 }
 
+/** Ce que désigne un code de presse (S171) : { titles: titres connus possibles, title: le seul, sinon null, lu: readIssue }. */
+function pressTitle(press, items) {
+  const titles = titlesForPress(knownPeriodicals(items, getPeriodicals()), press);
+  const title = titles.length === 1 ? titles[0] : null;
+  return { titles, title, lu: readIssue(press, title ?? {}) };
+}
+
+/** Verdict d'un magazine : ce numéro quand le code le dit, sinon le titre seul. */
+function verdictForPress(press) {
+  const groups = verifyGroups();
+  const { title, lu } = pressTitle(press, groups.flatMap(({ items }) => items));
+  const code = joinPress(press);
+  if (!title || lu.numero == null) {
+    const verdict = verdictAcross(groups, (items) => (title ? items.filter((item) => title.volumes.includes(item)) : samePressTitle(items, press)));
+    if (verdict.found.length) verdict.text = 'Magazine déjà présent : vérifiez le numéro'; // S50
+    return { ...verdict, label: title ? title.nom : `Code de magazine ${press.ean}`, code };
+  }
+  const wanted = { type: 'magazine', meta: { serie: title.nom, tome: String(lu.numero) } };
+  const verdict = verdictAcross(groups, (items) => items.filter((item) => sameIssue(item, wanted)));
+  return { ...verdict, label: `${issueTitle(title.nom, lu.numero)}${lu.sur ? '' : ' (numéro d\'après le code, à vérifier sur la couverture)'}`, code };
+}
+
 /** Verdict du mode Vérifier, sur toutes les bibliothèques : possédé l'emporte sur wishlist, ici sur ailleurs. */
 function verdictFor(code) {
+  const press = parsePress(code);
+  if (press) return verdictForPress(press); // S171
   const parsed = parseCode(code);
   if (!parsed) return { kind: 'invalide', text: `Code non reconnu : ${code}`, found: [] };
   const label = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13}` : `Code ${parsed.code}`;
   const verdict = verdictAcross(verifyGroups(), (items) => findByCode(items, parsed.code));
-  // S50 : le code d'un magazine désigne le titre ; le numéro en main n'est peut-être pas celui de la bibliothèque.
-  if (verdict.found.length && isPeriodical(parsed.code)) verdict.text = 'Magazine déjà présent : vérifiez le numéro';
   return { ...verdict, label, code: parsed.code };
 }
 
@@ -369,7 +392,7 @@ export function renderScan(root) {
    */
   function withQueue(verdict, code, byTitle) {
     if (verdict.kind !== 'absent') return verdict;
-    const queued = queuedMatches(getBurst(), byTitle ? { title: code } : { code });
+    const queued = queuedMatches(withPressTitles(getBurst()), byTitle ? { title: code } : { code });
     if (!queued.length) return verdict;
     return { ...verdict, kind: 'file', text: 'Scanné, pas encore ajouté', queued };
   }
@@ -417,7 +440,7 @@ export function renderScan(root) {
   let otherEditionToken = 0;
   function checkOtherEdition(verdict, card) {
     const token = ++otherEditionToken;
-    if (verdict.kind !== 'absent' || !verdict.code || !navigator.onLine) return;
+    if (verdict.kind !== 'absent' || !verdict.code || splitPress(verdict.code) || !navigator.onLine) return; // un magazine n'a pas d'autre édition
     const parsed = parseCode(verdict.code);
     const keys = currentKeys();
     const pending = el('p', { className: 'note' }, 'Recherche d\'une autre édition déjà lue ou possédée…');
@@ -481,7 +504,7 @@ export function renderScan(root) {
     extra?.forEach((copy) => saveItem(markWanted(copy)));
     closePdf();
     // S50 : un objet n'est retiré de la file qu'ici, une fois ajouté ; « Annuler » l'y remet.
-    const queued = getBurst().filter(({ code }) => code === queuedCode || code === item.ids?.isbn || (code === item.ids?.ean && !extra));
+    const queued = getBurst().filter(({ code }) => code === queuedCode || code === item.ids?.isbn || (code === item.ids?.ean && !extra && !isPeriodical(code))); // S171 : l'EAN d'un magazine vaut pour d'autres numéros
     if (queued.length) deleteBurstEntries(queued.map(({ code }) => code));
     offerUndoAdd(`Ajouté : ${summaryOf(item)}.`, [id], () => {
       cutShelving(); // S89 : annuler rend l'étagère d'avant, sans scène
@@ -579,7 +602,7 @@ export function renderScan(root) {
   }
 
   /** main : l'ajout à la bibliothèque est-il le geste principal de la carte ? before() : juste avant un ajout qui aboutit. */
-  function addButtons(makeItem, price = null, { main = true, before = () => {} } = {}) {
+  function addButtons(makeItem, price = null, { main = true, close = true, before = () => {} } = {}) {
     // S50 : la ligne d'état est masquée quand une carte s'affiche (S41) ; un refus se dit donc dans la carte.
     const problem = el('p', { className: 'add-problem', hidden: true });
     // then : transformation après construction (emprunt, S29) ; la fiche est d'abord bâtie comme possédée.
@@ -632,7 +655,7 @@ export function renderScan(root) {
     return el('div', {},
       awaitedBox(makeItem, problem),
       el('div', { className: 'scan-actions' },
-        el('button', { type: 'button', className: main ? 'primary' : '', onclick: add('possede') }, main ? 'Ajouter à la bibliothèque' : 'Ajouter et fermer'),
+        close ? el('button', { type: 'button', className: main ? 'primary' : '', onclick: add('possede') }, main ? 'Ajouter à la bibliothèque' : 'Ajouter et fermer') : '',
         el('button', { type: 'button', onclick: add('wishlist') }, 'Ajouter à la wishlist'),
         borrowToggle,
         orderToggle),
@@ -754,9 +777,14 @@ export function renderScan(root) {
    */
   function renderMagazine(seed = {}, { note = '', onSearch = null } = {}) {
     lookupToken += 1;
-    const keepTitle = (fiche) => { // la fiche de titre, une fois : ce que l'on y ajoutera ensuite n'est pas effacé
-      const id = fiche && periodicalId(fiche.nom);
-      if (id && !getPeriodicals().has(id)) savePeriodical(id, fiche);
+    const { press = null } = seed;
+    // La fiche de titre, une fois : ce que l'on y ajoutera ensuite n'est pas effacé. S171 : le code du titre, et si son extension dit le numéro.
+    const keepTitle = (fiche, item) => {
+      const { serie, tome } = item.meta;
+      const id = periodicalId(serie);
+      const old = id && getPeriodicals().get(id);
+      const patch = { ...(fiche && !old ? fiche : {}), ...(press ? pressMemory(press, tome, old ?? null) : {}) };
+      if (id && Object.keys(patch).length) savePeriodical(id, old ? patch : { nom: serie, date: today(), ...patch });
     };
     status.textContent = note ? '' : 'Magazine : son titre et son numéro suffisent.';
     const items = getItems();
@@ -766,18 +794,57 @@ export function renderScan(root) {
       onPhoto: (photo) => { context = { ...context, photo, keepPhoto: true }; },
       onAdd: keepTitle,
       onNext: (item, fiche, { details }) => {
+        keepTitle(fiche, item);
+        if (press) { // S171 : scannés l'un après l'autre, le suivant vient de la caméra ou de la file, pas du numéro d'après
+          addDone(item, 'possede');
+          return;
+        }
         context = { ...context, fromQueue: false }; // la suite est le numéro suivant, pas l'objet suivant de la file
-        keepTitle(fiche);
         addDone(item, 'possede');
         cutShelving(); // dix numéros à la suite : pas de scène entre deux
         renderMagazine({ nom: item.meta.serie, fiche, numero: nextIssue(item.meta.tome), details, dernier: item }, { note: [...status.childNodes] }); // les nœuds eux-mêmes : le lien vers la fiche garde son geste
       },
-      otherButtons: (makeItem, before) => addButtons(makeItem, null, { main: false, before }),
+      otherButtons: (makeItem, before) => addButtons(makeItem, null, { main: false, close: !press, before }),
       onCancel: () => closeCard(),
       onSearch,
+      exits: press ? cardActions({}, { found: false }) || null : null,
     });
     result.replaceChildren(form);
     form.start();
+  }
+
+  /**
+   * Code d'un magazine (S171) : le titre s'il est connu, le numéro et le prix s'ils se lisent ; rien n'est ajouté sans votre geste. L'objet entre
+   * d'abord dans la file, sous son EAN et son extension. entry : ouvert depuis la file.
+   */
+  function addPress(found, { entry = null, fromQueue = false, copy = false } = {}) {
+    const press = parsePress(found.ean, found.extension);
+    const same = !entry && !copy && context.press?.ean === press.ean && result.childElementCount && (!press.extension || press.extension === context.press.extension);
+    if (same && press.extension) return; // toujours devant la caméra
+    if (same) { // même titre, même prix, numéro illisible : le même exemplaire, ou un autre ? On demande plutôt que d'en perdre un
+      status.replaceChildren();
+      result.querySelector('.press-again')?.remove();
+      result.prepend(el('p', { className: 'press-again same-work', role: 'status' }, 'Même code, lu de nouveau sans son numéro. ',
+        el('button', { type: 'button', className: 'link', onclick: () => { setContext(); addPress(found); } }, 'C\'est un autre numéro\u00a0: garder celui-ci dans la file')));
+      return;
+    }
+    const { titles, title, lu } = pressTitle(press, getItems());
+    const owned = title && lu.sur && !entry && !copy ? getItems().filter((item) => sameIssue(item, { type: 'magazine', meta: { serie: title.nom, tome: String(lu.numero) } })) : [];
+    if (owned.length) {
+      lookupToken += 1;
+      setContext();
+      status.textContent = `${issueTitle(title.nom, lu.numero)} est déjà dans la bibliothèque : rien n'a été ajouté.`;
+      const verdict = verdictFor(joinPress(press));
+      result.replaceChildren(verdictCard(verdict, arrivedButtons(verdict.found)), canEditLibrary() ? el('div', { className: 'scan-actions' },
+        el('button', { type: 'button', onclick: () => addPress(found, { copy: true }) }, 'L\'ajouter quand même')) : '');
+      return;
+    }
+    const kept = entry ? { entry, known: false } : canEditLibrary() ? keepPress(press) : null;
+    setContext({ ...(kept ? { code: kept.entry.code, photo: kept.entry.photo, keepPhoto: true } : {}), press, fromQueue });
+    renderMagazine({ press, ean: press.ean, ...(title ? { nom: title.nom, fiche: title.fiche } : {}), ...(titles.length > 1 ? { among: titles.map(({ nom }) => nom) } : {}) }, {
+      note: title ? '' : titles.length > 1 ? 'Plusieurs de vos magazines portent ce code : choisissez le vôtre.' : 'Magazine encore inconnu\u00a0: dites une fois lequel, son code sera reconnu ensuite.',
+    });
+    status.textContent = `${title ? title.nom : 'Code de magazine lu'}${lu.numero == null ? '' : `, ${issueText(lu.numero)}`}${kept?.known ? ', déjà dans la file' : ''}.`;
   }
 
   /** « casus 58 » tapé dans le champ du Scanner, quand un magazine connu y répond : le formulaire, déjà rempli. */
@@ -1141,7 +1208,10 @@ export function renderScan(root) {
     }, 'Ajouter un exemplaire de plus'));
   }
 
-  function addFromCode(code, { fromQueue = false } = {}) {
+  function addFromCode(input, { fromQueue = false } = {}) {
+    const press = splitPress(input);
+    if (press && !pdfContext) return addPress(press, { fromQueue });
+    const code = press?.ean ?? input;
     const parsed = parseCode(code);
     if (!parsed) {
       status.textContent = `Code non reconnu : ${code}. Vérifiez la saisie (clé de contrôle).`;
@@ -1150,7 +1220,7 @@ export function renderScan(root) {
     const value = lookupValue(parsed);
     if (context.code === value && result.childElementCount) return; // toujours devant la caméra : la carte est déjà ouverte
     const existing = findByCode(getItems(), parsed.code);
-    if (existing.length && !isPeriodical(parsed.code)) { // S50 : un autre numéro du même magazine s'ajoute
+    if (existing.length && !isPeriodical(parsed.code)) { // S50 : PDF d'un magazine
       lookupToken += 1;
       setContext();
       status.textContent = 'Ce code est déjà dans la bibliothèque : rien n\'a été ajouté.';
@@ -1173,12 +1243,20 @@ export function renderScan(root) {
       return;
     }
     setContext(keep ? { code: value, fromQueue } : {});
-    status.textContent = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13} lu.` : isPeriodical(parsed.code) ? `Code de magazine ${parsed.code} lu : il vaut pour tous les numéros. Choisissez « Magazine », puis dites lequel.` : `Code-barres ${parsed.code} lu.`;
+    status.textContent = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13} lu.` : `Code-barres ${parsed.code} lu.`;
     lookup(parsed.code);
   }
 
   /** Ouvre un objet de la file dans la carte, avec les notices déjà reçues : aucune nouvelle recherche (S52). */
   function openEntry(entry) {
+    const pressed = entry.kind === 'periodique' || (isPeriodical(entry.code) && !entry.candidats); // avant S171, le code seul
+    if (pressed) {
+      const press = { ean: entry.ean ?? entry.code, extension: entry.extension ?? null };
+      query.value = joinPress(press);
+      addPress(press, { entry, fromQueue: true });
+      result.scrollIntoView({ block: 'start' });
+      return;
+    }
     if (entry.statut === 'attente' || entry.statut === 'erreur' || (entry.statut === 'trouve' && !entry.candidats)) return addFromCode(entry.code, { fromQueue: true });
     lookupToken += 1;
     const noCode = entry.kind === 'sans-code';
@@ -1354,7 +1432,7 @@ export function renderScan(root) {
     cutShelving(); // S89 : un nouveau scan coupe la scène
     query.value = code;
     if (mode() === 'verifier') return verify(code);
-    const known = parseCode(code) && (findByCode(getItems(), code).length || queueEntry(lookupValue(parseCode(code))));
+    const known = !splitPress(code) && parseCode(code) && (findByCode(getItems(), code).length || queueEntry(lookupValue(parseCode(code))));
     navigator.vibrate?.(known ? [40, 60, 40] : 40);
     addFromCode(code);
   }
@@ -1437,7 +1515,10 @@ export function renderScan(root) {
     status.textContent = 'Ouverture de la caméra…';
     try {
       video.hidden = false;
-      stopCamera = await startCamera(video, onCode);
+      stopCamera = await startCamera(video, onCode, {
+        press: knownPeriodicals(getItems(), getPeriodicals()).length > 0,
+        onPress: () => { status.textContent = 'Magazine : gardez aussi à l\'image le petit code imprimé à droite, il porte le numéro.'; },
+      });
       cameraButton.textContent = 'Arrêter la caméra';
       cameraLayer.sync(true);
       status.textContent = 'Visez le code-barres, à une dizaine de centimètres.';

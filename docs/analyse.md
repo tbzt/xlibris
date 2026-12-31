@@ -276,6 +276,15 @@ Décisions (voir `docs/proposition-famille.md`) : D1 a, D2 a, D3 a, D4 a.
 - **Code de presse** : `codeOf` ne rend rien pour un magazine, puisque le code désigne le titre.
 - **Réponse lente** : la BnF a mis de cinq à neuf secondes à l'essai ; la saisie n'attend jamais.
 
+## S171 — le code-barres de presse (2026-12-31)
+
+- **Format** : 378 (ou 379), titre sur cinq chiffres, prix sur quatre, clé ; puis une extension de cinq chiffres. Un seul exemple réel connu : *Science & Vie Découvertes* n° 337, `3781548805957` + `03370`. L'extension y porte le numéro sur quatre chiffres ; le sens du cinquième n'est pas établi, il n'est pas utilisé. Un code 977 porte l'ISSN sans sa clé, recalculée (vérifiée sur Casus Belli et Okapi).
+- **Pourquoi proposer** : ailleurs, ces quatre chiffres peuvent être une date. La première confirmation est retenue par titre (`extension` dans la fiche) ; à plus de 200 des numéros connus, le numéro se demande.
+- **Lecteur** : `https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/es/reader/index.js`, option `eanAddOnSymbol: 'Read'`. Il rend l'extension dans `extra` et la colle aussi à `text`. Son `.wasm` (≈ 960 Ko) vient de `fastly.jsdelivr.net`, comme pour le polyfill. Codes dessinés lus en moins de 0,5 s, premier chargement compris, sur l'ordinateur ; le téléphone n'est pas mesuré.
+- **Chargement** : au premier code de presse, ou dès l'ouverture de la caméra si la bibliothèque a des magazines ; donc aussi sur Chrome Android, qui n'avait pas besoin du polyfill. Quatre secondes au plus pour charger, deux pour lire ; ensuite le numéro se demande.
+- **Même code, autre numéro** : la caméra ignore un code qui reste à l'image. Pour un magazine, après 0,6 s d'absence, elle relit l'extension et signale un numéro différent.
+- **Vrais magazines scannés** : aucun encore (relevé à remplir : titre, code, extension, numéro et prix imprimés).
+
 ## Lancer et tester
 
     python3 -m http.server 8000 --bind 127.0.0.1

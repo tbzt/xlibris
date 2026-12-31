@@ -184,6 +184,7 @@ main:has(.scan-result > .proposal) .order-entry { display: none; }
 .magazine-choices button { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem .75rem; width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: none; color: var(--ink); text-align: left; }
 .magazine-choices strong { font-weight: 500; }
 .magazine-note { padding-left: .5rem; border-left: 3px solid var(--ribbon); }
+.magazine-press { margin: .25rem 0 .75rem; padding-left: .5rem; border-left: 3px solid var(--ribbon); } /* S171 : ce que dit le code-barres */
 .magazine-form .field { margin: .75rem 0; }
 .magazine-form .manual-photo[hidden] { display: none; }
 .magazine-form .field-row label.button { margin: 0; }
