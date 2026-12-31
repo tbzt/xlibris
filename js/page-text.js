@@ -17,10 +17,10 @@ export const turnZone = (zone) => zone && { x: 1 - zone.y - zone.h, y: zone.x, l
 
 /** Mises en page, dans l'ordre proposé ; psm : le mode du lecteur (mesures : docs/brief-magazines.md § 5). */
 export const LAYOUTS = { bloc: { label: 'Un bloc', psm: '6' }, page: { label: 'Une page à colonnes', psm: '3' }, epars: { label: 'Des mots épars', psm: '11' } };
-/** Sans choix de votre part : la page entière a des colonnes, une zone entourée est un bloc. */
-export const defaultLayout = (zone) => (zone ? 'bloc' : 'page');
+/** Sans choix de votre part. Même entourée, une zone de sommaire a des colonnes et des images (mesuré : 25 titres sur 27, contre 22 en « bloc »). */
+export const DEFAULT_LAYOUT = 'page';
 
-const SIDE_MAX = 3000; // px : au-delà, plus lent sans mieux lire
+const SIDE_MAX = 2400; // px : au-delà, plus lent sans mieux lire
 /** Le rectangle à découper dans la photo tournée (width × height), et sa taille pour le lecteur. */
 export function cropOf(zone, width, height) {
   const { x, y, l, h } = zone ?? { x: 0, y: 0, l: 1, h: 1 };
@@ -29,11 +29,18 @@ export function cropOf(zone, width, height) {
   return { sx: Math.round(x * width), sy: Math.round(y * height), sw, sh, width: Math.max(1, Math.round(sw * scale)), height: Math.max(1, Math.round(sh * scale)) };
 }
 
-// --- Les passages : gris, puis les canaux où le texte se détache le mieux ; trois au plus ---
+/**
+ * Demi-largeur du plus gros trait pris pour du texte, en points de l'image à lire : 9 pour une page photographiée en 1666 de large, où la mesure
+ * a été faite. Au-delà, c'est une image ou une ombre.
+ */
+export const strokeOf = (side, scale) => Math.max(3, Math.round((9 * side * scale) / 1666));
+
+// --- Les passages de secours, sur la photo telle quelle : gris, puis les canaux où le texte se détache le mieux ---
 
 export const CHANNELS = ['gris', 'rouge', 'vert', 'bleu'];
 export const greyOf = (r, g, b) => Math.round(0.299 * r + 0.587 * g + 0.114 * b);
 export const GOOD_ENOUGH = 85; // confiance moyenne (sur 100) : inutile de recommencer
+export const POOR = 50; // en deçà, l'encre seule n'a pas suffi : la photo telle quelle
 
 /**
  * Répartition des valeurs d'un canal (256 cases) → { noir, blanc, sombre, ecart } : ses bornes, si le fond est sombre, et de combien l'encre s'en
@@ -67,6 +74,17 @@ export const stretched = (value, { noir, blanc, inverse }) => {
 
 /** Ce que vaut une lecture : les lettres des mots lus avec assurance. Une moyenne seule préférerait trois mots sûrs à une page entière. */
 export const scoreOf = (words) => words.reduce((sum, { text, confidence }) => sum + (confidence >= 60 ? (text.match(/[\p{L}\p{N}]/gu)?.length ?? 0) * (confidence / 100) : 0), 0);
+
+const lettersIn = (text) => text.match(/\p{L}/gu)?.length ?? 0;
+/**
+ * Lignes du lecteur ([[{ text, confidence }]]) → texte à relire. Une image ou un coin de table donne des miettes de deux lettres : une ligne reste si
+ * elle a un mot de trois lettres, ou un nombre de quatre chiffres, lu avec assurance ; ses mots très douteux tombent.
+ */
+export function sureLines(lines) {
+  const solid = ({ text, confidence }) => confidence >= 60 && (lettersIn(text) >= 3 || /\d{4}/.test(text));
+  const kept = lines.filter((words) => words.some(solid)).map((words) => words.filter(({ confidence }) => confidence >= 10).map(({ text }) => text).join(' '));
+  return cleanRead(kept.join('\n'));
+}
 
 /** Texte rendu par le lecteur, sans les lignes où il n'a vu que des signes. */
 export const cleanRead = (text) => String(text ?? '').split('\n').map((line) => line.trim()).filter((line, index, all) => (line ? /[\p{L}\p{N}]{2}|\d/u.test(line) : all[index - 1])).join('\n').replace(/\n{3,}/g, '\n\n').trim();

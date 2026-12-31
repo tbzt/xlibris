@@ -6,8 +6,9 @@ import { createBackup, parseBackup } from '../js/backup.js';
 import { friendVolume } from '../js/circle.js';
 import { SALLES } from '../js/style.js';
 import {
-  cleanRead, cropOf, defaultLayout, findCodes, isValidIssn, linesOf, passesFor, photoSources, pressLine, scoreOf, splitAuthors, spreadOf, stretched, turnZone, valueFor, zoneBetween,
+  cleanRead, cropOf, findCodes, isValidIssn, linesOf, passesFor, photoSources, pressLine, scoreOf, splitAuthors, spreadOf, stretched, strokeOf, sureLines, turnZone, valueFor, zoneBetween,
 } from '../js/page-text.js';
+import { addInk, extreme, mean, printed } from '../js/page-ink.js';
 import { buildIssue } from '../js/periodicals.js';
 import { validateItem } from '../js/schema.js';
 import { filterItems, normalize, searchItems, searchTexts } from '../js/search.js';
@@ -106,8 +107,7 @@ test('La zone : tracée dans tous les sens, suivie quand la photo tourne', () =>
   assert.deepEqual(turnZone(zone), { x: 0.5, y: 0.25, l: 0.5, h: 0.5 });
   assert.deepEqual([1, 2, 3, 4].reduce((next) => turnZone(next), zone), zone);
   assert.equal(turnZone(null), null);
-  assert.deepEqual([defaultLayout(null), defaultLayout(zone)], ['page', 'bloc']);
-  assert.deepEqual(cropOf(null, 4000, 6000), { sx: 0, sy: 0, sw: 4000, sh: 6000, width: 2000, height: 3000 });
+  assert.deepEqual(cropOf(null, 4000, 6000), { sx: 0, sy: 0, sw: 4000, sh: 6000, width: 1600, height: 2400 });
   assert.deepEqual(cropOf(zone, 1000, 800), { sx: 250, sy: 0, sw: 500, sh: 400, width: 500, height: 400 }, 'une zone n\'est jamais réduite pour rien');
 });
 
@@ -158,4 +158,45 @@ test('Le lecteur : adresses épinglées, gardées hors ligne d\'une version à l
   for (const name of kept) assert.ok(ocr.includes(name), name);
   assert.equal(kept.length, 3);
   assert.doesNotMatch(sw.match(/const READER = '([^']+)'/)[1], /^bibliotheque-/);
+});
+
+test('L\'encre seule : un trait pâle dans l\'ombre ressort, ni le bord de l\'ombre ni un aplat', () => {
+  const [w, h, r] = [120, 60, 6];
+  const channel = new Uint8Array(w * h);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      let value = x < 40 ? 100 : 220; // l'ombre s'arrête à 40
+      if (y >= 14 && y < 17) value *= 0.7; // un trait pâle, à cheval sur l'ombre
+      if (x >= 80 && y >= 30) value = 40; // une image
+      channel[y * w + x] = value;
+    }
+  }
+  const ink = new Uint8Array(w * h);
+  addInk(ink, channel, w, h, r);
+  addInk(ink, new Uint8Array(w * h).fill(200), w, h, r); // un canal où rien ne se voit n'efface rien
+  const grey = printed(ink, w, h, r);
+  const at = (x, y) => grey[y * w + x];
+  assert.ok(at(20, 15) < 60 && at(70, 15) < 60, 'le trait, dans l\'ombre et dehors');
+  for (const [x, y] of [[20, 45], [39, 45], [40, 45], [60, 45], [100, 45]]) assert.ok(at(x, y) > 200, `papier en ${x}, ${y}`);
+});
+
+test('Fenêtres : le calcul rapide rend le même résultat que le calcul naïf', () => {
+  const [w, h, r] = [23, 17, 3];
+  const source = Uint8Array.from({ length: w * h }, (_, i) => (i * 7919) % 251);
+  const around = (x, y) => { const list = []; for (let b = y - r; b <= y + r; b += 1) for (let a = x - r; a <= x + r; a += 1) if (a >= 0 && b >= 0 && a < w && b < h) list.push(source[b * w + a]); return list; };
+  const naive = (rule) => Uint8Array.from({ length: w * h }, (_, i) => rule(around(i % w, Math.floor(i / w))));
+  assert.deepEqual(extreme(source, w, h, r, true), naive((list) => Math.max(...list)));
+  assert.deepEqual(extreme(source, w, h, r, false), naive((list) => Math.min(...list)));
+  const smooth = mean(source, w, h, r);
+  naive((list) => list.reduce((sum, value) => sum + value, 0) / list.length).forEach((value, i) => assert.ok(Math.abs(value - smooth[i]) <= 1));
+  assert.deepEqual([strokeOf(1666, 1), strokeOf(3000, 0.6), strokeOf(200, 1)], [9, 10, 3]);
+});
+
+test('Les miettes d\'une image tombent, une ligne sûre garde ses petits mots', () => {
+  const line = (...words) => words.map(([text, confidence]) => ({ text, confidence }));
+  assert.equal(sureLines([
+    line(['ve', 91]), line(['| NA', 30], ['“', 12]), line(['ReraSCé', 22]), line(['2R', 80]),
+    line(['Critique', 93], ['-', 90], ['La', 88], ['Lisière', 90], ['~{', 9]), line(['L\'an', 92], ['V', 41]), line(['0751-6002', 88]),
+  ]), 'Critique - La Lisière\nL\'an V\n0751-6002');
+  assert.equal(sureLines([]), '');
 });

@@ -289,12 +289,23 @@ Décisions (voir `docs/proposition-famille.md`) : D1 a, D2 a, D3 a, D4 a.
 
 - **Poids** : environ 4,7 Mo au premier usage (moteur 3,9 Mo, français 0,7 Mo, `4.0.0_best_int`), gardés dans un cache à part (`lecteur-texte-7.0.0`) que les mises à jour n'effacent pas. Vérifié sous Chrome : chargement à froid, puis lecture avec jsDelivr coupé. jsDelivr remplacé par une copie locale pour cet essai, le réseau de la machine étant instable.
 - **Moteur** : chargé par `importScripts`, donc sans CORS ; `sw.js` le redemande avec CORS, sinon sa réponse ne se garde pas. `createWorker` ne finit jamais si la langue manque : seul `errorHandler` l'annonce, d'où l'attente bornée.
-- **Passages** : gris, puis les deux canaux où l'encre se détache le mieux, trois au plus ; arrêt dès 85 % de confiance. Bornes de contraste à un pour mille : à 2 %, trois lignes sur une page blanche étaient prises pour du bruit et rien n'était lu.
+- **Passages** (1.142.0, devenus le secours en 1.143.0) : gris, puis les deux canaux où l'encre se détache le mieux, trois au plus ; arrêt dès 85 % de confiance. Bornes de contraste à un pour mille : à 2 %, trois lignes sur une page blanche étaient prises pour du bruit et rien n'était lu.
 - **Pages dessinées** (ordinateur) : texte noir tourné d'un quart, jaune sur bleu entouré, page de titre, ligne de presse : tout lu juste, 94 et 95 % sur les deux premières ; 3 s chargement compris, 1 s ensuite. **Cela ne dit rien des vraies pages.**
 
-| Vraie page | Appareil | Titres retrouvés | Temps | Remarque |
-|---|---|---|---|---|
-| *à remplir* | | | | |
+- **L'encre seule** (1.143.0, `js/page-ink.js`), après l'essai de l'utilisateur sur Casus Belli n° 48. Le papier est estimé autour de chaque point (fermeture : le plus clair alentour, puis le plus sombre de ces clairs) ; l'encre est l'écart à ce papier, dans le canal où elle se voit le mieux, puis les lignes pâles sont remontées. Ombre portée, encarts et images s'effacent. Premier passage en « page à colonnes », second en mots épars si la confiance est sous 85, la photo telle quelle si elle reste sous 50.
+- **Miettes** : une ligne ne reste que si elle porte un mot de trois lettres (ou un nombre de quatre chiffres) lu à 60 % au moins.
+- **Écarté** : agrandir deux fois, accentuer la netteté (aucun gain) ; repérer et redresser les lignes soi-même (pire).
+
+Casus Belli n° 48, photos de l'utilisateur en 1666 × 2212, ombre du téléphone sur la page, lues sur l'ordinateur. Un titre compte s'il se retrouve par un de ses mots :
+
+| Page | Zone | 1.142.0 | 1.143.0 |
+|---|---|---|---|
+| Sommaire, gauche | page entière | 3 sur 27 | 25 sur 27 |
+| Sommaire, gauche | sommaire entouré | 21 sur 27 | 25 sur 27 |
+| Sommaire, droite (floue) | page entière | 0 sur 22 | 14 sur 22 |
+| Sommaire, droite (floue) | sommaire entouré | 0 sur 22 | 12 sur 22 |
+
+Les titres manquants de la page de droite sont sur des lignes bougées (« Nightstalker », « Tamnis ») ; à gauche, sur de l'orange pâle. 2 à 3 secondes pour une zone, 7 à 11 pour une page entière, trois lectures lancées à la fois. **Temps sur le téléphone : non mesuré.**
 
 ## Lancer et tester
 

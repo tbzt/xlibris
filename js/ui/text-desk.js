@@ -5,7 +5,7 @@
 import { localDay } from '../day.js';
 import { closeReader, openPhoto, readPage, turned } from '../ocr.js';
 import { dropPhotos, keepPhoto, notePhoto, photosFor } from '../page-photos.js';
-import { LAYOUTS, defaultLayout, linesOf, turnZone, valueFor, zoneBetween } from '../page-text.js';
+import { DEFAULT_LAYOUT, LAYOUTS, linesOf, turnZone, valueFor, zoneBetween } from '../page-text.js';
 import { getItem, getLibrary, getUser, saveItem } from '../store.js';
 import { TEXT_MAX, withText } from '../texts.js';
 import { countOf } from '../words.js';
@@ -99,7 +99,7 @@ export async function openTextDesk({ volume = null, entree = null, nom, texte: e
     const take = el('section', {},
       el('h3', {}, 'Photographier une page'),
       el('p', { className: 'note' }, 'La lecture se fait sur cet appareil : aucune photo n\'est envoyée. La première fois, le lecteur se télécharge (environ 5 Mo).'),
-      advised() ? '' : el('p', { className: 'note' }, 'Posez la page bien à plat, avec une lumière de côté et sans reflet.'),
+      advised() ? '' : el('p', { className: 'note' }, 'Le plus important est la netteté : page à plat, bien éclairée, téléphone immobile. Une photo par page.'),
       photoInput, el('label', { htmlFor: 'desk-photo', className: 'button' }, photos.length ? 'Prendre une autre photo' : 'Prendre ou choisir une photo'));
     if (fiche) { place.replaceChildren(waiting, take); return; }
     const area = el('textarea', { id: 'desk-text', rows: edited ? 14 : 6, value: edited?.texte ?? '' });
@@ -153,7 +153,7 @@ export async function openTextDesk({ volume = null, entree = null, nom, texte: e
       frame.hidden = !zone;
       whole.disabled = !zone;
       if (zone) for (const [name, value] of Object.entries({ left: zone.x, top: zone.y, width: zone.l, height: zone.h })) frame.style[name] = `${value * 100}%`;
-      for (const radio of layouts.querySelectorAll('input')) radio.checked = radio.value === (photo.disposition ?? defaultLayout(zone));
+      for (const radio of layouts.querySelectorAll('input')) radio.checked = radio.value === (photo.disposition ?? DEFAULT_LAYOUT);
       read.textContent = `${zone ? 'Lire cette zone' : 'Lire toute la page'}${area.value.trim() ? ', à la suite' : ''}`;
     };
     const draw = () => {
@@ -226,7 +226,7 @@ export async function openTextDesk({ volume = null, entree = null, nom, texte: e
         recount();
         note({ texte: area.value }, false);
         const seconds = Math.max(1, Math.round(answer.duree / 1000));
-        status.textContent = `Lu en ${countOf(seconds, 'seconde')}, confiance ${answer.confiance} %.${answer.confiance < 70 ? ' Une zone plus petite se lit mieux.' : ''}`;
+        status.textContent = `Lu en ${countOf(seconds, 'seconde')}, confiance ${answer.confiance} %.${answer.confiance < 70 ? ' À relire de près : une photo bien nette, ou une seule colonne entourée, se lit mieux.' : ''}`;
         showResult();
       } finally {
         read.disabled = false;
@@ -258,7 +258,7 @@ export async function openTextDesk({ volume = null, entree = null, nom, texte: e
     place.replaceChildren(
       photos.length > 1 ? el('p', { className: 'desk-rank' }, `Photo ${rank + 1} sur ${photos.length}`,
         el('button', { type: 'button', className: 'link', onclick: () => attempt(() => showPhoto(photos[(rank + 1) % photos.length])) }, 'Passer à la suivante')) : '',
-      el('p', { className: 'desk-help' }, 'Entourez le texte en glissant sur la photo : une zone se lit bien mieux qu\'une page.'),
+      el('p', { className: 'desk-help' }, 'Lisez toute la page, ou entourez une partie en glissant sur la photo.'),
       stage, el('div', { className: 'desk-tools' }, turn, whole), layouts, read, status, result, finish,
       el('div', { className: 'card-exits' },
         el('button', { type: 'button', className: 'link', onclick: () => sheet.toggle(false) }, 'Plus tard'),

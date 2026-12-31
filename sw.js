@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.142.0';
+const VERSION = '1.143.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -133,7 +133,7 @@ const APP_FILES = [
   'js/market.js',
   'js/merge.js',
   'js/pdf.js',
-  'js/photo.js', 'js/texts.js', 'js/page-text.js', 'js/ocr.js', 'js/page-photos.js', 'js/ui/text-desk.js', 'js/ui/page-texts.js',
+  'js/photo.js', 'js/texts.js', 'js/page-text.js', 'js/page-ink.js', 'js/ocr.js', 'js/page-photos.js', 'js/ui/text-desk.js', 'js/ui/page-texts.js',
   'js/words.js',
   'js/proposals.js',
   'js/publisher.js',

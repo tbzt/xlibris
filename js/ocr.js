@@ -1,7 +1,8 @@
 // Lecteur de texte (S172) : tesseract.js, sur l'appareil. Rien n'est envoyé ; seul le lecteur se télécharge, au premier usage (environ 4,7 Mo,
 // français compris), puis sw.js le garde. Toutes les adresses sont épinglées, celles que la bibliothèque choisirait elle-même comprises.
 
-import { CHANNELS, GOOD_ENOUGH, LAYOUTS, cleanRead, cropOf, defaultLayout, greyOf, passesFor, scoreOf, spreadOf, stretched } from './page-text.js';
+import { addInk, printed } from './page-ink.js';
+import { CHANNELS, DEFAULT_LAYOUT, GOOD_ENOUGH, LAYOUTS, POOR, cropOf, greyOf, passesFor, scoreOf, spreadOf, stretched, strokeOf, sureLines } from './page-text.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/';
 const LIBRARY = `${CDN}tesseract.js@7.0.0/dist/tesseract.esm.min.js`;
@@ -12,6 +13,7 @@ const PATHS = {
   cacheMethod: 'none', // sw.js le garde déjà ; sans quoi il ouvrirait sa propre base
 };
 const LOAD_MS = 120_000; // un réseau lent
+const SCATTERED = 1.1; // en mots épars, les colonnes s'entremêlent : il faut nettement plus de texte pour le préférer
 const READ_MS = 90_000; // un passage
 
 const late = (promise, delay, message) => {
@@ -96,14 +98,33 @@ function imageOf(source, pass) {
   canvas.getContext('2d').putImageData(image, 0, 0);
   return canvas;
 }
-const wordsOf = (blocks) => (blocks ?? []).flatMap(({ paragraphs }) => paragraphs.flatMap(({ lines }) => lines.flatMap(({ words }) => words)));
+const breathe = () => new Promise((resolve) => { setTimeout(resolve); }); // l'écran reste vivant entre deux calculs
+/** L'image du premier passage : l'encre seule, sans papier, ombre ni aplat. r : demi-largeur du plus gros trait gardé, en points. */
+async function inkImage(source, dark, r) {
+  const { width, height, data } = source;
+  const ink = new Uint8Array(width * height);
+  for (let rank = 0; rank < 3; rank += 1) {
+    const channel = new Uint8Array(ink.length);
+    for (let index = 0; index < ink.length; index += 1) channel[index] = dark ? 255 - data[index * 4 + rank] : data[index * 4 + rank];
+    addInk(ink, channel, width, height, r);
+    await breathe();
+  }
+  const grey = printed(ink, width, height, r);
+  const image = new ImageData(width, height);
+  for (let index = 0; index < grey.length; index += 1) image.data.set([grey[index], grey[index], grey[index], 255], index * 4);
+  const canvas = canvasOf(width, height);
+  canvas.getContext('2d').putImageData(image, 0, 0);
+  return canvas;
+}
+const linesIn = (blocks) => (blocks ?? []).flatMap(({ paragraphs }) => paragraphs.flatMap(({ lines }) => lines.map(({ words }) => words)));
 
 /**
- * Lit une zone de la photo. Trois passages au plus : gris, puis les canaux où le texte se détache le mieux ; le meilleur est gardé.
+ * Lit une zone de la photo : l'encre seule (js/page-ink.js), relue en mots épars si le premier passage hésite, puis la photo telle quelle si rien
+ * n'en sort. Le meilleur passage est gardé.
  * tours : quarts de tour ; zone : sur la photo tournée, null pour toute la page ; disposition : clé de LAYOUTS ; onStep(phrase).
  * → { texte, confiance, passages, duree } (duree en millisecondes, chargement du lecteur non compris).
  */
-export async function readPage(bitmap, { tours = 0, zone = null, disposition = defaultLayout(zone), onStep = () => {} } = {}) {
+export async function readPage(bitmap, { tours = 0, zone = null, disposition = DEFAULT_LAYOUT, onStep = () => {} } = {}) {
   onStep('Ouverture du lecteur de texte…');
   listener = ({ status, progress }) => { if (/loading/.test(status) && progress < 1) onStep('Chargement du lecteur de texte, la première fois seulement…'); };
   const worker = await ready();
@@ -115,18 +136,30 @@ export async function readPage(bitmap, { tours = 0, zone = null, disposition = d
   context.drawImage(page, sx, sy, sw, sh, 0, 0, width, height);
   const source = context.getImageData(0, 0, width, height);
   const counts = countsOf(source.data);
-  const passes = passesFor(Object.fromEntries(CHANNELS.map((name) => [name, spreadOf(counts[name])])));
+  const spreads = Object.fromEntries(CHANNELS.map((name) => [name, spreadOf(counts[name])]));
   let best = null;
   let passages = 0;
+  const pass = async (image, layout) => {
+    passages += 1;
+    listener = ({ status, progress }) => { if (status === 'recognizing text') onStep(`Lecture, passage ${passages} : ${Math.round(progress * 100)} %`); };
+    await worker.setParameters({ tessedit_pageseg_mode: LAYOUTS[layout].psm, preserve_interword_spaces: '0' });
+    const { data } = await late(worker.recognize(image, {}, { text: true, blocks: true }), READ_MS, 'délai dépassé');
+    const lines = linesIn(data.blocks);
+    const read = { texte: sureLines(lines), confiance: data.confidence ?? 0, score: scoreOf(lines.flat()) };
+    if (!best || read.score > best.score * (layout === 'epars' ? SCATTERED : 1)) best = read;
+  };
+  const settled = (level) => best.texte && best.confiance >= level;
   try {
-    await worker.setParameters({ tessedit_pageseg_mode: LAYOUTS[disposition].psm, preserve_interword_spaces: '0' });
-    for (const pass of passes) {
-      passages += 1;
-      listener = ({ status, progress }) => { if (status === 'recognizing text') onStep(`Lecture, passage ${passages} : ${Math.round(progress * 100)} %`); };
-      const { data } = await late(worker.recognize(imageOf(source, pass), {}, { text: true, blocks: true }), READ_MS, 'délai dépassé');
-      const read = { texte: cleanRead(data.text), confiance: data.confidence ?? 0, score: scoreOf(wordsOf(data.blocks)) };
-      if (!best || read.score > best.score) best = read;
-      if (read.texte && read.confiance >= GOOD_ENOUGH) break;
+    onStep('Préparation de la page…');
+    await breathe();
+    const ink = await inkImage(source, spreads.gris.sombre, strokeOf(Math.min(page.width, page.height), width / sw));
+    await pass(ink, disposition);
+    if (!settled(GOOD_ENOUGH) && disposition !== 'epars') await pass(ink, 'epars');
+    if (!settled(POOR)) {
+      for (const plain of passesFor(spreads)) {
+        await pass(imageOf(source, plain), disposition);
+        if (settled(GOOD_ENOUGH)) break;
+      }
     }
   } catch (error) {
     console.warn('Lecture de la page :', error);
