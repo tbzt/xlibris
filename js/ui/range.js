@@ -1,6 +1,7 @@
 // Écran d'une gamme de jeu de rôle (S55) : ce que l'on a, ce qui manque d'après les listes lues, d'où viennent ces listes.
 // « #/gamme » : toutes les gammes ; « #/gamme?nom=… » : l'une d'elles. Une page ou une requête par geste.
 
+import { tomeText } from '../issues.js';
 import { localDay } from '../day.js';
 import { getRelay } from '../keys.js';
 import {
@@ -332,7 +333,7 @@ export function renderRange(root) {
   function timeline(comparison, range, editable) {
     const STATES = { possede: 'possédé', wishlist: 'en wishlist', attendu: 'attendu', emprunte: 'emprunté', autre: 'autre édition chez vous', manque: 'manque' };
     const line = ({ type, etat, item, volume }) => {
-      const title = item ? [item.meta.sousTitre && rangeId(item.meta.titre) === id ? item.meta.sousTitre : item.meta.titre, item.meta.tome && `tome ${item.meta.tome}`].filter(Boolean).join(', ') : titleOf(volume);
+      const title = item ? [item.meta.sousTitre && rangeId(item.meta.titre) === id ? item.meta.sousTitre : item.meta.titre, tomeText(item.meta, item.type)].filter(Boolean).join(', ') : titleOf(volume);
       const sale = volume?.vus.philibert && stillListed(range, volume, 'philibert') && 'en vente chez Philibert';
       const about = [type && RANGE_TYPES[type] !== title && RANGE_TYPES[type], item ? item.meta.edition : volume.edition, item ? item.meta.editeur : volume.editeur, STATES[etat], !item && sale].filter(Boolean).join(' · ');
       return el('li', { 'data-state': etat },

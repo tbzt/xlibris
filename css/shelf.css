@@ -216,6 +216,7 @@ a.spine { text-decoration: none; }
 .spine-artist { font-size: .85em; font-weight: 600; } /* S33 : disque seul de son artiste */
 .spine-volume { font: 600 min(var(--t-s), 16px)/1 var(--serif); font-variant-numeric: lining-nums; }
 .spine-volume:empty { display: none; }
+.spine-volume.is-long { writing-mode: vertical-rl; text-orientation: sideways; transform: rotate(180deg); white-space: nowrap; } /* S170 : « 4000 », « HS 3 » */
 
 /* Écran tactile (S34, revue n° 2, R7) : un dos fait au moins 24 px de large, la cible minimale (WCAG 2.2, 2.5.8). */
 @media (pointer: coarse) {

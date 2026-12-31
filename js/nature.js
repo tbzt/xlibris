@@ -6,7 +6,7 @@ import { rayonOfType } from './catalog.js';
 
 /** 'texte' | 'planches' | 'jdr' | 'jeu' | 'disque' | 'film'. */
 export function natureOf({ type }) {
-  if (['bd', 'manga', 'comics'].includes(type)) return 'planches';
+  if (['bd', 'manga', 'comics', 'magazine'].includes(type)) return 'planches'; // S170 : un numéro, d'abord sa place parmi les autres
   if (type === 'jdr') return 'jdr';
   if (['jeu', 'jeuvideo'].includes(type)) return 'jeu';
   const rayon = rayonOfType(type);
@@ -32,17 +32,17 @@ const NOTICE = {
   texte: ['L\'œuvre', 'Cette édition'], planches: ['L\'œuvre', 'Cette édition'], jdr: ['Le jeu', 'Cet ouvrage'],
   jeu: ['Le jeu', 'Cette boîte'], disque: ['L\'album', 'Ce pressage'], film: ['L\'œuvre', 'Cette édition'],
 };
-const TITLES = { single: 'Le disque', compilation: 'La compilation', bo: 'La bande originale' };
+const TITLES = { magazine: 'Le magazine', single: 'Le disque', compilation: 'La compilation', bo: 'La bande originale' };
 export const noticeTitles = (item) => {
   const [work, object] = NOTICE[natureOf(item)];
-  return [TITLES[item.type] ?? work, item.type === 'jeuvideo' ? 'Cette édition' : object];
+  return [TITLES[item.type] ?? work, { jeuvideo: 'Cette édition', magazine: 'Ce numéro' }[item.type] ?? object];
 };
 
 /** Lignes de la notice qui passent devant, après la catégorie ; les autres gardent leur ordre. */
 const LEADS = {
   jdr: ['Gamme', 'Système de jeu', 'Univers', 'Type d\'ouvrage', 'Édition'],
   jeu: ['Joueurs', 'Durée', 'Âge', 'Mécanismes'],
-  planches: ['Série', 'Tome'],
+  planches: ['Série', 'Tome', 'Magazine', 'Numéro', 'Parution'],
   disque: ['Artiste(s)', 'Genre', 'Styles', 'Label', 'Pressage'],
   film: ['Réalisation', 'Genre'],
 };

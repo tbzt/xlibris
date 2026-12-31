@@ -73,3 +73,8 @@ par recherche web limitée au site (`site:decitre.fr` …).
 `bnf-cadre-classement.txt` : liste officielle du cadre de classement de la Bibliographie nationale française
 (zone UNIMARC 686, PDF de la BnF, adresse dans le fichier) et valeurs réellement lues dans le catalogue
 (686 et 105 de Les Fleurs du mal, Cyrano de Bergerac, notices anciennes). Base de `js/genre.js`.
+
+## Périodiques, BnF (S170, 2026-12-31)
+
+`bnf-periodique-casus.xml` et `bnf-periodique-okapi.xml` : réponses réelles du SRU à `bib.title all "…" and bib.recordtype any "per"`.
+Numérotations en 207 $a (une sous-zone par époque), ISSN en 011 $a, périodicité en 326 $a, éditeurs datés en 210. Base de `js/periodicals.js`.

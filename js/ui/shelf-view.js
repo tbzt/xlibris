@@ -8,6 +8,7 @@ import { shelfRuns } from '../arrangement.js';
 import { spineLook } from '../house.js';
 import { currentLoan } from '../item-edit.js';
 import { progressOf } from '../progress.js';
+import { isMagazine, issueTitle } from '../issues.js';
 import { describeItem, spineHeight, spineName, spineSize, spineTitle } from '../spine.js';
 import { normalize } from '../search.js';
 import { seriesId, withReserved } from '../series.js';
@@ -33,18 +34,23 @@ const sized = (item, ctx) => { const { width, height: usual } = spineSize(item);
 const TITLE_MIN = 11; // px
 const TITLE_MAX = 21;
 const CHAR = .54; // largeur moyenne d'un caractère, en corps
+// S170 : un numéro de magazine (« 4000 », « 4001-4002 ») ne tient pas en travers d'un dos étroit ; il s'écrit alors dans le sens du titre.
+const isLong = (tome) => String(tome ?? '').length > 3;
+const volumeRoom = (tome) => (!tome ? 0 : isLong(tome) ? 10 + String(tome).length * 8 : 22);
+/** Titre au dos : un numéro sans accroche ne dit que son magazine, le numéro est au pied. */
+const onSpine = (item) => (isMagazine(item) && item.meta.titre === issueTitle(item.meta.serie, item.meta.tome) ? item.meta.serie : spineTitle(item));
 const LOOK_ROOM = { filets: .2, bande: .1, pied: .1, piece: .32, cadre: .12 }; // part de la hauteur prise par le dessin
 
 /** Rayonnage (S154) : le dessin de la maison, le titre au corps qui tient dans le dos (deux lignes s'il est épais), le ruban à la page lue. */
 function dress(node, item, { width, height, named }) {
   const { look, sans } = spineLook(item);
   Object.assign(node.dataset, { look, ...(sans ? { sans: '' } : {}) });
-  const room = (height - 22) * (1 - (LOOK_ROOM[look] ?? 0)) - (item.meta.tome ? 22 : 0);
+  const room = (height - 22) * (1 - (LOOK_ROOM[look] ?? 0)) - volumeRoom(item.meta.tome);
   const cap = Math.min(TITLE_MAX, look === 'cadre' ? width - 14 : width * .66); // dans le cadre, pas dessus
-  let length = spineTitle(item).length;
+  let length = onSpine(item).length;
   const name = named ? spineName(item).length : 0;
   if (name && (room * (width >= 34 ? 1.6 : 1)) / ((length + name + 3) * CHAR) >= TITLE_MIN) length += name + 3;
-  else if (name) node.querySelector('.spine-title').replaceChildren(spineTitle(item)); // le nom ferait couper le titre
+  else if (name) node.querySelector('.spine-title').replaceChildren(onSpine(item)); // le nom ferait couper le titre
   let size = Math.min(cap, room / (length * CHAR));
   if (size < Math.min(cap, 15) && width >= 34) {
     const two = Math.min(cap, width * .36, (room * 2 * .82) / (length * CHAR)); // .82 : une ligne ne se remplit jamais tout à fait
@@ -68,11 +74,11 @@ export function spine(item, ctx, { withArtist = true } = {}) {
     : ['button', {
       ...common, type: 'button', 'aria-expanded': String(item.id === ctx.selectedId), 'aria-controls': 'record', 'data-id': item.id, onclick: () => ctx.onPick(item.id),
     }]),
-  ...(isFace ? [coverImage(item, { loading: 'lazy' })] : loan ? [el('span', { className: 'spine-title' }, el('strong', {}, `Chez ${loan.a}`), ` ${spineTitle(item)}`)] : [
+  ...(isFace ? [coverImage(item, { loading: 'lazy' })] : loan ? [el('span', { className: 'spine-title' }, el('strong', {}, `Chez ${loan.a}`), ` ${onSpine(item)}`)] : [
     // Disque, livre (S138) : l'artiste ou l'auteur est sur l'étiquette de sa suite ; seul, il précède le titre, en plus petit (S33, R6).
     el('span', { className: 'spine-title' },
-      ...(withArtist && spineName(item) ? [el('span', { className: 'spine-artist' }, spineName(item)), '\u00a0— '] : []), spineTitle(item)),
-    el('span', { className: 'spine-volume' }, item.meta.tome),
+      ...(withArtist && spineName(item) ? [el('span', { className: 'spine-artist' }, spineName(item)), '\u00a0— '] : []), onSpine(item)),
+    el('span', { className: `spine-volume${isLong(item.meta.tome) ? ' is-long' : ''}` }, item.meta.tome),
   ]));
   if (ctx.style === 'rayonnage') {
     const { cloth, clair } = spineCloth(item, ctx.colorOf(item));

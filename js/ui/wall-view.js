@@ -88,6 +88,7 @@ function stackCount(items, missing) {
   if (isAlbum(items[0])) return formatsText(items);
   const known = missing.get(seriesId(items[0]));
   if (items[0].meta.serie && known) return `${countOf(known.possedes.length, 'tome')} sur ${known.possedes.length + known.wishlist.length + known.attendus.length + known.manquants.length}`;
+  if (items[0].type === 'magazine') return countOf(items.length, 'numéro'); // S170
   return items[0].meta.serie ? countOf(items.length, 'tome') : plural(items.length, 'volume');
 }
 

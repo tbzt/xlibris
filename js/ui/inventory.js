@@ -1,6 +1,7 @@
 // Écran Inventaire (S16) : liste imprimable des volumes possédés (assurance), avec ce qui touche à leur valeur (S114) : volumes à
 // estimer, cotes des disques. L'Entretien est dans js/ui/upkeep.js depuis S114.
 
+import { titleWithTome } from '../issues.js';
 import { localDay } from '../day.js';
 import { toEstimate } from '../estimation.js';
 import { STALE_DAYS, quotesOverview, refreshQuote, staleQuotes } from '../market.js';
@@ -18,7 +19,7 @@ import { formatDay, plural } from './view-helpers.js';
 const PAUSE_MS = 1100; // une requête par seconde au plus
 const today = () => localDay();
 const money = (amount) => amount.toLocaleString('fr', { style: 'currency', currency: 'EUR' });
-const titleOf = ({ meta }) => `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}`;
+const titleOf = ({ type, meta }) => titleWithTome(meta, type);
 
 /** Fourchette d'estimation en euros, ou null (une estimation n'existe qu'avec une annonce sourcée). */
 function estimateOf({ estimation }) {

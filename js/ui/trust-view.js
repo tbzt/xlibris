@@ -1,6 +1,7 @@
 // Confiance dans une fiche, en clair (S53) : phrase de synthèse, désaccords, autres couvertures, notices.
 // Partagé par la fiche, le Scanner et l'Entretien.
 
+import { titleWithTome } from '../issues.js';
 import { groupedValues } from '../choices.js';
 import { COMPARED, disagreements, fieldState, otherCovers, trustSummary } from '../evidence.js';
 import { distinctions } from '../triage.js';
@@ -74,7 +75,7 @@ export function noticeList(notices, onPick) {
   const texts = distinctions(notices.map(({ candidate }) => ({ fields: { meta: { ...candidate.fields.meta, titre: null, tome: null } } })));
   return el('ul', { className: 'trust-notices' }, ...notices.map((notice, index) => {
     const { meta } = notice.candidate.fields;
-    const name = [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
+    const name = titleWithTome(meta);
     return el('li', {},
       el('div', {}, el('strong', {}, name), el('span', { className: 'note' }, ` ${[sourcePhrase(notice.source), texts[index]].filter(Boolean).join(' · ')}`)),
       el('button', { type: 'button', 'aria-label': `Prendre la notice « ${name} » de ${sourcePhrase(notice.source)}`, onclick: () => onPick(notice) }, 'Prendre'));

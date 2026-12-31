@@ -4,6 +4,7 @@
 //
 // Première fois (aucun document) : les traits déjà mérités se notent sans date, et une seule ligne, une fois par appareil, invite à le voir.
 
+import { weighed } from '../issues.js';
 import { localDay } from '../day.js';
 import { cleanGuardian, duePearl, dueTraits, lastingTastes, stageOf, withPearl, withTraits, withoutPearl, withoutTrait } from '../guardian.js';
 import { isOnShelf } from '../finds.js';
@@ -63,7 +64,7 @@ function check() {
     recent.set(`perle~${pearl}`, { place: 'perle', motif: pearl, at: Date.now() });
   }
   saveGuardian(next); // n'écrit que ce qui change
-  if (!next.rencontre && stageOf(next, items.filter(isOnShelf).length) === 'entier') invite();
+  if (!next.rencontre && stageOf(next, weighed(items.filter(isOnShelf))) === 'entier') invite();
 }
 
 /** Lancé une fois par l'application. */

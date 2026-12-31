@@ -8,6 +8,7 @@ import { arrangeItems } from './arrangement.js';
 import { categoryOf } from './catalog.js';
 import { fieldState } from './evidence.js';
 import { normalize } from './search.js';
+import { isMagazine } from './issues.js';
 import { seriesId, tomeNumber } from './series.js';
 
 const NEIGHBOURS = 3; // dos montrés de chaque côté dans la scène
@@ -61,7 +62,7 @@ export function placeText(place) {
 
 /** Série qui se rejoint : le tome arrivé comble un trou entre deux tomes présents ; au moins trois se suivent. */
 function seriesJoined(item, others) {
-  if (!shown(item, 'serie') || !shown(item, 'tome')) return null;
+  if (isMagazine(item) || !shown(item, 'serie') || !shown(item, 'tome')) return null;
   const tome = tomeNumber(item.meta.tome);
   const key = seriesId(item);
   if (!tome || !key) return null;

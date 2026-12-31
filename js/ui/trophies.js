@@ -5,6 +5,7 @@
 // Première ouverture : les médailles déjà acquises se découvrent une à une, une seule fois, en moins de quatre secondes ;
 // un toucher montre tout ; animations réduites : tout d'un coup.
 
+import { isMagazine } from '../issues.js';
 import { MOTIFS } from '../exlibris.js';
 import { FAMILIES, LEVEL_NAMES, MEDAL_MOTIFS, TROPHIES, cleanTrophies, nextStep, progress, stepText } from '../trophies.js';
 import { getItems, getLibrary, getLibraryReader, getSeriesTotals, getTrophies, getUser, saveTrophies, subscribe } from '../store.js';
@@ -92,6 +93,7 @@ export function renderTrophies(root) {
           el('h2', {}, famille),
           el('ul', { className: 'trophy-list' }, ...here.map((trophy) => card(trophy, saved.obtenus[trophy.id], values, kinds)))) : '';
       }),
+      total && getItems().some(isMagazine) ? el('p', { className: 'note' }, 'Quatre magazines comptent pour un volume, sur l\'étagère comme dans les lectures.') : '',
       total && !kinds.includes('collection') ? el('p', { className: 'note' }, 'Ici, seules vos lectures et vos prêts font avancer les trophées : la collection compte dans vos propres bibliothèques.') : ''));
     if (total && stored && !saved.ceremonie && !revealed) ceremony(saved);
   }

@@ -4,6 +4,7 @@
 // Un fait : { cle, rang, sur, repere, date, genre, titre, note, salle, volumes, ouvert, fil: { sorte, de, jours, borne } | null, grand, moment,
 // mots, phrases, raconte }. cle, rang et repere servent d'attache aux phrases : prêts, parties et lectures n'ont pas d'identifiant à eux.
 
+import { titleWithTome } from './issues.js';
 import { arrivalOf, arrivalText, isFullDay, middleOf, presentSince } from './arrival.js';
 import { activityOfType } from './catalog.js';
 import { localDay } from './day.js';
@@ -50,7 +51,7 @@ const dayText = (day) => formatted(day, { day: 'numeric', month: 'long' }).repla
 const monthsBetween = (from, to) => `De ${formatted(from, { month: 'long', ...(from.slice(0, 4) === to.slice(0, 4) ? {} : { year: 'numeric' }) })} à ${from.slice(0, 4) === to.slice(0, 4) ? formatted(to, { month: 'long' }) : monthText(to)}`
   .replace(/^De (?=[aeiouyâéèêô])/i, 'D\'');
 
-export const nameOf = ({ meta }) => `${meta?.titre ?? 'Sans titre'}${meta?.tome ? `, tome ${meta.tome}` : ''}`;
+export const nameOf = ({ type, meta }) => titleWithTome({ ...meta, titre: meta?.titre ?? 'Sans titre' }, type);
 const DONE = { lecture: ['lu', 'relu', 'Première lecture notée'], film: ['vu', 'revu', null], jeu: ['joué', 'rejoué', null] };
 
 /** Un volume parti, tel qu'il était : sa fiche courte et la lecture de cette personne (js/departures.js). */

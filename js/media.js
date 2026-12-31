@@ -30,7 +30,7 @@ export const hasStyles = (type) => isMusic(type) || printed(type);
 
 // Champ du formulaire → médias où il a un sens ; un champ absent d'ici vaut pour tous.
 const FIELD_MEDIA = {
-  titreOriginal: (type) => printed(type) || isScreen(type),
+  titreOriginal: (type) => (printed(type) && type !== 'magazine') || isScreen(type),
   serie: (type) => printed(type) || type === 'serie',
   tome: (type) => printed(type) || type === 'serie',
   gamme: (type) => ['jdr', 'livrejeu', 'jeu'].includes(type),
@@ -40,11 +40,15 @@ const FIELD_MEDIA = {
   duree: isGame,
   ageMin: isGame,
   mecanismes: isGame,
-  collection: printed,
+  collection: (type) => printed(type) && type !== 'magazine',
   forme: (type) => type === 'livre', // S122
   styles: hasStyles,
   pages: printed,
-  isbn: printed,
+  isbn: (type) => printed(type) && type !== 'magazine',
+  auteurs: (type) => type !== 'magazine', // S170
+  autres: (type) => type !== 'magazine',
+  issn: (type) => type === 'magazine',
+  parution: (type) => type === 'magazine',
   pdf: printed,
   // Un film ou une partie tient dans la journée : la date de début n'y dit rien.
   debut: (type) => !['film', 'docu', 'spectacle', 'jeu'].includes(type),
@@ -63,11 +67,15 @@ export const styleHint = (type) => `Autant que vous voulez, séparés par des vi
 export function genreHint(type) {
   const examples = isMusic(type) ? 'Genre Discogs (Rock, Electronic…)' : isScreen(type) ? 'Comédie, policier, animation…'
     : isGame(type) ? 'Stratégie, ambiance, coopératif…' : type === 'jdr' ? 'Fantastique, science-fiction, enquête…' : type === 'livre' ? 'Policier, science-fiction, horreur…' : 'Aventure, humour, historique…';
+  if (type === 'magazine') return 'Jeu de rôle, science, musique… ; sert au filtre et au rangement.';
   return `${examples} ; sert au filtre et au rangement.`;
 }
 
+/** S170 : la série d'un magazine est son titre, le tome son numéro. */
+export const seriesLabel = (type) => (type === 'magazine' ? 'Magazine' : 'Série');
+export const tomeLabel = (type) => (type === 'magazine' ? 'Numéro' : 'Tome');
 export const editionLabel = (type) => (isMusic(type) ? 'Pressage' : 'Édition');
-export const printedPriceHint = (type) => `Prix ${printed(type) ? 'imprimé sur le livre' : 'du neuf à sa sortie'} ; un nouveau montant est noté en euros.`;
+export const printedPriceHint = (type) => `Prix ${type === 'magazine' ? 'imprimé sur la couverture' : printed(type) ? 'imprimé sur le livre' : 'du neuf à sa sortie'} ; un nouveau montant est noté en euros.`;
 
 /** Mot de la date de fin : « terminé » un livre, « vu » un film, « joué » à un jeu de société ; « abandonné » partout. */
 export function endWord(type, statut) {

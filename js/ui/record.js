@@ -1,9 +1,10 @@
 // Fiche d'un item, en notice (S47) : cartouche ; mon exemplaire (statut, note, actions) ; la série ou la gamme ;
 // l'estimation ; les sources ; la notice complète, repliée.
 
+import { isMagazine, issueText, periodText, titleWithTome, tomeText } from '../issues.js';
 import { arrivalText } from '../arrival.js';
 import { localDay } from '../day.js';
-import { editionLabel, endWord, factsText } from '../media.js';
+import { editionLabel, endWord, factsText, seriesLabel, tomeLabel } from '../media.js';
 import { ageText, durationText, playersText } from '../games.js';
 import { learnRatio, trueRatio } from '../cover-ratio.js';
 import { SALLES, salleOf, viewOf } from '../style.js';
@@ -206,7 +207,7 @@ function tiesBlock(ties, { colorOf, onOpen }, { prose = false } = {}) {
       el('p', { className: 'tie-name' }, ...noms.map(({ entry, role }) => el('span', { className: 'tie-who' }, el('a', { href: nameHref(entry.kind, entry.nom, entry.autorite) }, entry.nom), el('span', {}, role ? DID[role] ?? ROLES[role]?.mot ?? '' : 'même univers'))),
         total > volumes.length ? el('span', {}, `${total.toLocaleString('fr')} volumes, dont ceux-ci`) : ''),
       el('ul', {}, ...volumes.map((other) => {
-        if (prose) return el('li', {}, el('button', { type: 'button', className: 'tie-title', 'aria-label': describeItem(other), onclick: () => onOpen(other.id) }, [other.meta.titre, other.meta.tome && `tome ${other.meta.tome}`].filter(Boolean).join(', ')));
+        if (prose) return el('li', {}, el('button', { type: 'button', className: 'tie-title', 'aria-label': describeItem(other), onclick: () => onOpen(other.id) }, titleWithTome(other.meta, other.type)));
         const face = coverImage(other, { className: 'strip-cover', loading: 'lazy' }) ?? plate('strip-cover', colorOf(other), spineTitle(other));
         face.style.setProperty('--ratio', coverRatio(other));
         face.style.setProperty('--scale', tileScale(other));
@@ -229,8 +230,8 @@ function notice(item, onBrowse) {
       Catégorie: categoryPath(item), // S27 : rayon et catégorie (« Livres › Roman »)
       [peopleLabel(item)]: indexed('personne', meta.auteurs, item),
       ...Object.fromEntries(othersOf(item).map(({ role, noms }) => [capitalize(ROLES[role].mot), indexed('personne', noms, item)])), // S131
-      Série: names(meta.serie, byText, onBrowse),
-      Tome: meta.tome,
+      [seriesLabel(item.type)]: names(meta.serie, byText, onBrowse),
+      [tomeLabel(item.type)]: meta.tome,
       Gamme: names(meta.gamme, byText, onBrowse),
       'Titre original': meta.titreOriginal, // S50
       Univers: univers?.valeur && el('span', {}, indexed('univers', univers.valeur), univers.deduit ? ' (déduit)' : ''),
@@ -248,12 +249,14 @@ function notice(item, onBrowse) {
       'Collection de l\'éditeur': indexed('collection', meta.collection),
       [editionLabel(item.type)]: meta.edition,
       'Type d\'ouvrage': meta.typeOuvrage,
-      Année: meta.annee,
+      Parution: periodText(meta.parution), // S170
+      Année: !meta.parution && meta.annee,
       Pages: meta.pages,
       Hauteur: meta.hauteur && `${meta.hauteur.toLocaleString('fr')} cm`, // S132
       Langue: meta.langue,
       ISBN: ids?.isbn,
       EAN: ids?.ean,
+      ISSN: ids?.issn,
       'Prix d\'origine': meta.prixInitial && `${meta.prixInitial.montant.toLocaleString('fr')} ${meta.prixInitial.devise}`,
     },
     [ownTitle(item)]: {
@@ -908,7 +911,7 @@ function companionsBlock(item, { colorOf, onOpen }) {
     const ids = addItems(numbers.map((number) => wishlistTome(item, number, today())));
     offerUndoAdd(`${nom} : ${numbers.length > 1 ? `${numbers.length} tomes ajoutés` : `tome ${numbers[0]} ajouté`} en wishlist.`, ids);
   };
-  const caption = (tome) => (kind === 'serie' && tome ? el('small', { 'aria-hidden': 'true' }, tomeNumber(tome) == null ? tome : `t. ${tomeNumber(tome)}`) : '');
+  const caption = (tome) => (kind === 'serie' && tome ? el('small', { 'aria-hidden': 'true' }, isMagazine(item) ? issueText(tome) : tomeNumber(tome) == null ? tome : `t. ${tomeNumber(tome)}`) : '');
   const place = ({ item: other, manquant }) => {
     if (manquant) {
       const face = el('span', { className: 'strip-cover strip-missing', 'aria-hidden': 'true' }, '?');
@@ -929,14 +932,14 @@ function companionsBlock(item, { colorOf, onOpen }) {
   const owned = entries.filter(({ item: other }) => other?.possession === 'possede').length;
   const wished = entries.filter(({ item: other }) => other?.possession === 'wishlist').length;
   const awaited = entries.filter(({ item: other }) => isAwaited(other ?? {})).length;
-  const side = [owned && countOf(owned, kind === 'serie' ? 'tome' : 'volume'), wished && `${wished} en wishlist`, awaited && countOf(awaited, 'attendu')].filter(Boolean).join(', ');
+  const side = [owned && countOf(owned, isMagazine(item) ? 'numéro' : kind === 'serie' ? 'tome' : 'volume'), wished && `${wished} en wishlist`, awaited && countOf(awaited, 'attendu')].filter(Boolean).join(', ');
   const missing = holdings?.manquants ?? [];
-  return strate('record-companions', `Dans la ${kind === 'serie' ? 'série' : 'gamme'}`, side,
+  return strate('record-companions', isMagazine(item) ? 'Les autres numéros' : `Dans la ${kind === 'serie' ? 'série' : 'gamme'}`, side,
     entries.length > 1 ? el('ul', { className: 'record-strip' }, ...entries.map(place)) : '',
     missing.length ? el('div', { className: 'strip-note' },
       el('p', {}, `Il vous manque ${missing.length > 1 ? 'les tomes' : 'le tome'} ${formatNumbers(missing)}.`),
       editable ? el('button', { type: 'button', className: 'link', onclick: () => wish(missing) }, missing.length > 1 ? `Ajouter les ${missing.length} en wishlist` : 'Ajouter en wishlist') : '') : '',
-    kind === 'serie' && seriesDocId(item) ? el('p', { className: 'strip-note' }, el('a', { href: seriesHref(seriesDocId(item)) }, 'Voir l\'album')) : '', // S106
+    kind === 'serie' && seriesDocId(item) ? el('p', { className: 'strip-note' }, el('a', { href: seriesHref(seriesDocId(item)) }, isMagazine(item) ? 'Voir tous les numéros' : 'Voir l\'album')) : '', // S106
     rangeNote);
 }
 
@@ -1124,7 +1127,7 @@ function orderBlock(item, rerender) {
     ...waiting.map((other) => {
       const box = el('input', { type: 'checkbox', id: `arrived-${other.id}` });
       box.addEventListener('change', () => { arrived[box.checked ? 'add' : 'delete'](other.id); label(); });
-      return el('div', { className: 'check' }, box, el('label', { htmlFor: box.id }, [other.meta.titre, other.meta.tome && `tome ${other.meta.tome}`, other.meta.sousTitre].filter(Boolean).join(', ')));
+      return el('div', { className: 'check' }, box, el('label', { htmlFor: box.id }, [other.meta.titre, tomeText(other.meta, other.type), other.meta.sousTitre].filter(Boolean).join(', ')));
     })) : '';
 
   const fields = orderFields(`order-${item.id}`, item.commande ?? {}, { campaigns: knownCampaigns(getItems()), today: today() });

@@ -6,6 +6,7 @@
 
 import { isMusicType, rayonOfType } from './catalog.js';
 import { isPeriodical } from './isbn.js';
+import { isMagazine } from './issues.js';
 import { canonicalCode, normalize } from './search.js';
 import { SUPPORT_LABELS } from './schema.js';
 import { tomeNumber } from './series.js';
@@ -68,6 +69,7 @@ export const refusalKey = (a, b) => `oeuvre:${[a.id, b.id].sort().join('|')}`;
 
 /** Raison de proposer : 'titre', 'original' (la notice de la traduction nomme l'autre titre), ou null. */
 function reasonFor(item, other) {
+  if (isMagazine(item) || isMagazine(other)) return null; // S170 : un numéro n'a pas d'autre édition
   if (rayonOfType(item.type) !== rayonOfType(other.type) || isMusicType(item.type) !== isMusicType(other.type)) return null;
   if ((item.type === 'jdr') !== (other.type === 'jdr') || tomeNumber(item.meta.tome) !== tomeNumber(other.meta.tome)) return null;
   // Jeu de rôle : le « Manuel des joueurs » de la 4e et celui de la 5e édition sont deux textes ; et une gamme commune, à défaut d'auteurs.

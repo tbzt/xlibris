@@ -5,6 +5,7 @@ import { cleanCode, parseCode } from './isbn.js';
 import { SUPPORT_LABELS, categoryOf, rayonOf } from './catalog.js';
 import { dueBorrows } from './borrow.js';
 import { listenedRecently } from './reading.js';
+import { holdsIssue, isMagazine } from './issues.js';
 import { tomeNumber } from './series.js';
 import { othersOf } from './roles.js';
 
@@ -34,6 +35,7 @@ function buildText(item) {
     meta.titre, meta.sousTitre, meta.titreOriginal, meta.serie, meta.gamme, meta.edition, meta.collection, meta.editeur, meta.genre, ...(meta.styles ?? []),
     ...(meta.auteurs ?? []), univers?.valeur, ...(etiquettes ?? []), manuel?.emplacement, item.emprunt?.lieu,
     // S27 : « manga », « vinyle », « blu-ray » trouvent la catégorie et le support.
+    isMagazine(item) && meta.tome, // S170 : « spirou 4000 », « casus hs »
     categoryOf(item).label, ...(supports ?? []).map((support) => SUPPORT_LABELS[support]),
   ].filter(Boolean).join(' '));
 }
@@ -98,6 +100,7 @@ const CODE_PART = /^\d{6,13}x?$/; // assez long pour être un bout d'ISBN ou d'E
 export function queryWords(query) {
   return normalize(query)
     .replace(/\b(?:tome|t)\.?\s+(?=\d{1,3}\b)/g, 't')
+    .replace(/(?<![\p{L}\p{N}])(?:n\s*[°º]|numero\s)\s*(?=\d)/gu, '') // S170 : « n° 58 »
     .split(/\s+/)
     .flatMap((word) => (/^\d[\d-]{8,}x?$/.test(word) ? [word.replace(/-/g, '')] : word.split(/[-–—]/)))
     .filter(Boolean);
@@ -113,7 +116,11 @@ export const hasNumber = (text, number) => new RegExp(`(?<!\\d)0*${number}(?!\\d
  */
 function wordMatcher(word) {
   const number = word.match(SHORT_NUMBER)?.[1];
-  if (number != null) return ({ meta }, text) => tomeNumber(meta.tome) === Number(number) || hasNumber(text, Number(number));
+  if (number != null) {
+    return (item, text) => (isMagazine(item) ? holdsIssue(item, Number(number)) : tomeNumber(item.meta.tome) === Number(number)) || hasNumber(text, Number(number));
+  }
+  // S170 : un numéro de magazine à quatre chiffres ; le second d'un numéro double (« 4001-4002 ») s'y trouve aussi.
+  if (/^\d{4}$/.test(word)) return (item, text) => text.includes(word) || holdsIssue(item, Number(word));
   if (CODE_PART.test(word)) return ({ ids }, text) => text.includes(word) || [ids?.isbn, ids?.ean].some((code) => code && cleanCode(code).toLowerCase().includes(word));
   return (item, text) => text.includes(word);
 }
@@ -190,7 +197,7 @@ const hasWord = (text, word) => text.split(/[^\p{L}\p{N}]+/u).includes(word);
 function wideMatcher(word) {
   const same = wordMatcher(word);
   if (Object.hasOwn(ALIASES, word)) return (item, text) => ALIASES[word](item) || hasWord(text, word);
-  if (/^\d{4}$/.test(word)) return (item, text) => text.includes(word) || String(item.meta.annee ?? '') === word;
+  if (/^\d{4}$/.test(word)) return (item, text) => same(item, text) || String(item.meta.annee ?? '') === word;
   if (!/^\p{L}+$/u.test(word)) return same;
   const singular = word.length >= 4 && /[sx]$/.test(word) ? word.slice(0, -1) : word;
   const language = LANGUAGE_WORDS[word];

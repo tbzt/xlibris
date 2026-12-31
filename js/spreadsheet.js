@@ -101,6 +101,7 @@ const TYPE_WORDS = {
   serie: ['serie', 'series', 'serie tv'],
   jeu: ['jeu de societe', 'jeux de societe', 'jeu', 'board game', 'boardgame'],
   jeuvideo: ['jeu video', 'jeux video', 'video game'],
+  magazine: ['magazine', 'magazines', 'revue', 'revues', 'periodique', 'journal'],
   livrejeu: ['livre jeu', 'livres jeux', 'livre dont vous etes le heros', 'ldvelh', 'gamebook'],
 };
 const STATUS_WORDS = {

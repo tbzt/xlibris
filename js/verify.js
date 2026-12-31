@@ -4,8 +4,9 @@
 // La réponse donne aussi l'état de la série : tomes possédés, en wishlist, manquants.
 
 import { statusLabelsFor } from './catalog.js';
+import { holdsIssue, isMagazine, parseIssue, sameIssue } from './issues.js';
 import { verdictAcross } from './libraries.js';
-import { filterItems, hasNumber, normalize, suggestQuery } from './search.js';
+import { filterItems, hasNumber, normalize, queryWords, suggestQuery } from './search.js';
 import { seriesHoldings, tomeNumber } from './series.js';
 import { workOf, workTitle } from './work.js';
 
@@ -43,15 +44,25 @@ export function verdictByTitle(groups, text) {
   if (!words.length && tome == null) return { kind: 'invalide', text: 'Indiquez au moins un mot du titre.', found: [], series: [], total: 0 };
   const query = words.join(' ');
   // Avec un numéro : le tome de ce numéro, ou un titre qui contient ce nombre (« Les 4 filles… »).
+  // S170 : « spirou 4000 », « casus hs 3 » : un magazine répond par son numéro, et par lui seul (« casus 13 » n'est pas le HS 13).
+  const issue = parseIssue(text);
+  const wanted = issue ? queryWords(issue.nom) : [];
+  const issuesOf = (items) => (!issue || !wanted.length ? [] : items.filter((item) => isMagazine(item)
+    && wanted.every((word) => normalize([item.meta.serie, item.meta.titre].join(' ')).includes(word))
+    && (/^\d+$/.test(issue.numero) ? holdsIssue(item, Number(issue.numero)) : sameIssue({ ...item, meta: { ...item.meta, tome: issue.numero } }, item))));
   const matchesOf = (items) => {
-    const candidates = filterItems(items, { query });
+    const issues = issuesOf(items);
+    if (issues.length) return issues;
+    const all = filterItems(items, { query });
+    const candidates = issue ? all.filter((item) => !isMagazine(item)) : all;
     if (tome == null) return candidates;
     if (!words.length) return candidates.filter((item) => numberInTitle(item, tome)); // titre fait d'un seul nombre : « 300 »
     return candidates.filter((item) => tomeNumber(item.meta.tome) === tome || numberInTitle(item, tome));
   };
   const verdict = verdictAcross(groups, matchesOf);
   const all = groups.flatMap(({ items }) => items);
-  const known = words.length ? filterItems(all, { query }) : [];
+  const named = issue ? all.filter((item) => isMagazine(item) && wanted.length && wanted.every((word) => normalize(item.meta.serie ?? '').includes(word))) : [];
+  const known = named.length ? named : words.length ? filterItems(all, { query }) : [];
   const suggestion = verdict.found.length || known.length ? null : suggestQuery(all, text);
   return { ...verdict, series: seriesHoldings(all, known), total: verdict.found.length, tome, suggestion };
 }
@@ -65,11 +76,13 @@ const nameWords = (authors) => new Set((authors ?? []).flatMap((name) => normali
 
 /** Volumes de la même œuvre que meta (type : catégorie de la fiche proposée), tous statuts confondus. */
 export function sameWork(items, { type, meta }, rayonOf) {
+  if (isMagazine({ type })) return items.filter((item) => sameIssue(item, { type, meta })); // S170
   const title = workTitle(meta?.titre);
   if (!title) return [];
   const authors = nameWords(meta.auteurs);
   const tome = tomeNumber(meta.tome);
   const alike = items.filter((item) => {
+    if (isMagazine(item)) return false;
     if (rayonOf(item.type) !== rayonOf(type)) return false;
     if (workTitle(item.meta.titre) !== title || tomeNumber(item.meta.tome) !== tome) return false;
     const theirs = nameWords(item.meta.auteurs);

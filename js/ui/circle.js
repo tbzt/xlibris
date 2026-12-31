@@ -1,5 +1,6 @@
 // Écran « Cercle » (S82) : « #/cercle », mes amis, les invitations et ce que je montre ; « #/cercle?ami=… », les rayons d'un ami.
 
+import { titleWithTome } from '../issues.js';
 import { localDay } from '../day.js';
 import { asItem, friendVolume, searchVolumes, sharesNothing } from '../circle.js';
 import { commonIsles, commonSentence, fromTheirShelves, genreKey } from '../common-isles.js';
@@ -22,7 +23,7 @@ import { formatDay } from './view-helpers.js';
 export const friendHref = (uid) => `#/cercle?ami=${encodeURIComponent(uid)}`;
 const asked = () => new URLSearchParams(location.hash.split('?')[1] ?? '').get('ami');
 const SHOWN = 60; // volumes dessinés d'emblée chez un ami
-const titleOf = ({ titre, tome }) => `${titre}${tome ? `, tome ${tome}` : ''}`;
+const titleOf = ({ titre, serie, tome, type }) => titleWithTome({ titre, serie, tome }, type);
 
 export function renderCircle(root) {
   return asked() ? renderFriend(root, asked()) : renderIndex(root);

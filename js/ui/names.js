@@ -1,6 +1,7 @@
 // L'Index (S131) : « #/index » l'index alphabétique de la collection, comme à la fin d'un beau livre ; « #/index?sorte=…&nom=… » la page d'un
 // nom, ce qu'il a fait volume après volume, dans l'ordre des années, et avec qui. Rien d'autre que ce que disent les fiches.
 
+import { tomeText } from '../issues.js';
 import { localDay } from '../day.js';
 import { newAnthology } from '../anthology.js';
 import { categoryOf } from '../catalog.js';
@@ -103,7 +104,7 @@ function renderPage(root, kind, key, token) {
     };
     const work = ({ item }) => el('li', { 'data-salle': salleOf(item.type), 'data-state': item.possession },
       el('a', { href: '#/', 'aria-label': `Ouvrir la fiche : ${describeItem(item)}`, onclick: () => queueRecordOpen(item.id) }, face(item),
-        el('span', { className: 'name-work', 'aria-hidden': 'true' }, el('strong', {}, item.meta.titre), item.meta.tome ? el('span', {}, `Tome ${item.meta.tome}`) : '')),
+        el('span', { className: 'name-work', 'aria-hidden': 'true' }, el('strong', {}, item.meta.titre), tomeText(item.meta, item.type) ? el('span', {}, capitalize(tomeText(item.meta, item.type))) : '')),
       STATUS[item.possession] ? el('span', { className: 'status-word' }, STATUS[item.possession]) : item.lecture?.statut === 'pile' ? el('span', { className: 'status-word' }, 'À lire') : '');
     /** Les volumes d'un rôle, en frise : une travée par année d'édition, large de ses volumes. */
     const years = (list) => {

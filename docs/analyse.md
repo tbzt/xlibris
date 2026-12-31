@@ -268,6 +268,14 @@ Décisions (voir `docs/proposition-famille.md`) : D1 a, D2 a, D3 a, D4 a.
 - Éditeur probable : préfixe d'éditeur calculé avec les tranches officielles (Black Book 978-2-38678, Posidonia 978-2-490807) ; égalité entre deux éditeurs : aucune proposition.
 - GRoG : non consulté par Claude (son `robots.txt` exclut les assistants d'IA). Conditions lues par l'utilisateur (usage non commercial admis) : pages des jeux et recherche admises par le relais ; lecteur écrit d'après trois fiches d'ouvrage enregistrées par l'utilisateur (supplément, coffret, kit de démo) : pas de JSON-LD, mais meta `og:` et `book:` (ISBN, date) et une colonne « Références » régulière ; titres à article rejeté (« France des Ombres (La) ») remis à l'endroit ; ISBN parfois mal découpé (« 978-2916323-12-1 »), relu chiffres seuls. Les pages de gamme (`/jeux/<jeu>`, liens Wikidata) ne sont pas des fiches d'ouvrage. **Non essayé par le relais** : aucune page du GRoG demandée par Claude.
 
+## S170 — magazines (2026-12-31)
+
+- **BnF, périodiques** : `bib.title all "…" and bib.recordtype any "per"` répond au navigateur sans relais. Le catalogue connaît les titres, pas les numéros. La zone 207 porte une sous-zone `$a` par numérotation (« N° 1 (1980)-n° 122 (1998) », « n.s., n° 1 (2000)-n° 39… ») : c'est elle qui sépare les quatre Casus Belli, sous une seule notice et un seul ISSN. L'éditeur est rapproché de sa période par les années de la zone 210. Zone 326 : périodicité, souvent absente. Les collections de livres (« Collection "Okapi" ») n'ont ni 207 ni 326 : elles passent après, sans être cachées.
+- **Numéro** : gardé en texte. `MAX_TOME` (300) protège les séries de livres d'un tome mal lu ; les magazines ont leur propre lecture, jusqu'à 9999.
+- **Poids** : un quart de volume, au lieu d'une exclusion. Seuls les ordres et les seuils sont pesés, jamais un nombre affiché.
+- **Code de presse** : `codeOf` ne rend rien pour un magazine, puisque le code désigne le titre.
+- **Réponse lente** : la BnF a mis de cinq à neuf secondes à l'essai ; la saisie n'attend jamais.
+
 ## Lancer et tester
 
     python3 -m http.server 8000 --bind 127.0.0.1

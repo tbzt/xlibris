@@ -92,6 +92,8 @@ Points regroupés par écran (2026-12-23) ; dans chaque groupe, ceux à faire d'
 
 ## Fiche et « Modifier »
 
+- [ ] **Magazines** (S170, 1.140.0), sur le téléphone : Ajouter → « Ajouter par son titre et son numéro » → « Casus Belli », « Chercher à la BnF », choisir la numérotation, puis dix numéros avec « Ajouter et continuer » : le clavier reste-t-il ouvert, le numéro se remplace-t-il d'une frappe ? Taper « casus 58 » dans le champ principal. Mode avion → un titre libre s'ajoute, et arrive sur l'autre appareil au retour du réseau. Scanner un vrai magazine → « Magazine » → le code est dans la fiche. Vérifier → « casus 58 ».
+- [ ] **Poids des magazines** (S170) : une fois une vingtaine de magazines lus, le Récit, les trophées et « Que lire ensuite » restent-ils menés par les livres ? Un quart de volume est-il le bon poids ?
 - [ ] **Autres éditions** (S169, 1.139.0) : deux éditions d'un même texte → « Oui, la relier » sur l'une, retrouvée sur l'autre et sur l'autre appareil ; « Séparer » ; « Non » → sous « Mis de côté » dans la Collation. Les propositions sont-elles justes sur la vraie collection ? Un doublon d'avant qui n'en est plus un : à raison ?
 - [ ] **Fiche par nature** (S169), sur le téléphone : un jeu de rôle → « Menée aujourd'hui », puis « Annuler » ; un disque, un tome, un jeu de société → l'ordre des blocs convient-il ?
 - [ ] **« Et maintenant ? »** (S169), sur le téléphone : trois cartes ; « Une autre » en change une seule ; « Compléter » montre le tome qui manque.

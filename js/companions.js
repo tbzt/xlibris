@@ -3,8 +3,9 @@
 // Dans une série numérotée, les tomes absents entre 1 et le plus grand connu ont leur place réservée. Une gamme n'est pas
 // une suite numérotée : son étendue n'est connue que d'une liste de référence (S55), aucun manque n'y est annoncé.
 
+import { isMagazine, issueText, issueTitle } from './issues.js';
 import { normalize } from './search.js';
-import { seriesHoldings, tomeNumber } from './series.js';
+import { numberOf, seriesHoldings } from './series.js';
 import { compareItems } from './spine.js';
 
 const MAX_PLACES = 12; // au-delà, les tomes manquants sont dits en toutes lettres seulement
@@ -18,11 +19,11 @@ export const sameName = (a, b) => Boolean(a?.trim()) && normalize(a ?? '').trim(
 export function companions(items, item) {
   const { serie, gamme } = item.meta;
   const inSeries = items.filter((other) => other.type === item.type && sameName(other.meta.serie, serie)).sort(compareItems);
-  const holdings = tomeNumber(item.meta.tome) == null ? null : seriesHoldings(items, [item])[0] ?? null;
+  const holdings = numberOf(item) == null ? null : seriesHoldings(items, [item])[0] ?? null;
   if (inSeries.length > 1 || holdings?.manquants.length) {
     const manquants = holdings?.manquants ?? [];
     const places = manquants.length <= MAX_PLACES ? manquants.map((manquant) => ({ manquant })) : [];
-    const rank = (entry) => entry.manquant ?? tomeNumber(entry.item.meta.tome) ?? Infinity; // hors-série et intégrales à la fin
+    const rank = (entry) => entry.manquant ?? numberOf(entry.item) ?? Infinity; // hors-série et intégrales à la fin
     const entries = [...inSeries.map((other) => ({ item: other })), ...places].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)));
     return { kind: 'serie', nom: serie.trim(), entries, holdings };
   }
@@ -38,8 +39,9 @@ export const companionsKey = (items, item) => JSON.stringify(companions(items, i
  * Cartouche de la fiche : { surtitre, titre, sousTitre }. Le surtitre situe (série ou gamme, tome) sans répéter le titre ;
  * à défaut, la catégorie.
  */
-export function headingOf({ meta }, category = '') {
+export function headingOf({ type, meta }, category = '') {
   const set = meta.serie?.trim() || meta.gamme?.trim();
-  const place = [set && !sameName(set, meta.titre) && set, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(' · ');
+  if (isMagazine({ type }) && meta.titre === issueTitle(set ?? '', meta.tome)) return { surtitre: category, titre: meta.titre, sousTitre: meta.sousTitre ?? '' }; // S170 : le titre dit déjà tout
+  const place = [set && !sameName(set, meta.titre) && set, isMagazine({ type }) ? issueText(meta.tome) : meta.tome && `tome ${meta.tome}`].filter(Boolean).join(' · ');
   return { surtitre: place || category, titre: meta.titre, sousTitre: meta.sousTitre ?? '' };
 }

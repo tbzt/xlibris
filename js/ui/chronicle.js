@@ -1,5 +1,6 @@
 // Récit de l'année (S71) : « #/recit?annee=2026&qui=… », une page à lire, à imprimer ou à enregistrer en PDF.
 
+import { titleWithTome } from '../issues.js';
 import { monthSummary, spanText, yearChronicle } from '../chronicle.js';
 import { learnRatio, trueRatio } from '../cover-ratio.js';
 import { MONTH_NAMES, enrichReadings, readingTops, yearStory } from '../insights.js';
@@ -30,7 +31,7 @@ function asked() {
   return { year: Number.isInteger(year) && year >= 1900 && year <= thisYear() ? year : thisYear(), reader: params.get('qui') ?? ME };
 }
 
-const fullTitle = ({ meta }) => `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}`;
+const fullTitle = ({ type, meta }) => titleWithTome(meta, type);
 const PAST = { lecture: ['Lu', 'Relu'], film: ['Vu', 'Revu'], jeu: ['Joué', 'Rejoué'] };
 
 /** Imprime une fois les couvertures chargées : le chargement différé les laisserait blanches sur le papier. */

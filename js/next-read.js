@@ -9,6 +9,7 @@ import { localDay } from './day.js';
 import { activityOfType } from './catalog.js';
 import { currentLoan, seriesKey } from './item-edit.js';
 import { durationText, playersText } from './games.js';
+import { isMagazine } from './issues.js';
 import { tomeNumber } from './series.js';
 import { daysBetween, dueText, isAtHome } from './borrow.js';
 import { listenedRecently, listeningDays } from './reading.js';
@@ -37,7 +38,7 @@ const untouchedLoans = (items, today) => items.filter((item) => isAtHome(item) &
 export function seriesFollowUps(items) {
   const series = new Map();
   for (const item of items) {
-    const key = isReading(item) && tomeNumber(item.meta.tome) != null && seriesKey(item);
+    const key = isReading(item) && !isMagazine(item) && tomeNumber(item.meta.tome) != null && seriesKey(item);
     if (key) series.set(key, [...(series.get(key) ?? []), item]);
   }
   const result = [];
@@ -148,11 +149,14 @@ export function suggestNext(items, random = Math.random, today = localDay()) {
   const [followUp, ...others] = seriesFollowUps(items);
   if (followUp) take(followUp.item, followUp.raison);
   const oldest = pile.filter((item) => item.dates?.ajout && !taken.has(item.id))
-    .sort((a, b) => a.dates.ajout.localeCompare(b.dates.ajout))[0];
+    .sort((a, b) => isMagazine(a) - isMagazine(b) || a.dates.ajout.localeCompare(b.dates.ajout))[0];
   if (oldest) take(oldest, `Le plus ancien de la pile (depuis le ${oldest.dates.ajout.slice(8, 10)}/${oldest.dates.ajout.slice(5, 7)}/${oldest.dates.ajout.slice(0, 4)})`);
   const rest = pile.filter((item) => !taken.has(item.id));
+  // S170 : une pile de magazines ne cache pas le reste ; un seul à la fois, tant qu'il y a autre chose.
   while (picks.length < 3 && rest.length) {
-    const [item] = rest.splice(Math.floor(random() * rest.length), 1);
+    const others = picks.some(({ item }) => isMagazine(item)) ? rest.filter((item) => !isMagazine(item)) : rest;
+    const from = others.length ? others : rest;
+    const [item] = rest.splice(rest.indexOf(from[Math.floor(random() * from.length)]), 1);
     take(item, 'Au hasard de la pile');
   }
   // Pile épuisée : les suites des autres séries entamées (S88).

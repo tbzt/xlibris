@@ -1,5 +1,6 @@
 // Ce que voit un visiteur (S64) : le même rendu pour la page publique et pour l'aperçu avant publication. Aucun accès au store.
 
+import { titleWithTome } from '../issues.js';
 import { cropPadding } from '../cover-ratio.js';
 import { isBnfCover } from '../showcase.js';
 import { WISH_LABELS, siteOf } from '../wish.js';
@@ -37,7 +38,7 @@ function entry(volume) {
     el('div', { className: 'show-face' }, ...face(volume)),
     el('div', { className: 'show-text' },
       envie ? el('p', { className: `show-wish wish-${envie}` }, WISH_LABELS[envie]) : '',
-      el('h3', {}, [titre, tome && `tome ${tome}`].filter(Boolean).join(', ')),
+      el('h3', {}, titleWithTome({ titre, tome })),
       sousTitre ? el('p', { className: 'show-subtitle' }, sousTitre) : '',
       auteurs.length ? el('p', {}, auteurs.join(', ')) : '',
       editeur || annee ? el('p', { className: 'note' }, [editeur, annee].filter(Boolean).join(', ')) : '',

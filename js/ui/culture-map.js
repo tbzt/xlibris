@@ -2,6 +2,7 @@
 // toucher un trait dit quels volumes le font, et l'on peut demander un chemin d'un nom à un autre. La couleur dit le rayon, la forme dit
 // le type ; une série se montre par une couverture. Tout ce que dit le dessin est aussi dans le panneau et dans la liste.
 
+import { titleWithTome } from '../issues.js';
 import {
   NODE_TYPES, allNames, bridges, cultureGraph, farthestFrom, focusGraph, layoutGraph, mostAwaited, pathBetween, readShare, searchNames, strongestLink,
 } from '../culture.js';
@@ -21,7 +22,7 @@ const NEAR_SHOWN = 8;
 const INDEX_KINDS = { auteur: 'personne', editeur: 'editeur', univers: 'univers' };
 const PLURALS = { auteur: 'Auteurs', ensemble: 'Séries et gammes', univers: 'Univers', editeur: 'Éditeurs' };
 const joined = (parts) => parts.join(', ').replace(/, ([^,]*)$/, ' et $1');
-const titleOf = ({ meta }) => [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
+const titleOf = ({ type, meta }) => titleWithTome(meta, type);
 
 /** Rayons de ces volumes, du plus présent au moins présent : [[salle, nombre]]. */
 function roomsOf(volumes) {

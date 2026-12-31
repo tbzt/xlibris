@@ -334,3 +334,23 @@ test('Le gardien : en ligne, son absence est confirmée ; celui d\'un autre appa
   await phone.reconnect();
   assert.equal(phone.store.getGuardian().nom, 'Orbis');
 });
+
+test('Magazines (S170) : deux numéros ajoutés hors ligne et leurs fiches de titre arrivent des deux côtés ; un code ajouté ailleurs reste', async () => {
+  const { home, phone, desk } = await pair([volume('v1')]);
+  const issue = (tome) => ({ type: 'magazine', possession: 'possede', supports: ['papier'], ids: {}, meta: { titre: `Spirou n° ${tome}`, serie: 'Spirou', tome }, lecture: { statut: null }, sources: [] });
+  phone.cut();
+  phone.store.addItem(issue('4000'));
+  phone.store.savePeriodical('spirou', { nom: 'Spirou', issn: '0771-8071', date: '2026-12-31' });
+  desk.store.addItem(issue('4001-4002'));
+  desk.store.savePeriodical('spirou', { nom: 'Spirou', codes: ['15488'], date: '2026-12-31' });
+  desk.store.savePeriodical('okapi', { nom: 'Okapi', codes: [], date: '2026-12-31' });
+  await settle();
+  await phone.reconnect();
+  await settle();
+  const tomes = (store) => store.getItems().filter(({ type }) => type === 'magazine').map(({ meta }) => meta.tome).sort();
+  assert.deepEqual([tomes(phone.store), tomes(desk.store)], [['4000', '4001-4002'], ['4000', '4001-4002']]);
+  const saved = home.server.documents.get('users/moi/periodiques/spirou');
+  assert.deepEqual([saved.issn, saved.codes], ['0771-8071', ['15488']]);
+  assert.deepEqual([...phone.store.getPeriodicals().keys()].sort(), ['okapi', 'spirou']);
+  assert.deepEqual(Object.keys(phone.store.getPersonalData().periodiques).sort(), ['okapi', 'spirou']);
+});

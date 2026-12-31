@@ -6,12 +6,14 @@
 // signalé ; un nouvel exemplaire, non marqué, le fait réapparaître.
 
 import { isPeriodical } from './isbn.js';
+import { cleanIssue, isMagazine } from './issues.js';
 import { canonicalCode, normalize } from './search.js';
 import { clearlyOtherEdition, sameCode } from './work.js';
 
 // Le code d'un magazine (977) est celui du titre, pas du numéro : il ne prouve pas un doublon (S50).
 const codeOf = ({ ids }) => [ids?.isbn, ids?.ean].find((code) => code && !isPeriodical(code)) ?? null;
-const textKey = ({ type, meta }) => [type, meta.titre, meta.tome, meta.sousTitre, meta.edition]
+// S170 : un magazine est son titre et son numéro ; « Casus Belli » 13 et « Casus Belli (2011) » 13 sont deux numéros.
+const textKey = ({ type, meta }) => (isMagazine({ type }) && meta.serie && meta.tome ? [type, meta.serie, cleanIssue(meta.tome)] : [type, meta.titre, meta.tome, meta.sousTitre, meta.edition])
   .map((value) => normalize(String(value ?? '')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()).join('\u0000');
 
 const twoEditions = (a, b) => clearlyOtherEdition(a, b) || Boolean(a.oeuvre && a.oeuvre === b.oeuvre && !sameCode(a, b));

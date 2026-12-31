@@ -1,6 +1,10 @@
 // Scanner : mode Ajouter (sources → fiche ; tout objet reste dans la file jusqu'à son ajout, S52, queue-panel.js),
 // mode Vérifier (anti-doublon, sans écriture).
 
+import { nextIssue, parseIssue, sameIssue, titleWithTome, tomeText } from '../issues.js';
+import { knownPeriodicals, matchPeriodicals, periodicalId, resolveTitle } from '../periodicals.js';
+import { searchPeriodicals } from '../sources/bnf.js';
+import { magazineForm } from './magazine-form.js';
 import { arrivalOf, arrivedOn, entryArrival } from '../arrival.js';
 import { localDay } from '../day.js';
 import { friendsWith } from '../circle.js';
@@ -29,7 +33,7 @@ import { orderFields } from './order-form.js';
 import { leatherFromCover } from '../cover-color.js';
 import { markWanted } from '../duplicates.js';
 import { photoToDataUrl } from '../photo.js';
-import { formatNumbers, seriesDocId, tomeNumber } from '../series.js';
+import { formatNumbers, numberOf, seriesDocId } from '../series.js';
 import { seriesHref } from './series-album.js';
 import { rangeHref } from './range.js';
 import { inFamily } from '../deduce.js';
@@ -38,7 +42,7 @@ import { distinctions, triage } from '../triage.js';
 import { queuedMatches } from '../burst.js';
 import { parseTitleQuery, sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
 import {
-  addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getFriendCatalogues, getItems, getItem, getLibraries, getLibrary, getSettings, getSync, putBurstEntry, putItems, saveItem, savePhoto, saveSettings, subscribe,
+  addItem, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getFriendCatalogues, getItems, getItem, getLibraries, getLibrary, getPeriodicals, getSettings, getSync, putBurstEntry, putItems, saveItem, savePeriodical, savePhoto, saveSettings, subscribe,
 } from '../store.js';
 import { queueRecordOpen } from './collection.js';
 import { choiceBoard } from './choice-board.js';
@@ -66,7 +70,7 @@ const loanText = (item) => {
   return emprunt.rendu ? ` à « ${emprunt.lieu} », rendu le ${formatDay(emprunt.rendu)}` : ` à « ${emprunt.lieu} », à rendre le ${formatDay(emprunt.retour)}`;
 };
 const today = () => localDay();
-const summaryOf = ({ meta }) => [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
+const summaryOf = ({ type, meta }) => titleWithTome(meta, type);
 const factsOf = (meta) => [meta.auteurs?.join(', '), meta.editeur, meta.collection, meta.annee, meta.pages && `${meta.pages}\u00a0p.`,
   playersText(meta), durationText(meta), ageText(meta)] // S35 : jeux
   .filter(Boolean).join(' · ');
@@ -135,10 +139,12 @@ function freshness() {
 
 const FOUND_SHOWN = 8;
 
-function seriesLine({ serie, possedes, wishlist, attendus, manquants }) {
+function seriesLine({ serie, possedes, wishlist, attendus, manquants, type }) {
+  const magazine = type === 'magazine';
+  const some = magazine ? 'n°' : `tome${possedes.length > 1 ? 's' : ''}`; // S170
   return [
     `${serie} : `,
-    possedes.length ? `tome${possedes.length > 1 ? 's' : ''} ${formatNumbers(possedes)} possédé${possedes.length > 1 ? 's' : ''}` : 'aucun tome possédé',
+    possedes.length ? `${some} ${formatNumbers(possedes)} possédé${possedes.length > 1 ? 's' : ''}` : magazine ? 'aucun numéro possédé' : 'aucun tome possédé',
     attendus.length ? ` ; ${formatNumbers(attendus)} déjà commandé${attendus.length > 1 ? 's' : ''}` : '',
     wishlist.length ? ` ; ${formatNumbers(wishlist)} en wishlist` : '',
     manquants.length ? ` ; manque${manquants.length > 1 ? 'nt' : ''} ${formatNumbers(manquants)}` : '',
@@ -255,6 +261,9 @@ export function renderScan(root) {
   // S57 : une précommande n'a ni code-barres ni notice ; une adresse collée ci-dessus mène au même formulaire.
   const orderEntry = el('p', { className: 'note order-entry' }, 'Commandé, pas encore arrivé\u00a0? ',
     el('button', { type: 'button', className: 'link', onclick: () => { setContext(); renderOrder(); } }, 'Noter une souscription ou une commande'));
+  // S170 : un magazine n'a de notice nulle part ; son titre et son numéro suffisent.
+  const magazineEntry = el('p', { className: 'note order-entry' }, 'Un magazine\u00a0? ',
+    el('button', { type: 'button', className: 'link', onclick: () => { setContext(); renderMagazine(); } }, 'Ajouter par son titre et son numéro'));
   // S41 (D20) : quand une carte de résultat s'affiche, l'annonce reste pour les lecteurs d'écran seulement (scan.css).
   const status = el('p', { className: 'note scan-status', role: 'status' });
   const result = el('div', { className: 'scan-result', 'aria-live': 'polite', tabIndex: -1 });
@@ -309,6 +318,7 @@ export function renderScan(root) {
     const adding = mode() === 'ajouter';
     if (staged) heading.textContent = adding ? 'Ajouter' : 'Déjà chez vous\u00a0?';
     orderEntry.hidden = !adding || !canEditLibrary();
+    magazineEntry.hidden = orderEntry.hidden;
     arrival.node.hidden = !adding || !canEditLibrary();
     queryLabel.textContent = adding ? `ISBN ou code-barres (disque, film, jeu), titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code-barres ou titre (et numéro de tome)';
     query.placeholder = adding ? 'ISBN ou titre, auteur' : 'ISBN ou titre'; // S40 (D10) : l'exemple était coupé
@@ -489,9 +499,9 @@ export function renderScan(root) {
     const shelved = shelveAdded([{ ...item, id }], { single: true, cover: withPhoto ? photo : null }); // S105 : seul, il se dévoile
     const told = shelved ? [placeText(shelved.place), shelved.find?.texte].filter(Boolean).map((text) => ` ${text}`).join('') : '';
     // S106 : un tome numéroté mène à l'album de sa série, où il se pose ; un volume de gamme, à sa gamme.
-    const albumId = tomeNumber(item.meta.tome) != null ? seriesDocId(item) : null;
+    const albumId = numberOf(item) != null ? seriesDocId(item) : null;
     const gamme = item.type === 'jdr' && item.meta.gamme?.trim();
-    const page = albumId ? [' ', el('a', { href: seriesHref(albumId, id) }, 'Voir l\'album'), '.'] : gamme ? [' ', el('a', { href: rangeHref(gamme) }, 'Voir la gamme'), '.'] : [];
+    const page = albumId ? [' ', el('a', { href: seriesHref(albumId, id) }, item.type === 'magazine' ? 'Voir tous les numéros' : 'Voir l\'album'), '.'] : gamme ? [' ', el('a', { href: rangeHref(gamme) }, 'Voir la gamme'), '.'] : [];
     const when = arrived ? ` Arrivé ${arrived === today() ? 'aujourd\'hui' : `le ${formatDay(arrived)}`}.` : '';
     closeCard([`${done} : `, recordLink(item, id), `.${when}${told}`, ...page, ' Au suivant.']);
     // S52 : en traitant la file, l'objet suivant à trancher s'ouvre de lui-même.
@@ -535,6 +545,7 @@ export function renderScan(root) {
         saveSettings({ ...getSettings(), ajoutType: value });
       }
       if (context.code) patchEntry(context.code, { choix: value }); // S52 : gardé si l'on remet à plus tard
+      if (value === 'magazine' && !pdfContext && !state.order) { renderMagazine({ ean: state.code }); return; } // S170 : ses deux champs, le code gardé
       onChange?.();
     };
     const pills = el('div', { className: 'type-pills' }, ...choices.map(([value, text]) => {
@@ -567,14 +578,17 @@ export function renderScan(root) {
     return { node, read };
   }
 
-  function addButtons(makeItem, price = null) {
+  /** main : l'ajout à la bibliothèque est-il le geste principal de la carte ? before() : juste avant un ajout qui aboutit. */
+  function addButtons(makeItem, price = null, { main = true, before = () => {} } = {}) {
     // S50 : la ligne d'état est masquée quand une carte s'affiche (S41) ; un refus se dit donc dans la carte.
     const problem = el('p', { className: 'add-problem', hidden: true });
     // then : transformation après construction (emprunt, S29) ; la fiche est d'abord bâtie comme possédée.
     const add = (possession, then = (item) => item) => () => {
       try {
         const item = then(makeItem(['emprunte', 'attendu'].includes(possession) ? 'possede' : possession));
-        addDone(price ? withPrintedPrice(item, price.read(), today()) : item, possession);
+        const priced = price ? withPrintedPrice(item, price.read(), today()) : item;
+        before();
+        addDone(priced, possession);
       } catch (error) {
         status.textContent = error.message;
         problem.textContent = error.message;
@@ -618,7 +632,7 @@ export function renderScan(root) {
     return el('div', {},
       awaitedBox(makeItem, problem),
       el('div', { className: 'scan-actions' },
-        el('button', { type: 'button', className: 'primary', onclick: add('possede') }, 'Ajouter à la bibliothèque'),
+        el('button', { type: 'button', className: main ? 'primary' : '', onclick: add('possede') }, main ? 'Ajouter à la bibliothèque' : 'Ajouter et fermer'),
         el('button', { type: 'button', onclick: add('wishlist') }, 'Ajouter à la wishlist'),
         borrowToggle,
         orderToggle),
@@ -690,7 +704,7 @@ export function renderScan(root) {
    */
   function renderOrder(seed = {}, { commande = null, type = null, note = '' } = {}) {
     lookupToken += 1;
-    const state = { kind: 'objet', noCode: true, code: null, objectType: type, objectChosen: Boolean(type) };
+    const state = { kind: 'objet', noCode: true, code: null, objectType: type, objectChosen: Boolean(type), order: true };
     const title = el('input', { id: 'order-title', autocomplete: 'off', value: seed.titre ?? '' });
     const publisher = el('input', { id: 'order-publisher', autocomplete: 'off', value: seed.editeur ?? '', placeholder: 'facultatif' });
     const fields = orderFields('order', commande ?? { commandeLe: today(), lien: seed.lien, campagne: seed.source || seed.lien ? seed.titre : '', livraison: seed.livraison }, { campaigns: knownCampaigns(getItems()), today: today() });
@@ -732,6 +746,49 @@ export function renderScan(root) {
         el('button', { type: 'button', onclick: add(true) }, 'Ajouter, puis un autre objet'),
         el('button', { type: 'button', className: 'link', onclick: () => closeCard() }, 'Abandonner'))));
     title.focus();
+  }
+
+  /**
+   * Ajouter un magazine (S170, magazine-form.js). seed : { typed, nom, numero, fiche, ean } ; onSearch : revenir à la recherche ordinaire.
+   * « Ajouter et continuer » redonne le même formulaire, le titre choisi et le numéro suivant sélectionné.
+   */
+  function renderMagazine(seed = {}, { note = '', onSearch = null } = {}) {
+    lookupToken += 1;
+    const keepTitle = (fiche) => { // la fiche de titre, une fois : ce que l'on y ajoutera ensuite n'est pas effacé
+      const id = fiche && periodicalId(fiche.nom);
+      if (id && !getPeriodicals().has(id)) savePeriodical(id, fiche);
+    };
+    status.textContent = note ? '' : 'Magazine : son titre et son numéro suffisent.';
+    const items = getItems();
+    const { dernier } = seed; // le numéro tout juste ajouté n'est peut-être pas encore revenu dans la copie locale
+    const form = magazineForm(seed, {
+      items: dernier && !items.some((item) => sameIssue(item, dernier)) ? [...items, dernier] : items, records: getPeriodicals(), today: today(), note, photo: context.photo ?? null, searchTitles: searchPeriodicals,
+      onPhoto: (photo) => { context = { ...context, photo, keepPhoto: true }; },
+      onAdd: keepTitle,
+      onNext: (item, fiche, { details }) => {
+        context = { ...context, fromQueue: false }; // la suite est le numéro suivant, pas l'objet suivant de la file
+        keepTitle(fiche);
+        addDone(item, 'possede');
+        cutShelving(); // dix numéros à la suite : pas de scène entre deux
+        renderMagazine({ nom: item.meta.serie, fiche, numero: nextIssue(item.meta.tome), details, dernier: item }, { note: [...status.childNodes] }); // les nœuds eux-mêmes : le lien vers la fiche garde son geste
+      },
+      otherButtons: (makeItem, before) => addButtons(makeItem, null, { main: false, before }),
+      onCancel: () => closeCard(),
+      onSearch,
+    });
+    result.replaceChildren(form);
+    form.start();
+  }
+
+  /** « casus 58 » tapé dans le champ du Scanner, quand un magazine connu y répond : le formulaire, déjà rempli. */
+  function asMagazine(text) {
+    const issue = canEditLibrary() && !pdfContext && parseIssue(text);
+    const known = issue ? knownPeriodicals(getItems(), getPeriodicals()) : [];
+    if (!issue || !matchPeriodicals(known, issue.nom).length) return false;
+    const found = resolveTitle(text, '', known);
+    setContext();
+    renderMagazine(found.choix ? { typed: text } : found, { onSearch: () => searchText(text) });
+    return true;
   }
 
   /** Ajoute le code scanné aux identifiants ; une source reprise d'une autre édition est signalée dans la provenance. */
@@ -847,7 +904,7 @@ export function renderScan(root) {
       el('div', { className: 'proposal-summary' },
         meta.couvertureUrl || context.photo ? el('img', { className: 'cover', src: meta.couvertureUrl ?? context.photo, alt: '', onerror: ({ target }) => target.remove() }) : null,
         el('div', {},
-          el('h2', {}, [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ')),
+          el('h2', {}, [meta.titre, tomeText(meta), meta.sousTitre].filter(Boolean).join(' — ')),
           el('p', {}, factsOf(meta)),
           meta.serie && el('p', { className: 'note' }, `Série : ${meta.serie}`),
           distinctionsOf(meta) && !isMusicType(resolveKind(typeOf(state)).type) && el('p', { className: 'note' }, capitalize(distinctionsOf(meta))), // S50
@@ -1116,7 +1173,7 @@ export function renderScan(root) {
       return;
     }
     setContext(keep ? { code: value, fromQueue } : {});
-    status.textContent = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13} lu.` : isPeriodical(parsed.code) ? `Code de magazine ${parsed.code} lu : il vaut pour tous les numéros, précisez le vôtre dans le titre.` : `Code-barres ${parsed.code} lu.`;
+    status.textContent = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13} lu.` : isPeriodical(parsed.code) ? `Code de magazine ${parsed.code} lu : il vaut pour tous les numéros. Choisissez « Magazine », puis dites lequel.` : `Code-barres ${parsed.code} lu.`;
     lookup(parsed.code);
   }
 
@@ -1129,6 +1186,11 @@ export function renderScan(root) {
     setContext({ code: entry.code, photo: entry.photo, keepPhoto: true, fromQueue: true });
     query.value = noCode ? '' : entry.code;
     status.textContent = `${entryTitle(entry)} : ouvert depuis la file.`;
+    if (entry.choix === 'magazine') { // S170
+      renderMagazine({ typed: entry.titre ?? '', ean: noCode ? null : entry.code });
+      result.scrollIntoView({ block: 'start' });
+      return;
+    }
     const books = entry.kind === 'isbn';
     renderProposal({
       kind: books ? 'isbn' : 'objet', noCode, code: noCode ? null : entry.code, label: noCode ? 'cet objet' : books ? `l'ISBN ${entry.code}` : `le code ${entry.code}`,
@@ -1205,7 +1267,7 @@ export function renderScan(root) {
       return el('li', {},
         // S50 : la couverture aide à reconnaître l'édition ; place gardée quand aucune source ne la donne.
         meta.couvertureUrl ? el('img', { className: 'search-cover', src: meta.couvertureUrl, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' }) : el('span', { className: 'search-cover', 'aria-hidden': 'true' }),
-        el('div', {}, el('strong', {}, [meta.titre, meta.tome && `tome ${meta.tome}`, meta.sousTitre].filter(Boolean).join(' — ')), resultBadge(candidate.fields),
+        el('div', {}, el('strong', {}, [meta.titre, tomeText(meta), meta.sousTitre].filter(Boolean).join(' — ')), resultBadge(candidate.fields),
           el('span', { className: 'note' }, ` — ${candidate.fields.type ? `${kindLabel(candidate.fields.type)} · ` : ''}${factsOf(meta)} (${SOURCE_LABELS[candidate.source]})`),
           distinctionsOf(meta) && !isMusicType(resolveKind(candidate.fields.type).type) ? el('span', { className: 'note search-distinction' }, capitalize(distinctionsOf(meta))) : ''),
         el('button', { type: 'button', onclick: choose, 'aria-label': `Choisir ${meta.titre}${meta.annee ? `, ${meta.annee}` : ''}` }, 'Choisir'));
@@ -1357,7 +1419,7 @@ export function renderScan(root) {
     else if (mode() === 'verifier' && isCampaignPage(text)) verify(campaignFromUrl(text).titre, { byTitle: true }); // S57
     else if (!looksLikeCode && mode() === 'verifier') verify(text, { byTitle: true });
     else if (looksLikeCode || mode() !== 'ajouter') onCode(text);
-    else searchText(text);
+    else if (!asMagazine(text)) searchText(text); // S170 : « casus 58 »
   });
 
   // S45 : Retour arrête la caméra avant de quitter le Scanner.
@@ -1447,7 +1509,7 @@ export function renderScan(root) {
       el('label', { htmlFor: 'scan-pdf', className: 'button' }, ...twoLabels('Importer un PDF', 'PDF')),
       pdfInput,
       clipButton),
-    viewfinder ? '' : video, form, phone ? arrival.node : '', orderEntry, status, pdfBox, result, queueBox);
+    viewfinder ? '' : video, form, phone ? arrival.node : '', magazineEntry, orderEntry, status, pdfBox, result, queueBox);
   showMode();
   // Lancé depuis l'icône (appui long) : la caméra s'ouvre d'elle-même ; sans caméra, le champ de saisie prend le focus.
   if (shared) receiveShared(shared);

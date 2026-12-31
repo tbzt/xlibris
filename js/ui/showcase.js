@@ -1,5 +1,6 @@
 // Écran « Vitrine » (S64) : choisir ce qui est montré, voir la page telle qu'un visiteur la verra, publier, mettre à jour, fermer.
 
+import { titleWithTome } from '../issues.js';
 import { localDay } from '../day.js';
 import { TITLE_MAX, buildShowcase, fingerprint, readShowcase, wishes } from '../showcase.js';
 import { getItems, getLibrary, getShowcase, getSignature, getUser, publishShowcase, revokeShowcase, subscribe } from '../store.js';
@@ -146,9 +147,9 @@ export function renderShowcase(root) {
     const key = JSON.stringify(all.map(({ id, meta }) => [id, meta.titre, meta.tome]));
     if (key === shownKey) return;
     shownKey = key;
-    list.replaceChildren(...all.map(({ id, meta }) => {
+    list.replaceChildren(...all.map(({ id, type, meta }) => {
       const box = el('input', { type: 'checkbox', id: `show-${id}`, checked: !options.exclus.has(id), onchange: () => { options.exclus[box.checked ? 'delete' : 'add'](id); panel.forget(); refresh(); } });
-      return el('li', {}, box, el('label', { htmlFor: box.id }, `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}${meta.sousTitre ? ` — ${meta.sousTitre}` : ''}`));
+      return el('li', {}, box, el('label', { htmlFor: box.id }, `${titleWithTome(meta, type)}${meta.sousTitre ? ` — ${meta.sousTitre}` : ''}`));
     }));
     chooser.open = unfolded;
   }

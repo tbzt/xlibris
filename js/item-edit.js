@@ -5,6 +5,7 @@ import { parseRange, rangeText } from './games.js';
 import { COMPARED, deducedStyles, isManual } from './evidence.js';
 import { formNamedBy } from './catalog.js';
 import { closeBorrow } from './borrow.js';
+import { cleanIssue, issueTitle, parsePeriod, periodYear } from './issues.js';
 import { validateItem } from './schema.js';
 import { normalize } from './search.js';
 import { ROLES, contributionsOf, othersText, parseOthers } from './roles.js';
@@ -13,7 +14,8 @@ export const MANUAL_SOURCE = 'manuel';
 
 const TEXT_FIELDS = ['titre', 'sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition', 'langue', 'couvertureUrl', 'genre', 'forme', 'systeme', 'typeOuvrage', 'titreOriginal'];
 const NUMBER_FIELDS = ['annee', 'pages', 'ageMin'];
-const ID_FIELDS = ['isbn', 'ean'];
+const ID_FIELDS = ['isbn', 'ean', 'issn'];
+const cleanId = (field, text) => { const code = text.replace(/[\s-]/g, ''); return field === 'issn' ? code.toUpperCase().replace(/^(\d{4})(\d{3}[\dX])$/, '$1-$2') : code; }; // l'ISSN garde son trait d'union
 
 const sameValue = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const withoutEmpty = (object) => Object.fromEntries(Object.entries(object).filter(([, value]) => (
@@ -37,7 +39,18 @@ function parseNumber(text) {
 export function applyEdit(item, values, date) {
   const meta = { ...item.meta };
   for (const field of TEXT_FIELDS) if (field in values) meta[field] = values[field].trim();
+  if ('parution' in values) { // S170 : « juin 2019 » ; elle donne l'année
+    const period = parsePeriod(values.parution);
+    if (period === null) throw new Error('Parution illisible : « juin 2019 » ou « janvier-février 2025 ».');
+    meta.parution = period || undefined;
+  }
   for (const field of NUMBER_FIELDS) if (field in values) meta[field] = parseNumber(values[field]);
+  if ((values.type ?? item.type) === 'magazine') { // S170
+    if (meta.parution && meta.parution !== item.meta.parution) meta.annee = periodYear(meta.parution);
+    if ('tome' in values) meta.tome = cleanIssue(meta.tome);
+    // Le titre ordinaire d'un numéro suit son magazine et son numéro ; une accroche reste.
+    if (meta.titre === item.meta.titre && meta.titre === issueTitle(item.meta.serie, item.meta.tome)) meta.titre = issueTitle(meta.serie, meta.tome) || meta.titre;
+  }
   // S122 : le genre saisi nomme une autre forme que celle d'une source (« Essai ») → la forme suit le genre, sauf si vous l'avez choisie.
   const formFollows = Boolean(item.meta.forme) && !isManual(item, 'forme') && (meta.forme ?? '') === item.meta.forme
     && (meta.genre ?? '') !== (item.meta.genre ?? '') && ![null, meta.forme].includes(formNamedBy(meta.genre));
@@ -61,7 +74,7 @@ export function applyEdit(item, values, date) {
   }
 
   const ids = { ...item.ids };
-  for (const field of ID_FIELDS) if (field in values) ids[field] = values[field].replace(/[\s-]/g, '');
+  for (const field of ID_FIELDS) if (field in values) ids[field] = cleanId(field, values[field]);
 
   const manuel = { ...item.manuel };
   for (const field of ['etat', 'notes', 'dateAchat', 'arrivee', 'emplacement']) if (field in values) manuel[field] = values[field].replace(/[ \t]+/g, ' ').trim();

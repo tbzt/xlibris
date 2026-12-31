@@ -1,5 +1,6 @@
 // Bilan annuel : lectures, ajouts, achats ; état actuel de la pile et de la wishlist.
 
+import { titleWithTome } from '../issues.js';
 import { localDay } from '../day.js';
 import { dateReading, doubtfulReadings, expandReadings, statYears, yearStats } from '../reading.js';
 import { readingsAsItems } from '../libraries.js';
@@ -82,8 +83,8 @@ function yearCase(read, byKey, items) {
 /** Au Classique, sur grand écran (S148) : la page de droite est la table des lectures, mois par mois ; elle remplace la liste repliée. */
 function yearContents(read, here) {
   const months = MONTH_NAMES.map((name, month) => ({ name, read: read.filter((reading) => monthOf(reading) === month).toReversed() })).filter((month) => month.read.length);
-  const line = ({ id, meta, lecture, possession }) => {
-    const title = `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}`;
+  const line = ({ id, type, meta, lecture, possession }) => {
+    const title = titleWithTome(meta, type);
     return el('li', {},
       el('span', { className: 'contents-title' }, here.has(id) ? el('a', { href: '#/', onclick: () => queueRecordOpen(id) }, title) : title,
         meta.auteurs?.length ? el('small', {}, ` ${meta.auteurs[0]}`) : '', possession === 'emprunte' ? el('small', {}, ' (médiathèque)') : ''),
@@ -191,7 +192,7 @@ function familySection(family, year) {
       el('tbody', {}, ...members.map(({ nom, lus, pages, titres }) => el('tr', {},
         el('th', { scope: 'row' }, el('details', {}, el('summary', {}, nom),
           el('ol', { className: 'record-list' }, ...titres.map(({ titre, tome, fin, bibliotheque }) => el('li', {},
-            `${titre}${tome ? `, tome ${tome}` : ''} (${formatDay(fin)}${libraryNames.size > 1 ? `, ${libraryNames.get(bibliotheque) ?? ''}` : ''})`))))),
+            `${titleWithTome({ titre, tome })} (${formatDay(fin)}${libraryNames.size > 1 ? `, ${libraryNames.get(bibliotheque) ?? ''}` : ''})`))))),
         el('td', {}, String(lus)),
         el('td', {}, pages.toLocaleString('fr'))))))) : el('p', {}, `Aucune lecture terminée en ${year} parmi les membres qui partagent leurs lectures.`),
     el('p', { className: 'note' }, sharing
@@ -200,7 +201,7 @@ function familySection(family, year) {
     borrowed.length ? el('div', {},
       el('h3', {}, 'On vous a prêté'),
       el('ul', { className: 'record-list' }, ...borrowed.map(({ library, item, pret }) => el('li', {},
-        `${item.meta.titre}${item.meta.tome ? `, tome ${item.meta.tome}` : ''} — « ${library.nom} », depuis le ${formatDay(pret.depuis)} (${loanDuration(pret.depuis, today)})`)))) : '');
+        `${titleWithTome(item.meta, item.type)} — « ${library.nom} », depuis le ${formatDay(pret.depuis)} (${loanDuration(pret.depuis, today)})`)))) : '');
 }
 
 /**
@@ -231,7 +232,7 @@ function doubtfulBlock(items, year, state) {
       type: 'checkbox', id: `doubtful-${item.id}`, checked: !state.kept.has(item.id),
       onchange: () => { state.kept[box.checked ? 'delete' : 'add'](item.id); refresh(); },
     });
-    return el('li', {}, box, el('label', { htmlFor: box.id }, `${item.meta.titre}${item.meta.tome ? `, tome ${item.meta.tome}` : ''}`));
+    return el('li', {}, box, el('label', { htmlFor: box.id }, titleWithTome(item.meta, item.type)));
   });
   return el('details', { className: 'doubtful', open: state.open, ontoggle: (event) => { state.open = event.target.open; } },
     el('summary', {}, `Lus avant d'être catalogués ? ${countOf(doubtful.length, 'lecture')} à vérifier`),
@@ -323,8 +324,8 @@ export function renderStats(root) {
         hall ? '' : asCase ? yearCase(read, byKey, items) : yearShelf(read, byKey, items),
         topsBlock(tops),
         read.length && !asContents ? el('details', {}, el('summary', {}, `Liste des lectures terminées en ${year}`),
-          el('ol', { className: 'record-list' }, ...read.map(({ meta, lecture, possession }) => el('li', {},
-            `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}${meta.auteurs?.length ? ` — ${meta.auteurs[0]}` : ''} (${formatDay(lecture.fin)}${possession === 'emprunte' ? ', médiathèque' : ''})`)))) : ''), // S33 (R1)
+          el('ol', { className: 'record-list' }, ...read.map(({ type, meta, lecture, possession }) => el('li', {},
+            `${titleWithTome(meta, type)}${meta.auteurs?.length ? ` — ${meta.auteurs[0]}` : ''} (${formatDay(lecture.fin)}${possession === 'emprunte' ? ', médiathèque' : ''})`)))) : ''), // S33 (R1)
       // S67 : ce que les lectures de l'année, ou les volumes possédés, ont en commun.
       cultureMap(map, {
         annee: { label: `Lu en ${year}`, volumes: read.map((reading) => byKey.get(reading.id) ?? reading) },

@@ -10,8 +10,9 @@ import { missingFields } from './completion.js';
 import { disagreements, solidGenre, solidStyles } from './evidence.js';
 import { isProposed, isShort, spellingKey } from './genre.js';
 import { isPeriodical, parseCode } from './isbn.js';
+import { isMagazine } from './issues.js';
 import { nameKey } from './ranges.js';
-import { tomeNumber } from './series.js';
+import { numberOf } from './series.js';
 
 /** Anomalies, dans l'ordre de gravité : une fiche fausse avant une fiche incomplète. */
 export const ANOMALIES = {
@@ -48,6 +49,7 @@ function codeProblem({ ids }) {
 export function incomplete(item) {
   const code = [item.ids?.isbn, item.ids?.ean].find(Boolean);
   if (code && !isPeriodical(code) && !item.recherches?.champs && !item.recherches?.tout) return null;
+  if (isMagazine(item)) return null; // S170 : rien d'obligatoire au-delà du titre et du numéro
   if (item.trouve) return null; // S113 : une réponse attend d'être validée
   const games = rayonOf(item) === 'ludotheque' && item.type !== 'jdr'; // un jeu de société n'a pas toujours d'auteur nommé
   const missing = missingFields(item).filter((field) => NAMES[field] && !(games && field === 'auteurs'));
@@ -58,8 +60,8 @@ export function incomplete(item) {
 function tomeClashes(items) {
   const places = new Map();
   for (const item of items) {
-    const number = tomeNumber(item.meta.tome);
-    if (number == null || !item.meta.serie?.trim() || isMusicType(item.type)) continue;
+    const number = numberOf(item);
+    if (number == null || !item.meta.serie?.trim() || isMusicType(item.type) || isMagazine(item)) continue; // S170 : deux exemplaires d'un numéro sont un doublon, traité ailleurs
     const key = `${item.type}|${nameKey(item.meta.serie)}|${number}`;
     places.set(key, [...(places.get(key) ?? []), item]);
   }
@@ -68,7 +70,7 @@ function tomeClashes(items) {
     if (new Set(members.map(({ meta }) => nameKey(meta.titre))).size < 2) continue; // même titre : doublon ou autre édition, traités ailleurs
     for (const item of members) {
       const other = members.find(({ id, meta }) => id !== item.id && nameKey(meta.titre) !== nameKey(item.meta.titre));
-      clashes.set(item.id, `Tome ${tomeNumber(item.meta.tome)} de « ${item.meta.serie.trim()} », comme « ${other.meta.titre} ».`);
+      clashes.set(item.id, `Tome ${numberOf(item)} de « ${item.meta.serie.trim()} », comme « ${other.meta.titre} ».`);
     }
   }
   return clashes;

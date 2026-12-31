@@ -2,7 +2,8 @@
 
 import { parseArrival } from '../arrival.js';
 import { localDay } from '../day.js';
-import { MEDIA_FIELDS, editionLabel, endWord, fieldFits, genreHint, hasStyles, printedPriceHint, styleHint } from '../media.js';
+import { MEDIA_FIELDS, editionLabel, endWord, fieldFits, genreHint, hasStyles, printedPriceHint, seriesLabel, styleHint, tomeLabel } from '../media.js';
+import { periodText } from '../issues.js';
 import { leatherFromCover } from '../cover-color.js';
 import { rangeText } from '../games.js';
 import { applyBulk } from '../bulk.js';
@@ -432,8 +433,9 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         textField(prefix, 'titreOriginal', 'Titre original', meta.titreOriginal, { hint: 'Pour une traduction.' }), // S50
         textField(prefix, 'auteurs', peopleLabel(item), meta.auteurs?.join(', '), { hint: 'Séparés par des virgules.' }),
         textField(prefix, 'autres', 'Autres contributeurs', othersText(item), { hint: 'Avec leur rôle : « Jean Bonnefoy (traducteur) ; … ».' }), // S131
-        textField(prefix, 'serie', 'Série', meta.serie),
-        textField(prefix, 'tome', 'Tome', meta.tome),
+        textField(prefix, 'serie', seriesLabel(item.type), meta.serie),
+        textField(prefix, 'tome', tomeLabel(item.type), meta.tome),
+        textField(prefix, 'parution', 'Parution', periodText(meta.parution), { placeholder: 'juin 2019' }), // S170
         textField(prefix, 'gamme', 'Gamme', meta.gamme),
         // S34, S35, S87 : tous les champs sont présents (pour une page lue) ; fitFields montre ceux du média, et ceux déjà remplis.
         textField(prefix, 'systeme', 'Système de jeu', meta.systeme, { placeholder: 'd20, Basic Role Playing, PbtA…' }),
@@ -452,7 +454,8 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         }),
         textField(prefix, 'langue', 'Langue', meta.langue, { hint: 'Code à deux lettres : fr, en…' }),
         textField(prefix, 'isbn', 'ISBN', ids?.isbn, { inputMode: 'numeric' }),
-        textField(prefix, 'ean', 'EAN', ids?.ean, { inputMode: 'numeric' })),
+        textField(prefix, 'ean', 'EAN', ids?.ean, { inputMode: 'numeric' }),
+        textField(prefix, 'issn', 'ISSN', ids?.issn, { placeholder: '0243-1327' })),
       moreFields,
       pageField),
     group('classement', 'Classement',
@@ -530,6 +533,8 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
     labelField('auteurs', peopleLabel({ type }));
     labelField('editeur', publisherLabel({ type }));
     labelField('edition', editionLabel(type));
+    labelField('serie', seriesLabel(type)); // S170
+    labelField('tome', tomeLabel(type));
     hintField('prixInitial', printedPriceHint(type));
     hintField('genre', genreHint(type));
     hintField('styles', styleHint(type));

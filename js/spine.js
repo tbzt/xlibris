@@ -2,6 +2,7 @@
 
 import { SUPPORT_LABELS, isMusicType, rayonOfType, statusLabelsFor } from './catalog.js';
 import { authorOf } from './order.js';
+import { isMagazine, tomeText } from './issues.js';
 import { capitalize, ofName } from './words.js';
 
 export { artistSortName, compareItems } from './order.js';
@@ -13,17 +14,17 @@ const WIDTH_PER_PAGE = 0.105;
 
 // S27 : par catégorie ; la musique par support (un vinyle dépasse un CD), les films par boîtier.
 const HEIGHTS = {
-  jdr: 182, bd: 188, comics: 172, livre: 160, manga: 150, livrejeu: 160, cd: 132, vinyle: 144, cassette: 110,
+  jdr: 182, bd: 188, comics: 172, livre: 160, manga: 150, livrejeu: 160, magazine: 180, cd: 132, vinyle: 144, cassette: 110,
   dvd: 176, bluray: 152, jeu: 150, jeuvideo: 152,
 };
 // Utilisée quand le nombre de pages est inconnu.
 const DEFAULT_WIDTHS = {
-  jdr: 24, bd: 18, comics: 20, livre: 24, manga: 20, livrejeu: 22, cd: 18, vinyle: 18, cassette: 18,
+  jdr: 24, bd: 18, comics: 20, livre: 24, manga: 20, livrejeu: 22, magazine: 18, cd: 18, vinyle: 18, cassette: 18,
   dvd: 18, bluray: 16, jeu: 48, jeuvideo: 16,
 };
 
 // Couvertures (S48) : rapport largeur / hauteur par format, connu avant le chargement de l'image (rien ne bouge ensuite).
-const RATIOS = { livre: .66, livrejeu: .62, bd: .75, comics: .65, manga: .68, jdr: .71, cd: 1, vinyle: 1, cassette: 1, dvd: .7, bluray: .78, jeu: 1, jeuvideo: .7 };
+const RATIOS = { livre: .66, livrejeu: .62, magazine: .75, bd: .75, comics: .65, manga: .68, jdr: .71, cd: 1, vinyle: 1, cassette: 1, dvd: .7, bluray: .78, jeu: 1, jeuvideo: .7 };
 
 /** Clé de taille : la catégorie, ou le support pour la musique et les films. */
 function sizeKey({ type, supports = [] }) {
@@ -36,9 +37,10 @@ function sizeKey({ type, supports = [] }) {
 export const coverRatio = (item) => RATIOS[sizeKey(item)];
 
 /** Ensemble auquel appartient l'item : ses dos partagent une même couleur. */
-export function familyOf({ id, meta }) {
+export function familyOf({ id, type, meta }) {
   const name = meta.serie || meta.gamme;
-  return name ? `famille:${name.toLocaleLowerCase('fr')}` : `item:${id}`;
+  // S170 : le journal « Spirou » et la série « Spirou » ne font pas une même pile.
+  return name ? `famille:${name.toLocaleLowerCase('fr')}${isMagazine({ type }) ? '|magazine' : ''}` : `item:${id}`;
 }
 
 const plainWords = (text) => (text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -87,7 +89,7 @@ export function spineHeight(item) {
   const cm = hauteur >= 8 && hauteur <= 45 ? hauteur : USUAL_CM[key] ?? SHELF_CM[key] ?? USUAL_CM.livre;
   return Math.round(60 + 4.9 * cm);
 }
-const USUAL_CM = { jdr: 28, bd: 31, comics: 26, livre: 19, manga: 18, livrejeu: 18 }; // hauteur courante du format, en centimètres
+const USUAL_CM = { jdr: 28, bd: 31, comics: 26, livre: 19, manga: 18, livrejeu: 18, magazine: 28 }; // hauteur courante du format, en centimètres
 /**
  * Taille d'une couverture parmi les autres (S68), 1 pour un livre : celle de son format, puis, si une notice a donné sa hauteur (S132), celle
  * du volume dans ce format : un poche est plus petit qu'un grand format. Bornée : une rangée reste lisible.
@@ -135,7 +137,7 @@ export function describeItem(item) {
     meta.titre,
     spineArtist(item) && ofName(spineArtist(item)), // S43 (D33) : « d'Artiste » // S33 : disques
     meta.sousTitre,
-    meta.tome && `tome ${meta.tome}`,
+    tomeText(meta, item.type),
     statusLabelsFor(item)?.[lecture?.statut]?.toLowerCase(), // S27 : lu, vu, joué
     possession === 'wishlist' && 'en wishlist',
     possession === 'attendu' && 'attendu', // S57

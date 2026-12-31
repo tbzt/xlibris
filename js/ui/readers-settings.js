@@ -1,5 +1,6 @@
 // Réglages (S61) : qui lit dans chaque bibliothèque, et à qui sont les lectures déjà notées.
 
+import { titleWithTome } from '../issues.js';
 import { ME, readerName, readingsOf } from '../readers.js';
 import {
   addReader, getLibraries, getLibraryReader, getReaders, getReadings, moveReadings, removeReader, renameReader, setLibraryReader,
@@ -27,7 +28,7 @@ const attempt = (status, action) => {
 
 const STATUS = { pile: 'à lire', en_cours: 'en cours', lu: 'lu', abandonne: 'abandonné' };
 function describe({ volume, lecture }) {
-  const title = [volume?.titre || 'Volume sans titre', volume?.tome && `tome ${volume.tome}`].filter(Boolean).join(', ');
+  const title = titleWithTome({ ...volume, titre: volume?.titre || 'Volume sans titre' }, volume?.type);
   const state = STATUS[lecture?.statut];
   return `${title}${state ? ` (${state}${lecture.fin ? ` le ${formatDay(lecture.fin)}` : ''})` : ''}`;
 }

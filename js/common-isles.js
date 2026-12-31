@@ -6,6 +6,8 @@
 // S98 : d'abord ce qu'on cherche (sa propre wishlist, comparée sur l'appareil : elle n'est envoyée à personne), puis les
 // tomes qui manquent à ses séries, puis les gammes, les auteurs et les genres.
 
+import { issueTitle } from './issues.js';
+import { isPeriodical } from './isbn.js';
 import { normalize } from './search.js';
 import { compareItems } from './spine.js';
 import { capitalize, ofName } from './words.js';
@@ -36,7 +38,7 @@ function matcher(mine) {
   const codes = new Set();
   const titles = new Set();
   for (const { meta, ids } of mine) {
-    for (const code of [ids?.isbn, ids?.ean].filter(Boolean)) codes.add(String(code).replace(/\D/g, ''));
+    for (const code of [ids?.isbn, ids?.ean].filter((value) => value && !isPeriodical(value))) codes.add(String(code).replace(/\D/g, ''));
     for (const name of [meta?.titre, meta?.serie].filter(Boolean)) titles.add(`${plain(name)}|${plain(meta?.tome)}`);
   }
   return ({ code, titre, serie, tome }) => (code && codes.has(String(code).replace(/\D/g, '')))
@@ -92,7 +94,7 @@ export function fromTheirShelves(mine, theirs, { wished = [], limit = SUGGESTED 
     }
     const serie = series.get(plain(volume.serie));
     if (serie?.tomes.length && volume.tome) {
-      push(volume, 'serie', `Tome ${String(volume.tome).trim()} de ${serie.nom} ; vous avez ${tomesText(serie.tomes)}`, serie.volumes);
+      push(volume, 'serie', volume.type === 'magazine' ? `${issueTitle(serie.nom, volume.tome)} ; vous en avez d'autres numéros` : `Tome ${String(volume.tome).trim()} de ${serie.nom} ; vous avez ${tomesText(serie.tomes)}`, serie.volumes);
       continue;
     }
     const range = ranges.get(plain(volume.gamme));

@@ -42,7 +42,7 @@ import { APP_VERSION } from './version.js';
 
 export {
   subscribe, getStatus, getUser, getItems, getItem, getSettings, getSync, getLibraries, getLibrary, canEditLibrary, getReadings,
-  getReceivedInvitations, getSentInvitations, getReservation, getBurst, getRange, getProfile,
+  getReceivedInvitations, getSentInvitations, getReservation, getBurst, getRange, getPeriodicals, getProfile,
 } from './store/core.js';
 export {
   memberProfile, ownerOf, circleOpen, getCircle, getFriendCatalogues, getCircleError, getSharing, saveSharing, inviteFriend, acceptFriend,
@@ -58,7 +58,7 @@ export {
   deleteAnthology,
 } from './store/showcases.js';
 export {
-  getPhrases, savePhrase, putBurstEntry, deleteBurstEntries, saveRange, getTrophies, saveTrophies, getGuardian, saveGuardian, getUpkeep, saveUpkeep, claimSearch,
+  getPhrases, savePhrase, putBurstEntry, deleteBurstEntries, saveRange, savePeriodical, getTrophies, saveTrophies, getGuardian, saveGuardian, getUpkeep, saveUpkeep, claimSearch,
   releaseSearch, getIslandPlaces, saveIslandPlaces, getExpeditions, saveExpeditions, getSeriesTotals, saveSeriesTotal,
 } from './store/personal.js';
 
@@ -248,6 +248,10 @@ function startSync(user) {
     update({ gammes: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
   }, (error) => update({ error: describe(error) }));
 
+  const stopPeriodicals = onSnapshot(collection(db, 'users', uid, 'periodiques'), (snapshot) => { // S170
+    update({ periodiques: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
+  }, (error) => update({ error: describe(error) }));
+
   const stopSeries = onSnapshot(collection(db, 'users', uid, 'series'), (snapshot) => { // S106
     update({ series: new Map(snapshot.docs.map((document) => [document.id, document.data()])) });
   }, (error) => update({ error: describe(error) }));
@@ -337,6 +341,7 @@ function startSync(user) {
     stopSettings();
     stopBurst();
     stopRanges();
+    stopPeriodicals();
     stopSeries();
     stopDepartures();
     stopPhrases();
@@ -375,7 +380,7 @@ onAuthStateChanged(auth, (user) => {
   settingsRead = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [], gammes: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), departs: new Map(), phrases: new Map(), demandes: [], demandesOuvertes: new Set(), monAcces: undefined, acces: { demandes: null, comptes: null, erreur: '' }, profil: null, gardien: undefined, trophees: undefined, expeditions: undefined, entretien: undefined, archipel: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
+    reservations: new Map(), rafale: [], gammes: new Map(), periodiques: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), departs: new Map(), phrases: new Map(), demandes: [], demandesOuvertes: new Set(), monAcces: undefined, acces: { demandes: null, comptes: null, erreur: '' }, profil: null, gardien: undefined, trophees: undefined, expeditions: undefined, entretien: undefined, archipel: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -583,6 +588,7 @@ export function getPersonalData(libraryId = state.libraryId) {
   const lecteur = readerOf(state.readers, libraryId);
   return {
     gammes: Object.fromEntries(state.gammes),
+    periodiques: Object.fromEntries(state.periodiques), // S170
     series: Object.fromEntries(state.series), // S106
     departs: Object.fromEntries([...state.departs].filter(([, { bibliotheque }]) => bibliotheque === libraryId)), // S143
     phrases: Object.fromEntries([...state.phrases].filter(([, { bibliotheque }]) => bibliotheque === libraryId)), // S142
@@ -673,7 +679,7 @@ export function putItems(items, reader = undefined) {
  * Restaure une sauvegarde (S59) : écrit d'abord, retire ensuite, une fois les écritures confirmées par le serveur ; une panne en
  * route ne laisse donc jamais moins de volumes qu'avant. removed : volumes à retirer ; photosRemoved : photos seules à retirer.
  */
-export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [], lecteur, personnes = [], autresLectures = [], lecturesRemoved = [], florileges = {}, florilegesRemoved = [], series = {}, seriesRemoved = [], departs = {}, departsRemoved = [], phrases = {}, phrasesRemoved = [] }) {
+export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [], lecteur, personnes = [], autresLectures = [], lecturesRemoved = [], florileges = {}, florilegesRemoved = [], series = {}, seriesRemoved = [], departs = {}, departsRemoved = [], phrases = {}, phrasesRemoved = [], periodiques = {}, periodiquesRemoved = [] }) {
   const personal = (name, id) => doc(db, 'users', state.user.uid, name, id);
   const { libraryId } = state;
   // S61 : les personnes du fichier d'abord ; les statuts des volumes vont à celle dont ils sont, pas à celle affichée.
@@ -685,6 +691,7 @@ export async function restoreBackup({ items, photos = {}, removed = [], photosRe
     putPhotos(photos),
     commitInBatches([
       ...Object.entries(gammes).map(([id, range]) => weighed((batch) => batch.set(personal('gammes', id), range), range)),
+      ...Object.entries(periodiques).map(([id, title]) => weighed((batch) => batch.set(personal('periodiques', id), title), title)), // S170
       ...Object.entries(series).map(([id, total]) => (batch) => batch.set(personal('series', id), total)), // S106
       ...[['departs', departs], ['phrases', phrases]].flatMap(([name, given]) => Object.entries(given) // S142, S143
         .map(([id, value]) => ({ id, next: { ...value, bibliotheque: libraryId } })).map(({ id, next }) => weighed((batch) => batch.set(personal(name, id), next), next))),
@@ -706,6 +713,7 @@ export async function restoreBackup({ items, photos = {}, removed = [], photosRe
       }),
       ...florilegesRemoved.map((id) => (batch) => batch.delete(personal('florileges', id))),
       ...gammesRemoved.map((id) => (batch) => batch.delete(personal('gammes', id))),
+      ...periodiquesRemoved.map((id) => (batch) => batch.delete(personal('periodiques', id))),
       ...departsRemoved.map((id) => (batch) => batch.delete(personal('departs', id))),
       ...phrasesRemoved.map((id) => (batch) => batch.delete(personal('phrases', id))),
       ...seriesRemoved.map((id) => (batch) => batch.delete(personal('series', id))),

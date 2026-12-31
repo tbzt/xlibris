@@ -1,6 +1,7 @@
 // Collection : recherche, filtres, choix de la vue et du rangement, fiche.
 // Le rendu est confié à l'une des trois vues (étagère, mur, liste).
 
+import { titleWithTome } from '../issues.js';
 import { localDay } from '../day.js';
 import { isOnShelf } from '../finds.js';
 import { backupReminder, lastBackupDay } from '../backup.js';
@@ -709,8 +710,8 @@ export function renderCollection(root) {
     return [...new Set(pickables().filter((marker) => marker.getClientRects().length).map((marker) => marker.dataset.id))];
   }
   const shortTitle = (id) => {
-    const meta = getItems().find((candidate) => candidate.id === id)?.meta;
-    return meta ? [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ') : null;
+    const item = getItems().find((candidate) => candidate.id === id);
+    return item ? titleWithTome(item.meta, item.type) : null;
   };
   function neighbours(id) {
     const ids = shownIds();

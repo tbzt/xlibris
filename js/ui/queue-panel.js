@@ -2,6 +2,7 @@
 // sort qu'ajouté ou retiré. Triée en clair : sûrs (ajout groupé), à confirmer, à identifier, en attente du réseau.
 // La file est dans le compte (users/{uid}/rafale) : retrouvée hors ligne et sur les autres appareils.
 
+import { titleWithTome } from '../issues.js';
 import { arrivedOn, entryArrival } from '../arrival.js';
 import { localDay } from '../day.js';
 import { entryToItem, newEntry, newObject, resolveEntry, toResolve } from '../burst.js';
@@ -109,7 +110,7 @@ export function dropEntry(entry, title) {
 }
 
 export const entryTitle = ({ fiche, titre, code, kind }) => (fiche
-  ? [fiche.meta.titre, fiche.meta.tome && `tome ${fiche.meta.tome}`].filter(Boolean).join(', ')
+  ? titleWithTome(fiche.meta, fiche.type)
   : titre || (kind === 'sans-code' ? 'Objet photographié' : code));
 
 /**

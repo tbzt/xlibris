@@ -2,6 +2,7 @@
 // volumes par activité (S88) disaient parfois la même chose deux fois. Désormais : une activité, trois cartes au plus, chacune avec sa raison
 // et « Une autre ». Les règles ne changent pas : elles sont dans js/expeditions.js et js/next-read.js. Fonctions pures.
 
+import { tomeText } from './issues.js';
 import { candidates, describe, stateOf } from './expeditions.js';
 import { NEXT_LABELS, candidatesFor, openActivities, suggestFor } from './next-read.js';
 import { localDay } from './day.js';
@@ -39,7 +40,7 @@ export const drawFor = (activity, items, random = Math.random, today = localDay(
 export function cardsNow(activity, items, { trips = [], picks = [], options = {} }) {
   const drawn = picks.map(({ item, raison }) => ({
     cle: `volume:${item.id}`, titre: titleOf(activity, raison), type: item.type, state: 'ouverte', cible: { item: item.id }, pick: item.id, loan: isLoan({ raison }),
-    phrase: `« ${item.meta.titre} »${item.meta.tome ? `, tome ${item.meta.tome}` : ''}. ${raison}.`,
+    phrase: `« ${item.meta.titre} »${tomeText(item.meta, item.type) ? `, ${tomeText(item.meta, item.type)}` : ''}. ${raison}.`,
   }));
   const kept = trips.flatMap((trip, index) => {
     const state = activityOfTrip(trip) === activity ? stateOf(trip, items, options) : null;

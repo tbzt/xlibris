@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.139.0';
+const VERSION = '1.140.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -121,6 +121,8 @@ const APP_FILES = [
   'js/culture.js',
   'js/ui/culture-map.js', 'js/ui/culture-stage.js', 'js/map-layout.js',
   'js/isbn.js',
+  'js/issues.js',
+  'js/periodicals.js',
   'js/item-edit.js',
   'js/keys.js',
   'js/libraries.js',
@@ -189,7 +191,8 @@ const APP_FILES = [
   'js/ui/facts.js',
   'js/ui/page-session.js',
   'js/ui/fold-view.js',
-  'js/ui/gesture.js', 'js/ui/take.js', 'js/ui/read.js', 'js/ui/loupe.js', 'js/ui/gather.js', 'js/ui/leaf.js', 'js/around.js',
+  'js/ui/gesture.js', 'js/ui/take.js', 'js/ui/read.js', 'js/ui/loupe.js',
+  'js/ui/magazine-form.js', 'js/ui/gather.js', 'js/ui/leaf.js', 'js/around.js',
   'js/ui/hand.js', 'js/ui/hands-card.js',
   'js/drift.js',
   'js/ui/archipelago-view.js',

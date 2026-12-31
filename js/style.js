@@ -32,6 +32,7 @@ export function salleOf(type) {
   if (['bd', 'comics', 'manga'].includes(type)) return 'bd';
   if (['jdr', 'livrejeu'].includes(type)) return 'jdr';
   if (isMusicType(type)) return 'musique';
+  // S170 : les magazines sont avec les livres
   return { films: 'films', ludotheque: 'jeux' }[rayonOfType(type)] ?? 'livres';
 }
 

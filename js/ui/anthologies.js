@@ -1,6 +1,7 @@
 // Écran « Florilèges » (S66) : la liste, puis un florilège à lire, à composer et à mettre en ligne.
 // « #/florileges » : tous ceux de la bibliothèque ; « #/florileges?id=… » : l'un d'eux.
 
+import { titleWithTome } from '../issues.js';
 import { localDay } from '../day.js';
 import { INTRO_MAX, NAME_MAX, WORD_MAX, anthologyCover, anthologyItems, editAnthology, moveInAnthology, newAnthology, removeFromAnthology } from '../anthology.js';
 import { buildAnthologyShowcase } from '../showcase.js';
@@ -25,7 +26,7 @@ const faceCount = () => (wideScreen.matches ? 5 : phoneScreen.matches ? 3 : 1); 
 const now = () => new Date().toISOString();
 const hrefOf = (id) => `#/florileges?id=${encodeURIComponent(id)}`;
 const askedId = () => new URLSearchParams(location.hash.split('?')[1] ?? '').get('id');
-const titleOf = ({ meta }) => [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
+const titleOf = ({ type, meta }) => titleWithTome(meta, type);
 
 function faceOf(item, colorOf) {
   const node = coverImage(item, { className: 'strip-cover', loading: 'lazy' }) ?? plate('strip-cover', colorOf(item), spineTitle(item));

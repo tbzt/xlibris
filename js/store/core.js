@@ -68,6 +68,7 @@ export const state = {
   invitationsRecues: [], // invitations adressées à ce compte
   invitationsEnvoyees: [], // invitations envoyées par ce compte (bibliothèques possédées)
   reservations: new Map(), // réservations de cadeaux de la bibliothèque affichée (jamais lues par son propriétaire)
+  periodiques: new Map(), // titres de magazines (users/{uid}/periodiques, S170, js/periodicals.js)
   gammes: new Map(), // listes de gammes lues dans les sources (users/{uid}/gammes, S55), toutes bibliothèques
   series: new Map(), // S106 : nombre de tomes d'une série finie, dit par l'utilisateur (users/{uid}/series), toutes bibliothèques
   demandes: [], // demandes d'emprunt : les miennes, et celles des bibliothèques que je gère (S78)
@@ -157,6 +158,8 @@ export const getReceivedInvitations = () => state.invitationsRecues;
 export const getSentInvitations = () => state.invitationsEnvoyees;
 export const getReservation = (itemId) => state.reservations.get(itemId) ?? null;
 export const getBurst = () => state.rafale;
+/** Titres de magazines suivis (S170) : Map id → fiche de titre. */
+export const getPeriodicals = () => state.periodiques;
 /** Liste de référence d'une gamme (js/ranges.js), ou undefined si elle n'a jamais été lue. */
 export const getRange = (id) => state.gammes.get(id);
 

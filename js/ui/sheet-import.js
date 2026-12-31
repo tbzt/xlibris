@@ -1,5 +1,6 @@
 // Réglages → Importer un tableur (S16) : fichier CSV, association des colonnes, aperçu, ajout.
 
+import { titleWithTome } from '../issues.js';
 import { localDay } from '../day.js';
 import { SHEET_FIELDS, guessMapping, parseCsv, rowsToItems } from '../spreadsheet.js';
 import { POSSESSION_LABELS, TYPE_LABELS } from '../schema.js';
@@ -70,7 +71,7 @@ export function renderSheetImport(root, { enabled }) {
         !current.includes('titre') ? el('p', {}, 'Associez une colonne au champ « Titre ».') : '',
         items.length ? el('div', {}, el('h3', {}, 'Aperçu'),
           el('ol', { className: 'record-list' }, ...items.slice(0, PREVIEW_ROWS).map(({ meta, type, possession }) => el('li', {},
-            `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}${meta.auteurs?.length ? ` — ${meta.auteurs.join(', ')}` : ''} (${TYPE_LABELS[type]}, ${POSSESSION_LABELS[possession].toLowerCase()})`))),
+            `${titleWithTome(meta, type)}${meta.auteurs?.length ? ` — ${meta.auteurs.join(', ')}` : ''} (${TYPE_LABELS[type]}, ${POSSESSION_LABELS[possession].toLowerCase()})`))),
           items.length > PREVIEW_ROWS ? el('p', { className: 'note' }, `… et ${plural(items.length - PREVIEW_ROWS, 'autre')}.`) : '') : '',
         skipped.length ? el('details', {}, el('summary', {}, `${plural(skipped.length, 'ligne')} écartée${skipped.length > 1 ? 's' : ''}`),
           el('ul', { className: 'record-list' }, ...skipped.slice(0, 200).map(({ line, reason }) => el('li', {}, `Ligne ${line} : ${reason}`)))) : '');

@@ -1,5 +1,6 @@
 // Lecture, états JdR, wishlist et bilan annuel. Fonctions pures.
 
+import { weightOf } from './issues.js';
 import { localDay } from './day.js';
 import { activityOfType, isMusicType } from './catalog.js';
 import { closeBorrow } from './borrow.js';
@@ -208,13 +209,15 @@ export function yearStats(items, year, readings = items) {
   const bought = items.filter(({ manuel }) => inYear(manuel?.dateAchat));
   const ordered = orderSpending(items).filter(({ date }) => inYear(date)); // S57 : montants que les prix payés ne disent pas
   const months = Array(12).fill(0);
-  for (const { lecture } of read) months[Number(lecture.fin.slice(5, 7)) - 1] += 1;
+  const weights = Array(12).fill(0); // S170 : le mois le plus rempli se juge au poids (js/issues.js)
+  for (const item of read) { const month = Number(item.lecture.fin.slice(5, 7)) - 1; months[month] += 1; weights[month] += weightOf(item); }
   return {
     year,
     lus: read.length,
     lusParType: countBy(read, ({ type }) => type),
     lusEmpruntes: read.filter(({ possession }) => possession === 'emprunte').length, // S29 : médiathèque
     lusParMois: months,
+    poidsParMois: weights,
     relectures: read.filter(({ relecture }) => relecture).length, // S60
     lusSansDate: readBooks.filter(({ lecture }) => lecture?.statut === 'lu' && !lecture.fin).length, // S56 : lus avant
     pages: read.reduce((sum, { meta }) => sum + (meta.pages ?? 0), 0),

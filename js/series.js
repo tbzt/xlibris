@@ -5,6 +5,7 @@
 
 import { isMusicType } from './catalog.js';
 import { normalize } from './search.js';
+import { cleanIssue, isMagazine, issueNumber } from './issues.js';
 import { MANUAL_SOURCE } from './item-edit.js';
 
 const MAX_TOME = 300; // au-delà : numéro douteux (année, référence), ignoré
@@ -16,6 +17,9 @@ export function tomeNumber(tome) {
   const number = Number(match[1]);
   return number >= 1 && number <= MAX_TOME ? number : null;
 }
+
+/** Numéro d'un volume dans sa série : celui d'un magazine va jusqu'à 9999 (S170), un tome jusqu'à 300. */
+export const numberOf = (item) => (isMagazine(item) ? issueNumber(item.meta.tome) : tomeNumber(item.meta.tome));
 
 /** Clé d'une série (type et nom), ou null hors série. */
 export function seriesId(item) { // gardée par volume : il est remplacé, jamais modifié (S131, 3 000 volumes : 4,3 s → 0,7 s sur l'écran Séries)
@@ -41,7 +45,7 @@ export function missingTomes(items) {
   const groups = new Map();
   for (const item of items) {
     const key = seriesId(item);
-    if (!key || tomeNumber(item.meta.tome) == null) continue;
+    if (!key || isMagazine(item) || tomeNumber(item.meta.tome) == null) continue; // S170 : il ne manque jamais un numéro de magazine
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
   const result = [];
@@ -69,15 +73,15 @@ export function seriesHoldings(items, matches) {
   const keys = new Set(matches.map(seriesId).filter(Boolean));
   const result = [];
   for (const key of keys) {
-    const members = items.filter((item) => seriesId(item) === key && tomeNumber(item.meta.tome) != null);
+    const members = items.filter((item) => seriesId(item) === key && numberOf(item) != null);
     if (!members.length) continue;
     const numbers = (possession) => [...new Set(members.filter((item) => item.possession === possession)
-      .map(({ meta }) => tomeNumber(meta.tome)))].sort((a, b) => a - b);
+      .map(numberOf))].sort((a, b) => a - b);
     const possedes = numbers('possede');
     const wishlist = numbers('wishlist');
     const attendus = numbers('attendu'); // S57 : commandés, donc ni possédés ni manquants
     const known = new Set([...possedes, ...wishlist, ...attendus]);
-    const manquants = Array.from({ length: Math.max(...known) }, (_, index) => index + 1).filter((n) => !known.has(n));
+    const manquants = isMagazine(members[0]) ? [] : Array.from({ length: Math.max(...known) }, (_, index) => index + 1).filter((n) => !known.has(n));
     result.push({ serie: commonName(members), type: members[0].type, possedes, wishlist, attendus, manquants });
   }
   return result.sort((a, b) => a.serie.localeCompare(b.serie, 'fr'));
@@ -94,7 +98,7 @@ export function reservedPlaces(items) {
   for (const { key, manquants, modele } of missingTomes(items)) {
     if (manquants.length <= MAX_RESERVED) places.set(key, manquants.map((manquant) => ({ manquant, modele })));
   }
-  const owned = new Set(items.filter(({ possession, meta }) => possession === 'possede' && tomeNumber(meta.tome) != null).map(seriesId));
+  const owned = new Set(items.filter(({ type, possession, meta }) => possession === 'possede' && !isMagazine({ type }) && tomeNumber(meta.tome) != null).map(seriesId));
   for (const item of items) {
     const key = ['wishlist', 'attendu'].includes(item.possession) && tomeNumber(item.meta.tome) != null ? seriesId(item) : null;
     if (key && owned.has(key)) places.set(key, [...(places.get(key) ?? []), item]);
@@ -186,12 +190,13 @@ export function seriesAlbum(items, id, declared = null) {
   if (!members.length) return null;
   const byNumber = new Map();
   for (const item of members) {
-    const n = tomeNumber(item.meta.tome);
+    const n = numberOf(item);
     if (n == null) continue;
     const there = byNumber.get(n);
     if (!there || PREFERRED(item) < PREFERRED(there)) byNumber.set(n, item);
   }
   const known = [...byNumber.keys()];
+  if (isMagazine(members[0])) return magazineAlbum(id, members, byNumber);
   const highest = known.length ? Math.max(...known) : 0;
   const total = Number.isInteger(declared?.total) ? declared.total : null;
   const slots = Array.from({ length: Math.max(highest, total ?? 0) }, (_, index) => ({ n: index + 1, item: byNumber.get(index + 1) ?? null }));
@@ -204,6 +209,20 @@ export function seriesAlbum(items, id, declared = null) {
     surEtagere: slots.filter(({ item }) => item && onShelf(item)).length,
     complete: total != null && !depasse && slots.every(({ item }) => item && onShelf(item)),
     depasse,
+  };
+}
+
+/**
+ * L'album d'un magazine (S170) : ses numéros, sans silhouette ni total. Seuls y figurent ceux que l'on a, que l'on attend ou que l'on souhaite.
+ * Deux exemplaires d'un numéro n'y prennent qu'une place, comme deux éditions d'un tome.
+ */
+function magazineAlbum(id, members, byNumber) {
+  const slots = [...byNumber].sort(([a], [b]) => a - b).map(([n, item]) => ({ n, item }));
+  const horsNumero = members.filter((item) => numberOf(item) == null)
+    .sort((a, b) => cleanIssue(a.meta.tome).localeCompare(cleanIssue(b.meta.tome), 'fr', { numeric: true }));
+  return {
+    id, nom: commonName(members), type: members[0].type, slots, horsNumero, total: null, manquants: [],
+    surEtagere: slots.filter(({ item }) => onShelf(item)).length, complete: false, depasse: false,
   };
 }
 
@@ -222,7 +241,11 @@ export function seriesList(items, declared = new Map()) {
 }
 
 /** « 7 tomes · il manque le 4 », « 9 sur 9 · complète » : la ligne de l'album, des nombres seulement. */
-export function albumLine({ slots, manquants, surEtagere, total, complete, depasse }) {
+export function albumLine({ type, slots, horsNumero, manquants, surEtagere, total, complete, depasse }) {
+  if (type === 'magazine') {
+    const count = surEtagere + horsNumero.filter(onShelf).length;
+    return `${count} numéro${count > 1 ? 's' : ''}`;
+  }
   const head = total != null && !depasse ? `${surEtagere} sur ${total}` : `${surEtagere} tome${surEtagere > 1 ? 's' : ''}`;
   if (complete) return `${head} · complète`;
   if (!slots.length) return 'Aucun tome numéroté';

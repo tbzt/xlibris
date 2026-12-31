@@ -15,6 +15,7 @@ import { localDay } from './day.js';
 import { solidGenre } from './evidence.js';
 import { GENRE_TASTES, TASTE_NAMES, tastes, tastesOf, tasteWords } from './exlibris-ideas.js';
 import { isOnShelf } from './finds.js';
+import { weighed, weightOf } from './issues.js';
 import { PROFILE_NAME_MAX } from './profile.js';
 import { archived, doubtfulReadings } from './reading.js';
 import { SALLES, salleOf } from './style.js';
@@ -97,9 +98,9 @@ export function guardianPatch(before, after, remove) {
 
 /** Salles, de la plus fournie à la moins : [{ salle, nombre }] ; à égalité, l'ordre où on les traverse. */
 export function rooms(shelf) {
-  const counts = Object.fromEntries(Object.keys(SALLES).map((salle) => [salle, 0]));
-  for (const { type } of shelf) counts[salleOf(type)] += 1;
-  return Object.entries(counts).filter(([, nombre]) => nombre).map(([salle, nombre]) => ({ salle, nombre })).sort((a, b) => b.nombre - a.nombre);
+  const counts = Object.fromEntries(Object.keys(SALLES).map((salle) => [salle, { nombre: 0, poids: 0 }]));
+  for (const item of shelf) { const count = counts[salleOf(item.type)]; count.nombre += 1; count.poids += weightOf(item); }
+  return Object.entries(counts).filter(([, { nombre }]) => nombre).sort(([, a], [, b]) => b.poids - a.poids).map(([salle, { nombre }]) => ({ salle, nombre })); // S170 : l'ordre suit le poids
 }
 const genreTastes = (shelf) => tastes(shelf, { solid: true }).filter(({ motif }) => GENRE_TASTES.includes(motif));
 
@@ -107,7 +108,8 @@ const genreTastes = (shelf) => tastes(shelf, { solid: true }).filter(({ motif })
 export function dueTraits(items, stored = null) {
   const shelf = items.filter(isOnShelf);
   const has = shownTraits(stored);
-  const reached = (place) => !has[place] && shelf.length >= THRESHOLDS[place];
+  const size = weighed(shelf);
+  const reached = (place) => !has[place] && size >= THRESHOLDS[place];
   const ranked = reached('coiffe') || reached('ailes') ? genreTastes(shelf) : [];
   const due = [];
   const coiffe = has.coiffe?.motif ?? (reached('coiffe') ? ranked[0]?.motif : null);
@@ -148,7 +150,7 @@ export function lastingTastes(items, today) {
   const counts = {};
   for (const item of owned) {
     const since = hereSince(item);
-    if (since && daysBetween(since, today) >= PEARL.jours) for (const motif of tastesOf(item, { solid: true })) counts[motif] = (counts[motif] ?? 0) + 1;
+    if (since && daysBetween(since, today) >= PEARL.jours) for (const motif of tastesOf(item, { solid: true })) counts[motif] = (counts[motif] ?? 0) + weightOf(item);
   }
   return genreTastes(owned).map(({ motif }) => motif).filter((motif) => counts[motif] >= PEARL.volumes);
 }
@@ -179,7 +181,7 @@ export function withName(stored, nom, day) {
   return { ...clean, nom: name, baptise: name ? clean.baptise ?? day : null, rencontre: clean.rencontre ?? day };
 }
 
-/** Où il en est : 'lunes', 'silhouette', puis 'entier' ; une fois rencontré ou doté d'un trait, il ne redevient jamais incomplet. */
+/** count : volumes pesés (js/issues.js). Où il en est : 'lunes', 'silhouette', puis 'entier' ; une fois rencontré ou doté d'un trait, il ne redevient jamais incomplet. */
 export function stageOf(stored, count) {
   const clean = cleanGuardian(stored);
   if (clean.rencontre || Object.values(shownTraits(clean)).some(Boolean) || count >= THRESHOLDS.entier) return 'entier';
@@ -213,21 +215,26 @@ export function temperament(items) {
     const motifs = tastesOf(item, { solid: true });
     const moods = Object.keys(TEMPERAMENTS).filter((id) => TEMPERAMENTS[id].motifs.some((motif) => motifs.includes(motif)));
     return archived(item).filter(({ statut }) => statut === 'lu')
-      .map(({ fin }) => ({ moods, fin: fin ?? null, sure: Boolean(fin) && !doubtful.has(`${item.id}~${fin}`) }));
+      .map(({ fin }) => ({ moods, poids: weightOf(item), fin: fin ?? null, sure: Boolean(fin) && !doubtful.has(`${item.id}~${fin}`) }));
   });
   const known = readings.filter(({ moods }) => moods.length);
   const count = (list) => {
     const counts = {};
-    for (const id of list.flatMap(({ moods }) => moods)) counts[id] = (counts[id] ?? 0) + 1;
+    for (const { moods, poids } of list) for (const id of moods) counts[id] = (counts[id] ?? 0) + poids;
     return counts;
   };
-  const comptes = count(known);
-  const recents = count(known.filter(({ sure }) => sure).sort((a, b) => b.fin.localeCompare(a.fin)).slice(0, LAST));
-  const best = (counts) => Object.keys(counts).sort((a, b) => counts[b] - counts[a] || comptes[b] - comptes[a] || a.localeCompare(b))[0];
+  // S170 : les dernières lectures, jusqu'à en peser dix ; dix numéros de magazine ne chassent pas les dix derniers romans.
+  let taken = 0;
+  const latest = known.filter(({ sure }) => sure).sort((a, b) => b.fin.localeCompare(a.fin)).filter(({ poids }) => { const kept = taken < LAST; taken += poids; return kept; });
+  const poids = count(known);
+  const comptes = count(known.map((reading) => ({ ...reading, poids: 1 })));
+  const recents = count(latest);
+  const total = known.reduce((sum, reading) => sum + reading.poids, 0);
+  const best = (counts) => Object.keys(counts).sort((a, b) => counts[b] - counts[a] || poids[b] - poids[a] || a.localeCompare(b))[0];
   const lately = best(recents);
-  const recent = known.length >= LEAST_READ && (recents[lately] ?? 0) >= LEAST_READ;
+  const recent = total >= LEAST_READ && (recents[lately] ?? 0) >= LEAST_READ;
   return {
-    id: known.length < LEAST_READ ? 'curieux' : recent ? lately : best(comptes), recent, comptes, reconnues: known.length, terminees: readings.length,
+    id: total < LEAST_READ ? 'curieux' : recent ? lately : best(poids), recent, comptes, reconnues: known.length, terminees: readings.length,
     sansDate: readings.filter(({ fin }) => !fin).length, douteuses: readings.filter(({ fin, sure }) => fin && !sure).length,
   };
 }
@@ -248,6 +255,7 @@ function originText({ motif, nombre }, shelf) {
 /** Le texte à copier : des nombres, des noms de goûts et les mots de l'application qui les reconnaissent, ni titre, ni auteur. main : est-ce sa bibliothèque principale. */
 export function guardianSurveyText(items, { main = true, version = '', today = localDay() } = {}) {
   const shelf = items.filter(isOnShelf);
+  const size = weighed(shelf);
   const due = Object.fromEntries(dueTraits(items).map(({ place, motif }) => [place, motif]));
   const named = (place) => (place === 'objet' ? SALLES[due[place]] : TASTE_NAMES[due[place]]);
   const ranking = () => listed(tastes(shelf).map(({ motif, nombre }) => `${TASTE_NAMES[motif]} ${nombre}`));
@@ -255,9 +263,9 @@ export function guardianSurveyText(items, { main = true, version = '', today = l
   const unknown = shelf.filter((item) => !tastesOf(item, { solid: true }).some((motif) => GENRE_TASTES.includes(motif))).length;
   return [
     `Relevé du gardien${version ? `, version ${version}` : ''} — ${main ? 'votre bibliothèque principale' : 'une autre bibliothèque : le gardien n\'y grandira pas'}`,
-    `Volumes sur l'étagère : ${shelf.length}. Il est ${shelf.length >= THRESHOLDS.entier ? 'entier' : `encore incomplet (entier à ${THRESHOLDS.entier})`}.`,
+    `Volumes sur l'étagère : ${shelf.length}${size < shelf.length ? `, comptés ${size} (quatre magazines pour un volume)` : ''}. Il est ${size >= THRESHOLDS.entier ? 'entier' : `encore incomplet (entier à ${THRESHOLDS.entier})`}.`,
     ...Object.keys(PLACES).map((place) => `${PLACES[place]} (à ${THRESHOLDS[place]} volumes) : ${due[place] ? named(place)
-      : shelf.length < THRESHOLDS[place] ? `pas encore, ${countOf(THRESHOLDS[place] - shelf.length, 'volume')} à venir` : 'en attente d\'un goût reconnu'}`),
+      : size < THRESHOLDS[place] ? `pas encore, ${countOf(THRESHOLDS[place] - size, 'volume')} à venir` : 'en attente d\'un goût reconnu'}`),
     `Goûts durables, pour ses perles (${PEARL.volumes} volumes là depuis ${PEARL.jours} jours) : ${listed(lastingTastes(items, today).map((motif) => TASTE_NAMES[motif]))}.`,
     'Goûts sûrs, et ce qui les fait reconnaître :',
     ...genreTastes(shelf).map((taste) => originText(taste, shelf)),

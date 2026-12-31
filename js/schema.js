@@ -1,6 +1,7 @@
 // Modèle d'un item (BRIEF.md § 3) : valeurs admises et validation.
 
 import { isArrival } from './arrival.js';
+import { isPeriod } from './issues.js';
 import { progressErrors } from './progress.js';
 import { CATEGORY_LABELS, SUPPORT_LABELS, migrateItem } from './catalog.js';
 import { wishErrors } from './wish.js';
@@ -56,6 +57,7 @@ export function validateItem(raw) {
   for (const field of ['sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'langue', 'genre', 'forme', 'systeme', 'typeOuvrage', 'titreOriginal']) {
     if (item.meta?.[field] != null && typeof item.meta[field] !== 'string') errors.push(`${field} : texte attendu`);
   }
+  if (item.meta?.parution != null && !isPeriod(item.meta.parution)) errors.push('parution : AAAA-MM attendu'); // S170 : « 2019-06 », « 2025-01/2025-02 »
   // S35, jeux : joueurs, durée d'une partie (minutes) et âge minimum.
   for (const field of ['annee', 'pages', 'hauteur', 'joueursMin', 'joueursMax', 'dureeMin', 'dureeMax', 'ageMin']) {
     if (item.meta?.[field] != null && !Number.isFinite(item.meta[field])) errors.push(`${field} : nombre attendu`);

@@ -4,6 +4,7 @@
 // Le statut de lecture et les états JdR sont personnels (users/{uid}/lectures/{clé}) :
 // le store les retire du volume à l'écriture et les y replace à la lecture.
 
+import { isMagazine, titleWithTome } from './issues.js';
 import { hasProgress } from './progress.js';
 import { isMusic } from './reading.js';
 
@@ -143,7 +144,9 @@ export function overlayItems(rawItems, personalOf, current, cache, mark = (resul
 
 /** Résumé du volume gardé avec la lecture : le Bilan compte les lectures de toutes les bibliothèques. */
 export function readingSnapshot(item) {
-  const { titre, tome, auteurs, pages, editeur } = item.meta ?? {};
+  const { auteurs, pages, editeur } = item.meta ?? {};
+  // S170 : loin de sa fiche, un numéro à accroche doit dire son magazine : « Les voisins diaboliques, Casus Belli n° 58 ».
+  const [titre, tome] = isMagazine(item) ? [titleWithTome(item.meta, item.type)] : [item.meta?.titre, item.meta?.tome];
   return {
     type: item.type,
     titre: titre ?? '',

@@ -5,6 +5,7 @@
 import { isMusicType } from './catalog.js';
 import { isManual, solidStyles } from './evidence.js';
 import { cleanStyles, musicStyles, spellingKey } from './genre.js';
+import { isMagazine } from './issues.js';
 import { parseCode } from './isbn.js';
 import { printed } from './media.js';
 import { consistentPicks, defaultPicks, mergeCandidates } from './merge.js';
@@ -12,6 +13,7 @@ import { canSharpen, genreInStyles, isPrecise, sharpen } from './precise.js';
 import { normalize } from './search.js';
 
 const BOOK_FIELDS = ['auteurs', 'editeur', 'annee', 'pages', 'couvertureUrl', 'collection', 'serie', 'tome', 'langue', 'genre'];
+const MAGAZINE_FIELDS = ['editeur', 'annee', 'pages', 'couvertureUrl', 'serie', 'tome', 'genre']; // S170 : ni auteur, ni collection
 const MUSIC_FIELDS = ['auteurs', 'editeur', 'annee', 'couvertureUrl', 'genre', 'styles'];
 const ESSENTIAL = ['auteurs', 'editeur', 'annee', 'couvertureUrl'];
 
@@ -61,11 +63,12 @@ export function markAnswered(item, pannes, date) {
 }
 
 /** Code à relancer : ISBN, sinon EAN ; null sans code. */
-export const codeOf = ({ ids }) => ids?.isbn || ids?.ean || null;
+/** Le code qui désigne ce volume et lui seul ; celui d'un magazine vaut pour tous ses numéros (S170) : aucune source n'est interrogée avec. */
+export const codeOf = ({ type, ids }) => (type === 'magazine' ? null : ids?.isbn || ids?.ean || null);
 
 /** Champs vides d'un volume, parmi ceux qu'une source peut fournir. Une photo de couverture tient lieu de couverture. */
 export function missingFields(item) {
-  const fields = isMusicType(item.type) ? MUSIC_FIELDS : [...BOOK_FIELDS, ...(printed(item.type) ? ['styles'] : []), ...(item.type === 'jdr' ? ['gamme'] : [])]; // S50 : gamme lue à la BnF
+  const fields = isMusicType(item.type) ? MUSIC_FIELDS : isMagazine(item) ? MAGAZINE_FIELDS : [...BOOK_FIELDS, ...(printed(item.type) ? ['styles'] : []), ...(item.type === 'jdr' ? ['gamme'] : [])]; // S50 : gamme lue à la BnF
   return fields.filter((field) => isEmpty(item.meta?.[field]) && !(field === 'couvertureUrl' && item.manuel?.photoCouverture));
 }
 

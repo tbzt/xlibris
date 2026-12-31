@@ -3,6 +3,7 @@
 // sur ce volume, toucher d'autres volumes les ajoute à la sélection.
 // Statut de lecture (annulable), PDF, fiche. Flèches pour se déplacer, Échap pour fermer.
 
+import { titleWithTome } from '../issues.js';
 import { localDay } from '../day.js';
 import { statusChoicesFor } from '../catalog.js';
 import { setReadingStatus } from '../reading.js';
@@ -95,7 +96,7 @@ export function openQuickMenu(anchor, item, { onOpenRecord, onChoose = () => {},
   }
   entries.push(el('button', { type: 'button', role: 'menuitem', onclick: done(() => onOpenRecord(item.id)) }, 'Ouvrir la fiche'));
 
-  const title = [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
+  const title = titleWithTome(meta, item.type);
   const menu = el('div', { className: 'quick-menu', role: 'menu', 'aria-label': title },
     el('p', { className: 'quick-menu-title', 'aria-hidden': 'true' }, title),
     ...entries,

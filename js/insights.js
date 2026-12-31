@@ -1,6 +1,7 @@
 // Statistiques enrichies du Bilan (S18) : lectures par auteur, univers, éditeur ; dépenses par mois ;
 // évolution de la collection d'année en année. Fonctions pures.
 
+import { MAGAZINE_WEIGHT, weightOf } from './issues.js';
 import { orderSpending } from './orders.js';
 import { normalize } from './search.js';
 import { agree, countOf } from './words.js';
@@ -25,26 +26,29 @@ export function enrichReadings(readings, byKey) {
   });
 }
 
-/** Les n valeurs les plus fréquentes (casse et accents ignorés) : [{ nom, nombre }]. values : une liste par volume. */
-export function topValues(lists, n = 5) {
+/** Les n valeurs les plus fréquentes (casse et accents ignorés) : [{ nom, nombre }]. lists : une liste par volume ; weights : le poids de chacun, pour l'ordre (S170). */
+export function topValues(lists, n = 5, weights = []) {
   const counts = new Map();
-  for (const values of lists) {
+  for (const [index, values] of lists.entries()) {
     for (const value of new Set((values ?? []).map((v) => String(v ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean))) {
       const key = normalize(value);
-      const entry = counts.get(key) ?? { nom: value, nombre: 0 };
+      const entry = counts.get(key) ?? { nom: value, nombre: 0, poids: 0 };
       entry.nombre += 1;
+      entry.poids += weights[index] ?? 1;
       counts.set(key, entry);
     }
   }
-  return [...counts.values()].sort((a, b) => b.nombre - a.nombre || a.nom.localeCompare(b.nom, 'fr')).slice(0, n);
+  return [...counts.values()].sort((a, b) => b.poids - a.poids || b.nombre - a.nombre || a.nom.localeCompare(b.nom, 'fr')).slice(0, n)
+    .map(({ nom, nombre }) => ({ nom, nombre }));
 }
 
 /** Lectures terminées → auteurs, univers et éditeurs les plus lus. */
 export function readingTops(read, n = 5) {
+  const weights = read.map(weightOf);
   return {
-    auteurs: topValues(read.map(({ meta }) => meta.auteurs ?? []), n),
-    univers: topValues(read.map(({ univers }) => [univers?.valeur]), n),
-    editeurs: topValues(read.map(({ meta }) => [meta.editeur]), n),
+    auteurs: topValues(read.map(({ meta }) => meta.auteurs ?? []), n, weights),
+    univers: topValues(read.map(({ univers }) => [univers?.valeur]), n, weights),
+    editeurs: topValues(read.map(({ meta }) => [meta.editeur]), n, weights),
   };
 }
 
@@ -52,7 +56,7 @@ export const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin
 // Singulier et pluriel, pour « 1 jeu de rôle, 3 BD ».
 const TYPE_WORDS = {
   livre: ['livre', 'livres'], bd: ['BD', 'BD'], comics: ['comics', 'comics'], manga: ['manga', 'mangas'],
-  jdr: ['jeu de rôle', 'jeux de rôle'], livrejeu: ['livre-jeu', 'livres-jeux'],
+  jdr: ['jeu de rôle', 'jeux de rôle'], livrejeu: ['livre-jeu', 'livres-jeux'], magazine: ['magazine', 'magazines'],
 };
 const listOf = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}` : parts[0] ?? '');
 
@@ -65,7 +69,8 @@ export function yearStory(stats, tops, currentYear, nom = '') {
   const others = [commences && `${countOf(commences, 'lecture commencée', 'lectures commencées')}`, abandonnes && countOf(abandonnes, 'abandonnée')].filter(Boolean);
   const rest = others.length ? [`${listOf(others)}.`] : [];
   if (!lus) return [year === currentYear ? `Aucune lecture terminée en ${year} pour l'instant.` : `Aucune lecture terminée en ${year}.`, ...rest];
-  const types = Object.entries(lusParType).sort((a, b) => b[1] - a[1])
+  const heavy = ([type, count]) => count * (type === 'magazine' ? MAGAZINE_WEIGHT : 1); // S170 : les magazines ne passent pas devant
+  const types = Object.entries(lusParType).sort((a, b) => heavy(b) - heavy(a))
     .map(([type, count]) => countOf(count, ...(TYPE_WORDS[type] ?? [type, type])));
   const what = types.length > 1 ? `${countOf(lus, 'lecture')}\u00a0: ${listOf(types)}` : types[0];
   const sentences = [`En ${year}, ${nom ? `${nom} a` : 'vous avez'} terminé ${what}.`];
@@ -74,9 +79,11 @@ export function yearStory(stats, tops, currentYear, nom = '') {
     sentences.push(sansPages ? `Au moins ${countOf(pages, 'page')}\u00a0: ${countOf(sansPages, 'titre')} n'${agree(sansPages, 'a', 'ont')} pas de nombre de pages.`
       : `En tout, ${countOf(pages, 'page')}.`);
   }
-  const best = Math.max(...lusParMois);
-  if (best > 1 && best < lus && lusParMois.filter((count) => count === best).length === 1) {
-    sentences.push(`Le mois le plus rempli\u00a0: ${MONTH_NAMES[lusParMois.indexOf(best)]}, avec ${countOf(best, 'lecture')}.`);
+  const weights = stats.poidsParMois ?? lusParMois;
+  const best = Math.max(...weights);
+  const month = weights.indexOf(best);
+  if (best > 1 && lusParMois[month] < lus && weights.filter((weight) => weight === best).length === 1) {
+    sentences.push(`Le mois le plus rempli\u00a0: ${MONTH_NAMES[month]}, avec ${countOf(lusParMois[month], 'lecture')}.`);
   }
   const [first, second] = tops.auteurs;
   if (first?.nombre > 1 && first.nombre > (second?.nombre ?? 0)) sentences.push(`L'auteur le plus lu\u00a0: ${first.nom}, ${countOf(first.nombre, 'titre')}.`);

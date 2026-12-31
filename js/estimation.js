@@ -1,6 +1,7 @@
 // Estimation manuelle (livres, BD, comics, JdR) : annonces relevées par l'utilisateur, chacune sourcée
 // (adresse, date, prix). Aucune lecture automatique des sites d'annonces. Fonctions pures.
 
+import { tomeText } from './issues.js';
 import { isMusicType } from './catalog.js';
 import { isbn13To10 } from './isbn.js';
 
@@ -13,7 +14,7 @@ export const MANUAL_METHOD = 'manuel';
  */
 export function searchLinks(item) {
   const { meta, ids } = item;
-  const text = [meta.titre, meta.tome && `tome ${meta.tome}`, meta.auteurs?.[0]].filter(Boolean).join(' ');
+  const text = [meta.titre, tomeText(meta, item.type), meta.auteurs?.[0]].filter(Boolean).join(' ');
   const query = encodeURIComponent(text);
   const links = [
     { label: 'Leboncoin', url: `https://www.leboncoin.fr/recherche?text=${query}` },

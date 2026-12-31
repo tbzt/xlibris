@@ -8,6 +8,7 @@
 
 import { friendsWith } from '../circle.js';
 import { localDay } from '../day.js';
+import { cleanIssue } from '../issues.js';
 import { albumLine, declareTotal, formatNumbers, missingTomes, seriesAlbum, seriesDocId, seriesList, wishlistTome } from '../series.js';
 import { coverRatio, createColorLookup, describeItem, spineTitle } from '../spine.js';
 import { addItems, canEditLibrary, getFriendCatalogues, getItems, getSeriesTotals, getUpkeep, saveSeriesTotal, subscribe } from '../store.js';
@@ -121,7 +122,7 @@ export function renderSeriesAlbum(root) {
     return el('li', { className: 'album-slot', 'data-id': item.id, 'data-state': item.possession },
       el('a', { href: '#/', 'aria-label': `Ouvrir la fiche : ${describeItem(item)}`, onclick: () => queueRecordOpen(item.id) }, face),
       WORDS[item.possession] ? el('span', { className: 'status-word', 'aria-hidden': 'true' }, WORDS[item.possession]) : '',
-      el('p', { className: 'album-number', 'aria-hidden': 'true' }, String(n)));
+      el('p', { className: 'album-number', 'aria-hidden': 'true' }, album.type === 'magazine' ? cleanIssue(item.meta.tome) : String(n))); // un numéro double : « 4001-4002 »
   }
 
   /** « Série finie en … tomes » : la seule façon de dire « complète ». */
@@ -176,9 +177,9 @@ export function renderSeriesAlbum(root) {
         el('h1', { id: 'album-title', tabIndex: -1 }, album.nom),
         el('p', { className: 'album-line' }, albumLine(album)),
         facts,
-        album.slots.length ? el('ol', { className: 'album-slots', 'aria-label': 'Tomes', style: `--ratio: ${shape(album)}` }, ...slots) : '',
+        album.slots.length ? el('ol', { className: 'album-slots', 'aria-label': album.type === 'magazine' ? 'Numéros' : 'Tomes', style: `--ratio: ${shape(album)}` }, ...slots) : '',
         album.horsNumero.length ? el('div', { className: 'album-extra' },
-          el('h2', {}, 'Hors numéros'),
+          el('h2', {}, album.type === 'magazine' ? 'Hors-séries' : 'Hors numéros'),
           el('ul', { className: 'album-slots' }, ...album.horsNumero.map((item) => {
             const face = coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), spineTitle(item));
             face.style.setProperty('--ratio', coverRatio(item));
@@ -186,7 +187,7 @@ export function renderSeriesAlbum(root) {
               el('a', { href: '#/', 'aria-label': `Ouvrir la fiche : ${describeItem(item)}`, onclick: () => queueRecordOpen(item.id) }, face),
               el('p', { className: 'album-number' }, item.meta.tome || item.meta.titre));
           }))) : ''),
-      album.slots.length ? totalPart(album) : ''));
+      album.slots.length && album.type !== 'magazine' ? totalPart(album) : '')); // S170 : on ne finit pas un magazine
     if (glued) glue(root, glued);
     glued = null;
   }

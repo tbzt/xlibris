@@ -1,6 +1,7 @@
 // Écran « Collation » (« Entretien » jusqu'à S139, et toujours #/entretien ; S25 ; par volume depuis S114) : trois piles — à valider, à chercher, à remplir à la main — et une carte par
 // volume, avec tout ce qui le concerne. La répartition et ce qu'une carte change sont dans js/piles.js.
 
+import { titleWithTome } from '../issues.js';
 import { localDay } from '../day.js';
 import { CATEGORY_LABELS, peopleLabel, publisherLabel } from '../catalog.js';
 import { allowMobileData, compareAll, getSearch, holdItem, isMobileAllowed, onSearch, pauseSearch, pilesNow, readPages, reviseAll, searchNow } from '../background-search.js';
@@ -41,7 +42,7 @@ import { formatDay, plural } from './view-helpers.js';
 
 const today = () => localDay();
 const phoneScreen = window.matchMedia('(max-width: 40rem)');
-const titleOf = ({ meta }) => `${meta.titre}${meta.tome ? `, tome ${meta.tome}` : ''}`;
+const titleOf = ({ type, meta }) => titleWithTome(meta, type);
 /** Un guillemet ne reste pas seul en bout de ligne. */
 const unbreakable = (text) => text.replaceAll('« ', '«\u00a0').replaceAll(' »', '\u00a0»');
 

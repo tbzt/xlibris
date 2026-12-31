@@ -1,5 +1,6 @@
 // Format de sauvegarde JSON. Les clés API en sont volontairement absentes.
 
+import { isPeriodicalRecord } from './periodicals.js';
 import { localDay } from './day.js';
 import { isAnthology } from './anthology.js';
 import { isDeparture } from './departures.js';
@@ -24,14 +25,14 @@ const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.lengt
 /**
  * photos : { idItem: dataUrl } (vignettes de couverture), facultatif.
  * library : { id, nom } de la bibliothèque sauvegardée, facultatif (nom : S13 ; id : S59).
- * personal : { gammes: { id: liste }, file: [entrée] } — listes de gammes et file du Scanner, propres à la personne (S59) ;
+ * personal : { gammes: { id: liste }, periodiques: { id: fiche de titre } (S170), file: [entrée] } — listes de gammes et file du Scanner, propres à la personne (S59) ;
  * { personnes, lecteur, autresLectures } — personnes sans compte, celle dont les volumes portent les statuts ('' : le compte), et
  * les lectures des autres dans cette bibliothèque (S61).
  * Les items portent les statuts de lecture de la personne qui exporte ; à l'import, ils deviennent ceux de qui importe.
  */
-export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {}, departs = {}, phrases = {}, trophees = null, gardien = null, expeditions = null, entretien = null, archipel = null } = {}) {
+export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, periodiques = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {}, departs = {}, phrases = {}, trophees = null, gardien = null, expeditions = null, entretien = null, archipel = null } = {}) {
   return JSON.stringify(
-    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, file, personnes, lecteur, autresLectures, florileges, series, departs, phrases, ...(trophees ? { trophees } : {}), ...(gardien ? { gardien } : {}), ...(expeditions ? { expeditions } : {}), ...(entretien ? { entretien } : {}), ...(archipel ? { archipel } : {}) },
+    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, periodiques, file, personnes, lecteur, autresLectures, florileges, series, departs, phrases, ...(trophees ? { trophees } : {}), ...(gardien ? { gardien } : {}), ...(expeditions ? { expeditions } : {}), ...(entretien ? { entretien } : {}), ...(archipel ? { archipel } : {}) },
     null,
     2,
   );
@@ -135,6 +136,7 @@ export function parseBackup(text) {
     photosIgnorees: given.length - Object.keys(photos).length,
     settings: isObject(data.settings) ? data.settings : null,
     gammes: Object.fromEntries(Object.entries(isObject(data.gammes) ? data.gammes : {}).filter(([id, range]) => isDocumentId(id) && isRange(range))),
+    periodiques: validOf(data.periodiques, isPeriodicalRecord), // S170
     file: (Array.isArray(data.file) ? data.file : []).filter(isEntry),
     florileges: Object.fromEntries(Object.entries(isObject(data.florileges) ? data.florileges : {}).filter(([id, anthology]) => isDocumentId(id) && isAnthology(anthology))),
     series: Object.fromEntries(Object.entries(isObject(data.series) ? data.series : {}).filter(([id, total]) => isDocumentId(id) && isSeriesTotal(total))), // S106

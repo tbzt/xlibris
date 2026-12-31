@@ -10,6 +10,7 @@ import { activityOfType } from './catalog.js';
 import { isOnShelf } from './finds.js';
 import { currentLoan } from './item-edit.js';
 import { timesRead } from './reading.js';
+import { isMagazine } from './issues.js';
 import { seriesAlbum, seriesDocId, tomeNumber } from './series.js';
 import { key, shown } from './trophies.js';
 
@@ -42,14 +43,15 @@ function genreCandidates(items, random) {
   return genres.flatMap((genre) => {
     const volumes = openable(items, genre);
     if (!volumes.length) return [];
-    const paged = volumes.filter((item) => Number(shown(item, 'pages')) > 0).sort((a, b) => Number(a.meta.pages) - Number(b.meta.pages));
-    const pick = paged[0] ?? volumes[Math.floor(random() * volumes.length)];
+    const books = volumes.filter((item) => !isMagazine(item)); // S170 : un genre se découvre dans un livre, à défaut dans un magazine
+    const paged = (books.length ? books : volumes).filter((item) => Number(shown(item, 'pages')) > 0).sort((a, b) => Number(a.meta.pages) - Number(b.meta.pages));
+    const pick = paged[0] ?? (books.length ? books : volumes)[Math.floor(random() * (books.length || volumes.length))];
     return [{ kind: 'genre', cle: genre, item: pick.id, ...(paged[0] ? {} : { hasard: true }) }];
   });
 }
 
 function tomeCandidates(items, totals) {
-  const ids = [...new Set(items.filter(isOnShelf).map(seriesDocId).filter(Boolean))];
+  const ids = [...new Set(items.filter((item) => isOnShelf(item) && !isMagazine(item)).map(seriesDocId).filter(Boolean))];
   return ids.flatMap((id) => {
     const album = seriesAlbum(items, id, totals.get(id));
     // un tome attendu est déjà en route ; souhaité, il reste à trouver
@@ -62,11 +64,11 @@ function tomeCandidates(items, totals) {
 function wakeCandidates(items) {
   const pile = items.filter((item) => isReading(item) && available(item) && item.lecture?.statut === 'pile');
   const dated = pile.filter((item) => DAY.test(item.manuel?.dateAchat ?? '')).sort((a, b) => a.manuel.dateAchat.localeCompare(b.manuel.dateAchat));
-  return [...dated, ...pile.filter((item) => !dated.includes(item)).sort(byTitle)].map((item) => ({ kind: 'reveil', cle: item.id }));
+  return [...dated, ...pile.filter((item) => !dated.includes(item)).sort(byTitle)].sort((a, b) => isMagazine(a) - isMagazine(b)).map((item) => ({ kind: 'reveil', cle: item.id }));
 }
 
 function seriesCandidates(items) {
-  const ids = [...new Set(items.filter((item) => isReading(item) && isOnShelf(item)).map(seriesDocId).filter(Boolean))];
+  const ids = [...new Set(items.filter((item) => isReading(item) && !isMagazine(item) && isOnShelf(item)).map(seriesDocId).filter(Boolean))];
   return ids.flatMap((id) => {
     const tomes = shelfTomes(items, id);
     return tomes.length > 1 && tomes.some(done) && tomes.some((item) => !done(item) && !currentLoan(item)) ? [{ kind: 'serie', cle: id }] : [];

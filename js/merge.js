@@ -19,6 +19,7 @@ export const SOURCE_PRIORITY = {
   vinyle: ['discogs', 'musicbrainz'],
   manga: ['bnf', 'sudoc', 'openlibrary', 'googlebooks', 'inventaire'],
   livrejeu: ['bnf', 'sudoc', 'openlibrary', 'googlebooks', 'inventaire'],
+  magazine: ['bnf', 'sudoc'], // S170 : le titre seulement ; aucune source ne connaît les numéros
   // S31 : films et séries d'après la BnF ; un DVD de concert peut aussi être connu de Discogs.
   film: ['bnf', 'discogs', 'musicbrainz'],
   serie: ['bnf', 'discogs', 'musicbrainz'],

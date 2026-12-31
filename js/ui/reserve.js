@@ -1,5 +1,6 @@
 // La réserve dessinée (S135) : un curseur sur toute la collection. Glisser nomme le volume, relâcher y mène sur le mur.
 
+import { titleWithTome } from '../issues.js';
 import { reserveOf } from '../reserve.js';
 import { countOf } from '../words.js';
 import { el } from './dom.js';
@@ -18,7 +19,7 @@ export function reserveStrip(groups, { onReach, start = 0 }) {
   const { volumes, salles, traits } = reserveOf(groups);
   const total = volumes.length;
   const roomAt = (at) => salles.findLast(({ debut }) => debut <= at);
-  const nameOf = ({ meta }) => [meta.titre, meta.tome && `tome ${meta.tome}`].filter(Boolean).join(', ');
+  const nameOf = ({ type, meta }) => titleWithTome(meta, type);
   const drawing = shape('svg', { viewBox: `0 0 ${total} 100`, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
     ...traits.map(({ salle, d }) => shape('g', { 'data-salle': salle }, shape('path', { d }))));
   const says = el('output', { className: 'reserve-says', htmlFor: 'reserve' });

@@ -5,6 +5,7 @@
 // catalogues/{uid}__{bibliothèque} : { de, nom, exlibris, bibliotheque, titre, lecteurs: [uid], publie, volumes }, écrit par le propriétaire,
 //   lu par ses amis. Construit champ par champ : un champ ajouté plus tard aux fiches ne peut pas y entrer.
 
+import { isPeriodical } from './isbn.js';
 import { currentLoan } from './item-edit.js';
 import { cleanProfile } from './profile.js';
 import { canBeAsked } from './requests.js';
@@ -82,7 +83,7 @@ const plain = (text) => normalize(String(text ?? '')).replace(/[^\p{L}\p{N}]+/gu
  * Qui, dans le cercle, possède ce volume ? Par code, sinon par titre entier et tome. → [{ catalogue, volume }], une fois par personne.
  */
 export function friendsWith(catalogues, { code = null, titre = null, tome = null }) {
-  const wanted = code ? canonicalCode(code) : null;
+  const wanted = code && !isPeriodical(code) ? canonicalCode(code) : null; // S170 : le code d'un magazine vaut pour tous ses numéros
   const name = plain(titre);
   return catalogues.flatMap((catalogue) => {
     const volume = catalogue.volumes.find((one) => !one.voulu && ((wanted && one.code && canonicalCode(one.code) === wanted)

@@ -4,6 +4,7 @@
 
 import { parseCode } from '../isbn.js';
 import { formFromBnf, genreFromBnf } from '../genre.js';
+import { periodicalsOf, rankPeriodicals } from '../periodicals.js';
 import { nameKey } from '../ranges.js';
 import { relevance } from '../ranking.js';
 import { candidate, fetchFrom, imageAt, languageFrom, yearFrom } from './common.js';
@@ -190,6 +191,15 @@ const EDITIONS_LIMIT = 30;
 export async function editionsOf(title, author) {
   const cql = `bib.title all ${quoted(title)} and bib.author all ${quoted(author)} and bib.doctype any "a"`;
   return parseResponse(await fetchFrom(name, query(cql, EDITIONS_LIMIT), { as: 'text' })).filter(({ ids }) => ids.isbn);
+}
+
+const PERIODICALS_LIMIT = 30;
+/** Titres de périodiques (S170), une proposition par numérotation ; aucun numéro : la BnF ne les décrit pas. Une seule requête. */
+export async function searchPeriodicals(text) {
+  const xml = await fetchFrom(name, query(`bib.title all ${quoted(text.trim())} and bib.recordtype any "per"`, PERIODICALS_LIMIT), { as: 'text' });
+  const document = new DOMParser().parseFromString(xml, 'application/xml');
+  if (document.querySelector('parsererror')) throw new Error('bnf : réponse XML illisible');
+  return rankPeriodicals([...document.getElementsByTagNameNS(MARC, 'record')].flatMap(periodicalsOf), text);
 }
 
 const RANGE_LIMIT = 200;

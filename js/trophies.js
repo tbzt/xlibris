@@ -8,6 +8,7 @@
 
 import { fieldState } from './evidence.js';
 import { isOnShelf } from './finds.js';
+import { isMagazine, weighed, weightOf } from './issues.js';
 import { archived, timesRead } from './reading.js';
 import { normalize } from './search.js';
 import { seriesAlbum, seriesDocId, tomeNumber } from './series.js';
@@ -46,7 +47,7 @@ const isRead = (item) => timesRead(item) > 0;
 
 /** Séries dont chaque tome numéroté, de 1 au total dit (ou au plus grand tome connu si loose), est lu. */
 function seriesRead(items, totals, { loose = false } = {}) {
-  const ids = [...new Set(items.map(seriesDocId).filter(Boolean))];
+  const ids = [...new Set(items.filter((item) => !isMagazine(item)).map(seriesDocId).filter(Boolean))]; // S170 : on ne finit pas un magazine
   return ids.filter((id) => {
     const album = seriesAlbum(items, id, totals.get(id));
     if (!album || album.slots.length < 2) return false;
@@ -64,22 +65,22 @@ export function progress(items, totals = new Map()) {
   const shelf = items.filter(isOnShelf);
   const set = (list) => new Set(list.filter((value) => value != null)).size;
   const genres = (list) => list.map((item) => shown(item, 'genre')).filter(Boolean).map(key);
-  const ids = [...new Set(shelf.map(seriesDocId).filter(Boolean))];
+  const ids = [...new Set(shelf.filter((item) => !isMagazine(item)).map(seriesDocId).filter(Boolean))];
   return {
-    catalogue: shelf.length,
+    catalogue: weighed(shelf), // S170 : quatre magazines comptent pour un volume, ici et pour les lectures
     integrale: ids.filter((id) => seriesAlbum(shelf, id, totals.get(id))?.complete).length,
     rayons: set(shelf.map(({ type }) => type)),
     siecle: set(shelf.map(decadeOf)),
     explorateur: set(genres(shelf)),
     rencontres: set(shelf.flatMap((item) => shown(item, 'auteurs') ?? []).map(key)),
     premiersPas: set(genres(items.filter(isRead))),
-    lecteur: items.reduce((sum, item) => sum + timesRead(item), 0),
+    lecteur: Math.floor(items.reduce((sum, item) => sum + timesRead(item) * weightOf(item), 0)),
     traite: seriesRead(items, totals),
-    endormie: items.filter((item) => {
+    endormie: weighed(items.filter((item) => {
       const bought = item.manuel?.dateAchat;
       if (!DAY.test(bought ?? '')) return false;
       return archived(item).some(({ statut, fin }) => statut === 'lu' && DAY.test(fin ?? '') && daysBetween(bought, fin) > SLEEP_DAYS);
-    }).length,
+    })),
     passeur: items.reduce((sum, item) => sum + (item.prets ?? []).filter(({ rendu }) => rendu).length, 0),
   };
 }
@@ -89,14 +90,14 @@ export function gaps(items, totals = new Map()) {
   const shelf = items.filter(isOnShelf);
   const readings = items.flatMap((item) => archived(item).filter(({ statut }) => statut === 'lu'));
   const deduced = (field) => shelf.filter((item) => item.meta?.[field] != null && String(item.meta[field]).trim() && fieldState(item, field) === 'deduit').length;
-  const ids = [...new Set(shelf.map(seriesDocId).filter(Boolean))];
+  const ids = [...new Set(shelf.filter((item) => !isMagazine(item)).map(seriesDocId).filter(Boolean))];
   return {
     lecturesSansFin: readings.filter(({ fin }) => !DAY.test(fin ?? '')).length,
     sansAnnee: shelf.filter((item) => decadeOf(item) == null).length,
     achatsDates: shelf.filter((item) => DAY.test(item.manuel?.dateAchat ?? '')).length,
     genresDeduits: deduced('genre'),
     sansGenre: shelf.filter((item) => !shown(item, 'genre') && fieldState(item, 'genre') !== 'deduit').length,
-    sansAuteur: shelf.filter((item) => !shown(item, 'auteurs')).length,
+    sansAuteur: shelf.filter((item) => !isMagazine(item) && !shown(item, 'auteurs')).length,
     series: ids.length,
     seriesTotalDit: ids.filter((id) => totals.has(id)).length,
     seriesSansTrou: ids.filter((id) => { const album = seriesAlbum(shelf, id); return album.slots.length > 1 && !album.manquants.length && album.slots.every(({ item }) => isOnShelf(item)); }).length,

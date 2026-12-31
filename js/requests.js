@@ -4,6 +4,7 @@
 // demande et par ceux qui gèrent la bibliothèque, jamais par les autres membres.
 // etat : demande → plus_tard | non | prete ; prete → rend (« je l'ai rendu ») ; le retour confirmé, la demande est effacée.
 
+import { titleWithTome } from './issues.js';
 import { currentLoan } from './item-edit.js';
 import { isDay } from './schema.js';
 
@@ -20,7 +21,7 @@ export function newRequest({ uid, nom }, item, { mot = '', pour = '' }, now) {
   if (!canBeAsked(item)) throw new Error('Ce volume ne se prête pas.');
   const day = String(pour ?? '').trim();
   if (day && !isDay(day)) throw new Error('Date illisible.');
-  const titre = clean([item.meta.titre, item.meta.tome && `tome ${item.meta.tome}`].filter(Boolean).join(', '), 200);
+  const titre = clean(titleWithTome(item.meta, item.type), 200);
   return {
     de: uid, nom: clean(nom, NAME_MAX) || 'Un membre', item: item.id, titre, etat: 'demande', cree: now, maj: now,
     ...(clean(mot, WORD_MAX) ? { mot: clean(mot, WORD_MAX) } : {}), ...(day ? { pour: day } : {}),

@@ -1,5 +1,6 @@
 // Ex-libris proposés d'après la bibliothèque (S80) : ses thèmes donnent le motif, ses couvertures la couleur. Fonctions pures.
 
+import { weightOf } from './issues.js';
 import { isMusicType } from './catalog.js';
 import { fieldState, solidGenre, solidStyles } from './evidence.js';
 import { COLORS } from './profile.js';
@@ -79,11 +80,12 @@ export const tastesOf = (item, { solid = false } = {}) => matching(item, solid).
 
 /** Goûts d'une liste de volumes, le plus marqué d'abord : [{ motif, nombre, theme }]. */
 export function tastes(items, { solid = false } = {}) {
-  const counts = new Map(THEMES.map((theme) => [theme, 0]));
-  for (const item of items) for (const theme of matching(item, solid)) counts.set(theme, counts.get(theme) + 1);
-  return [...counts].map(([theme, nombre]) => ({ motif: theme.motif, nombre, theme }))
-    .filter(({ nombre }) => nombre >= LEAST)
-    .sort((a, b) => b.nombre * (b.theme.poids ?? 1) - a.nombre * (a.theme.poids ?? 1));
+  const found = new Map(THEMES.map((theme) => [theme, { nombre: 0, poids: 0 }]));
+  for (const item of items) for (const theme of matching(item, solid)) { found.get(theme).nombre += 1; found.get(theme).poids += weightOf(item); }
+  // S170 : l'ordre et le seuil suivent le poids (un numéro de magazine vaut un quart de volume) ; le nombre dit reste le vrai.
+  return [...found].map(([theme, { nombre, poids }]) => ({ motif: theme.motif, nombre, poids, theme }))
+    .filter(({ poids }) => poids >= LEAST)
+    .sort((a, b) => b.poids * (b.theme.poids ?? 1) - a.poids * (a.theme.poids ?? 1));
 }
 
 /** Trois propositions au plus : [{ dessin: { motif, couleur, cadre, ornement, lettrage, papier }, raison }], la plus marquée d'abord. */

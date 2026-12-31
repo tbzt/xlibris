@@ -4,6 +4,7 @@
 // champ absent de cette liste ne peut pas y entrer, même ajouté plus tard aux fiches. Ni prix payé, ni prêt, ni emplacement, ni
 // étiquette, note, avis, photo personnelle, réservation de cadeau, courriel ou identifiant de compte.
 
+import { titleWithTome } from './issues.js';
 import { categoryOf } from './catalog.js';
 import { anthologyItems } from './anthology.js';
 import { cleanProfile } from './profile.js';
@@ -53,14 +54,16 @@ export function publicLink(url) {
   }
 }
 
+/** Titre et tome ; un numéro de magazine à accroche dit son magazine dans le titre (S170), que la vitrine n'a pas autrement. */
+const named = (type, meta) => (type === 'magazine' ? { titre: titleWithTome(meta, type) } : { titre: meta.titre, tome: meta.tome });
+
 /** Un volume de la wishlist → ses champs publics. */
 export function publicVolume(item, { prix = false, liens = false } = {}) {
   const { meta, souhait = {} } = item;
   const category = categoryOf(item);
   const volume = {
-    titre: meta.titre,
+    ...named(item.type, meta),
     sousTitre: meta.sousTitre,
-    tome: meta.tome,
     auteurs: meta.auteurs?.length ? [...meta.auteurs] : null,
     editeur: meta.editeur,
     annee: meta.annee,
@@ -75,9 +78,9 @@ export function publicVolume(item, { prix = false, liens = false } = {}) {
 }
 
 /** Un volume d'un florilège → ses champs publics. Rien ne dit s'il est possédé, souhaité ou emprunté. */
-export function anthologyVolume({ meta }, mot = '') {
+export function anthologyVolume({ type, meta }, mot = '') {
   const volume = {
-    titre: meta.titre, sousTitre: meta.sousTitre, tome: meta.tome, auteurs: meta.auteurs?.length ? [...meta.auteurs] : null,
+    ...named(type, meta), sousTitre: meta.sousTitre, auteurs: meta.auteurs?.length ? [...meta.auteurs] : null,
     editeur: meta.editeur, annee: meta.annee, couverture: publicCover(meta.couvertureUrl), mot,
   };
   return Object.fromEntries(ANTHOLOGY_FIELDS.map((field) => [field, volume[field]]).filter(([, value]) => value != null && value !== ''));

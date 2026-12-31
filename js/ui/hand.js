@@ -31,7 +31,7 @@ export function createHand({ styleOf, colorOf, placeOf, onReturn }) {
       dos.onclick = props.onclick;
       return dos;
     }
-    if (style === 'classique') return el('button', { ...props, className: 'held-title' }, spineTitle(item), item.meta.tome ? `, t. ${item.meta.tome}` : '');
+    if (style === 'classique') return el('button', { ...props, className: 'held-title' }, spineTitle(item), item.type !== 'magazine' && item.meta.tome ? `, t. ${item.meta.tome}` : '');
     const cover = coverImage(item, { className: 'held-cover' }) ?? plate('held-cover', colorOf(item), spineTitle(item));
     const button = el('button', { ...props, className: 'held-volume' }, cover);
     button.style.setProperty('--ratio', coverRatio(item));

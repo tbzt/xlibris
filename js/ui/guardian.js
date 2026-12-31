@@ -1,6 +1,7 @@
 // Le gardien chez lui, sur « Chez vous » (docs/brief-gardien.md § 5 et 6) : toujours là, il réagit au toucher ; ce qu'il porte se dit en
 // toutes lettres. La première rencontre finit par le baptême, qu'on peut remettre : rien ne le rappellera ensuite.
 
+import { weighed } from '../issues.js';
 import { localDay } from '../day.js';
 import { TASTE_NAMES } from '../exlibris-ideas.js';
 import { isOnShelf } from '../finds.js';
@@ -75,7 +76,7 @@ export function mountGuardian(node) {
     // Ailleurs que dans sa bibliothèque, il garde ce qu'il a ; pas encore rencontré, il attend qu'on y revienne.
     node.hidden = stored === undefined || (here ? !shelf.length && !clean.suivi : !clean.rencontre);
     if (node.hidden) { shown = ''; return; }
-    const stage = stageOf(clean, shelf.length);
+    const stage = stageOf(clean, weighed(shelf));
     const traits = shownTraits(clean);
     const list = worn(traits);
     const perles = shownPearls(clean);

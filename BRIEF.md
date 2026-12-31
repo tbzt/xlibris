@@ -36,17 +36,18 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
 
 ```js
 {
-  type: 'livre' | 'bd' | 'comics' | 'manga'          // S27 : la catégorie (js/catalog.js), rangée par rayon :
+  type: 'livre' | 'bd' | 'comics' | 'manga' | 'magazine' // S170 pour le magazine ; S27 : la catégorie (js/catalog.js), rangée par rayon :
       | 'album' | 'single' | 'compilation' | 'bo'     //   Livres, Musique, Films, Ludothèque. Un livre s'affiche
       | 'film' | 'serie' | 'docu' | 'spectacle'       //   selon la forme de son genre (Roman, Essai…).
       | 'jdr' | 'jeu' | 'livrejeu' | 'jeuvideo',      //   Anciens 'cd', 'vinyle' : convertis en 'album' à la lecture.
   possession: 'possede' | 'wishlist' | 'emprunte' | 'attendu',   // S29 : emprunté à une médiathèque ; S57 : commandé, pas arrivé
   supports: ['papier', 'pdf'],            // papier, pdf, numerique, audio, cd, vinyle, cassette, dvd, bluray, boite (S27)
-  ids: { isbn, ean, bnfArk, olid, googleId, rpggeekId, comicvineId, discogsReleaseId, discogsMaster, mbid, mbGroupe, wikidata, bggId, pageUrl },
+  ids: { isbn, ean, issn, bnfArk, olid, googleId, rpggeekId, comicvineId, discogsReleaseId, discogsMaster, mbid, mbGroupe, wikidata, bggId, pageUrl },
   meta: {
     titre, sousTitre, auteurs: [], editeur, collection,
     contributions: [{ nom, role, autorite }],   // autorite (S132), facultatif : { isni, bnf, idref }, numéros de personne lus dans la notice, jamais déduits. S131, facultatif : qui a fait quoi, traducteur et préfacier compris (js/roles.js, codes de fonction UNIMARC) ; auteurs reste la liste courte et l'emporte
     serie, tome, gamme, edition, annee, pages, langue,
+    parution,                                   // S170, magazines, facultatif : « 2019-06 », ou « 2025-01/2025-02 » pour un numéro double
     hauteur,                                    // S132 : en centimètres (BnF et Sudoc, zone 215 $d)
     couvertureUrl,
     prixInitial: { montant, devise, source },  // ex. zone prix BnF ; prix du jour chez Philibert (S34)
@@ -84,6 +85,9 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
 ```
 
 Écritures (S129) : un enregistrement n'envoie que les champs changés par rapport à la fiche dont il est parti (`js/revision.js`) ; jamais de `setDoc` entier sur un volume existant. Les lectures personnelles suivent la même règle ; entre deux gestes simultanés, le plus récent l'emporte, les listes se réunissent, deux avis sont mis bout à bout. Recherche de fond : réservée à un appareil à la fois, `users/{uid}/settings/recherche` { bibliothèque: { par, jusqua, tour } } (S130, `js/lease.js`).
+
+Magazines (S170, `js/issues.js`, `js/periodicals.js`) : une fiche par numéro, `meta.serie` = le magazine, `meta.tome` = le numéro en texte (« 58 », « 4001-4002 », « HS 3 »), `meta.titre` = l'accroche si elle est saisie, sinon « Casus Belli n° 58 ». Deux numérotations font deux noms de série (« Casus Belli », « Casus Belli (2011) »). L'EAN d'un magazine vaut pour tous ses numéros : il ne sert ni à reconnaître un doublon, ni à interroger les catalogues.
+`users/{uid}/periodiques/{nom normalisé}` = `{ nom, issn, editeur, periodicite, bnfArk, premier, dernier, codes?, date }` : fiche de titre, enregistrée au premier numéro quand la BnF l'a donnée ; `codes` est réservé à la S171.
 
 Confort (S16) : `etiquettes: []` et `manuel.emplacement` (communs) ; `avis: { note: 1-5 | null, texte }` (personnel, gardé dans `users/{uid}/lectures`) ; `manuel.doublonVu` (exemplaire voulu, n'est plus signalé comme doublon).
 Cotes (S19) : `coteHistorique: [{ date, prix, devise, enVente }]` (relevés Discogs, un par jour). File du Scanner : `users/{uid}/rafale/{code}` = `{ code, kind: 'isbn' | 'objet' | 'sans-code', bibliotheque, ajoute, statut, essais, verifie?, type?, choix?, defaut?, fiche?, candidats?, refusee?, titre?, photo? }` (S52 : `code` vaut `objet-…` sans code-barres ; `candidats` garde les notices reçues).

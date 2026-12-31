@@ -16,6 +16,7 @@ export const CATEGORIES = {
   bd: { label: 'Bande dessinée', plural: 'Bandes dessinées', rayon: 'livres', activite: 'lecture' },
   comics: { label: 'Comics', plural: 'Comics', rayon: 'livres', activite: 'lecture' },
   manga: { label: 'Manga', plural: 'Mangas', rayon: 'livres', activite: 'lecture' },
+  magazine: { label: 'Magazine', plural: 'Magazines', rayon: 'livres', activite: 'lecture' }, // S170 : par titre (meta.serie), puis numéro (js/issues.js)
   album: { label: 'Album', plural: 'Albums', rayon: 'musique', activite: 'ecoute' },
   single: { label: 'Single, EP', plural: 'Singles et EP', rayon: 'musique', activite: 'ecoute' },
   compilation: { label: 'Compilation', plural: 'Compilations', rayon: 'musique', activite: 'ecoute' },
@@ -199,11 +200,11 @@ export function kindLabel(kind) {
 
 /**
  * Choix proposés à l'ajout : par ISBN ou titre (livres et JdR, mémorisé dans les réglages), par un autre code
- * (disque, film, jeu, et S50 : boîte ou livret de JdR, livre ou magazine sans ISBN ; la valeur porte le support, résolue par
+ * (disque, film, jeu, et S50 : boîte ou livret de JdR, livre ou magazine sans ISBN (S170 : chacun le sien) ; la valeur porte le support, résolue par
  * resolveKind).
  */
 export const ADD_CHOICES = {
   livre: [['livre', 'Livre'], ['bd', 'Bande dessinée'], ['comics', 'Comics'], ['manga', 'Manga'], ['jdr', 'Jeu de rôle'], ['livrejeu', 'Livre-jeu']],
   code: [['cd', 'Album — CD'], ['vinyle', 'Album — vinyle'], ['film:dvd', 'Film — DVD'], ['film:bluray', 'Film — Blu-ray'],
-    ['serie:dvd', 'Série — DVD'], ['jdr:boite', 'Jeu de rôle — boîte'], ['jdr', 'Jeu de rôle — livret'], ['jeu', 'Jeu de société'], ['jeuvideo', 'Jeu vidéo'], ['livre', 'Livre, magazine']],
+    ['serie:dvd', 'Série — DVD'], ['jdr:boite', 'Jeu de rôle — boîte'], ['jdr', 'Jeu de rôle — livret'], ['jeu', 'Jeu de société'], ['jeuvideo', 'Jeu vidéo'], ['magazine', 'Magazine'], ['livre', 'Livre']],
 };
