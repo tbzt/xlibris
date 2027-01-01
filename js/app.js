@@ -65,8 +65,8 @@ const routes = {
   '#/sources': { title: 'Essai des sources', render: renderSourcesTest },
 };
 
-// Raccourcis d'application (S24, manifest.webmanifest) : ouvrent le Scanner dans un mode, caméra prête.
-const SCAN_LAUNCHES = { '#/verifier': 'verifier', '#/ajouter': 'ajouter' };
+// Raccourcis d'application (S24, manifest.webmanifest) : le Scanner, caméra prête. « #/verifier » : icônes posées avant la S188.
+const SCAN_LAUNCHES = ['#/ajouter', '#/verifier'];
 
 /** Écran d'une adresse, sans ses paramètres ; la Collection si elle est inconnue. */
 const screenOf = (hash) => (Object.hasOwn(routes, hash.split('?')[0]) ? hash.split('?')[0] : '#/');
@@ -76,8 +76,8 @@ const syncStatus = document.getElementById('sync');
 let cleanup = null;
 
 function navigate({ moveFocus = true } = {}) {
-  if (Object.hasOwn(SCAN_LAUNCHES, location.hash)) {
-    queueScanLaunch(SCAN_LAUNCHES[location.hash]); // consommé quand le Scanner s'affiche, compte ouvert
+  if (SCAN_LAUNCHES.includes(location.hash)) {
+    queueScanLaunch(); // consommé quand le Scanner s'affiche, compte ouvert
     history.replaceState(null, '', '#/scanner');
   }
   const hash = screenOf(location.hash);

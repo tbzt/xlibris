@@ -248,8 +248,6 @@
     --bg: var(--scan); --ink: var(--scan-ink); --muted: var(--scan-soft); --accent: var(--scan-ink); --rule: var(--scan-ink); --card: var(--scan-field); --gild: var(--scan-ink);
     min-height: calc(100dvh - 7rem); background: var(--bg); color: var(--ink);
     & :is(.proposal, .verdict, .same-work, .borrow-box) { --bg: var(--page-bg); --ink: var(--page-ink); --muted: var(--page-muted); --accent: var(--page-ink); --rule: var(--page-rule); --card: var(--page-bg); color: var(--ink); }
-    & .scan-modes.segmented { margin-bottom: 1.25rem; }
-    & .scan-modes button { flex: none; }
     & .field input { border-width: 2px; border-color: var(--ink); }
     & .field-row > button { color: var(--bg); background: var(--ink); border-color: var(--ink); font-weight: 700; }
     & .scan-inputs { gap: 0; margin-top: 0; border: 2px solid var(--page-ink); }

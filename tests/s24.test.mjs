@@ -10,7 +10,8 @@ test('Raccourcis d\'application : chaque adresse du manifeste est une route conn
   const manifest = JSON.parse(await read('manifest.webmanifest'));
   const app = await read('js/app.js');
   const urls = manifest.shortcuts.map(({ url }) => url);
-  assert.deepEqual(urls, ['./#/verifier', './#/ajouter']);
+  assert.deepEqual(urls, ['./#/ajouter']);
+  assert.ok(app.includes('\'#/verifier\''), 'une icône posée avant la S188 marche encore');
   for (const url of urls) assert.ok(app.includes(`'${url.slice(2)}'`), `${url} absent de app.js`);
   for (const shortcut of manifest.shortcuts) assert.ok(shortcut.name && shortcut.icons?.length);
 });

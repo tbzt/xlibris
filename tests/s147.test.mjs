@@ -20,12 +20,12 @@ test('« Enregistrer » est abrégé à l\'œil, jamais pour un lecteur d\'écra
   assert.doesNotMatch(css, /\.label-more \{[^}]*display: none/);
 });
 
-test('les deux modes et le jour d\'arrivée ne sont posés qu\'une fois, quel que soit l\'écran', () => {
-  assert.match(scan, /phone \? modes : ''/);
-  assert.match(scan, /phone \? '' : modes, phone \? '' : arrival\.node/);
+test('le jour d\'arrivée n\'est posé qu\'une fois, quel que soit l\'écran', () => {
+  assert.doesNotMatch(scan, /MODE_LABELS|scan-modes/); // S188 : un seul parcours, plus de mode
+  assert.match(scan, /phone \? '' : arrival\.node/);
   assert.match(scan, /phone \? arrival\.node : ''/);
 });
 
-test('ce que « Vérifier » cache reste caché', () => {
+test('ce qu\'une bibliothèque en consultation cache reste caché', () => {
   for (const name of ['arrival-choice', 'order-entry']) assert.match(css, new RegExp(`\\.${name}:not\\(\\[hidden\\]\\) \\{ display: flex`));
 });

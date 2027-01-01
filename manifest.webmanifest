@@ -31,21 +31,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Vérifier",
-      "short_name": "Vérifier",
-      "description": "Est-ce que je l'ai déjà ? Caméra ouverte.",
-      "url": "./#/verifier",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
       "name": "Ajouter",
       "short_name": "Ajouter",
-      "description": "Ajouter un volume, caméra ouverte.",
+      "description": "L'ai-je déjà ? Sinon, l'ajouter. Caméra ouverte.",
       "url": "./#/ajouter",
       "icons": [
         {

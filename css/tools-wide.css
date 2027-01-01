@@ -27,7 +27,7 @@
   .anthology-sheet { max-width: none; }
   .anthology-sheet .anthology-list > li { grid-template-columns: 7.5rem minmax(0, 1fr); gap: .5rem 1.75rem; }
 
-  :root:is([data-style="rayonnage"], [data-style="classique"]) #view[data-screen="scanner"]:has(> .viewfinder) > :is(form.field, .scan-result, .queue) { justify-self: stretch; max-width: 40rem; }
+  :root:is([data-style="rayonnage"], [data-style="classique"]) #view[data-screen="scanner"]:has(> .viewfinder) > :is(form.field, .scan-answer, .scan-result, .queue) { justify-self: stretch; max-width: 40rem; }
 
   /* ═════ Rayonnage ═════ */
   :root[data-style="rayonnage"] {

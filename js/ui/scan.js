@@ -1,5 +1,5 @@
-// Scanner : mode Ajouter (sources → fiche ; tout objet reste dans la file jusqu'à son ajout, S52, queue-panel.js),
-// mode Vérifier (anti-doublon, sans écriture).
+// Scanner, un seul parcours (S188) : un code ou un titre est d'abord cherché dans la copie locale ; trouvé, rien n'est écrit. Sinon les sources
+// donnent une fiche à ajouter ; tout objet scanné reste dans la file jusqu'à son ajout (S52, queue-panel.js). En consultation : la réponse seule.
 
 import { issueText, issueTitle, nextIssue, parseIssue, periodText, sameIssue, titleWithTome, tomeText } from '../issues.js';
 import { knownPeriodicals, matchPeriodicals, periodicalId, resolveTitle } from '../periodicals.js';
@@ -70,7 +70,6 @@ import { placeText } from '../finds.js';
 import { capitalize } from '../words.js';
 import { formatDay, plural } from './view-helpers.js';
 
-const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier' };
 const HISTORY_SIZE = 5;
 const PAGE_TARGETS = [['auteurs', 'Auteurice'], ['editeur', 'Éditeur'], ['annee', 'Année']]; // S172 : ce qu'une page lue peut donner, avec le titre
 const MANUAL_FIELDS = [...PAGE_TARGETS, ['serie', 'Série'], ['tome', 'Tome']]; // S187
@@ -243,24 +242,22 @@ function barcode() {
 /** Explication technique repliée (S25, revue UX U6) : le geste reste visible, le « pourquoi » attend qu'on le demande. */
 const why = (...content) => el('details', { className: 'why' }, el('summary', {}, 'Pourquoi ?'), ...content.map((text) => el('p', { className: 'note' }, text)));
 
-// Mode demandé par un raccourci d'application (S24) : appliqué au prochain affichage du Scanner, une fois.
-let pendingLaunch = null;
-export function queueScanLaunch(mode) {
-  pendingLaunch = mode;
+// Raccourci d'application (S24) : la caméra s'ouvre au prochain affichage du Scanner, une fois.
+let pendingLaunch = false;
+export function queueScanLaunch() {
+  pendingLaunch = true;
 }
 
 /** Titre cherché en vain dans la Collection (S44) : cherché dans les sources au prochain affichage, pour l'ajouter. */
 let pendingSearch = null;
 export function queueScanSearch(text) {
   pendingSearch = text;
-  pendingLaunch = 'ajouter';
 }
 
 /** Page ou texte reçu du menu « Partager » (S74, js/share.js) : lu au prochain affichage du Scanner. */
 let pendingShared = null;
 export function queueScanShared(content) {
   pendingShared = content;
-  pendingLaunch = 'ajouter';
 }
 
 export function renderScan(root) {
@@ -269,20 +266,17 @@ export function renderScan(root) {
   const searched = pendingSearch;
   pendingSearch = null;
   const launch = pendingLaunch;
-  pendingLaunch = null;
-  if (launch && getSettings().scan !== launch) saveSettings({ ...getSettings(), scan: launch });
+  pendingLaunch = false;
   otherGroups = [];
   if (getLibraries().length > 1) getAllLibrariesItems().then((groups) => { otherGroups = groups; }).catch(() => {});
   let stopCamera = null;
   let lookupToken = 0;
-  let borrowNext = false; // S34 : « Je l'emprunte… » depuis Vérifier ouvre d'emblée le formulaire d'emprunt
   const history = [];
 
   const video = el('video', { className: 'scan-video', hidden: true, 'aria-label': 'Image de la caméra' });
   const cameraButton = el('button', { type: 'button', className: 'primary' }, 'Activer la caméra');
   // S69 : au style Cabinet, le viseur ouvre l'écran, avec un code-barres dessiné tant que la caméra dort.
-  const staged = getSettings().style === 'cabinet';
-  const phone = window.matchMedia('(max-width: 40rem)').matches; // S147 : les modes en titre ; S148 : le viseur dans les trois styles, sur tous les écrans
+  const phone = window.matchMedia('(max-width: 40rem)').matches; // S148 : le viseur dans les trois styles, sur tous les écrans
   const heading = el('h1', {}, 'Ajouter ou vérifier');
   const viewfinder = hasCamera() ? el('div', { className: 'viewfinder' }, barcode(), video, cameraButton) : null;
   const photoInput = el('input', { type: 'file', id: 'scan-photo', accept: 'image/*', className: 'visually-hidden' });
@@ -308,13 +302,8 @@ export function renderScan(root) {
   // S41 (D20) : quand une carte de résultat s'affiche, l'annonce reste pour les lecteurs d'écran seulement (scan.css).
   const status = el('p', { className: 'note scan-status', role: 'status' });
   const result = el('div', { className: 'scan-result', 'aria-live': 'polite', tabIndex: -1 });
-  const modeButtons = Object.entries(MODE_LABELS).map(([value, label]) => el('button', {
-    type: 'button', onclick: () => { saveSettings({ ...getSettings(), scan: value }); showMode(); },
-  }, label));
-  modeButtons.forEach((button, index) => { button.dataset.value = Object.keys(MODE_LABELS)[index]; });
-
-  // « rafale » : ancien réglage, avant la file unique (S52).
-  const mode = () => (getSettings().scan === 'verifier' ? 'verifier' : 'ajouter');
+  // S188 : « l'avez-vous déjà ? », dit au-dessus de la fiche à ajouter quand la réponse est non.
+  const answer = el('div', { className: 'scan-answer', 'aria-live': 'polite' });
 
   /**
    * Objet ouvert dans la carte (S52) : { code } de son entrée dans la file, { photo, keepPhoto }, { extra } exemplaires déjà
@@ -341,14 +330,12 @@ export function renderScan(root) {
   });
   const runQueue = () => processQueue((text) => queue.showProgress(text));
   const showQueue = () => {
-    queueBox.hidden = mode() !== 'ajouter';
-    if (!queueBox.hidden) queue.render();
-    const count = queueEntries().length;
-    for (const button of modeButtons) if (button.dataset.value === 'ajouter') button.textContent = count ? `Ajouter (${count})` : 'Ajouter';
+    queue.render();
   };
   /** Change l'objet ouvert ; la file se redessine (l'objet ouvert n'y est pas répété). */
   const setContext = (next = {}) => {
     context = next;
+    answer.replaceChildren();
     showQueue();
     arrival.show();
     waiting.refresh();
@@ -364,25 +351,22 @@ export function renderScan(root) {
   /** S83 (F6) : le titre d'un volume ajouté mène à sa fiche, dans la Collection. */
   const recordLink = (item, id = item.id) => el('a', { href: '#/', onclick: () => queueRecordOpen(id) }, summaryOf(item));
 
-  function showMode() {
-    for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.value === mode()));
+  /** L'écran au repos. */
+  function showStart() {
     setContext();
-    const adding = mode() === 'ajouter';
-    if (staged) heading.textContent = adding ? 'Ajouter' : 'Déjà chez vous\u00a0?';
-    orderEntry.hidden = !adding || !canEditLibrary();
-    magazineEntry.hidden = orderEntry.hidden;
-    arrival.node.hidden = !adding || !canEditLibrary();
-    queryLabel.textContent = adding ? `ISBN ou code-barres (disque, film, jeu), titre et auteurice${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code-barres ou titre (et numéro de tome)';
-    query.placeholder = adding ? 'ISBN ou titre, auteurice' : 'ISBN ou titre'; // S40 (D10) : l'exemple était coupé
+    const editable = canEditLibrary();
+    for (const node of [orderEntry, magazineEntry, arrival.node]) node.hidden = !editable;
+    queryLabel.textContent = `ISBN ou code-barres, titre (et numéro de tome)${editable && getRelay() ? ', ou adresse d\'une page produit' : ''}`;
+    query.placeholder = 'ISBN ou titre';
     lookupToken += 1;
     result.replaceChildren();
-    status.textContent = adding
-      ? 'Un code, un titre ou une adresse, à la suite, sans attendre : chaque objet est gardé plus bas jusqu\'à ce que vous l\'ajoutiez.'
-      : 'Scannez un code-barres ou tapez un titre : la réponse vient de la copie locale, sans rien enregistrer.';
+    status.textContent = editable
+      ? 'Un code ou un titre : si vous l\'avez, Tlön le dit ; sinon, il propose de l\'ajouter.'
+      : 'Un code ou un titre : Tlön dit s\'il est dans vos bibliothèques.';
   }
 
-  // ——— Mode Vérifier ———
-  /** Verdict absent : préparer l'ajout sans quitter le mode Vérifier (rien n'est écrit avant le choix). */
+  // ——— L'avez-vous déjà ? ———
+  /** Ce que l'on peut faire d'un volume trouvé. */
   function addAction(verdict) {
     if (!canEditLibrary()) return null;
     // S34 (revue n° 2, R16) : déjà lu et rendu, dans cette bibliothèque → l'emprunter de nouveau, sur la même fiche.
@@ -398,21 +382,7 @@ export function renderScan(root) {
       };
       return el('div', { className: 'actions' }, el('button', { type: 'button', onclick: again }, 'Je l\'emprunte de nouveau'));
     }
-    if (verdict.kind === 'attendu') return arrivedButtons(verdict.found);
-    if (verdict.kind !== 'absent') return null;
-    const prepare = (borrowing) => () => {
-      borrowNext = borrowing;
-      if (verdict.code) {
-        query.value = verdict.code;
-        addFromCode(verdict.code);
-      } else {
-        query.value = verdict.title;
-        searchText(verdict.title);
-      }
-    };
-    return el('div', { className: 'actions' },
-      el('button', { type: 'button', onclick: prepare(false) }, verdict.code ? 'Ajouter…' : `Chercher « ${verdict.title} » pour l'ajouter`),
-      el('button', { type: 'button', onclick: prepare(true) }, 'Je l\'emprunte…'));
+    return verdict.kind === 'attendu' ? arrivedButtons(verdict.found) : null;
   }
 
   /**
@@ -432,34 +402,68 @@ export function renderScan(root) {
     if (!here || !canEditLibrary()) return null;
     return el('div', { className: 'actions' }, el('button', {
       type: 'button',
-      onclick: () => {
-        saveSettings({ ...getSettings(), scan: 'ajouter' });
-        showMode();
-        openEntry(queueEntry(here.code) ?? here);
-      },
+      onclick: () => openEntry(queueEntry(here.code) ?? here),
     }, 'L\'ouvrir dans la file'));
   }
 
-  function verify(code, { byTitle = false } = {}) {
-    borrowNext = false;
-    const verdict = withQueue(byTitle ? verdictForTitle(code) : verdictFor(code), code, byTitle);
+  const askAgain = (text) => { query.value = text; form.requestSubmit(); };
+  /** S82 : quelqu'un du cercle l'a peut-être ; d'après les copies déjà reçues, donc aussi hors ligne. */
+  function friendsNote(verdict, text, byTitle) {
+    const title = byTitle ? parseTitleQuery(text) : null;
+    const known = verdict.found[0]?.item.meta;
+    return circleNote(friendsWith(getFriendCatalogues(), title ? { titre: title.words.join(' '), tome: title.tome } : { code: text, titre: known?.titre, tome: known?.tome })) || '';
+  }
+  const spoken = (verdict) => `${verdict.text}${verdict.label ? ` — ${verdict.label}` : ''}${verdict.suggestion ? `. Vouliez-vous dire « ${verdict.suggestion} » ?` : ''}`;
+  const lookFor = (text, byTitle) => withQueue(byTitle ? verdictForTitle(text) : verdictFor(text), text, byTitle);
+
+  /** La réponse seule : trouvé, ou bibliothèque en consultation. Rien n'est enregistré. */
+  function verify(text, { byTitle = false, verdict = lookFor(text, byTitle) } = {}) {
+    lookupToken += 1;
+    setContext();
     history.unshift(verdict);
     history.length = Math.min(history.length, HISTORY_SIZE);
     navigator.vibrate?.(verdict.kind === 'absent' ? 40 : [40, 60, 40]);
-    status.textContent = `${verdict.text}${verdict.label ? ` — ${verdict.label}` : ''}${verdict.suggestion ? `. Vouliez-vous dire « ${verdict.suggestion} » ?` : ''}`;
-    const previous = history.length > 1 && el('details', { className: 'scan-history' }, el('summary', {}, 'Vérifications précédentes'),
+    status.textContent = spoken(verdict);
+    const previous = history.length > 1 && el('details', { className: 'scan-history' }, el('summary', {}, 'Réponses précédentes'),
       el('ul', {}, ...history.slice(1).map((entry) => el('li', {}, `${entry.label ?? entry.text} : ${entry.text}`))));
-    const card = verdictCard(verdict, verdict.kind === 'file' ? queuedAction(verdict) : addAction(verdict), (text) => {
-      query.value = text;
-      verify(text, { byTitle: true });
-    });
-    // S82 : quelqu'un du cercle l'a peut-être ; d'après les copies déjà reçues, donc aussi hors ligne.
-    const title = byTitle ? parseTitleQuery(code) : null;
-    const known = verdict.found[0]?.item.meta;
-    const friends = circleNote(friendsWith(getFriendCatalogues(), title ? { titre: title.words.join(' '), tome: title.tome } : { code, titre: known?.titre, tome: known?.tome }));
-    if (friends) card.append(friends);
-    result.replaceChildren(...[card, previous].filter(Boolean));
+    const card = verdictCard(verdict, verdict.kind === 'file' ? queuedAction(verdict) : addAction(verdict), askAgain);
+    card.append(friendsNote(verdict, text, byTitle));
+    result.replaceChildren(...[card, anyway(verdict, text, byTitle), previous].filter(Boolean));
     checkOtherEdition(verdict, card);
+  }
+
+  /** Trouvé, mais on veut quand même l'ajouter : un autre livre du même titre, un exemplaire de plus, une autre bibliothèque. */
+  function anyway(verdict, text, byTitle) {
+    if (!canEditLibrary() || verdict.kind === 'invalide') return '';
+    if (byTitle) return el('div', { className: 'scan-actions' }, el('button', { type: 'button', onclick: () => addByTitle(text) }, 'Ce n\'est pas celui-là\u00a0: chercher pour l\'ajouter'));
+    const here = findByCode(getItems(), verdict.code);
+    if (here.length) return extraCopyButton(verdict.code, here);
+    return el('div', { className: 'scan-actions' }, el('button', { type: 'button', onclick: () => addFromCode(verdict.code) }, `L'ajouter aussi à « ${getLibrary()?.nom} »`));
+  }
+
+  const addByTitle = (text) => { if (!asMagazine(text)) searchText(text); }; // S170 : « casus 58 »
+
+  /** Pas chez vous : la réponse au-dessus de la fiche à ajouter. kept : l'objet vient d'entrer dans la file ; un geste l'en retire. */
+  function sayAbsent(verdict, text, byTitle, kept = null) {
+    const { kind, suggestion, series, label } = verdict;
+    const box = el('div', { className: `verdict verdict-${suggestion ? 'emprunte' : kind}` },
+      el('p', { className: 'verdict-text' }, verdict.text),
+      suggestion && suggestionBox(suggestion, askAgain),
+      series?.length ? el('ul', { className: 'verdict-series' }, ...series.map((entry) => el('li', {}, seriesLine(entry)))) : null,
+      ...(!byTitle && !navigator.onLine ? [el('p', {}, 'Hors ligne, le titre de ce code reste inconnu : vous avez peut-être ce titre dans une autre édition. Tapez son titre pour le savoir.'), label && el('p', { className: 'note' }, label)] : []),
+      navigator.onLine ? null : el('p', { className: 'note' }, freshness()),
+      friendsNote(verdict, text, byTitle),
+      kept && el('p', { className: 'answer-exit' }, el('button', {
+        type: 'button', className: 'link',
+        onclick: () => { const entry = queueEntry(kept); closeCard(); if (entry) dropEntry(entry, entryTitle(entry)); },
+      }, 'Je vérifiais seulement\u00a0: ne pas le garder')));
+    answer.dataset.code = byTitle ? '' : text;
+    answer.replaceChildren(box);
+  }
+  /** Les notices ont donné le titre, et il n'est pas là non plus sous un autre code. */
+  function confirmAbsent() {
+    const headline = answer.querySelector('.verdict-absent > .verdict-text');
+    if (headline) headline.textContent = absentText();
   }
 
   /**
@@ -513,7 +517,6 @@ export function renderScan(root) {
   }
 
   function addDone(item, possession, onUndo = () => {}) {
-    borrowNext = false;
     const { code: queuedCode, photo, keepPhoto, extra, fromQueue } = context;
     if (!canEditLibrary()) {
       status.textContent = `« ${getLibrary()?.nom} » est en consultation : choisissez une de vos bibliothèques en haut de l'écran pour ajouter.`;
@@ -661,7 +664,7 @@ export function renderScan(root) {
     const lender = el('input', { id: 'borrow-place', autocomplete: 'off', list: 'borrow-places', value: lenders[0] });
     const due = el('input', { id: 'borrow-due', type: 'date', value: addDays(today(), BORROW_DAYS), min: today() });
     const place = () => lender.value.trim();
-    const borrowBox = el('div', { className: 'borrow-box', hidden: !borrowNext },
+    const borrowBox = el('div', { className: 'borrow-box', hidden: true },
       el('div', { className: 'field-row' }, el('label', { htmlFor: 'borrow-place' }, 'Emprunté à'), lender,
         el('datalist', { id: 'borrow-places' }, ...lenders.map((value) => el('option', { value })))),
       el('div', { className: 'field-row' }, el('label', { htmlFor: 'borrow-due' }, 'À rendre le'), due),
@@ -670,7 +673,7 @@ export function renderScan(root) {
         el('button', { type: 'button', onclick: add('emprunte', (item) => readOnSite(item, { lieu: place() }, today())) }, 'Lu sur place, déjà rendu')));
     const borrowToggle = el('button', {
       type: 'button',
-      'aria-expanded': String(borrowNext),
+      'aria-expanded': 'false',
       onclick: () => {
         borrowBox.hidden = !borrowBox.hidden;
         borrowToggle.setAttribute('aria-expanded', String(!borrowBox.hidden));
@@ -1222,8 +1225,10 @@ export function renderScan(root) {
         }));
     });
 
+    const known = sameWorkNote(typeOf(state), meta, state.code);
+    if (!known && done) confirmAbsent();
     result.replaceChildren(el('article', { className: 'proposal' },
-      sameWorkBox(sameWorkNote(typeOf(state), meta, state.code)) || '',
+      sameWorkBox(known) || '',
       el('div', { className: 'proposal-summary' },
         meta.couvertureUrl || context.photo ? el('img', { className: 'cover', src: meta.couvertureUrl ?? context.photo, alt: '', onerror: ({ target }) => target.remove() }) : null,
         el('div', {},
@@ -1477,7 +1482,7 @@ export function renderScan(root) {
     paper.addEventListener('change', () => { pdfContext.paper = paper.checked; });
     const clue = (text, action) => el('li', {}, el('button', { type: 'button', className: 'link', onclick: action }, text));
     const clues = [
-      ...found.isbns.map(({ isbn, from }) => clue(`ISBN ${isbn} (${from})`, () => (mode() === 'verifier' ? verify(isbn) : addFromCode(isbn)))),
+      ...found.isbns.map(({ isbn, from }) => clue(`ISBN ${isbn} (${from})`, () => addFromCode(isbn))),
       ...found.titles.map(({ text, from }) => clue(`« ${text} » (${from})`, () => searchText(text))),
     ];
     pdfBox.replaceChildren(el('article', { className: 'proposal' },
@@ -1486,7 +1491,7 @@ export function renderScan(root) {
       clues.length ? el('div', {}, el('p', {}, 'Indices (choisissez-en un autre si la proposition ne convient pas) :'), el('ul', { className: 'pdf-clues' }, ...clues)) : null,
       el('div', { className: 'field' }, el('label', { htmlFor: 'pdf-link' }, 'Lien du PDF'), link, service),
       el('div', { className: 'check' }, paper, el('label', { htmlFor: 'pdf-paper' }, 'J\'ai aussi l\'exemplaire papier')),
-      el('div', { className: 'actions' }, el('button', { type: 'button', onclick: () => { closePdf(); showMode(); } }, 'Abandonner ce PDF'))));
+      el('div', { className: 'actions' }, el('button', { type: 'button', onclick: () => { closePdf(); showStart(); } }, 'Abandonner ce PDF'))));
   }
 
   /** Exemplaire de plus d'un volume possédé (S52) : même fiche, marquée comme voulue. */
@@ -1729,21 +1734,50 @@ export function renderScan(root) {
     if (url && (isCampaignPage(url) || (isKnownPage(url) && getRelay()))) return readPage(url);
     if (code) return onCode(code);
     if (url) return readPage(url, null, null, titre);
-    return searchText(titre);
+    return onTitle(titre);
   }
 
   function onCode(code) {
     cutShelving(); // S89 : un nouveau scan coupe la scène
     query.value = code;
-    if (mode() === 'verifier') return verify(code);
-    const known = !splitPress(code) && parseCode(code) && (findByCode(getItems(), code).length || queueEntry(lookupValue(parseCode(code))));
-    navigator.vibrate?.(known ? [40, 60, 40] : 40);
+    if (!canEditLibrary()) return verify(code);
+    const parsed = !splitPress(code) && parseCode(code);
+    if (!parsed || pdfContext) { // un magazine se reconnaît à son numéro (addPress), un PDF se joint à sa fiche
+      navigator.vibrate?.(40);
+      return addFromCode(code);
+    }
+    const value = lookupValue(parsed);
+    if (context.code === value && result.childElementCount) return; // toujours devant la caméra : la carte est déjà ouverte
+    if (answer.childElementCount && answer.dataset.code === code) return; // … ou, hors ligne, la réponse
+    const verdict = verdictFor(code);
+    if (verdict.found.length) return verify(code, { verdict });
+    const waited = queueEntry(value);
+    navigator.vibrate?.(waited ? [40, 60, 40] : 40);
     addFromCode(code);
+    sayAbsent(waited ? { ...verdict, text: 'Scanné, pas encore ajouté' } : verdict, code, false, waited ? null : value);
   }
 
-  /** Fiche copiée (S36) : Vérifier cherche son code ou son titre ; les autres modes l'ajoutent. */
+  /** Un titre : la réponse d'abord, puis les catalogues s'il n'est pas chez vous. */
+  function onTitle(text) {
+    cutShelving();
+    if (pdfContext) return searchText(text);
+    const verdict = lookFor(text, true);
+    if (!canEditLibrary() || verdict.found.length || ['file', 'invalide'].includes(verdict.kind)) return verify(text, { byTitle: true, verdict });
+    addByTitle(text);
+    sayAbsent(verdict, text, true);
+  }
+
+  /** Fiche copiée (S36) : lue pour l'ajouter ; en consultation, son code ou son titre est cherché. */
   function useClip(clip, scannedCode = null) {
-    if (mode() !== 'verifier') return readPage(null, scannedCode, clip);
+    if (canEditLibrary()) {
+      let campaign = null; // S57 : déjà commandé ?
+      try {
+        const page = parseClip(clip);
+        campaign = isCampaignPage(page.url) && campaignFromPage(page.html, page.url).titre;
+      } catch { /* readPage dira ce qui manque */ }
+      const verdict = campaign && lookFor(campaign, true);
+      return verdict?.found.length ? verify(campaign, { byTitle: true, verdict }) : readPage(null, scannedCode, clip);
+    }
     try {
       const page = parseClip(clip);
       if (isCampaignPage(page.url)) { // S57 : déjà commandé ?
@@ -1793,15 +1827,15 @@ export function renderScan(root) {
     if (!text) return;
     if (isClip(text)) return useClip(text);
     if (pastedClip && text === pastedClip.url) return useClip(pastedClip.text);
-    const looksLikeCode = /^[\d\s-]+X?$/i.test(text);
-    if (/^https?:\/\//i.test(text) && mode() === 'ajouter') {
+    const campaign = isCampaignPage(text) && lookFor(campaignFromUrl(text).titre, true); // S57 : déjà commandé ?
+    if (campaign && (campaign.found.length || !canEditLibrary())) return verify(campaignFromUrl(text).titre, { byTitle: true, verdict: campaign });
+    if (/^https?:\/\//i.test(text)) {
+      if (!canEditLibrary()) { status.textContent = 'Cette bibliothèque est en consultation : tapez plutôt le titre.'; return; }
       setContext();
       readPage(text);
     }
-    else if (mode() === 'verifier' && isCampaignPage(text)) verify(campaignFromUrl(text).titre, { byTitle: true }); // S57
-    else if (!looksLikeCode && mode() === 'verifier') verify(text, { byTitle: true });
-    else if (looksLikeCode || mode() !== 'ajouter') onCode(text);
-    else if (!asMagazine(text)) searchText(text); // S170 : « casus 58 »
+    else if (/^[\d\s-]+X?$/i.test(text) && text.replace(/\D/g, '').length >= 8) onCode(text); // S188 : « 1984 » est un titre
+    else onTitle(text);
   });
 
   // S45 : Retour arrête la caméra avant de quitter le Scanner.
@@ -1844,7 +1878,7 @@ export function renderScan(root) {
     try {
       const code = await detectCode(await createImageBitmap(file));
       if (code) onCode(code);
-      else if (mode() === 'verifier' || !canEditLibrary()) status.textContent = 'Aucun code-barres lisible sur cette photo : rapprochez-vous et évitez les reflets.';
+      else if (!canEditLibrary()) status.textContent = 'Aucun code-barres lisible sur cette photo : rapprochez-vous et évitez les reflets.';
       else {
         // S52 : pas de code, pas d'impasse ; l'objet entre dans la file avec sa photo.
         const entry = keepObject({ photo: await photoToDataUrl(file) });
@@ -1874,8 +1908,7 @@ export function renderScan(root) {
       const [first] = found.isbns;
       if (first) {
         status.textContent = `ISBN ${first.isbn} trouvé (${first.from}).`;
-        if (mode() === 'verifier') verify(first.isbn);
-        else addFromCode(first.isbn);
+        addFromCode(first.isbn);
       } else if (found.titles.length) {
         searchText(found.titles[0].text);
       } else {
@@ -1886,11 +1919,10 @@ export function renderScan(root) {
     }
   });
 
-  const modes = el('div', { className: 'choices segmented scan-modes', role: 'group', 'aria-label': 'Mode' }, ...modeButtons);
   root.replaceChildren(
-    heading, phone ? modes : '', viewfinder ?? '',
-    getLibraries().length > 1 ? el('p', { className: 'note' }, `Bibliothèque : ${getLibrary()?.nom ?? ''}${canEditLibrary() ? '' : ' (en consultation : vérification seulement)'} — à changer en haut de l'écran. Le mode Vérifier consulte toutes vos bibliothèques.`) : '',
-    phone ? '' : modes, phone ? '' : arrival.node,
+    heading, viewfinder ?? '',
+    getLibraries().length > 1 ? el('p', { className: 'note' }, `Bibliothèque : ${getLibrary()?.nom ?? ''}${canEditLibrary() ? '' : ' (en consultation : vous pouvez seulement vérifier)'} — à changer en haut de l'écran. Un livre est cherché dans toutes vos bibliothèques.`) : '',
+    phone ? '' : arrival.node,
     el('div', { className: 'scan-inputs' },
       hasCamera() && !viewfinder ? cameraButton : null,
       el('label', { htmlFor: 'scan-photo', className: 'button' }, ...twoLabels('Lire une photo', 'Photo')),
@@ -1898,8 +1930,8 @@ export function renderScan(root) {
       el('label', { htmlFor: 'scan-pdf', className: 'button' }, ...twoLabels('Importer un PDF', 'PDF')),
       pdfInput,
       clipButton),
-    viewfinder ? '' : video, form, phone ? arrival.node : '', magazineEntry, orderEntry, status, pdfBox, result, waiting.node, queueBox);
-  showMode();
+    viewfinder ? '' : video, form, phone ? arrival.node : '', magazineEntry, orderEntry, answer, status, pdfBox, result, waiting.node, queueBox);
+  showStart();
   // Lancé depuis l'icône (appui long) : la caméra s'ouvre d'elle-même ; sans caméra, le champ de saisie prend le focus.
   if (shared) receiveShared(shared);
   else if (searched) {

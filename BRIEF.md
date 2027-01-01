@@ -21,7 +21,7 @@ Principe directeur : **zéro saisie obligatoire**. Les métadonnées viennent de
 
 Depuis S52, tout objet passé dans **Ajouter** entre dans une file unique (`users/{uid}/rafale`, à la place du mode Rafale de S19) et n'en sort qu'ajouté ou retiré. Elle est triée (`js/triage.js`) : *sûr* (code exact, titre confirmé par un catalogue de référence ou par deux sources, une seule édition possible), *à confirmer* (raison en clair), *à identifier* (aucune notice, ou objet sans code gardé avec sa photo ou son titre), *en attente* (réseau).
 
-Le scan fonctionne en deux modes : **Ajouter** et **Vérifier** (anti-doublon : réponse immédiate « possédé / en wishlist / absent », sans écriture).
+Un seul parcours depuis la S188 : le code ou le titre est d'abord cherché dans la copie locale (« possédé / en wishlist », sans écriture) ; absent, il est proposé à l'ajout et gardé dans la file.
 
 Le PDF n'est jamais téléversé : après identification, l'utilisateur colle le lien de partage de son cloud (Drive, Nextcloud, Dropbox…).
 
