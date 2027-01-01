@@ -1,9 +1,9 @@
 // Cercle d'amis (S82) et demandes d'emprunt (S78) : leurs écoutes, la copie montrée aux amis, les réponses.
 
 import {
-  arrayRemove, collection, deleteDoc, doc, getDoc, onSnapshot, query, setDoc, updateDoc, where, writeBatch,
+  arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, onSnapshot, query, setDoc, updateDoc, where, writeBatch,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
-import { db, getLibrary, getProfile, listeners, now, otherLibrariesCache, state, track, update } from './core.js';
+import { commitInBatches, db, getLibrary, getProfile, listeners, now, otherLibrariesCache, state, track, update } from './core.js';
 import { changeOperation, unpack } from './writes.js';
 import { acceptedLink, buildCatalogue, catalogueId, catalogueKey, cleanSharing, linkId, newLink, readLinks, sharesNothing } from '../circle.js';
 import { localDay } from '../day.js';
@@ -143,10 +143,19 @@ export const getCircle = () => readLinks(state.liens ?? [], state.user?.uid);
 export const getFriendCatalogues = () => state.catalogues;
 export const getCircleError = () => state.cercleErreur;
 export const getSharing = (libraryId = state.libraryId) => cleanSharing(state.partages[libraryId]);
+/** S192 : seules les cases changées partent : un rayon retiré sur un autre appareil ne redevient pas visible. */
 export function saveSharing(sharing) {
-  const partages = { ...state.partages, [state.libraryId]: cleanSharing(sharing) };
-  update({ partages });
-  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'cercle'), { partages }));
+  const { libraryId } = state;
+  const [before, next] = [getSharing(libraryId), cleanSharing(sharing)];
+  const removed = before.salles.filter((salle) => !next.salles.includes(salle));
+  const added = next.salles.filter((salle) => !before.salles.includes(salle));
+  const write = (values) => (batch) => batch.set(doc(db, 'users', state.user.uid, 'settings', 'cercle'), { partages: { [libraryId]: values } }, { merge: true });
+  const operations = [
+    removed.length && write({ salles: arrayRemove(...removed) }), added.length && write({ salles: arrayUnion(...added) }),
+    before.envies !== next.envies && write({ envies: next.envies }),
+  ].filter(Boolean);
+  update({ partages: { ...state.partages, [libraryId]: next } });
+  return commitInBatches(operations);
 }
 /** Propose un lien à un courriel. Retourne l'adresse, en minuscules. */
 export async function inviteFriend(email) {

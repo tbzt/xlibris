@@ -6,6 +6,7 @@ import { DEVICE } from '../device.js';
 import { guardianPatch } from '../guardian.js';
 import { claim } from '../lease.js';
 import { ME } from '../readers.js';
+import { trophiesPatch } from '../trophies.js';
 import { upkeepPatch } from '../upkeep.js';
 import { mergeWatch } from '../watch.js';
 
@@ -76,9 +77,15 @@ export function savePeriodical(id, record) {
 /** Paliers obtenus ({ obtenus, ceremonie }, js/trophies.js), null si jamais enregistrés, undefined tant que pas encore lus. */
 export const getTrophies = () => state.trophees;
 
+/** S192 : seuls les paliers changés partent : ceux gagnés sur un autre appareil entre-temps restent, avec leur date. */
 export function saveTrophies(trophies) {
+  const { obtenus, ...rest } = trophiesPatch(state.trophees, trophies);
+  const ids = Object.keys(obtenus);
+  const fields = [...ids.map((id) => `obtenus.${id}`), ...Object.keys(rest)];
+  if (!fields.length) return Promise.resolve();
   update({ trophees: trophies }); // affichage immédiat
-  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'trophees'), trophies));
+  const data = { ...rest, obtenus: Object.fromEntries(ids.map((id) => [id, obtenus[id] ?? deleteField()])) };
+  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'trophees'), data, { mergeFields: fields }));
 }
 
 // --- Le gardien : ses traits, son nom ; espace personnel, déjà couvert par les règles ---

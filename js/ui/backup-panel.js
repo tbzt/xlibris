@@ -4,13 +4,14 @@
 import { localDay } from '../day.js';
 import { backupProblems, createBackup, lastBackupDay, parseBackup, planRestore } from '../backup.js';
 import {
-  canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getReadings, getSettings, getStatus, getExpeditions, getGuardian, getIslandPlaces, getTrophies, getUpkeep, restoreBackup,
+  canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getReadings, getSettings, getStatus, getExpeditions, getGuardian, getIslandPlaces, getTrophies, getUpkeep, restoreBackup, restoreIdentity,
   saveExpeditions, getWatch, saveWatch, saveIslandPlaces, saveSettings, saveTrophies, saveGuardian, saveUpkeep,
 } from '../store.js';
 import { mergeWatch } from '../watch.js';
 import { mergeGuardian } from '../guardian.js';
 import { mergeTrophies } from '../trophies.js';
 import { mergeUpkeep } from '../upkeep.js';
+import { readerKey } from '../readers.js';
 import { agree, countOf } from '../words.js';
 import { el } from './dom.js';
 import { formatDay } from './view-helpers.js';
@@ -39,7 +40,7 @@ function download(text, filename) {
 /** Enregistre le fichier d'une bibliothèque ; retourne ce qu'il contient et ce qui lui manque. */
 async function exportLibrary(library, suffix = '') {
   const [items, photos] = await Promise.all([getLibraryItems(library.id), getAllPhotos(library.id)]);
-  const personal = getPersonalData(library.id);
+  const personal = getPersonalData(library.id, items);
   const day = localDay();
   const slug = library.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   download(createBackup(items, getSettings(), photos, { id: library.id, nom: library.nom }, personal), `${slug || 'bibliotheque'}-sauvegarde-${day}${suffix}.json`);
@@ -123,7 +124,12 @@ export function renderBackupPanel(root) {
       const florileges = Object.fromEntries(Object.entries(backup.florileges).filter(([id]) => mode === 'replace' || !Object.hasOwn(before.florileges, id)));
       const series = Object.fromEntries(Object.entries(backup.series ?? {}).filter(([id]) => mode === 'replace' || !Object.hasOwn(before.series, id))); // S106
       const [departs, phrases, periodiques] = ['departs', 'phrases', 'periodiques'].map((name) => Object.fromEntries(Object.entries(backup[name] ?? {}).filter(([id]) => mode === 'replace' || !Object.hasOwn(before[name], id)))); // S142, S143
-      await restoreBackup({ departs, phrases, periodiques, florileges, series, items: backup.items, photos: backup.photos, removed: plan.retires, gammes, file, lecteur: backup.lecteur ?? undefined, personnes: backup.personnes, autresLectures: backup.autresLectures });
+      // S192 : lectures sans fiche ; celles de la bibliothèque du fichier vont dans celle-ci, celles d'une bibliothèque quittée gardent la leur.
+      const held = new Set(getReadings().map(({ key }) => key));
+      const lecturesSansVolume = backup.lecturesSansVolume.map((record) => (record.bibliotheque === backup.bibliotheque?.id ? { ...record, bibliotheque: library.id } : record))
+        .filter((record) => !held.has(readerKey(record.bibliotheque, record.item, record.lecteur)));
+      const strays = new Set(lecturesSansVolume.map((record) => readerKey(record.bibliotheque, record.item, record.lecteur)));
+      await restoreBackup({ lecturesSansVolume, departs, phrases, periodiques, florileges, series, items: backup.items, photos: backup.photos, removed: plan.retires, gammes, file, lecteur: backup.lecteur ?? undefined, personnes: backup.personnes, autresLectures: backup.autresLectures });
       if (backup.expeditions?.liste.length && (mode === 'replace' || !getExpeditions()?.[library.id]?.liste?.length)) saveExpeditions(library.id, backup.expeditions); // S108
       if (backup.veille) saveWatch(library.id, mergeWatch(backup.veille, getWatch(library.id) ?? {})); // S180 : vos réponses d'ici passent avant
       if (backup.archipel && (mode === 'replace' || !getIslandPlaces()?.[library.id])) saveIslandPlaces(library.id, backup.archipel); // S111
@@ -131,6 +137,8 @@ export function renderBackupPanel(root) {
       if (backup.trophees) saveTrophies(mergeTrophies(getTrophies(), backup.trophees)); // S107 : un palier gagné ne se perd pas
       if (backup.gardien) saveGuardian(mergeGuardian(getGuardian(), backup.gardien)); // ni un trait, ni son nom
       if (mode === 'replace' && backup.settings) saveSettings({ ...backup.settings, sauvegardes: getSettings().sauvegardes, bibliotheque: library.id });
+
+      const identity = await restoreIdentity(backup, { same: backup.bibliotheque?.id === library.id, empty: !before.items.length });
 
       const touched = new Set([...backup.items.map(({ id }) => id), ...plan.retires]);
       const here = new Set(before.items.map(({ id }) => id));
@@ -155,13 +163,15 @@ export function renderBackupPanel(root) {
           fileRemoved: file.map(({ code }) => code),
           lecteur: before.lecteur,
           autresLectures: before.autresLectures.filter(({ item }) => touched.has(item)),
-          lecturesRemoved: keysHere().filter((key) => !keysBefore.has(key)),
+          lecturesRemoved: [...new Set([...keysHere().filter((key) => !keysBefore.has(key)), ...strays])],
         });
+        await identity.undo();
         if (mode === 'replace') saveSettings(before.settings);
         return el('p', {}, 'Bibliothèque revenue à l\'état d\'avant.');
       }));
       return [
         el('p', {}, `Restauré et confirmé par le serveur : ${contents({ ...backup, gammes: Object.keys(gammes).length })}${plan.retires.length ? ` ; ${volumes(plan.retires.length)} ${agree(plan.retires.length, 'retiré')}` : ''}.`),
+        identity.repris.length ? el('p', {}, `Repris aussi : ${identity.repris.join(', ')}.`) : '',
         el('div', { className: 'actions' }, undo),
       ];
     });
@@ -218,7 +228,7 @@ export function renderBackupPanel(root) {
   }
 
   root.replaceChildren(
-    el('p', { className: 'note' }, 'Un fichier par bibliothèque : volumes, photos de couverture, vos lectures, vos listes de gammes, vos titres de magazines, vos florilèges, le nombre de tomes de vos séries finies les volumes partis, vos phrases du Récit et la file d\'attente d\'Ajouter. Les clés des sources n\'y sont pas. Les commandes, prix et avis y figurent : gardez-le pour vous.'),
+    el('p', { className: 'note' }, 'Un fichier par bibliothèque : volumes, photos de couverture, vos lectures, vos listes de gammes, vos titres de magazines, vos florilèges, le nombre de tomes de vos séries finies, les volumes partis, vos phrases du Récit, votre ex-libris, ce que la bibliothèque montre à vos amis et la file d\'attente d\'Ajouter. N\'y sont pas : les clés des sources, les membres et les invitations, l\'adresse des listes publiées, les photos de pages pas encore relues. Les commandes, prix et avis y figurent : gardez-le pour vous.'),
     last,
     el('div', { className: 'actions' }, exportButton, allButton, importButton, input),
     status, preview);

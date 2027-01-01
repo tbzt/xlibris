@@ -2,7 +2,8 @@
 //
 // Le compte connecté est un lecteur parmi d'autres (ME). Chaque bibliothèque a son lecteur : les statuts, notes et écoutes
 // notés dans « Bibliothèque de Léo » sont ceux de Léo, pas ceux du parent qui tient l'appareil.
-// users/{uid}/settings/lecteurs : { personnes: [{ id, nom }], parBibliotheque: { idBibliothèque: id } } — propre au compte.
+// users/{uid}/settings/lecteurs : { personnes: [{ id, nom }], parBibliotheque: { idBibliothèque: id } } — propre au compte ; seules les
+// différences partent (readersPatch, S192) : une personne ajoutée sur un autre appareil n'est plus effacée.
 // Lecture d'une personne : même document qu'une lecture personnelle, avec sa clé et le champ lecteur.
 
 import { readingKey } from './libraries.js';
@@ -16,9 +17,25 @@ export function cleanReaders(raw) {
   const personnes = (Array.isArray(raw?.personnes) ? raw.personnes : [])
     .filter((person) => isReaderId(person?.id) && typeof person.nom === 'string' && person.nom.trim())
     .map(({ id, nom }) => ({ id, nom: nom.trim() }));
-  const known = new Set(personnes.map(({ id }) => id));
+  const byId = new Map(personnes.map((person) => [person.id, person])); // renommée sur deux appareils à la fois : le dernier nom
+  const known = new Set(byId.keys());
   const parBibliotheque = Object.fromEntries(Object.entries(raw?.parBibliotheque ?? {}).filter(([, id]) => known.has(id)));
-  return { personnes, parBibliotheque };
+  return { personnes: [...byId.values()], parBibliotheque };
+}
+
+/**
+ * Ce qui a changé entre deux états (S192) : { retires, ajoutes } (entrées de la liste) et { parBibliotheque: { id: personne | undefined } }.
+ * stored : la liste telle qu'enregistrée, où une personne renommée sur deux appareils figure deux fois ; toutes ses entrées se retirent.
+ */
+export function readersPatch(before, after, stored = []) {
+  const same = (person, others) => others.some(({ id, nom }) => id === person.id && nom === person.nom);
+  const gone = new Set(before.personnes.filter((person) => !same(person, after.personnes)).map(({ id }) => id));
+  const libraries = new Set([...Object.keys(before.parBibliotheque), ...Object.keys(after.parBibliotheque)]);
+  return {
+    retires: [...stored, ...before.personnes].filter((person) => gone.has(person?.id)),
+    ajoutes: after.personnes.filter((person) => !same(person, before.personnes)),
+    parBibliotheque: Object.fromEntries([...libraries].filter((id) => before.parBibliotheque[id] !== after.parBibliotheque[id]).map((id) => [id, after.parBibliotheque[id]])),
+  };
 }
 
 /** Lecteur d'une bibliothèque : une personne, ou le compte. */

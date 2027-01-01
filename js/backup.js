@@ -13,6 +13,8 @@ import { cleanGuardian } from './guardian.js';
 import { cleanTrophies } from './trophies.js';
 import { migrateItem } from './catalog.js';
 import { overlayItem } from './libraries.js';
+import { cleanSharing } from './circle.js';
+import { cleanProfile } from './profile.js';
 import { cleanReaders } from './readers.js';
 import { isDay, validateItem } from './schema.js';
 
@@ -28,12 +30,13 @@ const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.lengt
  * library : { id, nom } de la bibliothèque sauvegardée, facultatif (nom : S13 ; id : S59).
  * personal : { gammes: { id: liste }, periodiques: { id: fiche de titre } (S170), file: [entrée] } — listes de gammes et file du Scanner, propres à la personne (S59) ;
  * { personnes, lecteur, autresLectures } — personnes sans compte, celle dont les volumes portent les statuts ('' : le compte), et
- * les lectures des autres dans cette bibliothèque (S61).
+ * les lectures des autres dans cette bibliothèque (S61) ;
+ * { profil, exlibris, partage, lecturesSansVolume } — votre ex-libris, celui de la bibliothèque, ce qu'elle montre, lectures sans fiche (S192).
  * Les items portent les statuts de lecture de la personne qui exporte ; à l'import, ils deviennent ceux de qui importe.
  */
-export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, periodiques = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {}, departs = {}, phrases = {}, trophees = null, gardien = null, expeditions = null, veille = null, entretien = null, archipel = null } = {}) {
+export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, periodiques = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {}, departs = {}, phrases = {}, trophees = null, gardien = null, expeditions = null, veille = null, entretien = null, archipel = null, profil = null, exlibris = null, partage = null, lecturesSansVolume = [] } = {}) {
   return JSON.stringify(
-    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, periodiques, file, personnes, lecteur, autresLectures, florileges, series, departs, phrases, ...(trophees ? { trophees } : {}), ...(gardien ? { gardien } : {}), ...(expeditions ? { expeditions } : {}), ...(veille ? { veille } : {}), ...(entretien ? { entretien } : {}), ...(archipel ? { archipel } : {}) },
+    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, periodiques, file, personnes, lecteur, autresLectures, florileges, series, departs, phrases, ...(trophees ? { trophees } : {}), ...(gardien ? { gardien } : {}), ...(expeditions ? { expeditions } : {}), ...(veille ? { veille } : {}), ...(entretien ? { entretien } : {}), ...(archipel ? { archipel } : {}), ...(profil ? { profil } : {}), ...(exlibris ? { exlibris } : {}), ...(partage ? { partage } : {}), ...(lecturesSansVolume.length ? { lecturesSansVolume } : {}) },
     null,
     2,
   );
@@ -98,6 +101,12 @@ const isRange = (range) => isObject(range) && typeof range.nom === 'string' && A
   && range.volumes.every((volume) => isObject(volume) && typeof volume.cle === 'string' && typeof volume.titre === 'string' && isObject(volume.vus));
 const isEntry = (entry) => isObject(entry) && isDocumentId(entry.code) && typeof entry.statut === 'string' && typeof entry.ajoute === 'string';
 
+/** S192 : une lecture dont la fiche n'existe plus, contrôlée comme si elle était sur une fiche vide. */
+const isStray = (record) => isObject(record) && isDocumentId(record.item) && isDocumentId(record.bibliotheque) && isObject(record.lecture) && isObject(record.volume)
+  && typeof record.volume.titre === 'string' && !validateItem(overlayItem({
+    id: record.item, type: record.volume.type, possession: 'possede', supports: ['papier'], ids: {}, meta: { titre: record.volume.titre || 'Sans titre' }, lecture: { statut: null }, sources: [],
+  }, record)).length;
+
 /**
  * Lit une sauvegarde. S59 : un volume illisible est mis de côté et nommé (refuses), il n'empêche plus de retrouver les autres ;
  * l'écran le dit avant tout enregistrement. Lève une erreur si le fichier n'est pas une sauvegarde ou si rien n'y est lisible.
@@ -160,6 +169,10 @@ export function parseBackup(text) {
     lecteur: typeof data.lecteur === 'string' && knownReader(data.lecteur) ? data.lecteur : null, // null : ancien fichier
     autresLectures: (Array.isArray(data.autresLectures) ? data.autresLectures : []).filter((record) => isObject(record) && byId.has(record.item)
       && knownReader(record.lecteur ?? '') && isObject(record.lecture) && !validateItem(overlayItem(byId.get(record.item), record)).length),
+    lecturesSansVolume: (Array.isArray(data.lecturesSansVolume) ? data.lecturesSansVolume : []).filter((record) => isStray(record) && knownReader(record.lecteur ?? '')), // S192
+    profil: isObject(data.profil) ? cleanProfile(data.profil) : null,
+    exlibris: isObject(data.exlibris) ? cleanProfile(data.exlibris) : null,
+    partage: isObject(data.partage) ? cleanSharing(data.partage) : null,
     date: typeof data.date === 'string' && !Number.isNaN(Date.parse(data.date)) ? data.date : null,
     bibliotheque: typeof data.bibliotheque?.nom === 'string' ? data.bibliotheque : null,
   };

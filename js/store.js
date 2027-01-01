@@ -17,13 +17,15 @@ import {
   OTHER_LIBRARIES_TTL, SETTINGS_KEY, auth, cleanSettings, commitInBatches, db, describe, everyReader, getLibrary, getProfile, itemRef,
   libraryPath, now, otherLibrariesCache, photoRef, readingRef, reservationRef, sharedReadingRef, state, toRecord, track, update, weighed,
 } from './store/core.js';
+import { rememberPeople, saveReaders } from './store/people.js';
+import { libraryRef, myProfile } from './store/profile.js';
 import { anthologyShowcaseKey, revokeShowcase } from './store/showcases.js';
 import {
   asReading, changeOperation, deletedHere, gestures, itemOperations, overlaid, plainItem, readingOperations, recordOperations, reunite,
   revisions, unpack,
 } from './store/writes.js';
 import { migrateItem } from './catalog.js';
-import { catalogueId } from './circle.js';
+import { catalogueId, cleanSharing } from './circle.js';
 import { localDay } from './day.js';
 import { departedReadings, isDeparture, newDeparture } from './departures.js';
 import { newReservation, sharedReading, sharedReadingId } from './family.js';
@@ -35,11 +37,13 @@ import {
 import { isPhrase } from './phrases.js';
 import { cleanProfile } from './profile.js';
 import {
-  ME, cleanReaders, mergeReaders, readerKey, readerName, readerOf, renamedReader, withLibraryReader, withReader, withoutReader,
+  ME, cleanReaders, mergeReaders, readerKey, readerOf,
 } from './readers.js';
 import { changesBetween, sameValue, settleConflict } from './revision.js';
 import { APP_VERSION } from './version.js';
 
+export { getExlibris, getSignature, ownsLibrary, restoreIdentity, saveExlibris, saveProfile } from './store/profile.js';
+export { getReaders, getLibraryReader, getItemsReadBy, addReader, renameReader, removeReader, setLibraryReader } from './store/people.js';
 export {
   subscribe, getStatus, getUser, getItems, getItem, getSettings, getSync, getLibraries, getLibrary, canEditLibrary, getReadings,
   getReceivedInvitations, getSentInvitations, getReservation, getBurst, getRange, getPeriodicals, getProfile,
@@ -273,6 +277,7 @@ function startSync(user) {
 
   const stopReaders = onSnapshot(doc(db, 'users', uid, 'settings', 'lecteurs'), (snapshot) => {
     const readers = cleanReaders(snapshot.data());
+    rememberPeople(snapshot.data()?.personnes);
     readersLoaded = true;
     Object.assign(state, { readers });
     update({ items: overlaid() });
@@ -296,14 +301,19 @@ function startSync(user) {
     if (snapshot.exists() || !snapshot.metadata.fromCache) update({ veille: snapshot.data() ?? null });
   }, () => {}); // S180
   const stopExpeditions = onSnapshot(doc(db, 'users', uid, 'settings', 'expeditions'), (snapshot) => update({ expeditions: snapshot.data() ?? null }), () => {}); // S108
-  const stopTrophies = onSnapshot(doc(db, 'users', uid, 'settings', 'trophees'), (snapshot) => update({ trophees: snapshot.data() ?? null }), () => {}); // S107
-
   // Hors ligne et jamais lu ici, un document « absent » ne prouve rien : on attend le serveur, sans quoi ses traits datés deviendraient
   // « déjà là ». Les changements d'origine comptent : au retour du réseau, seule l'absence confirmée change.
   const stopGuardian = onSnapshot(doc(db, 'users', uid, 'settings', 'gardien'), { includeMetadataChanges: true }, (snapshot) => {
     if (!snapshot.exists() && snapshot.metadata.fromCache) return;
     const gardien = snapshot.data() ?? null;
     if (state.gardien === undefined || JSON.stringify(gardien) !== JSON.stringify(state.gardien)) update({ gardien });
+  }, () => {});
+
+  // S107 ; S192 : même attente, sans quoi un appareil neuf hors ligne se croirait à sa première fois et effacerait les dates des paliers.
+  const stopTrophies = onSnapshot(doc(db, 'users', uid, 'settings', 'trophees'), { includeMetadataChanges: true }, (snapshot) => {
+    if (!snapshot.exists() && snapshot.metadata.fromCache) return;
+    const trophees = snapshot.data() ?? null;
+    if (state.trophees === undefined || JSON.stringify(trophees) !== JSON.stringify(state.trophees)) update({ trophees });
   }, () => {});
 
   const stopReadings = onSnapshot(collection(db, 'users', uid, 'lectures'), { includeMetadataChanges: true }, (snapshot) => {
@@ -587,10 +597,21 @@ export async function getLibraryItems(libraryId) {
   return overlaid(snapshot.docs.map((document) => migrateItem(plainItem(document))), state.lectures, libraryId);
 }
 
-/** Ce qui n'est pas dans les volumes d'une bibliothèque, pour sa sauvegarde : gammes, file, personnes et leurs lectures (S61). */
-export function getPersonalData(libraryId = state.libraryId) {
+/** Ce qui n'est pas dans les volumes d'une bibliothèque (items), pour sa sauvegarde : gammes, file, personnes et leurs lectures (S61). */
+export function getPersonalData(libraryId = state.libraryId, items = state.items) {
   const lecteur = readerOf(state.readers, libraryId);
+  const library = state.libraries.find(({ id }) => id === libraryId);
+  const here = new Set(items.map(({ id }) => id));
+  const known = new Set(state.libraries.map(({ id }) => id));
+  const own = library?.profils?.bibliotheque;
   return {
+    // S192 : votre ex-libris, celui de la bibliothèque, ce qu'elle montre à vos amis.
+    profil: state.profil ? getProfile() : null,
+    exlibris: own ? cleanProfile(own, library.nom) : null,
+    partage: state.partages[libraryId] ? cleanSharing(state.partages[libraryId]) : null,
+    // S192 : lectures dont la fiche n'est plus là ; avec la bibliothèque principale, celles faites dans une bibliothèque que vous avez quittée.
+    lecturesSansVolume: [...state.lectures.values()].filter((record) => (record.bibliotheque === libraryId ? !here.has(record.item)
+      : libraryId === mainLibraryId(state.user?.uid) && !known.has(record.bibliotheque))),
     gammes: Object.fromEntries(state.gammes),
     periodiques: Object.fromEntries(state.periodiques), // S170
     series: Object.fromEntries(state.series), // S106
@@ -611,37 +632,6 @@ export function getPersonalData(libraryId = state.libraryId) {
 }
 
 // --- Personnes sans compte (S61) ---
-
-function saveReaders(readers) {
-  Object.assign(state, { readers });
-  update({ items: overlaid() }); // affichage immédiat, même hors ligne
-  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'lecteurs'), readers));
-}
-
-export const getReaders = () => state.readers;
-/** Lecteur d'une bibliothèque : { id, nom } ; id et nom vides pour le compte lui-même. */
-export function getLibraryReader(libraryId = state.libraryId) {
-  const id = readerOf(state.readers, libraryId);
-  return { id, nom: readerName(state.readers, id) };
-}
-/** Volumes affichés, avec les lectures d'une personne donnée. */
-export const getItemsReadBy = (reader) => (reader === readerOf(state.readers, state.libraryId) ? state.items : overlaid(state.rawItems, state.lectures, state.libraryId, reader));
-
-export function addReader(name) {
-  const id = `p${Math.random().toString(36).slice(2, 10).padEnd(4, '0')}`;
-  saveReaders(withReader(state.readers, id, name));
-  return id;
-}
-export function renameReader(id, name) {
-  saveReaders(renamedReader(state.readers, id, name));
-}
-export function removeReader(id) {
-  if ([...state.lectures.values()].some(({ lecteur }) => lecteur === id)) throw new Error('Des lectures sont à son nom : attribuez-les d\'abord à quelqu\'un d\'autre.');
-  saveReaders(withoutReader(state.readers, id));
-}
-export function setLibraryReader(libraryId, id) {
-  saveReaders(withLibraryReader(state.readers, libraryId, id));
-}
 
 /**
  * Attribue des lectures (clés de getReadings) à une autre personne. Une lecture qu'elle a déjà pour ce volume n'est pas remplacée.
@@ -684,7 +674,7 @@ export function putItems(items, reader = undefined) {
  * Restaure une sauvegarde (S59) : écrit d'abord, retire ensuite, une fois les écritures confirmées par le serveur ; une panne en
  * route ne laisse donc jamais moins de volumes qu'avant. removed : volumes à retirer ; photosRemoved : photos seules à retirer.
  */
-export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [], lecteur, personnes = [], autresLectures = [], lecturesRemoved = [], florileges = {}, florilegesRemoved = [], series = {}, seriesRemoved = [], departs = {}, departsRemoved = [], phrases = {}, phrasesRemoved = [], periodiques = {}, periodiquesRemoved = [] }) {
+export async function restoreBackup({ items, photos = {}, removed = [], photosRemoved = [], gammes = {}, gammesRemoved = [], file = [], fileRemoved = [], lecteur, personnes = [], autresLectures = [], lecturesSansVolume = [], lecturesRemoved = [], florileges = {}, florilegesRemoved = [], series = {}, seriesRemoved = [], departs = {}, departsRemoved = [], phrases = {}, phrasesRemoved = [], periodiques = {}, periodiquesRemoved = [] }) {
   const personal = (name, id) => doc(db, 'users', state.user.uid, name, id);
   const { libraryId } = state;
   // S61 : les personnes du fichier d'abord ; les statuts des volumes vont à celle dont ils sont, pas à celle affichée.
@@ -693,6 +683,7 @@ export async function restoreBackup({ items, photos = {}, removed = [], photosRe
   await Promise.all([
     putItems(items, lecteur),
     commitInBatches(autresLectures.flatMap((record) => recordOperations({ ...record, bibliotheque: libraryId }))),
+    commitInBatches(lecturesSansVolume.flatMap((record) => recordOperations(record))), // S192
     putPhotos(photos),
     commitInBatches([
       ...Object.entries(gammes).map(([id, range]) => weighed((batch) => batch.set(personal('gammes', id), range), range)),
@@ -814,54 +805,6 @@ export async function deleteLegacyCopy() {
 }
 
 // --- Partage (S14) ---
-
-const libraryRef = (id) => doc(db, 'libraries', id);
-const myProfile = () => {
-  const { nom, ...exlibris } = getProfile();
-  return { nom, email: normalizeEmail(state.user.email ?? ''), exlibris };
-};
-
-/** Enregistre mon profil, puis le recopie dans les bibliothèques partagées, où les autres membres le lisent. */
-export async function saveProfile(profile) {
-  const clean = cleanProfile(profile, state.user.displayName ?? '');
-  update({ profil: clean });
-  track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'profil'), clean));
-  const shared = state.libraries.filter(({ pending, membresIds }) => !pending && (membresIds?.length ?? 0) > 1);
-  // Avant les règles v6, un membre non propriétaire ne peut pas changer son profil : il reste enregistré chez lui.
-  const results = await Promise.allSettled(shared.map(({ id }) => updateDoc(libraryRef(id), { [`profils.${state.user.uid}`]: myProfile() })));
-  return results.every(({ status }) => status === 'fulfilled');
-}
-/**
- * Ex-libris d'une bibliothèque (S80). Ma bibliothèque principale porte le mien ; une autre que je possède a le sien, rangé dans
- * profils.bibliotheque (ce n'est l'identifiant d'aucun compte) ; celle d'un autre porte le sien ou celui de son propriétaire.
- */
-export function getExlibris(library = getLibrary()) {
-  const uid = state.user?.uid;
-  if (!library) return getProfile();
-  if (library.id === mainLibraryId(uid)) return getProfile();
-  const own = library.profils?.bibliotheque;
-  if (own) return cleanProfile(own, library.nom);
-  return library.proprietaire === uid ? cleanProfile(null, library.nom) : cleanProfile(library.profils?.[library.proprietaire], library.nom);
-}
-/** Ex-libris qui signe une page (S81), ou null tant que personne n'en a composé un : une vignette par défaut ne dirait rien. */
-export function getSignature(library = getLibrary()) {
-  const composed = library?.id === mainLibraryId(state.user?.uid) ? state.profil
-    : library?.profils?.bibliotheque ?? (library?.proprietaire !== state.user?.uid ? library?.profils?.[library.proprietaire]?.exlibris : null);
-  return composed ? getExlibris(library) : null;
-}
-export const ownsLibrary = (library = getLibrary()) => Boolean(library) && library.proprietaire === state.user?.uid;
-/** Enregistre l'ex-libris de la bibliothèque affichée. Retourne false si les autres membres ne le voient pas encore. */
-export async function saveExlibris(design) {
-  const library = getLibrary();
-  if (!library || library.id === mainLibraryId(state.user.uid)) return saveProfile(design);
-  const { nom, ...exlibris } = cleanProfile(design, library.nom);
-  try {
-    await track(updateDoc(libraryRef(library.id), { 'profils.bibliotheque': { nom, exlibris } }));
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** Invite un courriel dans une bibliothèque possédée (lecteur ou éditeur). Remplace une invitation en attente. */
 export async function inviteMember(libraryId, email, role) {

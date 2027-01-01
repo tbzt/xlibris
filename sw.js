@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.162.0';
+const VERSION = '1.163.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -187,7 +187,7 @@ const APP_FILES = [
   'js/cover-ratio.js',
   'js/ui/showpiece.js',
   'js/spreadsheet.js',
-  'js/store.js', 'js/store/access.js', 'js/store/circle.js', 'js/store/core.js', 'js/store/personal.js', 'js/store/showcases.js', 'js/store/writes.js',
+  'js/store.js', 'js/store/access.js', 'js/store/circle.js', 'js/store/core.js', 'js/store/people.js', 'js/store/profile.js', 'js/store/personal.js', 'js/store/showcases.js', 'js/store/writes.js',
   'js/sync.js',
   'js/triage.js',
   'js/verify.js',
@@ -277,8 +277,12 @@ const FIREBASE_SDK = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    // Chaque fichier à part : un échec isolé n'empêche pas l'installation (il sera pris au passage suivant).
-    await Promise.allSettled([...APP_FILES, ...FIREBASE_SDK].map((url) => cache.add(new Request(url, { cache: 'reload' }))));
+    // S192 : tout ou rien. Un fichier manque, même au second essai : l'installation échoue, la version en place reste entière et sert
+    // encore hors ligne ; le navigateur réessaie à une prochaine ouverture.
+    const keep = (url) => cache.add(new Request(url, { cache: 'reload' }));
+    const results = await Promise.allSettled([...APP_FILES, ...FIREBASE_SDK].map((url) => keep(url).catch(() => keep(url))));
+    const failed = results.find(({ status }) => status === 'rejected');
+    if (failed) throw failed.reason;
     await self.skipWaiting();
   })());
 });
@@ -321,7 +325,8 @@ async function networkFirst(request, { clientId = '', pageId = '' } = {}) {
     const response = await (origin === 'reseau' ? wanted // la page est neuve : on attend ses modules, même lents
       : Promise.race([wanted, new Promise((_, reject) => { setTimeout(() => reject(new Error('délai')), NETWORK_TIMEOUT_MS); })]));
     settle('reseau');
-    if (response.ok) await cache.put(request, response.clone());
+    // S192 : la copie n'est plus retouchée ici. Une page ouverte pendant une mise à jour y glissait des fichiers neufs parmi les anciens ; si le
+    // réseau tombait alors, l'application ne s'ouvrait plus hors ligne. Seule l'installation écrit la copie, entière.
     return response;
   } catch (error) {
     const cached = await copy();

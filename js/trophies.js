@@ -177,6 +177,14 @@ export function cleanTrophies(raw) {
   return { obtenus, ceremonie: raw?.ceremonie === true };
 }
 
+/** Champs à écrire pour passer de before à after (S192) : { chemin: valeur }, undefined pour un palier retiré. Les autres paliers ne sont pas touchés. */
+export function trophiesPatch(before, after) {
+  const [old, next] = [cleanTrophies(before), cleanTrophies(after)];
+  const ids = new Set([...Object.keys(old.obtenus), ...Object.keys(next.obtenus)]);
+  const changed = [...ids].filter((id) => JSON.stringify(old.obtenus[id]) !== JSON.stringify(next.obtenus[id]));
+  return { obtenus: Object.fromEntries(changed.map((id) => [id, next.obtenus[id]])), ...(!before || old.ceremonie !== next.ceremonie ? { ceremonie: next.ceremonie } : {}) };
+}
+
 /** Ce que reconnaît un palier : « 100 volumes possédés ou empruntés ». */
 export const stepText = (id, niveau) => (THRESHOLDS[id][niveau - 1] === 1 && trophyOf(id).seul ? `1 ${trophyOf(id).seul}` : `${THRESHOLDS[id][niveau - 1]} ${trophyOf(id).compte}`);
 
