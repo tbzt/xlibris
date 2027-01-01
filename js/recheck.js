@@ -115,7 +115,7 @@ export function addRoles(item, giver, told, date) {
   const credit = (entry) => (entry.nom === giver && grown ? { ...entry, champs: [...new Set([...(entry.champs ?? []), 'contributions'])] } : entry);
   return { ...item, meta: { ...item.meta, contributions: list }, sources: (grown && !entries.some(({ nom }) => nom === giver) ? [...entries, { nom: giver, date, champs: [] }] : entries).map(credit) };
 }
-const isOwnField = (item, field) => (item.sources ?? []).some(({ nom, champs }) => OWN.includes(nom) && champs?.includes(field));
+export const isOwnField = (item, field) => (item.sources ?? []).some(({ nom, champs }) => OWN.includes(nom) && champs?.includes(field));
 
 /** Notices proposées pour remplacer celle d'une fiche : une par source et par candidat, dans l'ordre reçu. */
 export const noticesOf = (groups) => Object.entries(groups).flatMap(([source, list]) => (list ?? []).map((candidate) => ({ source, candidate })));

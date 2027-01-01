@@ -155,6 +155,7 @@ function searchSection({ onAnswers }) {
   const favorite = el('a', { className: 'bookmarklet', href: bookmarkletHref(), onclick: (event) => event.preventDefault() }, 'Copier la fiche');
   const grogBox = el('div', { className: 'pages-box' }, el('h3', {}, 'Compléter depuis le GRoG'),
     el('p', { className: 'note' }, 'La page s\'ouvre dans un onglet. Cliquez-y sur le favori « Copier la fiche » : la fiche se complète et la page suivante arrive. Le GRoG ne se lit pas en série ; chaque page demande votre clic.'),
+    el('p', { className: 'note' }, 'Les pages lues avant le 2 janvier 2027 reviennent une fois : couverture, graphisme et maquette n\'étaient pas gardés. Vous pouvez vous arrêter et reprendre quand vous voulez.'),
     el('p', { className: 'note' }, 'Refaites d\'abord le favori, celui d\'avant ne sait que copier : faites glisser ', favorite, ' dans la barre de favoris. Sur téléphone, son code est dans Menu → Avancé.'),
     grogLine, el('div', { className: 'actions' }, ...[grogStart, grogSkip, grogPaste, grogStop].filter(Boolean)), grogMore);
   function drawGrog(old) {

@@ -2,10 +2,10 @@
 //
 // Philibert, Black Book, SensCritique et Letterboxd (S176) se relisent par le relais, à la suite, quand on le demande dans la Collation (js/background-search.js). Le GRoG, jamais
 // à la suite : chaque page y est ouverte, et envoyée d'un geste sur le favori (js/ui/page-session.js).
-// Contributeurs : ajoutés. Champs vides : « À valider ». Rien de rempli n'est remplacé. recherches.page : jour de la dernière lecture.
+// Contributeurs : ajoutés. Champs vides : « À valider ». Rien de rempli n'est remplacé. recherches.page : jour de la dernière lecture ; recherches.grog : celle du GRoG avec ses rôles (S186).
 
 import { completionFor, markSearched, withFinding } from './completion.js';
-import { addRoles } from './recheck.js';
+import { addRoles, isOwnField } from './recheck.js';
 import { normalize } from './search.js';
 
 const SHOPS = { 'shop.black-book-editions.fr': /^\/produit\//, 'www.philibertnet.com': /^\/fr\/.+\.html$/,
@@ -29,8 +29,18 @@ export function pagesProgress(items, since) {
   return { total: all.length, faites: all.filter((item) => readSince(item, since)).length };
 }
 
-/** Fiches du GRoG qui ne nomment personne d'autre que leurs auteurs, et dont la page n'a pas été relue : avant S152, elle n'était lue qu'en partie. */
-export const toCopyAgain = (items) => items.filter(({ ids, meta, sources, recherches }) => !meta.contributions && !recherches?.page && isGrogPage(ids?.pageUrl) && sources?.some(({ nom }) => nom === 'grog'));
+/** Dernier jour où une page du GRoG a pu être lue sans ses rôles : couverture, graphisme et maquette ne sont gardés que depuis S184. */
+const ROLES_UNREAD = '2027-01-01';
+const names = ({ meta }, role) => Boolean(meta.contributions?.some((entry) => entry.role === role));
+/**
+ * Fiches du GRoG dont la page a été lue avant S184 et qui ne disent pas la maquette (S186) ; d'abord celles sans illustration de couverture.
+ * Une page relue ne revient pas, même si elle ne nomme personne (recherches.grog) ; des contributions corrigées à la main ne sont pas redemandées.
+ */
+export function toCopyAgain(items) {
+  const left = items.filter((item) => isGrogPage(item.ids?.pageUrl) && !item.recherches?.grog && !names(item, 'maquettiste') && !isOwnField(item, 'contributions')
+    && item.sources?.some(({ nom, date }) => nom === 'grog' && !(date > ROLES_UNREAD)));
+  return [...left.filter((item) => !names(item, 'couverture')), ...left.filter((item) => names(item, 'couverture'))];
+}
 
 const pathOf = (text) => { const url = urlOf(text); return url && `${url.hostname}${url.pathname.replace(/\/+$/, '')}`.toLowerCase(); };
 const words = (text) => new Set(normalize(text ?? '').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2));
@@ -76,7 +86,7 @@ export function readInto(item, page, date, { refused = () => false } = {}) {
       next = withFinding(next, { fields: { ...champs, ...fresh }, sources: [...others, ...credit.map((entry) => (entry.nom === source ? { ...entry, champs: [...before, ...entry.champs] } : entry))] }, date);
     }
   }
-  return markSearched(next, 'page', date);
+  return markSearched(source === 'grog' ? markSearched(next, 'grog', date) : next, 'page', date);
 }
 
 /** Ce que la lecture a changé, en une phrase. */

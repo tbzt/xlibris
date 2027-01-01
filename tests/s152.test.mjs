@@ -126,9 +126,9 @@ test('Reprise : elle continue où elle en était, et recommence quand on la rela
   assert.deepEqual(upkeepPatch(memory, withReprise(memory, 'moi', null), 'effacer'), { reprise: { moi: 'effacer' } });
 });
 
-test('GRoG à recopier : seulement les fiches qui en viennent et ne nomment personne d\'autre', () => {
+test('GRoG à recopier : seulement les fiches qui en viennent et ne disent pas la maquette', () => {
   const old = book({ type: 'jdr', ids: { pageUrl: 'https://www.legrog.org/jeux/x' }, sources: [{ nom: 'grog', date: DAY, champs: ['titre'] }] });
-  assert.equal(toCopyAgain([old, book(), { ...old, meta: { ...old.meta, contributions: told } }]).length, 1);
+  assert.equal(toCopyAgain([old, book(), { ...old, meta: { ...old.meta, contributions: [{ nom: 'Ana Vell', role: 'maquettiste' }] } }]).length, 1);
 });
 
 test('Wikidata : un roman est reconnu à son titre et à son auteur', async () => {
