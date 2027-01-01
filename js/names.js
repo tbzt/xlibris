@@ -19,7 +19,18 @@ export const KINDS = { personne: 'Personnes', editeur: 'Éditeurs et labels', co
 const words = (text) => normalize(String(text ?? '')).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 /** « H. P. Lovecraft », « H.P. Lovecraft » → « hp lovecraft » ; « Le Guin, Ursula K. » → « ursula k le guin ». */
 export function personKey(name) {
-  const [last, first, more] = String(name ?? '').split(',');
+  const text = String(name ?? '');
+  let key = personKeys.get(text);
+  if (key === undefined) {
+    key = readPerson(text);
+    if (personKeys.size >= 20000) personKeys.clear();
+    personKeys.set(text, key);
+  }
+  return key;
+}
+const personKeys = new Map(); // S198 : demandée pour chaque nom de chaque fiche, à chaque calcul
+function readPerson(name) {
+  const [last, first, more] = name.split(',');
   const parts = words(first?.trim() && more === undefined ? `${first} ${last}` : name);
   const joined = [];
   let letters = false; // une suite d'initiales n'en fait qu'une

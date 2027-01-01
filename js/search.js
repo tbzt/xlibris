@@ -13,13 +13,24 @@ import { excerpt, textWith } from './texts.js';
 import { ownNotes, resumeOf } from './summary.js';
 
 /** Minuscules, sans accents, ligatures ni apostrophes (« Cœur » = « coeur », S44) : base de toute comparaison de textes. */
-export const normalize = (text) => text
+const plainText = (text) => text
   .normalize('NFD')
   .replace(/\p{M}/gu, '')
   .replace(/[’']/g, ' ')
   .toLowerCase()
   .replace(/œ/g, 'oe')
   .replace(/æ/g, 'ae');
+const known = new Map(); // S198 : les mêmes noms et titres se comparent des milliers de fois par calcul ; les longs textes ne sont pas gardés
+export function normalize(text) {
+  if (text.length > 120) return plainText(text);
+  let plain = known.get(text);
+  if (plain === undefined) {
+    plain = plainText(text);
+    if (known.size >= 20000) known.clear();
+    known.set(text, plain);
+  }
+  return plain;
+}
 
 const texts = new WeakMap(); // volume → texte cherché (S86) : un volume n'est jamais modifié, il est remplacé
 

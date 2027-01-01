@@ -1807,7 +1807,7 @@ export function renderScan(root) {
         campaign = isCampaignPage(page.url) && campaignFromPage(page.html, page.url).titre;
       } catch { /* readPage dira ce qui manque */ }
       const verdict = campaign && lookFor(campaign, true);
-      return verdict?.found.length ? verify(campaign, { byTitle: true, verdict }) : readPage(null, scannedCode, clip);
+      return verdict && verdict.found.length ? verify(campaign, { byTitle: true, verdict }) : readPage(null, scannedCode, clip);
     }
     try {
       const page = parseClip(clip);

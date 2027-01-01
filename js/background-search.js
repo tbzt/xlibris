@@ -81,12 +81,16 @@ export function onSearch(listener) {
 }
 
 let memo = null;
+const pilesKey = () => [getItems(), getUpkeep(), today(), failed.size];
+const isCurrent = (key) => Boolean(memo) && key.every((value, index) => value === memo.key[index]);
 /** Les piles de l'Entretien, calculées une fois tant que rien ne change. */
 export function pilesNow() {
-  const key = [getItems(), getUpkeep(), today(), failed.size];
-  if (!memo || key.some((value, index) => value !== memo.key[index])) memo = { key, piles: buildPiles(getItems(), getUpkeep() ?? null, today(), failed) };
+  const key = pilesKey();
+  if (!isCurrent(key)) memo = { key, library: getLibrary()?.id, piles: buildPiles(getItems(), getUpkeep() ?? null, today(), failed) };
   return memo.piles;
 }
+/** S198 : ce que l'on sait déjà, sans rien calculer → { piles, current } ; piles : les dernières de cette bibliothèque, ou null. */
+export const pilesKnown = () => ({ piles: memo?.library === getLibrary()?.id ? memo?.piles ?? null : null, current: isCurrent(pilesKey()) });
 
 export const isPaused = () => { try { return localStorage.getItem(PAUSE_KEY) === '1'; } catch { return false; } };
 /** Données mobiles ou économie de données, quand le navigateur le dit (Chrome). */

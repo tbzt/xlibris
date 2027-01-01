@@ -55,6 +55,8 @@ import { dailyPick, driftFrom } from '../drift.js';
 import { beyondCard } from './beyond-card.js';
 import { el, icon } from './dom.js';
 import { renderEditForm } from './record-edit.js';
+import { correctable } from '../notice-fields.js';
+import { noticeRow } from './quick-edit.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { volumeHref } from '../volume-link.js';
 import { summaryChoice } from './summary-choice.js';
@@ -226,7 +228,8 @@ const byText = (nom) => ({ query: nom.replace(/(^|\s)-+/g, '$1') }); // un tiret
 const byFilter = (name) => (nom) => ({ [name]: nom });
 
 /** Notice complète : l'œuvre, cette édition, mon exemplaire (S47). Une rubrique vide n'est pas montrée. */
-function notice(item, onBrowse) {
+function notice(item, onBrowse, rerender = null) {
+  const specs = rerender ? correctable(item, getItems()) : null; // S198 : une ligne se corrige en la touchant
   const { meta, univers, possession, lecture, jdr, ids, manuel, etiquettes, souhait, supports, commande } = item;
   const statuses = statusLabelsFor(item);
   const form = formOf(item); // S122 : un livre seulement ; « Roman » n'est pas dit deux fois, comme forme et comme genre
@@ -238,6 +241,7 @@ function notice(item, onBrowse) {
   const alsoMain = roles.find(([label]) => label === main)?.[1] ?? [];
   const parts = {
     [workTitle]: {
+      Titre: specs && meta.titre,
       Catégorie: categoryPath(item), // S27 : rayon et catégorie (« Livres › Roman »)
       [main]: indexed('personne', [...(meta.auteurs ?? []), ...alsoMain], item),
       ...Object.fromEntries(roles.filter(([label]) => label !== main).map(([label, noms]) => [label, indexed('personne', noms, item)])),
@@ -298,7 +302,7 @@ function notice(item, onBrowse) {
   return el('div', { className: 'record-notice' }, ...Object.entries(parts).map(([title, rows]) => {
     const known = Object.entries(sortRows(item, rows)).filter(([, value]) => value);
     return known.length ? el('div', {}, el('h4', {}, title),
-      el('dl', {}, ...known.map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, value))))) : '';
+      el('dl', {}, ...known.map(([label, value]) => noticeRow(label, value, item, specs?.get(label), rerender)))) : '';
   }));
 }
 
@@ -320,6 +324,7 @@ function provenance({ sources }) {
 // Comparaison demandée depuis la fiche : gardée le temps de la visite, la fiche se redessinant à chaque enregistrement.
 let compared = null; // { id, groups, message }
 let choosing = null; // { id, draft } : désaccords en train d'être tranchés (S117)
+let noticeOpen = null; // volume dont la notice est dépliée : elle le reste après une correction (S198)
 let trustOpen = null; // volume dont le bloc « Sources » est ouvert
 
 /** « 1 désaccord entre sources · 2 autres couvertures » : lien discret vers le bloc « Sources », rien s'il n'y a rien à voir. */
@@ -1821,8 +1826,8 @@ export function renderRecord(root, item, options) {
     el('section', { className: 'record-part record-full' },
       works.proposal,
       // Grand écran : la fiche a la place de montrer la notice d'emblée.
-      el('details', { open: wideScreen.matches },
-        el('summary', {}, el('span', {}, el('span', { className: 'record-label' }, 'Notice complète'), scopeTag('commun'))), notice(item, options.onBrowse)),
+      el('details', { open: wideScreen.matches || noticeOpen === item.id, ontoggle: ({ target }) => { if (target.isConnected && target.classList.contains('notice-fold')) noticeOpen = target.open ? item.id : null; }, className: 'notice-fold' },
+        el('summary', {}, el('span', {}, el('span', { className: 'record-label' }, 'Notice complète'), scopeTag('commun'))), notice(item, options.onBrowse, editable ? rerender : null)),
       loanHistory(item) ?? '',
       circleToggle(item, rerender),
       works.links, addressButton(item), editable ? pageBlock(item, rerender) : '', kept ? '' : texts.add),

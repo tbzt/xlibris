@@ -19,7 +19,7 @@ import { candidatesFor } from '../next-read.js';
 import { NOW_LABELS, activitiesNow, canSwap, cardsNow, drawFor, kindsFor, swapPick } from '../now.js';
 import { replace as replaceExpedition, settle as settleExpeditions } from '../expeditions.js';
 import { kindsHere } from './trophy-watch.js';
-import { pilesNow } from '../background-search.js';
+import { pilesKnown, pilesNow } from '../background-search.js';
 import { COLLATION_LATER, collationInvite } from '../piles.js';
 import { placesKey } from '../places.js';
 import { reservedPlaces, wishlistTome } from '../series.js';
@@ -695,7 +695,7 @@ export function renderCollection(root) {
     }
     markerFor(id)?.setAttribute('aria-expanded', 'true');
     if (selectedId !== before) followArchipelago(content, selectedId); // S94 : voisins éclairés, un pas sur le chemin
-    if (record.dataset.mode === 'edit') return; // pas de redessin pendant une saisie
+    if (record.dataset.mode === 'edit' || (recordItem?.id === id && record.querySelector('.quick-form'))) return; // pas de redessin pendant une saisie
     const companionsNow = companionsKey(getItems(), item) + editionsKey(getItems(), item, getUpkeep()) + requestKey(item.id) + (viewOf(getSettings()) === 'archipel'); // S78 : ou sa demande d'emprunt
     if (item === recordItem && companionsNow === recordCompanions) {
       prepareBesides(); // le magasin a pu changer autour
@@ -854,7 +854,7 @@ export function renderCollection(root) {
     if (!record.contains(target) && !passage.isBusy()) return; // en plein passage, le doigt peut tomber à côté de la fiche
     passage.finish(); // un nouveau geste n'attend pas la fin du précédent
     resetSwipe();
-    if (event.touches.length !== 1 || record.dataset.mode === 'edit') return;
+    if (event.touches.length !== 1 || record.dataset.mode === 'edit' || record.querySelector('.quick-form')) return;
     const { clientX: x, clientY: y } = event.touches[0];
     if (x < EDGE || x > window.innerWidth - EDGE) return;
     if (target.closest('input, textarea, select, [contenteditable]') || scrollsSideways(target)) return;
@@ -1672,13 +1672,28 @@ export function renderCollection(root) {
   /** S140 : la Collation n'a pas d'onglet ; une ligne y invite quand des réponses sont prêtes. Un seul rappel à la fois : deux versions d'une fiche, puis la sauvegarde, puis les réponses prêtes. */
   let upkeepShown; // l'état de la Collation au dernier passage
   let narrowed = false;
+  // S198 : compter les volumes à valider relit toute la collection. La page s'affiche d'abord, avec le dernier compte connu ; le nouveau vient au calme.
+  let recount = 0;
+  const recountSoon = () => {
+    clearTimeout(recount);
+    recount = setTimeout(() => whenIdle(() => {
+      if (gone || pilesKnown().current) return;
+      pilesNow();
+      const searching = narrowed;
+      showBackupReminder(getItems(), searching);
+      showCollation(searching);
+    }), 600);
+  };
   function showCollation(searching) {
     narrowed = searching;
     upkeepShown = getUpkeep();
     const library = getLibrary();
     const dates = getSettings().collation?.[library?.id];
     const day = localDay();
-    const invite = !searching && library && canEditLibrary() && getUpkeep() !== undefined ? collationInvite(pilesNow(), dates, day) : null;
+    const wanted = !searching && library && canEditLibrary() && getUpkeep() !== undefined;
+    const { piles, current } = pilesKnown();
+    if (wanted && !current) recountSoon();
+    const invite = wanted && piles ? collationInvite(piles, dates, day) : null;
     const due = invite?.versions || backupNote.hidden ? invite : null;
     collationNote.hidden = !due;
     if (!due) return;
@@ -2028,6 +2043,7 @@ export function renderCollection(root) {
   });
   return () => {
     gone = true;
+    clearTimeout(recount);
     passage.finish();
     dropBesides();
     kept = { library, fields: Object.fromEntries(new FormData(form)), expanded: [...expanded], sort: { ...sort }, scrollY: window.scrollY };

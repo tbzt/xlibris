@@ -22,11 +22,17 @@ const isSolid = (item) => item.meta.systeme?.trim() && (isReviewed(item, 'system
 /** Le système que s'accordent à porter ces volumes, ou null. */
 const shared = (items) => { const names = new Map(items.map(({ meta }) => [key(systemName(meta.systeme)), systemName(meta.systeme.trim())])); return names.size === 1 ? [...names.values()][0] : null; };
 
+const families = new WeakMap(); // tableau de volumes → gamme → ses jeux de rôle dont le système est sûr (S198) : il est remplacé, jamais modifié
+function familyOf(gamme, items) {
+  if (!families.has(items)) families.set(items, Map.groupBy(items.filter((item) => item.type === 'jdr' && isSolid(item)), ({ meta }) => key(meta.gamme)));
+  return families.get(items).get(key(gamme)) ?? [];
+}
+
 /** { systeme, raison } ou null, pour un ouvrage sans système. Les volumes de la même édition d'abord : d'une édition à l'autre, un jeu change de règles. */
 export function deduceSystem(item, items) {
   const { gamme, edition, systeme } = item.meta;
   if (item.type !== 'jdr' || systeme?.trim() || !key(gamme)) return null;
-  const family = items.filter((other) => other.type === 'jdr' && other.id !== item.id && key(other.meta.gamme) === key(gamme) && isSolid(other));
+  const family = familyOf(gamme, items).filter((other) => other.id !== item.id);
   const same = family.filter((other) => key(other.meta.edition) === key(edition));
   const found = shared(same.length ? same : family);
   if (found) return { systeme: found, raison: `comme le reste de la gamme « ${gamme.trim()} »` };

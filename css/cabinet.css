@@ -209,7 +209,7 @@
   & .record-strip { margin-inline: -1.25rem; padding-inline: 1.25rem; }
   & .record-notice h4 { font: 750 var(--t-name)/1.2 var(--serif); }
   & .record dl { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0 1.25rem; }
-  & .record dl div { display: block; padding: .4375rem 0 .75rem; border-top: 2px solid var(--ink); }
+  & .record dl > div { display: block; padding: .4375rem 0 .75rem; border-top: 2px solid var(--ink); }
   & .record dt { font-size: var(--t-s); }
   & .record dd { font: 600 var(--t-name)/1.2 var(--serif); }
   /* Archipel (S104) : la langue des rayons — titre géant, mots soulignés, filets noirs, angles droits */

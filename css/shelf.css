@@ -305,7 +305,7 @@ a.spine { text-decoration: none; }
 /* S45 : la fiche défile seule ; arrivée en haut, elle ne passe pas le geste à la page (pas de « tirer pour actualiser »). */
 .record, .quick-menu, .bulk-panel { overscroll-behavior: contain; }
 .record dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .25rem 1.5rem; }
-.record dl div { display: flex; gap: .5rem; font-size: var(--t-s); }
+.record dl > div { display: flex; gap: .5rem; font-size: var(--t-s); }
 .record dt { flex: 0 0 6rem; color: var(--muted); }
 .record dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
 
@@ -797,6 +797,16 @@ div.record-review > :is(p, details[open]) { flex-basis: 100%; }
 .record-full > details > summary::before { order: 1; width: 1.25rem; height: 1.25rem; margin: 0; }
 .record-notice { display: grid; gap: var(--s-4); }
 .record-notice h4 { margin: var(--s-2) 0 var(--s-1); font: italic 500 var(--t-name)/1.3 var(--serif); }
+.is-correctable:not(.is-open) dd { cursor: text; }
+.quick-open { min-height: 0; min-width: 0; margin: -.75rem -.25rem; padding: .75rem; border: 0; background: none; color: var(--muted); vertical-align: middle; }
+.quick-open .icon { width: 1rem; height: 1rem; }
+.quick-open:hover { color: var(--ink); }
+.is-correctable.is-open { display: block; grid-column: 1 / -1; }
+.is-open dd { white-space: normal; }
+.quick-form { display: grid; gap: var(--s-2); max-width: 32rem; margin: var(--s-1) 0 var(--s-2); }
+.quick-form input { width: 100%; min-height: 2.75rem; font: var(--t-m)/1.4 var(--sans); }
+.quick-form p { margin: 0; }
+.quick-form p:empty { display: none; }
 .record-full .record-links { display: flex; margin-top: var(--s-2); font-size: var(--t-s); }
 .record-full .record-links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 
