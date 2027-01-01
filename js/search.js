@@ -8,6 +8,7 @@ import { listenedRecently } from './reading.js';
 import { holdsIssue, isMagazine } from './issues.js';
 import { tomesOf } from './series.js';
 import { othersOf } from './roles.js';
+import { passageOf } from './passages.js';
 import { excerpt, textWith } from './texts.js';
 import { ownNotes, resumeOf } from './summary.js';
 
@@ -252,7 +253,8 @@ const dealWords = ({ prets, commande }) => normalize([...(prets ?? []).map(({ a 
 /** S131 : traducteur, préfacier… Comme dealWords, hors de Vérifier. */
 const otherNames = (item) => (item.meta.contributions?.length ? normalize(othersOf(item).flatMap(({ noms }) => noms).join(' ')) : '');
 
-const ownWords = (item) => normalize([ownNotes(item), item.avis?.texte, ...(item.suivi?.notes ?? []).map(({ texte }) => texte), ...(item.jdr?.parties ?? []).flatMap(({ avec, souvenir }) => [avec, souvenir])].filter(Boolean).join(' '));
+const ownTexts = (item) => [ownNotes(item), item.avis?.texte, ...(item.suivi?.notes ?? []).map(({ texte }) => texte), ...(item.jdr?.parties ?? []).flatMap(({ avec, souvenir }) => [avec, souvenir])].filter(Boolean);
+const ownWords = (item) => normalize(ownTexts(item).join(' '));
 
 const resumeTexts = new WeakMap(); // volume → résumé normalisé
 function resumeText(item) {
@@ -266,6 +268,13 @@ function inResume(word, matches, resumes) {
   return (item, text) => matches(item, text) || whole.test(resumeText(item));
 }
 
+/** S87 : « 4 joueurs » trouve les jeux qui s'y jouent à quatre, ou un titre qui le dit. → { words: le reste, players: [4] }. */
+function withoutPlayers(kept) {
+  const players = [];
+  const words = normalize(kept).replace(/(?<![\p{L}\p{N}])(\d{1,2})\s+joueu(?:reuses?|rs?|ses?)(?![\p{L}\p{N}])/gu, (found, count) => { players.push(Number(count)); return ' '; });
+  return { words, players };
+}
+
 /**
  * filterItems pour la Collection (S72). notes : cherche aussi dans vos notes et vos avis. resumes (S187) : et dans les résumés d'éditeur, par mots
  * entiers, car on y trouve presque tout (« train » dans « entraîner »). Vérifier garde la recherche stricte : trouver trop y ferait croire
@@ -273,9 +282,7 @@ function inResume(word, matches, resumes) {
  */
 export function searchItems(items, { query = '', ...filters }, { notes = false, resumes = false } = {}) {
   const { kept, excluded } = splitExclusions(query);
-  // S87 : « 4 joueurs » trouve les jeux qui s'y jouent à quatre, ou un titre qui le dit.
-  const players = [];
-  const words = normalize(kept).replace(/(?<![\p{L}\p{N}])(\d{1,2})\s+joueu(?:reuses?|rs?|ses?)(?![\p{L}\p{N}])/gu, (found, count) => { players.push(Number(count)); return ' '; });
+  const { words, players } = withoutPlayers(kept);
   const wanted = [...queryWords(words).map((word, _, all) => inResume(word, wideMatcher(word, all.length === 1), resumes)), ...players.map((count) => (item, text) => playableBy(item, count) || new RegExp(`(?<!\\d)${count} joueur`).test(text))];
   const refused = excluded.map((word) => wideMatcher(word));
   return filterItems(items, filters).filter((item) => {
@@ -285,6 +292,32 @@ export function searchItems(items, { query = '', ...filters }, { notes = false, 
     const wider = notes ? `${text} ${ownWords(item)}` : text;
     return wanted.every((matches) => matches(item, wider));
   });
+}
+
+/**
+ * S194 : volumes que la recherche ordinaire (searchItems) ne trouve pas, mais dont vos notes, vos avis ou le résumé contiennent les mots, avec la
+ * phrase : { notes: [{ item, parts }], resumes: [{ item, parts }] }, les phrases qui réunissent le plus de mots d'abord.
+ */
+export function searchPassages(items, { query = '', ...filters }) {
+  const result = { notes: [], resumes: [] };
+  const { kept, excluded } = splitExclusions(query);
+  const words = queryWords(withoutPlayers(kept).words);
+  if (!words.length) return result;
+  const direct = new Set(searchItems(items, { query, ...filters }));
+  const inFile = words.map((word) => wideMatcher(word, words.length === 1));
+  const refused = excluded.map((word) => wideMatcher(word)).map((matches, index) => inResume(excluded[index], matches, true));
+  for (const item of searchItems(items, { query, ...filters }, { notes: true, resumes: true })) {
+    if (direct.has(item) || refused.some((matches) => matches(item, ownWords(item)))) continue;
+    const text = `${searchableText(item)} ${dealWords(item)} ${otherNames(item)}`;
+    const left = words.filter((word, index) => !inFile[index](item, text));
+    const others = words.filter((word) => !left.includes(word) && word.length >= 3);
+    const noted = ownTexts(item).map((one) => passageOf(one, left, others, normalize, { whole: false })).filter(Boolean).sort((a, b) => b.score - a.score)[0];
+    const told = passageOf(resumeOf(item), left, others, normalize);
+    const mine = noted && noted.score >= (told?.score ?? 0);
+    result[mine ? 'notes' : 'resumes'].push({ item, parts: (mine ? noted : told)?.parts ?? [], score: (mine ? noted : told)?.score ?? 0 });
+  }
+  for (const [name, hits] of Object.entries(result)) result[name] = hits.sort((a, b) => b.score - a.score).map(({ item, parts }) => ({ item, parts }));
+  return result;
 }
 
 /**

@@ -14,7 +14,7 @@ import { foldAll, rayonKey, shelfKey, toggleFold } from '../folding.js';
 import { syncFolds } from './fold-view.js';
 import { categoryOf, RAYON_LABELS, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownStyles, knownTags, searchExamples, searchItems, searchTexts, stateWithin, suggestQuery } from '../search.js';
+import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownStyles, knownTags, searchExamples, searchItems, searchPassages, searchTexts, stateWithin, suggestQuery } from '../search.js';
 import { candidatesFor } from '../next-read.js';
 import { NOW_LABELS, activitiesNow, canSwap, cardsNow, drawFor, kindsFor, swapPick } from '../now.js';
 import { replace as replaceExpedition, settle as settleExpeditions } from '../expeditions.js';
@@ -57,8 +57,7 @@ import { renderWall } from './wall-view.js';
 import { followArchipelago, leaveArchipelago, renderArchipelago, revealOnMap } from './archipelago-view.js';
 import { showcaseLink } from './showcase.js';
 
-/** Recherche élargie à vos notes, vos avis et aux résumés (S187). */
-const wider = (on) => ({ notes: on, resumes: on });
+const PASSAGES = 12; // phrases montrées d'abord, par endroit (S194)
 
 // S49 : peu de choix fixes → pastilles (boutons radio) ; choix tirés des volumes (dynamic) → liste.
 const FILTERS = [
@@ -375,8 +374,10 @@ export function renderCollection(root) {
 
   let picking = null; // ids sélectionnés en mode sélection (S28), sinon null
   let found = [];
-  let inTexts = []; // S172 : trouvés par un texte gardé seulement
-  const textHits = el('section', { className: 'text-hits', hidden: true, 'aria-label': 'Trouvé dans les textes gardés' });
+  let beyond = []; // S172, S194 : trouvés seulement par vos notes, un résumé ou un texte gardé : [{ nom, lieu, hits: [{ item, parts }] }]
+  let allHits = null; // recherche dont on a demandé toutes les phrases
+  const beyondCount = () => beyond.reduce((sum, { hits }) => sum + hits.length, 0);
+  const textHits = el('section', { className: 'text-hits', hidden: true, 'aria-label': 'Trouvé dans les notes, les résumés ou les textes gardés' });
   const bulk = createBulkBar({
     getSelected: () => heldItems(),
     getVisible: () => found,
@@ -665,7 +666,6 @@ export function renderCollection(root) {
     return !library ? null : stored === undefined ? undefined : stored?.[library] ?? null;
   };
   let islandPlaces; // celles du dernier dessin, en texte : l'écho du serveur n'est pas un changement
-  let notesFor = null; // S72 : texte cherché aussi dans les notes et les avis, à la demande
   let viaHero = null; // S68 : volume ouvert depuis sa grande couverture ou la table, et non depuis sa place
   const markerFor = (id) => (viaHero === id && content.querySelector(`[data-hero="${CSS.escape(id)}"]`)) || content.querySelector(`[data-id="${CSS.escape(id)}"]`);
 
@@ -1251,13 +1251,10 @@ export function renderCollection(root) {
     showBackupReminder(all, Boolean(queryInput.value.trim()) || active > 0);
     showCollation(Boolean(queryInput.value.trim()) || active > 0);
     showNextRead(all);
-    // S72 : rien dans les fiches, nulle part ? Vos notes et vos avis, alors ; sinon ils ne sont montrés que si on le demande.
     const asked = criteria.query.trim();
-    if (asked !== notesFor) notesFor = null;
-    const inNotes = Boolean(asked) && (notesFor === asked || !searchItems(all, { query: asked }).length);
-    found = searchItems(all, criteria, wider(inNotes));
-    const here = new Set(found.map(({ id }) => id));
-    inTexts = asked ? searchTexts(all, { ...criteria, ...(criteria.possession === 'chez_moi' ? { possession: '' } : {}) }).filter(({ item }) => !here.has(item.id)) : [];
+    if (asked !== allHits) allHits = null;
+    found = searchItems(all, criteria);
+    beyond = asked ? beyondFiles(all, { ...criteria, ...(criteria.possession === 'chez_moi' ? { possession: '' } : {}) }) : [];
     if (!found.length) { // S84 (F2) : on ne garde pas une recherche qui ne trouve rien
       keepSearch.hidden = true;
       saveForm.hidden = true;
@@ -1266,11 +1263,12 @@ export function renderCollection(root) {
     // S43 (revue design n° 5, D32) : le compte dit ce qu'il compte. Par défaut, « 15 chez moi » (possédés et emprunts
     // en cours ; wishlist et emprunts rendus à part) ; avec une recherche ou un filtre, « 4 sur 18 ».
     const searching = Boolean(queryInput.value.trim()) || active > 0;
+    const shownCount = found.length || beyondCount();
     form.elements.count.value = searching && found.length !== all.length
-      ? `${found.length.toLocaleString('fr')} sur ${all.length.toLocaleString('fr')}`
+      ? `${shownCount.toLocaleString('fr')} sur ${all.length.toLocaleString('fr')}`
       : found.length === all.length ? plural(found.length, 'volume') : `${found.length.toLocaleString('fr')} chez moi`;
     countOutput.classList.toggle('is-narrowed', searching); // téléphone : le compte n'est écrit que s'il est restreint
-    showFound.textContent = found.length ? `Voir ${plural(found.length, 'volume')}` : 'Aucun volume : fermer';
+    showFound.textContent = shownCount ? `Voir ${plural(shownCount, 'volume')}` : 'Aucun volume : fermer';
     countOutput.title = searching ? '' : `Sur ${plural(all.length, 'fiche')} : la wishlist, les attendus et les emprunts rendus sont dans les filtres (Possession).`;
 
     const ctx = {
@@ -1332,11 +1330,11 @@ export function renderCollection(root) {
       },
     };
 
-    showElsewhere(all, criteria, inNotes);
+    showElsewhere(all, criteria);
     if (vue !== 'archipel') leaveArchipelago(content);
     if (!found.length) {
       if (picking) bulk.refresh();
-      content.replaceChildren(inTexts.length ? el('p', { className: 'no-result' }, `« ${asked} » n'est dans aucun titre ni aucun nom${active ? ' avec ces filtres' : ''}, mais dans les textes gardés de ${countOf(inTexts.length, 'volume')} :`) : noResult(all, criteria, active));
+      content.replaceChildren(beyond.length ? el('p', { className: 'no-result' }, `« ${asked} » n'est dans aucun titre ni aucun nom${active ? ' avec ces filtres' : ''}, mais ${beyondText()} :`) : noResult(all, criteria, active));
     } else if (vue === 'liste') {
       renderList(content, found, ctx);
     } else if (vue === 'archipel') {
@@ -1373,7 +1371,7 @@ export function renderCollection(root) {
 
   /** Recherche ou filtre changé par l'utilisateur : la fiche d'un volume qui n'est plus affiché se ferme. */
   function closeIfHidden() {
-    if (selectedId && record.dataset.mode !== 'edit' && !found.some(({ id }) => id === selectedId) && !inTexts.some(({ item }) => item.id === selectedId)) select(null);
+    if (selectedId && record.dataset.mode !== 'edit' && !found.some(({ id }) => id === selectedId) && !beyond.some(({ hits }) => hits.some(({ item }) => item.id === selectedId))) select(null);
   }
 
   /** Pose les filtres (les autres reviennent à leur valeur de départ) et redessine. */
@@ -1389,49 +1387,61 @@ export function renderCollection(root) {
    * S44 (C2) : par défaut, la Collection montre « Chez moi ». Un titre en wishlist ou un emprunt rendu ne s'y trouvait
    * pas, sans un mot : la recherche dit maintenant combien de volumes sont ailleurs, et les montre d'un geste.
    */
-  function showElsewhere(all, criteria, inNotes) {
+  function showElsewhere(all, criteria) {
     const asked = criteria.query.trim();
     const hidden = asked && criteria.possession === 'chez_moi'
-      ? searchItems(all, { ...criteria, possession: '' }, wider(inNotes)).length - found.length : 0;
-    // S72 : le mot est aussi dans des notes ou des avis, ou n'est que là.
-    // S187 : vos mots et ceux d'un éditeur se comptent à part.
-    const noted = asked ? searchItems(all, criteria, { notes: true }).length - (inNotes ? searchItems(all, criteria).length : found.length) : 0;
-    const resumed = asked ? searchItems(all, criteria, wider(true)).length - (inNotes ? searchItems(all, criteria).length : found.length) - noted : 0;
-    const places = [noted && 'vos notes et avis', resumed && 'les résumés'].filter(Boolean);
-    const notes = places.length && !inNotes ? [`${countOf(noted + resumed, 'autre volume', 'autres volumes')} : le mot est dans ${places.join(' ou ')}. `,
-      el('button', { type: 'button', className: 'link', onclick: () => { notesFor = asked; update(); content.focus({ preventScroll: true }); } }, 'Les montrer')]
-      : places.length && found.length ? [`Trouvé ${noted + resumed < found.length ? 'aussi ' : ''}dans ${places.join(' et ')}.`] : [];
+      ? searchItems(all, { ...criteria, possession: '' }).length - found.length : 0;
     // S84 (F2) : un titre contient « pile » ou « cours » ; l'état du même nom reste à un geste.
-    const state = asked && found.length ? stateWithin(asked) : null; // S193 : ou la fin d'une demande, « bd à lire »
+    const state = asked && (found.length || beyond.length) ? stateWithin(asked) : null; // S193 : ou la fin d'une demande, « bd à lire »
     const stateCount = state ? searchItems(all, { ...state.values, query: state.reste }).length : 0;
     const stateParts = stateCount ? [state.reste ? '' : `« ${asked} » est aussi un état. `, el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...state.values, query: state.reste }) }, `Voir ${state.reste ? `« ${state.reste} » dans ` : ''}« ${state.label} » (${stateCount.toLocaleString('fr')})`), ' '] : [];
     // S131 : un nom cherché a sa page dans l'Index ; elle dit ce que cette personne a fait, pas seulement où son nom apparaît.
     const known = asked ? namesMatching(all, asked) : [];
     const nameParts = known.length ? [el('span', { className: 'search-names' }, 'Dans l\'index : ', ...known.flatMap(({ kind, nom, roles, autorite }, index) => [index ? ' · ' : '', el('a', { href: nameHref(kind, nom, autorite) }, nom), roles.length ? ` (${rolesText(roles.slice(0, 2))})` : ''])), ' '] : [];
     stateParts.unshift(...nameParts);
-    if (inTexts.length && found.length) stateParts.push(`Et dans les textes gardés de ${countOf(inTexts.length, 'autre volume', 'autres volumes')}. `, el('button', { type: 'button', className: 'link', onclick: () => { textHits.scrollIntoView({ block: 'start' }); textHits.querySelector('button')?.focus({ preventScroll: true }); } }, 'Voir l\'extrait'), ' ');
-    elsewhere.hidden = !hidden && !notes.length && !stateParts.length;
+    if (beyond.length && found.length) stateParts.push(`Aussi ${beyondText()}. `, el('button', { type: 'button', className: 'link', onclick: () => { textHits.scrollIntoView({ block: 'start' }); textHits.querySelector('button')?.focus({ preventScroll: true }); } }, beyondCount() > 1 ? 'Voir les phrases' : 'Voir la phrase'), ' ');
+    elsewhere.hidden = !hidden && !stateParts.length;
     if (elsewhere.hidden) return;
     if (!hidden) {
-      elsewhere.replaceChildren(...stateParts, ...notes);
+      elsewhere.replaceChildren(...stateParts);
       return;
     }
-    const wished = searchItems(all, { ...criteria, possession: 'wishlist' }, wider(inNotes)).length;
-    const awaited = searchItems(all, { ...criteria, possession: 'attendu' }, wider(inNotes)).length;
+    const wished = searchItems(all, { ...criteria, possession: 'wishlist' }).length;
+    const awaited = searchItems(all, { ...criteria, possession: 'attendu' }).length;
     const returned = hidden - wished - awaited;
     const parts = [wished && `${wished.toLocaleString('fr')} en wishlist`, awaited && countOf(awaited, 'attendu'), returned && plural(returned, 'emprunt') + (returned > 1 ? ' rendus' : ' rendu')];
     elsewhere.replaceChildren(...stateParts, `${found.length ? 'Aussi' : 'Pas chez vous'} : ${parts.filter(Boolean).join(', ')}. `,
-      el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...criteria, possession: '' }) }, 'Tout montrer'), ...(notes.length ? [' ', ...notes] : []));
+      el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...criteria, possession: '' }) }, 'Tout montrer'));
   }
 
-  /** S172 : sous les volumes trouvés par leur fiche, ceux que seul un texte gardé contient, avec l'extrait. */
+  /** Ce que la recherche trouve hors des titres et des noms, chaque volume à un seul endroit. */
+  function beyondFiles(all, criteria) {
+    const here = new Set(found.map(({ id }) => id));
+    const { notes, resumes } = searchPassages(all, criteria);
+    const textes = searchTexts(all, criteria).map(({ item, extrait }) => ({ item, parts: extrait ? [{ texte: extrait.avant }, { texte: extrait.mot, trouve: true }, { texte: extrait.apres }] : [] }));
+    return [['Dans vos notes et avis', 'vos notes ou avis sur', notes], ['Dans les résumés', 'le résumé de', resumes], ['Dans les textes gardés', 'les textes gardés de', textes]]
+      .map(([nom, lieu, list]) => ({ nom, lieu, hits: list.filter(({ item }) => !here.has(item.id) && here.add(item.id)) })).filter(({ hits }) => hits.length);
+  }
+  const beyondText = () => beyond.map(({ lieu, hits }) => `dans ${lieu} ${countOf(hits.length, 'volume')}`).join(' et ');
+
+  /** S172, S194 : sous les volumes trouvés par leur fiche, ceux qu'une note, un résumé ou un texte gardé contient, avec la phrase. */
   function showTextHits() {
-    textHits.hidden = !inTexts.length;
+    textHits.hidden = !beyond.length;
     textHits.classList.toggle('is-alone', !found.length);
-    textHits.replaceChildren(...(inTexts.length ? [found.length ? el('h2', {}, 'Dans les textes gardés') : '', el('ul', {}, ...inTexts.map(({ item, extrait }) => el('li', {},
+    const line = ({ item, parts }) => el('li', {},
       el('button', { type: 'button', className: 'link', onclick: () => openRecord(item.id) }, titleWithTome(item.meta, item.type)),
       item.possession === 'possede' ? '' : el('span', { className: 'note' }, ` ${POSSESSION_LABELS[item.possession].toLowerCase()}`),
-      extrait ? el('p', {}, extrait.avant, el('mark', {}, extrait.mot), extrait.apres) : '')))] : []));
+      parts.length ? el('p', {}, ...parts.map(({ texte, trouve }) => (trouve ? el('mark', {}, texte) : texte))) : '');
+    textHits.replaceChildren(...beyond.flatMap(({ nom, hits }, index) => {
+      const shown = allHits ? hits : hits.slice(0, PASSAGES);
+      const more = () => {
+        allHits = queryInput.value.trim();
+        showTextHits();
+        textHits.querySelectorAll('ul')[index].children[PASSAGES]?.querySelector('button').focus();
+      };
+      return [found.length || beyond.length > 1 ? el('h2', {}, nom) : '', el('ul', {}, ...shown.map(line)),
+        shown.length < hits.length ? el('button', { type: 'button', onclick: more }, `Montrer les ${hits.length - shown.length} autres`) : ''].filter(Boolean);
+    }));
   }
 
   /** S44 (C2) : une recherche sans résultat propose des suites, de la plus probable à la plus large. */

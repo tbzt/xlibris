@@ -80,11 +80,10 @@ function placeOf(plain, word) {
 export const textWith = ({ textes }, word, normalize) => (textes ? Object.values(textes).find((entry) => placeOf(plainOf(entry, normalize), word) >= 0) ?? null : null);
 
 const AROUND = 48; // caractères de part et d'autre
-/** Ce qui entoure le mot dans ce texte, tel qu'il est écrit : { avant, mot, apres }. */
-export function excerpt(entry, word, normalize) {
-  const text = flat(entry.texte);
+/** Le texte comparable, et la place de chacune de ses lettres dans le texte écrit (« œ » y compte pour deux). */
+export function lettersOf(text, normalize) {
   let plain = '';
-  const places = []; // place dans le texte comparable → place dans le texte écrit (« œ » y compte pour deux)
+  const places = [];
   let index = 0;
   for (const char of text) {
     const same = normalize(char);
@@ -93,6 +92,12 @@ export function excerpt(entry, word, normalize) {
     index += char.length;
   }
   places.push(text.length);
+  return { plain, places };
+}
+/** Ce qui entoure le mot dans ce texte, tel qu'il est écrit : { avant, mot, apres }. */
+export function excerpt(entry, word, normalize) {
+  const text = flat(entry.texte);
+  const { plain, places } = lettersOf(text, normalize);
   const at = placeOf(plain, word);
   if (at < 0) return null;
   const isLetter = (char) => /[\p{L}\p{N}]/u.test(char ?? '');
