@@ -157,7 +157,7 @@ export function createDevice(server, { user, online = true } = {}) {
   const needNetwork = () => { if (!device.online) throw Object.assign(new Error('client is offline'), { code: 'unavailable' }); };
 
   const api = {
-    initializeApp: () => ({}), initializeAuth: () => ({}), browserPopupRedirectResolver: null, indexedDBLocalPersistence: null,
+    initializeApp: () => ({}), initializeAuth: () => ({}), browserLocalPersistence: null, browserPopupRedirectResolver: null, indexedDBLocalPersistence: null,
     GoogleAuthProvider: class {}, signInWithPopup: async () => {}, signOut: async () => {},
     onAuthStateChanged: (auth, listener) => { setTimeout(() => listener(user ?? null)); return () => {}; },
     initializeFirestore: () => ({}), persistentLocalCache: () => null, persistentMultipleTabManager: () => null,

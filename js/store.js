@@ -23,6 +23,7 @@ import { anthologyShowcaseKey, revokeShowcase } from './store/showcases.js';
 import {
   deferRemovals, forgetRemovals, isUnderway, loadRemovals, mustWait, settleRemovals, settled,
 } from './store/removals.js';
+import { rememberSession, shouldRetrySession } from './store/session.js';
 import { readableOf } from './store/unreadable.js';
 import {
   asReading, changeOperation, deletedHere, gestures, itemOperations, overlaid, plainItem, readingOperations, recordOperations, reunite,
@@ -392,6 +393,7 @@ function startSync(user) {
   };
 }
 
+let authSeen = false; // première réponse de Firebase reçue
 onAuthStateChanged(auth, (user) => {
   stopSync();
   stopSync = () => {};
@@ -406,10 +408,17 @@ onAuthStateChanged(auth, (user) => {
   };
   otherLibrariesCache.clear();
   for (const memory of [revisions, gestures, deletedHere]) memory.clear();
+  const opening = !authSeen;
+  authSeen = true;
   if (!user) {
+    if (opening && shouldRetrySession()) {
+      location.reload();
+      return;
+    }
     update({ status: 'signed-out', user: null, ...empty });
     return;
   }
+  rememberSession(true);
   const { uid, displayName, email } = user;
   update({ status: 'loading', user: { uid, displayName, email }, ...empty });
   loadRemovals();
@@ -425,7 +434,10 @@ export async function signIn() {
   }
 }
 
-export const signOut = () => firebaseSignOut(auth);
+export const signOut = () => {
+  rememberSession(false);
+  return firebaseSignOut(auth);
+};
 
 // --- Volumes de la bibliothèque affichée ---
 

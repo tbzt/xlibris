@@ -2,7 +2,7 @@
 // Seuls js/store.js et ses modules l'importent ; le reste de l'application passe par js/store.js.
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import { browserPopupRedirectResolver, indexedDBLocalPersistence, initializeAuth } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import { browserLocalPersistence, browserPopupRedirectResolver, indexedDBLocalPersistence, initializeAuth } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
   doc, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, writeBatch,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
@@ -48,7 +48,8 @@ const ERROR_MESSAGES = {
 
 const app = initializeApp(firebaseConfig);
 export const auth = initializeAuth(app, {
-  persistence: indexedDBLocalPersistence,
+  // S202 : Firebase laisse 2,5 s à IndexedDB ; passé ce délai, sans second choix, la connexion n'était gardée qu'en mémoire et se perdait.
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence],
   popupRedirectResolver: browserPopupRedirectResolver,
 });
 auth.languageCode = 'fr';

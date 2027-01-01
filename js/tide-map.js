@@ -9,7 +9,9 @@ import { CELL, COAST_PAD, bridgeNames, discCells, hullOf, islandShape, keyOf, pr
 import { shownAt, tideSteps } from './tide.js';
 
 export const RAYS = 40; // points d'un rivage, toujours autant : une forme passe à une autre sans à-coup
-const STEPS = 70; // pas de calcul par année : assez pour s'approcher, pas pour arriver d'un bond
+const STEPS = 1400; // pas de calcul pour tout le film, entre FEWEST et MOST par étape : on s'approche, on n'arrive pas d'un bond
+const [FEWEST, MOST] = [16, 56];
+const PUSHES = 14; // puis les îles ne font plus que s'écarter : aucune n'en couvre une autre
 const APART = 34; // mer entre deux îles qui ne sont pas attachées
 const NAME_ROOM = 24; // une île attachée par le haut ou le bas laisse la place d'un nom
 const NARROW = 0.45; // part de la carte occupée au tout début
@@ -149,7 +151,7 @@ function touching(one, other, angle) {
 }
 
 /** Une année de dérive, en place : bodies [{ id, x, y, home, form }] des îles découvertes. */
-function settle(bodies, ties, leans, { width, height }) {
+function settle(bodies, ties, leans, { width, height }, drawing) {
   const byId = new Map(bodies.map((body) => [body.id, body]));
   const tied = new Set(ties.map(({ key }) => key));
   const mass = ({ form }) => form.reach ** 2;
@@ -165,8 +167,8 @@ function settle(bodies, ties, leans, { width, height }) {
     const distance = Math.hypot(dx, dy) || 1;
     return { distance, ux: dx / distance || 1, uy: dy / distance, angle: Math.atan2(dy, dx) };
   };
-  for (let step = 0; step < STEPS; step += 1) {
-    const pushing = step > STEPS * 0.8; // à la fin, les îles ne font plus que s'écarter : aucune n'en couvre une autre
+  for (let step = 0; step < drawing + PUSHES; step += 1) {
+    const pushing = step >= drawing;
     if (!pushing) {
       for (const body of bodies) {
         body.x += (body.home[0] - body.x) * ANCHOR;
@@ -222,6 +224,7 @@ export function tideFilm(map, items, mode) {
   const whole = wholeFrame(map);
   const links = proofsOf(map);
   const spots = new Map([...whole.isles].map(([id, { x, y }]) => [id, { id, x, y, home: [x, y], form: null }]));
+  const drawing = Math.max(FEWEST, Math.min(MOST, Math.round(STEPS / (years.length || 1))));
   const held = new Map();
   const land = map.islands.reduce((sum, { cells }) => sum + cells.length, 0);
   const frames = [];
@@ -247,7 +250,7 @@ export function tideFilm(map, items, mode) {
     const weights = links.map((link) => weigh(link, shown));
     const ties = tiesOf(links, weights, counts, held);
     const leans = links.flatMap(({ a, b }, index) => (weights[index].weight ? [{ a, b, pull: LEAN * Math.min(5, weights[index].weight) }] : []));
-    settle(bodies, ties, leans, map);
+    settle(bodies, ties, leans, map, drawing);
     const near = ties.filter(({ a, b }) => { // une attache que d'autres îles empêchent de se toucher n'est pas annoncée
       const [one, other] = [spots.get(a), spots.get(b)];
       const angle = Math.atan2(other.y - one.y, other.x - one.x);

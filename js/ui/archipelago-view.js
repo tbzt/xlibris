@@ -54,7 +54,7 @@ function cell({ item, x, y }, size, ctx) {
     'data-possession': item.possession,
     title: item.meta.titre,
     onclick: () => ctx.onPick(item.id),
-  }, cellFace(item, ctx));
+  }); // S202 : sa couverture vient de près seulement (dressCells)
   button.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px;--c:${tint(item, ctx)}`; // S104 : sa teinte, en plan général
   return button;
 }
@@ -140,12 +140,13 @@ function setZoom(view, wanted, ax = view.frame.clientWidth / 2, ay = view.frame.
   sea.style.transform = `scale(${zoom})`;
   sea.style.setProperty('--z', zoom);
   sea.classList.toggle('is-overview', map.cell * zoom < OVERVIEW);
+  if (sea.isConnected) dressCells(view);
   frame.scrollLeft = mx * zoom + view.offset[0] - ax;
   frame.scrollTop = my * zoom + view.offset[1] - ay;
   for (const button of view.zoomButtons) button.disabled = button.dataset.step > 0 ? zoom >= max - 0.001 : zoom <= min + 0.001;
   if (Math.abs(zoom - (view.quietAt ?? 0)) > 0.001) { // S100 : les noms se replacent quand le geste s'arrête
     clearTimeout(view.quietTimer);
-    view.quietTimer = setTimeout(() => quietNames(view), 120);
+    view.quietTimer = setTimeout(() => { if (!view.canvas) quietNames(view); }, 120);
   }
 }
 
@@ -170,6 +171,33 @@ function quietNames(view) {
     if (clash) name.classList.add('is-quiet');
     else kept.push(box);
   }
+}
+
+/**
+ * S202 : les couvertures, de près seulement, pour les cases du cadre et de ses abords. En plan général on n'en voit aucune, et les
+ * charger toutes figeait le téléphone : chaque image arrivée fait recalculer la page.
+ */
+function dressCells(view) {
+  if (view.sea.classList.contains('is-overview')) {
+    view.dresser?.disconnect();
+    view.dresser = null;
+    return;
+  }
+  if (view.dresser) return;
+  const dress = (cell) => { if (!cell.firstChild) cell.append(cellFace(view.itemOf.get(cell.dataset.id), view.ctx)); };
+  const bare = [...view.sea.querySelectorAll('.isle-cell:empty')];
+  if (typeof IntersectionObserver !== 'function') {
+    bare.forEach(dress);
+    return;
+  }
+  view.dresser = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      view.dresser?.unobserve(target);
+      dress(target);
+    }
+  }, { root: view.frame, rootMargin: '160px' });
+  for (const cell of bare) view.dresser.observe(cell);
 }
 
 /** Conduit le cadre au point (x, y) de la carte, centré. */
@@ -200,6 +228,13 @@ function walkable(view) {
   };
   frame.addEventListener('pointerup', release);
   frame.addEventListener('pointercancel', release);
+  // S202 : pendant une marée, la carte vue est une image ; la toucher l'arrête, et ses volumes redeviennent des boutons.
+  frame.addEventListener('click', (event) => {
+    if (!view.canvas) return;
+    event.preventDefault();
+    event.stopPropagation();
+    stopTide(view);
+  }, true);
   // Deux doigts : zoom continu autour du milieu des doigts ; la page ne zoome pas.
   let pinch = null;
   const spread = ([one, two]) => Math.hypot(one.clientX - two.clientX, one.clientY - two.clientY);
@@ -329,6 +364,10 @@ function stopTide(view) {
   if (view.tide) {
     view.tide.play.textContent = 'Faire défiler';
     view.tide.play.setAttribute('aria-pressed', 'false');
+    if (view.film) {
+      const items = [...view.itemOf.values()];
+      tellTide(view, items, view.film.undated);
+    }
   }
 }
 
@@ -381,6 +420,7 @@ function tellTide(view, items, undated) {
   write(tide.year, stepText(year, true));
   for (const bar of tide.gauge.children) bar.classList.toggle('is-past', mode === 'lectures' ? bar.dataset.year === String(year) : bar.dataset.year <= String(year));
   const islands = [...frame.isles.values()].filter(({ alpha }) => alpha).length;
+  if (isPlaying(view)) return; // S202 : la phrase s'écrit à l'arrêt ; la changer à chaque étape coûtait une image entière
   const notes = [tideSentence(mode, year, frame.shown.size, islands)];
   const event = tideEvent(frame, view.names);
   if (event) notes.push(`${event}.`);
@@ -469,6 +509,7 @@ function listing(map, ctx) {
  */
 export function renderArchipelago(container, items, ctx) {
   views.get(container)?.watcher?.disconnect();
+  views.get(container)?.dresser?.disconnect();
   if (views.get(container)) dropTide(views.get(container));
   ctx.isles.tide ??= { mode: null, year: null };
   const width = Math.max(280, Math.floor(container.clientWidth || container.parentElement?.clientWidth || 360));
@@ -586,7 +627,6 @@ export function renderArchipelago(container, items, ctx) {
     quietNames(view);
     paintWalk(view);
   };
-  view.onYear = () => quietNames(view);
   container.replaceChildren(el('div', { className: 'archipelago' }, head, el('div', { className: 'isle-window' }, view.frame, view.says, view.stage), view.tide.says, listing(map, ctx)));
   views.set(container, view);
 
@@ -621,6 +661,7 @@ export function renderArchipelago(container, items, ctx) {
 /** La vue a changé : plus d'observation de largeur. */
 export function leaveArchipelago(container) {
   views.get(container)?.watcher?.disconnect();
+  views.get(container)?.dresser?.disconnect();
   if (views.get(container)) dropTide(views.get(container));
   views.delete(container);
 }

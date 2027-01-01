@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.171.1';
+const VERSION = '1.171.2';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -216,6 +216,8 @@ const APP_FILES = [
   'js/tide.js',
   'js/tide-map.js',
   'js/ui/tide-view.js',
+  'js/ui/tide-canvas.js',
+  'js/store/session.js',
   'js/common-isles.js',
   'js/map-survey.js',
   'js/ui/inventory.js',

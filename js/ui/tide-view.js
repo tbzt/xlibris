@@ -2,9 +2,10 @@
 // js/tide-map.js. Une seule position, « at », entre deux années ; elle avance seule quand la marée défile, et rattrape
 // l'année choisie quand on touche le curseur. Animations réduites : la carte passe d'une année à l'autre sans glisser.
 //
-// On ne touche qu'à ce qui change : une île qui glisse change de place, une île qui grandit redessine son rivage.
+// S202 : tant que ça bouge, tout se dessine sur une image (js/ui/tide-canvas.js) ; la vraie carte n'est mise à jour qu'à l'arrêt.
 
 import { stepText } from '../tide.js';
+import { closeCanvas, drawFrame, openCanvas } from './tide-canvas.js';
 import { between, coastPath, neckPath, radiusAt, tideEvent, tideFilm, wholeFrame } from '../tide-map.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -46,6 +47,7 @@ export function dropTide(view) {
   clearTimeout(view.waiting);
   view.ticking = null;
   view.playing = null;
+  closeCanvas(view);
 }
 
 /** Centre d'une île (celle de la carte entière), là où la marée l'a menée. */
@@ -72,7 +74,7 @@ function partsOf(view) {
   wakes.setAttribute('class', 'sea-wakes');
   water.append(wakes);
   view.parts = {
-    isles, wakes, wake: new Map(), necks: new Map(),
+    isles, wakes, necks: new Map(),
     bands: [...water.querySelectorAll('.sea-slope, .sea-surf, .sea-shoal, .sea-sand')],
     lines: [...sea.querySelectorAll('.isle-links line')],
   };
@@ -82,7 +84,7 @@ function partsOf(view) {
 /** Dessine une image du film ; rien n'est touché de ce qui n'a pas bougé depuis la précédente. */
 function paint(view, frame) {
   const parts = partsOf(view);
-  const old = view.now;
+  const old = view.painted;
   if (old === frame) return;
   const stirred = new Set();
   for (const [id, isle] of frame.isles) {
@@ -128,7 +130,7 @@ function paint(view, frame) {
     line.setAttribute('x2', other.x.toFixed(1));
     line.setAttribute('y2', other.y.toFixed(1));
   });
-  view.now = frame;
+  view.painted = frame;
 }
 
 /** Les langues de terre : une par attache, dans chaque bande d'eau, pour que plage et écume les entourent. */
@@ -142,7 +144,7 @@ function paintNecks(view, frame, stirred) {
   for (const [key, force] of frame.ties) {
     const [a, b] = key.split('\u0000');
     const known = necks.get(key);
-    if (known && !stirred.has(a) && !stirred.has(b) && view.now?.ties.get(key) === force) continue;
+    if (known && !stirred.has(a) && !stirred.has(b) && view.painted?.ties.get(key) === force) continue;
     const nodes = known ?? bands.map((band) => band.appendChild(path('sea-neck')));
     necks.set(key, nodes);
     const d = neckPath(frame.isles.get(a), frame.isles.get(b), force);
@@ -150,23 +152,29 @@ function paintNecks(view, frame, stirred) {
   }
 }
 
-/** Le sillage : d'où vient chaque île, sur les dernières années. */
-function paintWakes(view) {
-  const { wakes, wake } = partsOf(view);
+/** Le sillage : d'où vient chaque île, sur les dernières années. → Map île → [{ x, y }], de l'ancienne place à celle d'aujourd'hui. */
+function wakesOf(view, frame) {
   const { film, at } = view;
+  const found = new Map();
+  if (!film) return found;
   const start = Math.max(0, Math.ceil(at) - WAKE);
-  for (const [id, isle] of view.now.isles) {
+  for (const [id, isle] of frame.isles) {
+    if (isle.alpha < 1) continue;
     const points = [];
-    if (film && isle.alpha === 1) for (let year = start; year < at; year += 1) if (film.frames[year].isles.get(id).alpha) points.push(film.frames[year].isles.get(id));
-    const far = points.length && Math.hypot(points[0].x - isle.x, points[0].y - isle.y) > isle.form.reach * 0.6;
-    if (!far) {
-      wake.get(id)?.remove();
-      wake.delete(id);
-      continue;
-    }
-    if (!wake.has(id)) wake.set(id, wakes.appendChild(path('sea-wake')));
-    wake.get(id).setAttribute('d', `M${[...points, isle].map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`);
+    for (let year = start; year < at; year += 1) if (film.frames[year].isles.get(id).alpha) points.push(film.frames[year].isles.get(id));
+    if (points.length && Math.hypot(points[0].x - isle.x, points[0].y - isle.y) > isle.form.reach * 0.6) found.set(id, [...points, isle]);
   }
+  return found;
+}
+
+/** Les sillages de la carte posée. */
+function paintWakes(view) {
+  const { wakes } = partsOf(view);
+  wakes.replaceChildren(...[...wakesOf(view, view.now).values()].map((points) => {
+    const node = path('sea-wake');
+    node.setAttribute('d', `M${points.map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`);
+    return node;
+  }));
 }
 
 /** L'année en grand et ce qui vient de s'y passer, posés sur la mer. */
@@ -185,13 +193,15 @@ function tell(view) {
   } else { // la phrase précédente reste le temps d'être lue
     view.waiting = setTimeout(() => event.classList.remove('is-on'), isPlaying(view) ? 1600 : 0);
   }
-  view.onYear();
 }
 
 /** La carte est posée : ce qui s'appuie sur les places des volumes (voisins, trace) les suit. */
 function rest(view) {
   view.ticking = null;
+  paint(view, view.now);
+  paintWakes(view);
   view.sea.classList.remove('is-moving');
+  closeCanvas(view);
   for (const [id, isle] of view.now.isles) for (const [item, [x, y]] of isle.form.at) view.centers.set(item, [isle.x + x + view.map.cell / 2, isle.y + y + view.map.cell / 2]);
   if (view.film) for (const item of view.itemOf.keys()) if (!view.film.frames[Math.round(view.at)].shown.has(item)) view.centers.delete(item);
   void view.onSettled();
@@ -216,7 +226,7 @@ function tick(view, now) {
   if (view.passage) { // entrer dans une marée, changer de marée, en sortir
     const t = Math.min(1, (now - view.passage.start) / LEAVE);
     const to = film ? frameAt(view) : view.whole;
-    paint(view, between(view.passage.from, to, ease(t), { swift: view.itemOf.size > MANY }));
+    view.now = between(view.passage.from, to, ease(t), { swift: view.itemOf.size > MANY });
     if (t >= 1) view.passage = null;
   } else if (film) {
     if (playing) {
@@ -228,10 +238,11 @@ function tick(view, now) {
       const left = view.goal - view.at;
       view.at = Math.abs(left) < 0.004 ? view.goal : view.at + left * (1 - Math.exp(-spent / CHASE));
     }
-    paint(view, frameAt(view));
+    view.now = frameAt(view);
   }
+  const step = film ? Math.round(view.at) : 0;
+  drawFrame(view, view.now, { wakes: view.passage ? [] : [...wakesOf(view, view.now).values()], step, islet: film ? ISLET : 0, time: now });
   if (film) {
-    paintWakes(view);
     tell(view);
     if (playing && view.at >= film.frames.length - 1) playing.onEnd();
   }
@@ -242,6 +253,8 @@ function tick(view, now) {
 function run(view) {
   if (view.ticking) return;
   view.clock = null;
+  partsOf(view);
+  openCanvas(view);
   view.sea.classList.add('is-moving');
   view.ticking = requestAnimationFrame((time) => tick(view, time));
 }
@@ -252,7 +265,9 @@ export function startTide(view, items, mode) {
   view.whole ??= wholeFrame(view.map);
   view.now ??= view.whole;
   view.names ??= new Map(view.map.islands.map(({ id, nom }) => [id, nom]));
-  view.film = { ...tideFilm(view.map, items, mode), mode };
+  view.films ??= new Map(); // calculé une fois par marée
+  if (!view.films.has(mode)) view.films.set(mode, { ...tideFilm(view.map, items, mode), mode });
+  view.film = view.films.get(mode);
   view.at = null;
   view.told = null;
   view.passage = { from: view.now, start: performance.now() };
@@ -267,8 +282,7 @@ export function goTo(view, index, { now = false } = {}) {
   if (now || still()) {
     view.at = index;
     view.passage = null;
-    paint(view, view.film.frames[index]);
-    paintWakes(view);
+    view.now = view.film.frames[index];
     tell(view);
     rest(view);
     return;
@@ -283,10 +297,8 @@ export function leaveTide(view) {
   clearTimeout(view.waiting);
   view.stage.hidden = true;
   view.sea.classList.remove('is-tidal');
-  for (const wake of view.parts?.wake.values() ?? []) wake.remove();
-  view.parts?.wake.clear();
   if (still()) {
-    paint(view, view.whole);
+    view.now = view.whole;
     rest(view);
     return;
   }

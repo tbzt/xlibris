@@ -1646,10 +1646,9 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .archipelago .isle-cell.is-ebb, .isle.is-ebb, .isle-links line.is-ebb, .sea .is-ebb { visibility: hidden; }
 .isle-links line { transition: opacity var(--mid); }
 .isle-links line.is-ebb { opacity: 0; }
-.isle-sea.is-tidal.is-overview .isle-cell > * { display: none; } /* rien à calculer pour des couvertures qu'on ne voit pas */
 .isle-sea.is-tidal.is-overview .isle.is-islet > .isle-name { top: calc(var(--foot, 50%) + 3px / var(--z)); transform: translate(-50%, 0); } /* l'îlot qui émerge se voit */
-.isle-sea.is-moving .isle-walk { visibility: hidden; }
-.isle-sea.is-moving .sea-wave { animation-iteration-count: infinite; }
+.isle-sea.is-moving { opacity: 0; } /* S202 : l'image (js/ui/tide-canvas.js) la remplace tant que ça bouge */
+.isle-canvas { position: absolute; z-index: 1; pointer-events: none; }
 .sea-sand .sea-neck { fill: var(--sea-sand); }
 .sea-wake { stroke: var(--sea-wave); stroke-width: calc(3px / var(--z, 1)); stroke-linecap: round; stroke-dasharray: 0 calc(9px / var(--z, 1)); }
 .isle-tide-scale { flex: 1 1 10rem; display: grid; min-width: 0; }
