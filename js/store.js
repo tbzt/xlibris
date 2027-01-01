@@ -766,7 +766,7 @@ export async function countLibraryItems(id) {
  */
 export async function deleteLibrary(id) {
   const library = state.libraries.find((candidate) => candidate.id === id);
-  if (!library || library.proprietaire !== state.user?.uid) throw new Error('Seul le propriétaire peut supprimer cette bibliothèque.');
+  if (!library || library.proprietaire !== state.user?.uid) throw new Error('Seule la personne propriétaire peut supprimer cette bibliothèque.');
   if (id === mainLibraryId(state.user.uid)) throw new Error('La bibliothèque principale ne se supprime pas.');
   if (state.mesCatalogues?.has(id)) await deleteDoc(doc(db, 'catalogues', catalogueId(state.user.uid, id))); // S82 : avant tout, tant que la bibliothèque prouve à qui il est
   const [items, photos, requests] = await Promise.all([
@@ -866,7 +866,7 @@ export async function saveExlibris(design) {
 /** Invite un courriel dans une bibliothèque possédée (lecteur ou éditeur). Remplace une invitation en attente. */
 export async function inviteMember(libraryId, email, role) {
   const library = state.libraries.find(({ id }) => id === libraryId);
-  if (library?.proprietaire !== state.user?.uid) throw new Error('Seul le propriétaire peut inviter.');
+  if (library?.proprietaire !== state.user?.uid) throw new Error('Seule la personne propriétaire peut inviter.');
   if (!INVITE_ROLES.includes(role)) throw new Error('Rôle inconnu.');
   const address = normalizeEmail(email);
   if (address === normalizeEmail(state.user.email ?? '')) throw new Error('C\'est votre propre courriel.');

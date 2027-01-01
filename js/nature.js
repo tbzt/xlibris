@@ -41,7 +41,7 @@ export const noticeTitles = (item) => {
 /** Lignes de la notice qui passent devant, après la catégorie ; les autres gardent leur ordre. */
 const LEADS = {
   jdr: ['Gamme', 'Système de jeu', 'Univers', 'Type d\'ouvrage', 'Édition'],
-  jeu: ['Joueurs', 'Durée', 'Âge', 'Mécanismes'],
+  jeu: ['Joueureuses', 'Durée', 'Âge', 'Mécanismes'],
   planches: ['Série', 'Tome', 'Magazine', 'Numéro', 'Parution'],
   disque: ['Artiste(s)', 'Genre', 'Styles', 'Label', 'Pressage'],
   film: ['Réalisation', 'Genre'],

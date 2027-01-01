@@ -52,3 +52,9 @@ export function splitLong(text, { min = 140, max = 420, left = 120 } = {}) {
   const cut = paragraph >= min ? paragraph : ends.at(-1) >= min ? ends.at(-1) : text.slice(0, max).search(/\s+\S*$/);
   return cut > 0 && text.length - cut >= left ? [text.slice(0, cut), text.slice(cut)] : [text, ''];
 }
+
+/**
+ * S185 : « auteurice », « auteur·ice », « joueureuses » → « auteur », « auteurs », « joueurs », pour comparer deux écritures d'un même mot,
+ * jamais pour l'afficher. text : déjà en minuscules et sans accents, signes changés en espaces.
+ */
+export const withoutGender = (text) => text.replace(/eur(?: ?(?:r?ice|trice|r?euse))?(?: ?s)?(?![\p{L}\p{N}])/gu, (found) => (/s$/.test(found) ? 'eurs' : 'eur'));

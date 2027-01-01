@@ -33,7 +33,7 @@ export function departureForm(items, { onDone, onCancel }) {
     event.preventDefault(); // Entrée note le départ, elle n'enregistre pas la fiche
     submit.click();
   } },
-    el('p', { className: 'note' }, `${items.length > 1 ? 'Ils quittent' : 'Il quitte'} la bibliothèque ; ${items.length > 1 ? 'leur' : 'son'} histoire et vos lectures restent dans le Colophon, pour vous seul.`),
+    el('p', { className: 'note' }, `${items.length > 1 ? 'Ils quittent' : 'Il quitte'} la bibliothèque ; ${items.length > 1 ? 'leur' : 'son'} histoire et vos lectures restent dans le Colophon, pour vous uniquement.`),
     el('div', { className: 'edit-grid' }, el('div', { className: 'field' }, el('label', { htmlFor: 'depart-comment' }, 'Comment'), comment), toField,
       el('div', { className: 'field' }, el('label', { htmlFor: 'depart-le' }, 'Le'), day)),
     status, el('div', { className: 'actions' }, submit, el('button', { type: 'button', onclick: onCancel }, 'Garder')));

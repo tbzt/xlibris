@@ -16,7 +16,7 @@ test('Réservation : le propriétaire ne voit rien ; libre, à moi, prise', () =
   assert.equal(reservationState(library, 'elle', null), 'free');
   assert.equal(reservationState(library, 'elle', { par: 'elle' }), 'mine');
   assert.equal(reservationState(library, 'lui', { par: 'elle' }), 'taken');
-  assert.deepEqual(newReservation('elle', '  ', '2026-12-20'), { par: 'elle', nom: 'Un membre', date: '2026-12-20' });
+  assert.deepEqual(newReservation('elle', '  ', '2026-12-20'), { par: 'elle', nom: 'Un·e membre', date: '2026-12-20' });
 });
 
 test('Lecture partagée : copie de la lecture personnelle, rien sans statut ni date', () => {

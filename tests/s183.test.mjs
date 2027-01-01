@@ -12,16 +12,16 @@ test('Un générique recopié : rôles ramenés à la liste, doublons retirés, 
   const next = applyEdit(item, { autres: GIVEN }, '2027-01-01');
   assert.deepEqual(validateItem(next), []);
   const text = othersText(next);
-  assert.equal(text, 'Hazem Ameen (illustrateur) ; Ekaterina Burmak (illustrateur) ; Ekaterina Burmak (illustrateur de couverture) ; Josh Vogt (responsable éditorial)');
+  assert.equal(text, 'Hazem Ameen (illustration) ; Ekaterina Burmak (illustration) ; Ekaterina Burmak (couverture) ; Josh Vogt (suivi éditorial)');
   assert.equal(othersText(applyEdit(item, { autres: text }, '2027-01-01')), text);
   assert.deepEqual(next.meta.auteurs, ['Ana Vell']);
 });
 
 test('Chaque rôle de la liste se relit tel qu\'il s\'écrit, même au pluriel ; aucune autre écriture ne le détourne', () => {
-  for (const [role, { mot }] of Object.entries(ROLES)) for (const word of [mot, mot.toUpperCase(), `${mot}s`, role]) assert.equal(parseOthers(`A (${word})`)[0].role, role, word);
+  for (const [role, { mot }] of Object.entries(ROLES)) for (const word of [mot, mot.toUpperCase(), mot.replace(/s?$/, 's'), role]) assert.equal(parseOthers(`A (${word})`)[0].role, role, word);
   assert.equal(new Set(ROLE_WORDS).size, ROLE_WORDS.length);
 });
 
 test('Hors de la liste : le message nomme le mot et donne les rôles', () => {
-  assert.throws(() => parseOthers('Ana Vell (magicienne)'), /« magicienne » \(Ana Vell\).*maquettiste/);
+  assert.throws(() => parseOthers('Ana Vell (magicienne)'), /« magicienne » \(Ana Vell\).*maquette/);
 });

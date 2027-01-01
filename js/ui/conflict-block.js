@@ -12,7 +12,7 @@ import { el } from './dom.js';
 import { offerUndo } from './undo.js';
 import { formatDay } from './view-helpers.js';
 
-const NAMES = { type: 'Catégorie', possession: 'Possession', univers: 'Univers', estimation: 'Estimation', serie: 'Série', tome: 'Tome', collection: 'Collection de l\'éditeur', couvertureUrl: 'Couverture', etat: 'État', notes: 'Notes', emplacement: 'Emplacement', prixPaye: 'Prix payé', dateAchat: 'Date d\'achat', arrivee: 'Arrivée', lien: 'Lien du PDF', forme: 'Forme', contributions: 'Autres contributeurs', oeuvre: 'Autres éditions' };
+const NAMES = { type: 'Catégorie', possession: 'Possession', univers: 'Univers', estimation: 'Estimation', serie: 'Série', tome: 'Tome', collection: 'Collection de l\'éditeur', couvertureUrl: 'Couverture', etat: 'État', notes: 'Notes', emplacement: 'Emplacement', prixPaye: 'Prix payé', dateAchat: 'Date d\'achat', arrivee: 'Arrivée', lien: 'Lien du PDF', forme: 'Forme', contributions: 'Autres contributions', oeuvre: 'Autres éditions' };
 const nameOf = (unit) => { if (unit.startsWith('textes.')) return 'Texte gardé'; const field = unit.split('.').at(-1); return NAMES[field] ?? PAGE_FIELDS[field] ?? 'Autre champ'; };
 
 /** Ce que dit une version, en clair. */

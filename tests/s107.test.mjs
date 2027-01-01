@@ -83,7 +83,7 @@ test('Document enregistré nettoyé ; annonce en mots', async () => {
   assert.deepEqual(cleanTrophies({ obtenus: { lecteur: { niveau: 2, date: '2026-12-24' }, faux: { niveau: 1 }, passeur: { niveau: 4 } }, ceremonie: true }),
     { obtenus: { lecteur: { niveau: 2, date: '2026-12-24' } }, ceremonie: true });
   assert.deepEqual(cleanTrophies(null), { obtenus: {}, ceremonie: false });
-  assert.equal(announceText('lecteur', 2), 'Trophée : Lecteur, deuxième palier — 100 lectures terminées.');
+  assert.equal(announceText('lecteur', 2), 'Trophée : Lecteurice, deuxième palier — 100 lectures terminées.');
 });
 
 test('Au singulier pour un seuil de 1', async () => {

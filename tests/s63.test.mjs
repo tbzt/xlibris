@@ -23,7 +23,7 @@ test('Une fiche saine ne dit rien ; chaque anomalie est reconnue, de la plus gra
   ];
   assert.deepEqual(found(items), { autre: ['e'], code: ['b'], titre: ['c'], tome: ['d'], desaccord: ['f'], incomplet: ['sans-code'] });
   assert.deepEqual(diagnose(items).map(({ anomalie }) => anomalie), Object.keys(ANOMALIES));
-  assert.equal(diagnose(items).at(-1).volumes[0].texte, 'Sans auteur ni couverture.');
+  assert.equal(diagnose(items).at(-1).volumes[0].texte, 'Sans auteurice ni couverture.');
   assert.deepEqual(diagnose(items.map((item) => ({ ...item, possession: 'wishlist' }))), [], 'volumes possédés seulement');
 });
 

@@ -31,7 +31,7 @@ test('Bilan raconté : catégories, pages manquantes, mois, auteur, médiathèqu
     'En 2026, vous avez terminé 4 lectures\u00a0: 2 BD, 1 jeu de rôle et 1 livre.',
     'Au moins 300 pages\u00a0: 1 titre n\'a pas de nombre de pages.',
     'Le mois le plus rempli\u00a0: mars, avec 2 lectures.',
-    'L\'auteur le plus lu\u00a0: X, 2 titres.',
+    'En tête des lectures\u00a0: X, 2 titres.',
     '1 titre venait de la médiathèque.',
   ]);
 });

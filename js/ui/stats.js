@@ -155,7 +155,7 @@ function topsBlock(all) {
     el('ol', { className: 'record-list' }, ...entries.map(({ nom, nombre }) => el('li', {}, `${nom} (${nombre})`)))) : '');
   if (!tops.auteurs.length && !tops.univers.length && !tops.editeurs.length) return '';
   return el('div', { className: 'stats-tops' },
-    column('Auteurs', tops.auteurs), column('Univers', tops.univers), column('Éditeurs', tops.editeurs));
+    column('Auteurices', tops.auteurs), column('Univers', tops.univers), column('Éditeurs', tops.editeurs));
 }
 
 /** Collection d'année en année : volumes entrés, dépensé, totaux cumulés. */

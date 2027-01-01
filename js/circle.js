@@ -29,7 +29,7 @@ export function readLinks(links, uid) {
     const mine = link.de === uid;
     const other = mine ? link.uid : link.de;
     if (!other || other === uid || amis.has(other)) continue;
-    amis.set(other, { uid: other, profil: cleanProfile({ nom: mine ? link.nomVers : link.nom, exlibris: mine ? link.exlibrisVers : link.exlibris }, mine ? link.vers : 'Un ami'), liens: links.filter((one) => one.de === other || one.uid === other) });
+    amis.set(other, { uid: other, profil: cleanProfile({ nom: mine ? link.nomVers : link.nom, exlibris: mine ? link.exlibrisVers : link.exlibris }, mine ? link.vers : 'Un·e ami·e'), liens: links.filter((one) => one.de === other || one.uid === other) });
   }
   const waiting = links.filter(({ etat }) => etat === 'invite');
   return {

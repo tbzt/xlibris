@@ -21,7 +21,7 @@ export function minutesOf(text) {
  * [null, null] pour un texte vide ; lève une erreur si le texte est illisible.
  */
 export function parseRange(text, unit = 'nombre') {
-  const value = String(text ?? '').toLowerCase().replace(/joueurs?|ans?\b|\s+/g, ' ').trim();
+  const value = String(text ?? '').toLowerCase().replace(/joueu(?:reuses?|rs?|ses?)|ans?\b|\s+/g, ' ').trim();
   if (!value) return [null, null];
   const read = (part) => {
     const number = unit === 'minutes' ? minutesOf(part) : (/^\d+$/.test(part.trim()) ? Number(part) : null);
@@ -57,12 +57,12 @@ export const minutesText = (minutes) => {
   return `${Math.floor(minutes / 60)} h${rest ? ` ${String(rest).padStart(2, '0')}` : ''}`;
 };
 
-/** Ligne de la fiche : « 2 à 4 joueurs », « 1 joueur ». */
+/** Ligne de la fiche : « 2 à 4 joueureuses », « 1 joueureuse ». */
 export function playersText({ joueursMin, joueursMax }) {
   const text = rangeText(joueursMin, joueursMax);
   if (!text) return null;
   const one = (joueursMax ?? joueursMin) === 1;
-  return `${text} joueur${one ? '' : 's'}`;
+  return `${text} ${one ? 'joueureuse' : 'joueureuses'}`;
 }
 
 export const durationText = ({ dureeMin, dureeMax }) => rangeText(dureeMin, dureeMax, minutesText) || null;

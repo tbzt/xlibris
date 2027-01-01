@@ -30,7 +30,7 @@ test('Mener : « À mener », puis un scénario neuf d\'une gamme déjà menée'
 test('Jouer : « À jouer », puis la partie datée la plus ancienne ; ni date inventée, ni jeu prêté', () => {
   const items = [item('vieux', 'jeu', status('lu', '2024-03-12'), { joueursMin: 3, joueursMax: 4, dureeMin: 60, dureeMax: 60 }), item('hier', 'jeu', status('lu', '2026-12-22')),
     item('sansdate', 'jeu', status('lu')), item('neuf', 'jeu', status('pile')), item('parti', 'jeu', { ...status('pile'), ...lent })];
-  assert.deepEqual(reasons('jouer', items), [['neuf', 'Marqué « À jouer »'], ['vieux', 'Dernière partie le 12/03/2024 · 3 à 4 joueurs · 1 h']]);
+  assert.deepEqual(reasons('jouer', items), [['neuf', 'Marqué « À jouer »'], ['vieux', 'Dernière partie le 12/03/2024 · 3 à 4 joueureuses · 1 h']]);
 });
 
 test('Écouter : emprunt, puis préférés ; « aucune écoute notée », jamais « jamais écouté »', () => {

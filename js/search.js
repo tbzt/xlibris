@@ -239,7 +239,7 @@ export function searchItems(items, { query = '', ...filters }, { notes = false }
   const { kept, excluded } = splitExclusions(query);
   // S87 : « 4 joueurs » trouve les jeux qui s'y jouent à quatre, ou un titre qui le dit.
   const players = [];
-  const words = normalize(kept).replace(/(?<![\p{L}\p{N}])(\d{1,2})\s+joueurs?(?![\p{L}\p{N}])/gu, (found, count) => { players.push(Number(count)); return ' '; });
+  const words = normalize(kept).replace(/(?<![\p{L}\p{N}])(\d{1,2})\s+joueu(?:reuses?|rs?|ses?)(?![\p{L}\p{N}])/gu, (found, count) => { players.push(Number(count)); return ' '; });
   const wanted = [...queryWords(words).map(wideMatcher), ...players.map((count) => (item, text) => playableBy(item, count) || new RegExp(`(?<!\\d)${count} joueur`).test(text))];
   const refused = excluded.map(wideMatcher);
   return filterItems(items, filters).filter((item) => {
@@ -378,7 +378,7 @@ export function searchExamples(items, max = 4) {
   const inRange = range ? owned.filter(({ meta }) => (meta.gamme || meta.serie) === range) : [];
   const kind = mostFrequent(inRange.map(({ meta }) => meta.typeOuvrage).filter(Boolean));
   const exclusion = range && kind && inRange.some(({ meta }) => meta.typeOuvrage !== kind) ? `${range} -${kind}` : null;
-  const candidates = [range, lastName, players && `${players} joueurs`, year && String(year), tag, language, exclusion].filter(Boolean);
+  const candidates = [range, lastName, players && `${players} joueureuses`, year && String(year), tag, language, exclusion].filter(Boolean);
   const seen = new Set();
   return candidates.filter((query) => {
     const key = normalize(query);

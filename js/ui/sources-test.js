@@ -19,7 +19,7 @@ import { el } from './dom.js';
 import { currentStory } from './life.js';
 
 const FIELD_LABELS = {
-  titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteur(s)', editeur: 'Éditeur', collection: 'Collection de l\'éditeur',
+  titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteurice(s)', editeur: 'Éditeur', collection: 'Collection de l\'éditeur',
   serie: 'Série', tome: 'Tome', gamme: 'Gamme', titreOriginal: 'Titre original', annee: 'Année', pages: 'Pages', langue: 'Langue', prixInitial: 'Prix d\'origine',
   edition: 'Édition', ean: 'EAN', mbid: 'MusicBrainz', mbGroupe: 'Album MusicBrainz', discogsMaster: 'Album Discogs', isbn: 'ISBN', bnfArk: 'Notice BnF', olid: 'Open Library', googleId: 'Google Books',
 };
@@ -199,7 +199,7 @@ function surveySection(root) {
   } }, 'Relever ma carte');
   return el('section', { 'aria-labelledby': 'map-survey' },
     el('h2', { id: 'map-survey' }, 'Votre archipel, mesuré ici'),
-    el('p', { className: 'note' }, 'Pour la revue d\'expérience n° 5 : la carte, le temps qu\'elle met à s\'ouvrir sur cet appareil, les marées et Dériver, d\'après la bibliothèque affichée. Le texte ne contient que des nombres et, si vous le voulez, les noms des plus grandes îles ; ni titre ni auteur. Faites-le une fois sur l\'ordinateur, une fois sur le téléphone.'),
+    el('p', { className: 'note' }, 'Pour la revue d\'expérience n° 5 : la carte, le temps qu\'elle met à s\'ouvrir sur cet appareil, les marées et Dériver, d\'après la bibliothèque affichée. Le texte ne contient que des nombres et, si vous le voulez, les noms des plus grandes îles ; ni titre ni auteurice. Faites-le une fois sur l\'ordinateur, une fois sur le téléphone.'),
     el('div', { className: 'field-row' }, run, copy),
     el('p', { className: 'check' }, withNames, ' ', el('label', { htmlFor: 'survey-names' }, 'Avec les noms des plus grandes îles')),
     status, output);
@@ -259,7 +259,7 @@ function trophySection() {
   } }, 'Relever mes trophées');
   return el('section', { 'aria-labelledby': 'trophy-survey' },
     el('h2', { id: 'trophy-survey' }, 'Vos trophées, mesurés ici'),
-    el('p', { className: 'note' }, 'Pour fixer les seuils des trophées avant de les montrer : ce que compte chacun dans la bibliothèque affichée, et ce qui ne pourra pas compter (champ absent ou déduit). Des nombres seulement ; ni titre, ni auteur, ni genre.'),
+    el('p', { className: 'note' }, 'Pour fixer les seuils des trophées avant de les montrer : ce que compte chacun dans la bibliothèque affichée, et ce qui ne pourra pas compter (champ absent ou déduit). Des nombres seulement ; ni titre, ni auteurice, ni genre.'),
     el('div', { className: 'field-row' }, run, copy),
     status, output);
 }
@@ -288,13 +288,13 @@ function guardianSection() {
   } }, 'Relever mon gardien');
   return el('section', { 'aria-labelledby': 'guardian-survey' },
     el('h2', { id: 'guardian-survey' }, 'Votre gardien, mesuré ici'),
-    el('p', { className: 'note' }, 'Un petit gardien veillera sur vos livres. Pour régler ce qui lui donne sa forme et son caractère, avant de le dessiner : vos goûts, vos rayons et vos lectures terminées. Des nombres, des noms de goûts (« la fantasy ») et les mots qui les font reconnaître, pris dans une liste fixe (« cyberpunk », « cthulhu ») ; ni titre, ni auteur.'),
+    el('p', { className: 'note' }, 'Un petit gardien veillera sur vos livres. Pour régler ce qui lui donne sa forme et son caractère, avant de le dessiner : vos goûts, vos rayons et vos lectures terminées. Des nombres, des noms de goûts (« la fantasy ») et les mots qui les font reconnaître, pris dans une liste fixe (« cyberpunk », « cthulhu ») ; ni titre, ni auteurice.'),
     el('div', { className: 'field-row' }, run, copy),
     status, output);
 }
 
 export function renderSourcesTest(root) {
-  const input = el('input', { id: 'source-query', type: 'search', autocomplete: 'off', placeholder: 'ISBN, ou titre et auteur' });
+  const input = el('input', { id: 'source-query', type: 'search', autocomplete: 'off', placeholder: 'ISBN, ou titre et auteurice' });
   const status = el('p', { role: 'status' });
   const results = el('div');
   const form = el('form', {},

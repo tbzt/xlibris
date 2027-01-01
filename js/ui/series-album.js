@@ -107,7 +107,7 @@ export function renderSeriesAlbum(root) {
       paru ? el('p', { className: 'note' }, [paru.editeur, paru.annee].filter(Boolean).join(', '), paru.editeur || paru.annee ? ' · ' : '', el('a', { href: paru.pageUrl ?? getSeriesTotals().get(id).parus.url, target: '_blank', rel: 'noopener noreferrer' }, 'Bédéthèque')) : '',
       el('div', { className: 'actions' },
         canEditLibrary() && modele ? el('button', { type: 'button', className: 'primary', onclick: wish }, 'Ajouter en wishlist') : '',
-        ...friends.map(({ catalogue }) => el('a', { href: `#/cercle?ami=${encodeURIComponent(catalogue.de)}` }, `Chez ${catalogue.nom || 'un ami'}`)),
+        ...friends.map(({ catalogue }) => el('a', { href: `#/cercle?ami=${encodeURIComponent(catalogue.de)}` }, `Chez ${catalogue.nom || 'un·e ami·e'}`)),
         el('button', { type: 'button', className: 'link', onclick: () => { offered = null; render(); root.querySelector(`[data-n="${n}"]`)?.focus(); } }, 'Fermer')),
       friends.length ? '' : el('p', { className: 'note' }, 'Personne dans votre cercle ne le montre.'));
   }

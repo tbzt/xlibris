@@ -72,7 +72,7 @@ import { formatDay, plural } from './view-helpers.js';
 
 const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier' };
 const HISTORY_SIZE = 5;
-const PAGE_TARGETS = [['auteurs', 'Auteur'], ['editeur', 'Éditeur'], ['annee', 'Année']]; // S172 : ce qu'une page lue peut donner, avec le titre
+const PAGE_TARGETS = [['auteurs', 'Auteurice'], ['editeur', 'Éditeur'], ['annee', 'Année']]; // S172 : ce qu'une page lue peut donner, avec le titre
 
 const loanText = (item) => {
   const loan = currentLoan(item);
@@ -366,8 +366,8 @@ export function renderScan(root) {
     orderEntry.hidden = !adding || !canEditLibrary();
     magazineEntry.hidden = orderEntry.hidden;
     arrival.node.hidden = !adding || !canEditLibrary();
-    queryLabel.textContent = adding ? `ISBN ou code-barres (disque, film, jeu), titre et auteur${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code-barres ou titre (et numéro de tome)';
-    query.placeholder = adding ? 'ISBN ou titre, auteur' : 'ISBN ou titre'; // S40 (D10) : l'exemple était coupé
+    queryLabel.textContent = adding ? `ISBN ou code-barres (disque, film, jeu), titre et auteurice${getRelay() ? ', ou adresse d\'une page produit' : ''}` : 'ISBN, code-barres ou titre (et numéro de tome)';
+    query.placeholder = adding ? 'ISBN ou titre, auteurice' : 'ISBN ou titre'; // S40 (D10) : l'exemple était coupé
     lookupToken += 1;
     result.replaceChildren();
     status.textContent = adding
@@ -1248,7 +1248,7 @@ export function renderScan(root) {
   }
 
   function renderManual(state, progress) {
-    const title = el('input', { id: 'manual-title', required: true, autocomplete: 'off', placeholder: state.kind === 'objet' ? 'Titre, artiste ou auteur' : 'Titre, auteur', value: state.titre ?? '' });
+    const title = el('input', { id: 'manual-title', required: true, autocomplete: 'off', placeholder: state.kind === 'objet' ? 'Titre, artiste ou auteurice' : 'Titre, auteurice', value: state.titre ?? '' });
     title.addEventListener('input', () => { state.titre = title.value; });
     // S172 : ce qui a été versé depuis la photo d'une page, à corriger ici
     const read = PAGE_TARGETS.filter(([name]) => context.saisi?.[name] !== undefined).map(([name, label]) => {
@@ -1294,7 +1294,7 @@ export function renderScan(root) {
         : state.noCode ? 'Cherchez le titre de cet objet, ou saisissez-le simplement.' : outage
         ? `Recherche impossible : aucune source n'a répondu. ${navigator.onLine ? 'Réessayez dans un instant, ou saisissez' : 'Cet appareil est hors ligne. Saisissez'} le volume simplement.`
         : `Aucune source ne connaît ${state.label}. Cherchez le titre, ou saisissez-le simplement.`),
-      state.noCode || state.refused ? '' : why('Les catalogues interrogés (BnF, Sudoc, Open Library, Inventaire…) ignorent souvent les livres récents ou de petits éditeurs. Chercher par titre trouve une autre édition : on en reprend l\'œuvre (titre, auteurs, série) en gardant l\'ISBN scanné.'),
+      state.noCode || state.refused ? '' : why('Les catalogues interrogés (BnF, Sudoc, Open Library, Inventaire…) ignorent souvent les livres récents ou de petits éditeurs. Chercher par titre trouve une autre édition : on en reprend l\'œuvre (titre, auteurices, série) en gardant l\'ISBN scanné.'),
       clues,
       manualPage,
       publisher && el('div', {},
@@ -1304,7 +1304,7 @@ export function renderScan(root) {
         el('div', { className: 'field-row' }, title, search)),
       read.length ? el('div', { className: 'order-fields' }, ...read) : '',
       context.code && !pdfContext ? el('div', { className: 'read-page' }, el('button', { type: 'button', onclick: () => readTitlePage(state, progress) }, 'Lire une page en photo'),
-        el('p', { className: 'note' }, 'La page de titre donne le titre et l\'auteur ; celle de copyright, l\'éditeur, l\'année et souvent un ISBN.')) : '',
+        el('p', { className: 'note' }, 'La page de titre donne le titre et l\'auteurice ; celle de copyright, l\'éditeur, l\'année et souvent un ISBN.')) : '',
       typeSelect(state),
       price?.node ?? '',
       addButtons((possession) => buildItem(written(), { type: chosenType(state), possession }), price),

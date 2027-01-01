@@ -11,7 +11,7 @@ const item = (id, type, meta = {}, more = {}) => ({ id, type, possession: 'posse
 const colons = item('colons', 'jeu', { joueursMin: 3, joueursMax: 4, dureeMin: 60, dureeMax: 90, ageMin: 10, mecanismes: ['Placement', 'Négociation'] }, { supports: ['boite'] });
 
 test('Ligne de faits : ce qui décide, selon le média', () => {
-  assert.equal(nb(factsText(colons)), '3 à 4 joueurs · 1 h à 1 h 30 · dès 10 ans');
+  assert.equal(nb(factsText(colons)), '3 à 4 joueureuses · 1 h à 1 h 30 · dès 10 ans');
   assert.equal(nb(factsText(item('a', 'jdr', { typeOuvrage: 'Scénario', systeme: 'd20', pages: 64 }, { supports: ['papier', 'pdf'] }))), 'Scénario · d20 · 64 pages, papier et PDF');
   assert.equal(nb(factsText(item('a', 'livre', { pages: 320, genre: 'Roman' }))), '320 pages, papier', 'un livre ne change pas');
   assert.equal(factsText(item('a', 'album', { genre: 'Rock' }, { supports: ['cd'] })), 'CD · Rock');
@@ -61,5 +61,5 @@ test('Recherche : « 4 joueurs », mécanismes ; Vérifier reste strict', () => 
   assert.deepEqual(ids('negociation'), ['colons']);
   assert.deepEqual(ids('4 joueurs -placement'), ['open', 'livre']);
   assert.deepEqual(filterItems(items, { query: 'placement' }), []);
-  assert.ok(searchExamples([colons]).includes('4 joueurs'));
+  assert.ok(searchExamples([colons]).includes('4 joueureuses'));
 });

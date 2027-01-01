@@ -23,7 +23,7 @@ export function newRequest({ uid, nom }, item, { mot = '', pour = '' }, now) {
   if (day && !isDay(day)) throw new Error('Date illisible.');
   const titre = clean(titleWithTome(item.meta, item.type), 200);
   return {
-    de: uid, nom: clean(nom, NAME_MAX) || 'Un membre', item: item.id, titre, etat: 'demande', cree: now, maj: now,
+    de: uid, nom: clean(nom, NAME_MAX) || 'Un·e membre', item: item.id, titre, etat: 'demande', cree: now, maj: now,
     ...(clean(mot, WORD_MAX) ? { mot: clean(mot, WORD_MAX) } : {}), ...(day ? { pour: day } : {}),
   };
 }

@@ -57,7 +57,7 @@ function renderIndex(root) {
       }
       return `Invitation prête pour ${address}. Prévenez cette personne : elle la verra en ouvrant l'application.${note}`;
     });
-  } }, el('label', { htmlFor: email.id }, 'Inviter un ami'), el('div', { className: 'field-row' }, email, el('button', {}, 'Inviter')));
+  } }, el('label', { htmlFor: email.id }, 'Inviter un·e ami·e'), el('div', { className: 'field-row' }, email, el('button', {}, 'Inviter')));
 
   function showPeople() {
     const { amis, recues, envoyees } = getCircle();
@@ -71,7 +71,7 @@ function renderIndex(root) {
         const shown = catalogues.filter(({ de }) => de === friend.uid).reduce((sum, { volumes }) => sum + volumes.length, 0);
         return el('li', {}, el('a', { href: friendHref(friend.uid) }, bookplate(friend.profil), el('span', {}, friend.profil.nom)),
           el('span', { className: 'note' }, shown ? countOf(shown, 'volume montré', 'volumes montrés') : 'Ne montre rien pour l\'instant'));
-      })) : emptyPlace('Votre cercle est vide. Invitez un ami par son courriel Google : une fois d\'accord, chacun choisit ce qu\'il montre.', { label: 'Amis' }),
+      })) : emptyPlace('Votre cercle est vide. Invitez un·e ami·e par son courriel Google : une fois d\'accord, chaque personne choisit ce qu\'elle montre.', { label: 'Ami·es' }),
       envoyees.length ? el('ul', { className: 'record-list' }, ...envoyees.map((link) => el('li', {}, `${link.vers}, invitation en attente `,
         el('button', { type: 'button', className: 'link', onclick: () => act(() => dropLink(link), 'Invitation retirée.') }, 'Retirer')))) : '');
   }
@@ -103,7 +103,7 @@ function renderIndex(root) {
       check('share-envies', 'Ma wishlist', wished, choice.envies, (on) => ({ ...choice, envies: on })),
       el('p', { role: 'status' }, sharesNothing(choice) ? 'Vous ne montrez rien.' : `${countOf(total, 'volume')} ${total > 1 ? 'seront montrés' : 'sera montré'}${hidden ? `, ${countOf(hidden, 'volume retiré', 'volumes retirés')} un à un` : ''}.${getCircle().amis.length ? '' : ' Personne ne les voit tant que votre cercle est vide.'}`),
       error ? el('p', { role: 'alert' }, error) : '',
-      el('p', { className: 'note' }, 'Vos amis voient le titre, les auteurs, l\'éditeur, l\'année, le genre, la couverture et si le volume est prêté. Jamais les prix, la valeur, vos notes, vos lectures, l\'emplacement ni le nom d\'un emprunteur. Un volume se retire du cercle depuis sa fiche. Ce qu\'un ami a déjà vu ne peut pas être repris.'));
+      el('p', { className: 'note' }, 'Vos ami·es voient le titre, les auteurices, l\'éditeur, l\'année, le genre, la couverture et si le volume est prêté. Jamais les prix, la valeur, vos notes, vos lectures, l\'emplacement ni le nom de la personne qui emprunte. Un volume se retire du cercle depuis sa fiche. Ce qu\'un·e ami·e a déjà vu ne peut pas être repris.'));
     if (focused) document.getElementById(focused)?.focus();
   }
 
@@ -130,7 +130,7 @@ function renderFriend(root, uid) {
   let genre = null; // S98 : île jumelle choisie, { id, nom } : ses rayons réduits à ce genre
   let openId = null; // demande en cours de rédaction
   let all = false;
-  const search = el('input', { type: 'search', id: 'friend-search', placeholder: 'Titre, auteur, gamme', 'aria-label': 'Chercher dans ses rayons', oninput: () => { query = search.value; all = false; renderVolumes(); } });
+  const search = el('input', { type: 'search', id: 'friend-search', placeholder: 'Titre, auteurice, gamme', 'aria-label': 'Chercher dans ses rayons', oninput: () => { query = search.value; all = false; renderVolumes(); } });
   const head = el('div');
   const list = el('div');
   const status = el('p', { role: 'status', className: 'note' });
@@ -157,7 +157,7 @@ function renderFriend(root, uid) {
       el('div', {}, el('h1', {}, who.profil.nom),
         el('p', {}, count ? `${countOf(count, 'volume montré', 'volumes montrés')}, à jour du ${formatDay(catalogues.map(({ publie }) => publie).sort().at(-1))}.` : `${who.profil.nom} ne montre rien pour l'instant.`),
         el('button', { type: 'button', className: 'link', onclick: async ({ currentTarget: from }) => {
-          if (!await ask(`Retirer ${who.profil.nom} de votre cercle ?`, { from, yes: 'Retirer', note: 'Chacun cessera aussitôt de voir ce que l\'autre montre.' })) return;
+          if (!await ask(`Retirer ${who.profil.nom} de votre cercle ?`, { from, yes: 'Retirer', note: 'Chaque personne cessera aussitôt de voir ce que l\'autre montre.' })) return;
           act(async () => {
             await removeFriend(who);
             location.hash = '#/cercle';

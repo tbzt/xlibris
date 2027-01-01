@@ -80,7 +80,7 @@ async function round() {
   }
   const fresh = pending(getWatch(), getItems()).filter(({ id }) => !before.has(id));
   if (fresh.length && getLibrary()?.id === library && screenName() !== 'nouveautes') {
-    announce({ id: 'veille', text: fresh.length > 1 ? `${countOf(fresh.length, 'parution')} de vos auteurs et de vos séries.` : `Vient de paraître : « ${fresh[0].titre} ».`, link: 'Voir', href: '#/nouveautes' });
+    announce({ id: 'veille', text: fresh.length > 1 ? `${countOf(fresh.length, 'parution')} de vos auteurices et de vos séries.` : `Vient de paraître : « ${fresh[0].titre} ».`, link: 'Voir', href: '#/nouveautes' });
   }
 }
 

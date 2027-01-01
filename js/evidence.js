@@ -14,7 +14,7 @@ export const DEDUCED_SOURCE = 'vos-volumes'; // valeurs déduites des autres vol
 
 /** Champs comparés entre sources, avec leur nom dans une phrase. Les autres varient trop d'un catalogue à l'autre. */
 export const COMPARED = {
-  titre: 'Titre', auteurs: 'Auteur', editeur: 'Éditeur', annee: 'Année', pages: 'Pages', tome: 'Tome', langue: 'Langue',
+  titre: 'Titre', auteurs: 'Auteurice', editeur: 'Éditeur', annee: 'Année', pages: 'Pages', tome: 'Tome', langue: 'Langue',
 };
 
 const words = (text) => normalize(String(text ?? '')).split(/[^\p{L}\p{N}]+/u).filter(Boolean);

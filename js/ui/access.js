@@ -82,7 +82,7 @@ export function renderAccess(root) {
     status,
     el('section', { 'aria-labelledby': 'access-requests' }, el('h2', { id: 'access-requests' }, 'Demandes'), requests),
     el('section', { 'aria-labelledby': 'access-accounts' }, el('h2', { id: 'access-accounts' }, 'Comptes autorisés'),
-      el('p', { className: 'note' }, 'En plus du vôtre. Chacun a ses propres bibliothèques et ne voit pas les autres sans invitation.'), accounts, form));
+      el('p', { className: 'note' }, 'En plus du vôtre. Chaque personne a ses propres bibliothèques et ne voit pas les autres sans invitation.'), accounts, form));
   render();
   return subscribe(render);
 }

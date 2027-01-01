@@ -148,7 +148,7 @@ export function renderChronicle(root) {
         }))) : '',
       months.length ? signature(own ? getSignature() : null) : '', // S81
       all.length ? el('footer', { className: 'no-print' },
-        hasReviews ? el('p', { className: 'check' }, reviewBox, el('label', { htmlFor: reviewBox.id }, `Avec ${name ? 'ses' : 'mes'} avis et ${name ? 'ses' : 'mes'} notes${told ? ', le détail des parties' : ''}${lent ? ', le nom des emprunteurs et des prêteurs' : ''}`)) : '',
+        hasReviews ? el('p', { className: 'check' }, reviewBox, el('label', { htmlFor: reviewBox.id }, `Avec ${name ? 'ses' : 'mes'} avis et ${name ? 'ses' : 'mes'} notes${told ? ', le détail des parties' : ''}${lent ? ', le nom de qui emprunte et de qui prête' : ''}`)) : '',
         el('div', { className: 'actions' }, printButton),
         el('p', { className: 'note' }, `Un livre lu sans date, un abandon, un achat ou un prêt sans date n'y figurent pas.${own && getLibraries().length > 1 ? ` Les achats et les prêts sont ceux de « ${getLibrary()?.nom ?? ''} ».` : ''}`)) : ''));
   }

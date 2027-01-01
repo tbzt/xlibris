@@ -23,9 +23,9 @@ export const TROPHIES = [
   { id: 'rayons', famille: 'Collectionner', nom: 'De tous les rayons', compte: 'sortes d\'objets', kind: 'collection' },
   { id: 'siecle', famille: 'Collectionner', nom: 'Le siècle', compte: 'décennies d\'édition', kind: 'collection' },
   { id: 'explorateur', famille: 'Découvrir', nom: 'Explorateur', compte: 'genres présents', kind: 'collection' },
-  { id: 'rencontres', famille: 'Découvrir', nom: 'Rencontres', compte: 'auteurs différents', kind: 'collection' },
+  { id: 'rencontres', famille: 'Découvrir', nom: 'Rencontres', compte: 'auteurices différent·es', kind: 'collection' },
   { id: 'premiersPas', famille: 'Découvrir', nom: 'Premiers pas', compte: 'genres où une lecture est terminée', kind: 'personnel' },
-  { id: 'lecteur', famille: 'Lire', nom: 'Lecteur', compte: 'lectures terminées', kind: 'personnel' },
+  { id: 'lecteur', famille: 'Lire', nom: 'Lecteurice', compte: 'lectures terminées', kind: 'personnel' },
   { id: 'traite', famille: 'Lire', nom: 'D\'une traite', compte: 'séries lues en entier', seul: 'série lue en entier', kind: 'personnel' },
   { id: 'endormie', famille: 'Lire', nom: 'Belle endormie', compte: 'lus plus d\'un an après leur arrivée', kind: 'personnel' },
   { id: 'passeur', famille: 'Partager', nom: 'Passeur', compte: 'prêts rendus', seul: 'prêt rendu', kind: 'personnel' },
@@ -114,7 +114,7 @@ export function trophySurveyText(values, missing, { own = true, version = '' } =
   return [
     `Relevé des trophées${version ? `, version ${version}` : ''} — bibliothèque ${own ? 'à vous' : 'partagée avec vous'}`,
     ...lines,
-    `Ne comptent pas : ${m.lecturesSansFin} lectures terminées sans date de fin (comptent pour Lecteur, pas pour Belle endormie) ; ${m.sansAnnee} volumes sans année sûre ; ${m.genresDeduits} genres déduits et ${m.sansGenre} volumes sans genre ; ${m.sansAuteur} sans auteur sûr.`,
+    `Ne comptent pas : ${m.lecturesSansFin} lectures terminées sans date de fin (comptent pour Lecteurice, pas pour Belle endormie) ; ${m.sansAnnee} volumes sans année sûre ; ${m.genresDeduits} genres déduits et ${m.sansGenre} volumes sans genre ; ${m.sansAuteur} sans auteurice sûr·e.`,
     `Dates d'achat saisies : ${m.achatsDates} volumes. Volumes lus : ${m.lus}. Prêts en cours : ${m.pretsEnCours}.`,
     `Séries : ${m.series} ; nombre de tomes dit pour ${m.seriesTotalDit} ; ${m.seriesSansTrou} sans trou jusqu'au dernier tome connu ; ${m.seriesLuesSansTotal} lues jusqu'au dernier tome connu.`,
   ].join('\n');

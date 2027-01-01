@@ -88,6 +88,6 @@ export function surveyText({ carte, marees, deriver }, device = null, { withName
     `Marée années d'édition : ${span(marees.parutions)}.`,
     `Marée arrivées : ${span(marees.arrivees)} ; ${marees.arriveesParAchat} par la date d'achat, ${marees.arriveesParSaisie} par l'entrée au catalogue${marees.grandeSaisie ? ` ; grande saisie : ${marees.grandeSaisie.count} volumes en ${monthText(marees.grandeSaisie.month)}` : ''}.`,
     `Marée lectures : ${span(marees.lectures)}.`,
-    `Dériver (${deriver.echantillon} volumes) : auteur ${raisons.auteur}, éditeur ${raisons.editeur}, style ${raisons.style}, genre ${raisons.genre}, année ${raisons.annee} ; sans voisin ${deriver.sansVoisin}.`,
+    `Dériver (${deriver.echantillon} volumes) : auteurice ${raisons.auteur}, éditeur ${raisons.editeur}, style ${raisons.style}, genre ${raisons.genre}, année ${raisons.annee} ; sans voisin ${deriver.sansVoisin}.`,
   ].join('\n');
 }

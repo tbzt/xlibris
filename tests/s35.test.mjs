@@ -25,7 +25,7 @@ test('Intervalles : joueurs, durées, âges écrits à la main ou lus chez Phili
   assert.deepEqual(philibertTopFeatures(['Français', 'à partir de 10 ans', 'moins de 30mn', '2 à 5 joueurs']),
     { ageMin: 10, dureeMin: null, dureeMax: 30, joueursMin: 2, joueursMax: 5 });
   assert.deepEqual(philibertTopFeatures(['30mn à 1h', '1 joueur']), { dureeMin: 30, dureeMax: 60, joueursMin: 1, joueursMax: 1 });
-  assert.equal(playersText({ joueursMin: 1, joueursMax: 1 }), '1 joueur');
+  assert.equal(playersText({ joueursMin: 1, joueursMax: 1 }), '1 joueureuse');
   assert.equal(durationText({ dureeMin: 30, dureeMax: 90 }), '30 min à 1 h 30');
   assert.equal(minutesText(75), '1 h 15');
   assert.equal(ageText({ ageMin: 8 }), 'dès 8 ans');

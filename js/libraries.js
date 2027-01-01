@@ -8,7 +8,7 @@ import { isMagazine, titleWithTome } from './issues.js';
 import { hasProgress } from './progress.js';
 import { isMusic } from './reading.js';
 
-export const ROLE_LABELS = { proprietaire: 'Propriétaire', editeur: 'Éditeur', lecteur: 'Lecteur' };
+export const ROLE_LABELS = { proprietaire: 'Propriétaire', editeur: 'Éditeurice', lecteur: 'Lecteurice' };
 export const EDIT_ROLES = ['proprietaire', 'editeur'];
 export const INVITE_ROLES = ['lecteur', 'editeur'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

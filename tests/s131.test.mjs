@@ -30,7 +30,7 @@ test('Contributions : la liste des auteurs, corrigée à la main, l\'emporte sur
 
 test('Modifier les autres contributeurs : aller et retour, rôle inconnu refusé avec un exemple', () => {
   const item = find('Neuromancien');
-  assert.equal(othersText(item), 'Jean Bonnefoy (traducteur)');
+  assert.equal(othersText(item), 'Jean Bonnefoy (traduction)');
   const next = applyEdit(item, { autres: 'Jean Bonnefoy (traducteur) ; Gérard Klein (Préfacier)' }, DAY);
   assert.deepEqual(next.meta.contributions, [{ nom: 'William Gibson', role: 'auteur' }, { nom: 'Jean Bonnefoy', role: 'traducteur' }, { nom: 'Gérard Klein', role: 'prefacier' }]);
   assert.ok(next.sources.find(({ nom }) => nom === 'manuel').champs.includes('contributions'));

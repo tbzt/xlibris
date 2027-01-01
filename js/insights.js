@@ -86,7 +86,7 @@ export function yearStory(stats, tops, currentYear, nom = '') {
     sentences.push(`Le mois le plus rempli\u00a0: ${MONTH_NAMES[month]}, avec ${countOf(lusParMois[month], 'lecture')}.`);
   }
   const [first, second] = tops.auteurs;
-  if (first?.nombre > 1 && first.nombre > (second?.nombre ?? 0)) sentences.push(`L'auteur le plus lu\u00a0: ${first.nom}, ${countOf(first.nombre, 'titre')}.`);
+  if (first?.nombre > 1 && first.nombre > (second?.nombre ?? 0)) sentences.push(`En tête des lectures\u00a0: ${first.nom}, ${countOf(first.nombre, 'titre')}.`);
   if (lusEmpruntes) sentences.push(`${countOf(lusEmpruntes, 'titre')} ${agree(lusEmpruntes, 'venait', 'venaient')} de la médiathèque.`);
   return [...sentences, ...rest];
 }

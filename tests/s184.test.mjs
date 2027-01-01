@@ -44,11 +44,11 @@ test('Un autre libellé qui dit un rôle de la liste est lu ; « Conception grap
 test('Dans « Modifier », le texte proposé se relit ; une fiche déjà lue gagne les rôles sans rien perdre', async () => {
   const fields = await read('premier-cahier-gris');
   const [, value] = pageFormPlan(fields, () => '').fill.find(([name]) => name === 'autres');
-  assert.ok(value.includes('Franck Achard (maquettiste)') && parseOthers(value).length);
+  assert.ok(value.includes('Franck Achard (maquette)') && parseOthers(value).length);
   const contributions = fields.meta.contributions.filter(({ role }) => ['auteur', 'illustrateur', 'cartographe'].includes(role));
   const item = { id: 'x', type: 'jdr', possession: 'possede', supports: ['papier'], ids: { pageUrl: URL_OF }, meta: { titre: fields.meta.titre, auteurs: fields.meta.auteurs, contributions }, sources: [{ nom: 'grog', date: '2026-12-01', champs: ['titre', 'contributions'] }] };
   const next = readInto(item, { source: 'grog', fields }, '2027-01-01');
   assert.deepEqual(validateItem(next), []);
   assert.equal(next.meta.contributions.length, fields.meta.contributions.length);
-  assert.match(othersText(next), /Julien Delval \(illustrateur de couverture\)/);
+  assert.match(othersText(next), /Julien Delval \(couverture\)/);
 });

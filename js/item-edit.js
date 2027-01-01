@@ -287,11 +287,11 @@ export function withDeducedUniverse(item, valeur, { source, id }, date) {
 
 /** Champs du formulaire Modifier qu'une page (GRoG, Philibert, Black Book) peut remplir, avec leur libellé. */
 export const PAGE_FIELDS = {
-  titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteurs', autres: 'Autres contributeurs', gamme: 'Gamme', edition: 'Édition', editeur: 'Éditeur',
+  titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteurices', autres: 'Autres contributions', gamme: 'Gamme', edition: 'Édition', editeur: 'Éditeur',
   annee: 'Année', pages: 'Pages', langue: 'Langue', isbn: 'ISBN', ean: 'EAN',
   // S34 : ce qui sert pour un JdR — genre, système, type d'ouvrage, prix, description (gardée en note).
   genre: 'Genre', styles: 'Styles', systeme: 'Système de jeu', typeOuvrage: 'Type d\'ouvrage', titreOriginal: 'Titre original', prixInitial: 'Prix d\'origine', notes: 'Notes',
-  joueurs: 'Joueurs', duree: 'Durée (min)', ageMin: 'Âge minimum', mecanismes: 'Mécanismes', // S35 : jeux
+  joueurs: 'Joueureuses', duree: 'Durée (min)', ageMin: 'Âge minimum', mecanismes: 'Mécanismes', // S35 : jeux
 };
 // Champs du formulaire qui regroupent deux champs de la fiche (provenance : les deux).
 const FORM_PAIRS = { autres: ['contributions'], joueurs: ['joueursMin', 'joueursMax'], duree: ['dureeMin', 'dureeMax'] };

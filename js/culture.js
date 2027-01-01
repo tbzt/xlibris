@@ -7,7 +7,7 @@ import { RAYON_LABELS, activityOfType, rayonOf } from './catalog.js';
 import { nameKey } from './ranges.js';
 import { timesRead } from './reading.js';
 
-export const NODE_TYPES = { auteur: 'Auteur ou artiste', ensemble: 'Série ou gamme', univers: 'Univers', editeur: 'Éditeur ou label' };
+export const NODE_TYPES = { auteur: 'Auteurice ou artiste', ensemble: 'Série ou gamme', univers: 'Univers', editeur: 'Éditeur ou label' };
 const AUTHORS_PER_VOLUME = 3; // un collectif relierait tout le monde à tout le monde
 const NOBODY = new Set(['collectif', 'anonyme', 'divers', 'various', 'various artists', 'staff', 'inconnu']);
 

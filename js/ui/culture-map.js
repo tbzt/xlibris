@@ -20,7 +20,7 @@ import { el } from './dom.js';
 const COVERS_SHOWN = 6; // volumes montrés dans le panneau avant « Voir les autres »
 const NEAR_SHOWN = 8;
 const INDEX_KINDS = { auteur: 'personne', editeur: 'editeur', univers: 'univers' };
-const PLURALS = { auteur: 'Auteurs', ensemble: 'Séries et gammes', univers: 'Univers', editeur: 'Éditeurs' };
+const PLURALS = { auteur: 'Auteurices', ensemble: 'Séries et gammes', univers: 'Univers', editeur: 'Éditeurs' };
 const joined = (parts) => parts.join(', ').replace(/, ([^,]*)$/, ' et $1');
 const titleOf = ({ type, meta }) => titleWithTome(meta, type);
 
@@ -66,7 +66,7 @@ let fields = 0;
 function nameField(label, find, onPick) {
   fields += 1;
   const id = `culture-field-${fields}`;
-  const input = el('input', { id, type: 'search', autocomplete: 'off', placeholder: 'Auteur, série, univers, éditeur' });
+  const input = el('input', { id, type: 'search', autocomplete: 'off', placeholder: 'Auteurice, série, univers, éditeur' });
   const list = el('ul', { className: 'culture-found', hidden: true });
   const say = el('p', { className: 'visually-hidden', role: 'status' });
   const close = () => { list.hidden = true; };
@@ -139,7 +139,7 @@ export function cultureMap(state, sources, { onOpen, hrefOf, onSearch, onMap }) 
   const tools = el('div', { className: 'culture-tools' }, quiet, el('span', { className: 'culture-zoom', role: 'group', 'aria-label': 'Zoom' }, farther, closer, el('button', { type: 'button', onclick: () => stage.fit() }, 'Tout voir')), large);
   const search = nameField('Aller à un nom', (text) => searchNames(volumes(), text, 8, state.sans), (id) => goTo(id));
   const scene = el('div', { className: 'culture-scene' }, el('div', { className: 'culture-board' }, stage.node, tools, parts.legend), el('div', { className: 'culture-side' }, parts.path, detail));
-  const empty = el('p', { className: 'note', hidden: true }, 'Pas encore assez de liens à dessiner. La carte relie les auteurs, séries, gammes, univers et éditeurs qui partagent des volumes : renseigner la série, la gamme ou l\'univers des fiches la fait grandir.');
+  const empty = el('p', { className: 'note', hidden: true }, 'Pas encore assez de liens à dessiner. La carte relie les auteurices, séries, gammes, univers et éditeurs qui partagent des volumes : renseigner la série, la gamme ou l\'univers des fiches la fait grandir.');
   root.append(el('h2', { id: 'stats-map' }, 'Carte culturelle'), parts.story, el('div', { className: 'culture-bar' }, parts.modes, search), empty, scene, parts.note, parts.table, spoken);
 
   // ——— Plein écran : la section passe au-dessus de tout, sans changer de place dans la page ———

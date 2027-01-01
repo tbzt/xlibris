@@ -452,8 +452,8 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         textField(prefix, 'titre', 'Titre', meta.titre, { required: true }),
         textField(prefix, 'sousTitre', 'Sous-titre', meta.sousTitre),
         textField(prefix, 'titreOriginal', 'Titre original', meta.titreOriginal, { hint: 'Pour une traduction.' }), // S50
-        textField(prefix, 'auteurs', peopleLabel(item), meta.auteurs?.join(', '), { hint: 'Séparés par des virgules.' }),
-        textField(prefix, 'autres', 'Autres contributeurs', othersText(item), { hint: 'Avec leur rôle : « Jean Bonnefoy (traducteur) ; … ».' }, // S131
+        textField(prefix, 'auteurs', peopleLabel(item), meta.auteurs?.join(', '), { hint: 'À séparer par des virgules.' }),
+        textField(prefix, 'autres', 'Autres contributions', othersText(item), { hint: 'Avec leur rôle : « Jean Bonnefoy (traduction) ; … ».' }, // S131
           el('details', { className: 'note role-list' }, el('summary', {}, 'Rôles reconnus'), el('p', {}, `${ROLE_WORDS.join(', ')}.`))), // S183
         textField(prefix, 'serie', seriesLabel(item.type), meta.serie),
         textField(prefix, 'tome', tomeLabel(item.type), meta.tome),
@@ -462,7 +462,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         // S34, S35, S87 : tous les champs sont présents (pour une page lue) ; fitFields montre ceux du média, et ceux déjà remplis.
         textField(prefix, 'systeme', 'Système de jeu', meta.systeme, { placeholder: 'd20, Basic Role Playing, PbtA…' }),
         textField(prefix, 'typeOuvrage', 'Type d\'ouvrage', meta.typeOuvrage, { placeholder: 'Livre de base, supplément, scénario…' }),
-        textField(prefix, 'joueurs', 'Joueurs', rangeText(meta.joueursMin, meta.joueursMax), { placeholder: '2 à 4' }),
+        textField(prefix, 'joueurs', 'Joueureuses', rangeText(meta.joueursMin, meta.joueursMax), { placeholder: '2 à 4' }),
         textField(prefix, 'duree', 'Durée (min)', rangeText(meta.dureeMin, meta.dureeMax), { placeholder: '30 à 60, ou 1h' }),
         textField(prefix, 'ageMin', 'Âge minimum', meta.ageMin, { inputMode: 'numeric', placeholder: '10' }),
         textField(prefix, 'mecanismes', 'Mécanismes', meta.mecanismes?.join(', '), { placeholder: 'Cartes, placement…' }),

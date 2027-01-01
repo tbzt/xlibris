@@ -181,7 +181,7 @@ function searchSection({ onAnswers }) {
   const shopStop = el('button', { type: 'button', className: 'link', onclick: () => readPages(false) }, 'Arrêter la lecture');
   const shopErrors = el('details', {});
   const shopBox = el('div', { className: 'pages-box' }, el('h3', {}, 'Relire les pages gardées'),
-    el('p', { className: 'note' }, 'Les pages Philibert, Black Book, SensCritique et Letterboxd dont vos fiches gardent l\'adresse, une à la fois, par votre relais de lecture. Illustrateurs ajoutés, champs vides à valider.'),
+    el('p', { className: 'note' }, 'Les pages Philibert, Black Book, SensCritique et Letterboxd dont vos fiches gardent l\'adresse, une à la fois, par votre relais de lecture. Noms des illustrations ajoutés, champs vides à valider.'),
     shopLine, shopBar, el('div', { className: 'actions' }, shopStart, shopStop), shopErrors);
   function drawShops({ depuis, total, faites, nouvelles, relais, erreurs }) {
     shopBox.hidden = !total;
@@ -205,7 +205,7 @@ function searchSection({ onAnswers }) {
   const bdtStart = el('button', { type: 'button', onclick: () => askSeries() });
   const bdtStop = el('button', { type: 'button', className: 'link', onclick: () => { bdtRun = null; drawSeries(); } }, 'Arrêter');
   const bdtBox = el('div', { className: 'pages-box' }, el('h3', {}, 'Compléter depuis la Bédéthèque'),
-    el('p', { className: 'note' }, 'Vos séries de bande dessinée et de comics où il manque une couverture, un tome, un auteur, un éditeur, un genre ou les contributeurs, par votre relais de lecture, une page toutes les dix secondes. Gardez cet écran ouvert ; les réponses attendent dans « À valider ».'),
+    el('p', { className: 'note' }, 'Vos séries de bande dessinée et de comics où il manque une couverture, un tome, un·e auteurice, un éditeur, un genre ou les contributions, par votre relais de lecture, une page toutes les dix secondes. Gardez cet écran ouvert ; les réponses attendent dans « À valider ».'),
     bdtLine, bdtBar, el('div', { className: 'actions' }, bdtStart, bdtStop));
   function drawSeries() {
     const left = toAskSeries(getItems(), today());
@@ -251,11 +251,11 @@ function searchSection({ onAnswers }) {
   }
 
   const redoBox = el('section', { className: 'reprise', 'aria-labelledby': 'reprise-title' }, el('h3', { id: 'reprise-title' }, 'Tout reprendre'),
-    el('p', { className: 'note' }, 'Redemande chaque fiche à ses catalogues, et son univers à Wikidata. Traducteurs, illustrateurs et préfaciers s\'ajoutent aux fiches ; champs vides, univers et désaccords attendent dans « À valider ». Rien de ce que vous avez rempli n\'est remplacé.'),
+    el('p', { className: 'note' }, 'Redemande chaque fiche à ses catalogues, et son univers à Wikidata. Les noms de la traduction, des illustrations et de la préface s\'ajoutent aux fiches ; champs vides, univers et désaccords attendent dans « À valider ». Rien de ce que vous avez rempli n\'est remplacé.'),
     redoLine, redoBar, el('div', { className: 'actions' }, redoStart, redoStop), bdtBox, shopBox, grogBox);
 
   const compareBox = el('details', { className: 'why' }, el('summary', {}, 'Comparer aussi les fiches déjà remplies'),
-    el('p', { className: 'note' }, 'Quand deux catalogues se contredisent (année, éditeur, titre…), la fiche garde la valeur du plus fiable et le désaccord vient dans « À valider ». Les traducteurs, illustrateurs et préfaciers que nomme la BnF rejoignent la fiche et l\'Index. Rien ne presse. La comparaison avance aussi en fond.'),
+    el('p', { className: 'note' }, 'Quand deux catalogues se contredisent (année, éditeur, titre…), la fiche garde la valeur du plus fiable et le désaccord vient dans « À valider ». Les noms que la BnF donne pour la traduction, les illustrations et la préface rejoignent la fiche et l\'Index. Rien ne presse. La comparaison avance aussi en fond.'),
     el('div', { className: 'actions' }, compareButton), compareLine);
   const node = el('section', { className: 'upkeep-card', 'aria-labelledby': 'upkeep-task' }, heading, line,
     el('p', { className: 'note' }, 'Elle avance seule tant que l\'application est ouverte, même sur un autre écran.'),
@@ -352,7 +352,7 @@ function fieldNode(item, field, prefix) {
     el('input', { id, name: field, value, defaultValue: value, autocomplete: 'off', type: field === 'couvertureUrl' ? 'url' : 'text',
       ...(['isbn', 'ean', 'annee'].includes(field) ? { inputMode: 'numeric' } : {}), ...(known?.length ? { list: `${id}-list` } : {}) }),
     known?.length ? el('datalist', { id: `${id}-list` }, ...known.map((option) => el('option', { value: option }))) : '',
-    field === 'auteurs' ? el('p', { className: 'note' }, 'Séparés par des virgules.') : '');
+    field === 'auteurs' ? el('p', { className: 'note' }, 'À séparer par des virgules.') : '');
 }
 /** Valeurs déjà utilisées dans la même catégorie, pour ne pas les retaper. */
 const names = (field, { type }) => [...new Set(getItems().filter((item) => item.type === type).map(({ meta }) => meta[field]?.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -440,7 +440,7 @@ function cardNode(card, act) {
 const safeLines = ({ lignes }) => lignes.filter(({ sur }) => sur);
 const summaryOf = ({ lignes, problemes, doublon, versions, envie }) => [
   envie ?? '',
-  ...lignes.filter(({ sorte }) => sorte !== 'autre').map(({ sorte, texte, conflict }) => (sorte === 'desaccord' ? `désaccord sur ${{ titre: 'le titre', auteurs: 'l\'auteur', editeur: 'l\'éditeur', annee: 'l\'année', pages: 'les pages', tome: 'le tome', langue: 'la langue' }[conflict.field]}` : texte)),
+  ...lignes.filter(({ sorte }) => sorte !== 'autre').map(({ sorte, texte, conflict }) => (sorte === 'desaccord' ? `désaccord sur ${{ titre: 'le titre', auteurs: 'l\'auteurice', editeur: 'l\'éditeur', annee: 'l\'année', pages: 'les pages', tome: 'le tome', langue: 'la langue' }[conflict.field]}` : texte)),
   ...problemes.map(({ texte }) => texte.replace(/\.$/, '')), doublon ? 'doublon possible' : '', versions ? 'modifié sur deux appareils' : '',
 ].filter(Boolean).join(' ; ');
 

@@ -267,7 +267,7 @@ function setControl(control, value) {
 export function renderCollection(root) {
   // Champ de recherche hors du formulaire, rattaché par l'attribut form (S25) : seul lui reste collé en haut
   // de l'écran sur téléphone, sans emporter la barre d'outils.
-  const queryInput = el('input', { type: 'search', name: 'query', placeholder: 'Titre, auteur, gamme', 'aria-label': 'Rechercher' });
+  const queryInput = el('input', { type: 'search', name: 'query', placeholder: 'Titre, auteurice, gamme', 'aria-label': 'Rechercher' });
   const countOutput = el('output', { name: 'count' });
   for (const control of [queryInput, countOutput]) control.setAttribute('form', 'collection-search'); // propriété en lecture seule
   // Sélection de plusieurs volumes pour une action groupée (S28).
@@ -1441,7 +1441,7 @@ export function renderCollection(root) {
     const suggestion = text ? suggestQuery(all, text) : null;
     const everywhere = text && active ? searchItems(all, { query: text }).length : 0;
     const says = elsewhere.hidden ? (text ? `Aucun volume pour « ${text} »${active ? ' avec ces filtres' : ''}.`
-        : form.elements.emprunt.value === 'a_rendre' && getBorrowedFromFriends().length ? 'Rien de vos rayons à rendre ; ce que vos amis vous ont prêté est au-dessus.'
+        : form.elements.emprunt.value === 'a_rendre' && getBorrowedFromFriends().length ? 'Rien de vos rayons à rendre ; ce que vos ami·es vous ont prêté est au-dessus.'
           : 'Aucun volume ne correspond à ces filtres.') : '';
     return emptyPlace(says, { label: text ? `« ${text} »${active ? ' avec ces filtres' : ''}` : 'Avec ces filtres', className: 'no-result', same: !form.elements.emprunt.value },
       suggestion && el('p', {}, 'Vouliez-vous dire ', el('button', { type: 'button', className: 'link', onclick: () => search(suggestion) }, suggestion), '\u00a0?'),
@@ -1565,8 +1565,8 @@ export function renderCollection(root) {
     }
     if (friends.length) {
       // S85 (revue n° 3, F12) : prêtés par un ami ; « Je l'ai rendu » ici, sans retrouver sa bibliothèque.
-      const lender = (request) => memberProfile(request.bibliotheque, ownerOf(request.bibliotheque), 'un ami').nom;
-      sentences.push(el('span', {}, friends.length > 1 ? 'Prêtés par des amis : ' : 'Prêté par un ami : ',
+      const lender = (request) => memberProfile(request.bibliotheque, ownerOf(request.bibliotheque), 'un·e ami·e').nom;
+      sentences.push(el('span', {}, friends.length > 1 ? 'Prêtés par des ami·es : ' : 'Prêté par un·e ami·e : ',
         ...friends.flatMap((request, index) => [index ? ' ; ' : '', el('strong', {}, request.titre), ` (${lender(request)}, depuis le ${formatDay(localDay(request.maj))}) `,
           el('button', { type: 'button', className: 'link', onclick: ({ currentTarget: button }) => {
             button.disabled = true; // la ligne disparaît quand l'état change ; l'ami confirme ensuite le retour

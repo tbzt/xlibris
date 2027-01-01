@@ -4,7 +4,7 @@
 import { isMusicType, resolveKind } from './catalog.js';
 import { parseTags, parseNames } from './item-edit.js';
 import { ROLES, parseOthers } from './roles.js';
-import { capitalize } from './words.js';
+import { capitalize, withoutGender } from './words.js';
 import { parseCode } from './isbn.js';
 import { validateItem } from './schema.js';
 import { DEFAULT_LENDER } from './borrow.js';
@@ -22,7 +22,7 @@ const AUTHOR_ROLES = ['scenariste', 'dessinateur'];
 export const SHEET_FIELDS = {
   '': 'Ignorer',
   titre: 'Titre',
-  auteurs: 'Auteur(s)',
+  auteurs: 'Auteurice(s)',
   ...Object.fromEntries(ROLE_FIELDS.map((role) => [role, capitalize(ROLES[role].mot)])),
   autres: 'Autres rôles : « Nom (rôle) ; … »',
   isbn: 'ISBN ou EAN',
@@ -52,18 +52,18 @@ const HEADER_HINTS = {
   titre: ['titre', 'title', 'nom', 'album', 'oeuvre'],
   auteurs: ['auteur', 'auteurs', 'author', 'authors', 'artiste', 'artist', 'additional authors'],
   scenariste: ['scenariste', 'scenaristes', 'scenario', 'writer'],
-  dessinateur: ['dessinateur', 'dessinateurs', 'dessin', 'penciller'],
-  illustrateur: ['illustrateur', 'illustrateurs', 'illustratrice', 'illustrations', 'illustrator'],
+  dessinateur: ['dessinateur', 'dessinateurs', 'dessin', 'dessins', 'penciller'],
+  illustrateur: ['illustrateur', 'illustrateurs', 'illustratrice', 'illustration', 'illustrations', 'illustrator'],
   traducteur: ['traducteur', 'traducteurs', 'traductrice', 'traduction', 'traduit par', 'translator'],
-  prefacier: ['prefacier', 'preface', 'prefaciere'],
+  prefacier: ['prefacier', 'preface', 'prefaciere', 'auteur de la preface'],
   postfacier: ['postfacier', 'postface', 'auteur de la postface'],
   adaptateur: ['adaptateur', 'adaptation'],
-  annotateur: ['editeur scientifique', 'annotateur'],
-  directeur: ['directeur de publication', 'directeur d ouvrage', 'sous la direction de'],
-  cartographe: ['cartographe'],
-  photographe: ['photographe', 'photographies'],
-  compositeur: ['compositeur', 'composer'],
-  autres: ['autres contributeurs', 'contributeurs', 'contributions', 'autres roles', 'roles'],
+  annotateur: ['edition scientifique', 'editeur scientifique', 'annotateur'],
+  directeur: ['direction de publication', 'directeur de publication', 'directeur d ouvrage', 'sous la direction de'],
+  cartographe: ['cartographie', 'cartographe'],
+  photographe: ['photographe', 'photographie', 'photographies'],
+  compositeur: ['composition', 'compositeur', 'composer'],
+  autres: ['autres contributeurs', 'contributeurs', 'contributions', 'autres contributions', 'autres roles', 'roles'],
   isbn: ['isbn', 'isbn13', 'isbn 13', 'isbn10', 'ean', 'ean13', 'code barre', 'code barres', 'code-barres', 'gtin'],
   editeur: ['editeur', 'editeurs', 'publisher', 'label', 'maison d edition'],
   annee: ['annee', 'year', 'year published', 'original publication year', 'date de publication', 'parution', 'date de parution'],
@@ -170,7 +170,7 @@ export function parseCsv(text) {
 export function guessMapping(headers) {
   const used = new Set();
   return headers.map((header) => {
-    const wanted = key(header);
+    const wanted = withoutGender(key(header)); // S185 : « Auteurice(s) », « traducteur·ices »
     const field = Object.keys(HEADER_HINTS).find((name) => !used.has(name) && HEADER_HINTS[name].includes(wanted));
     if (field) used.add(field);
     return field ?? '';
@@ -289,7 +289,7 @@ export function rowsToItems(rows, mapping, { type = 'livre', possession = 'posse
       langue: cell('langue').slice(0, 2).toLowerCase(),
     }).filter(([, value]) => value !== undefined && value !== '' && !(Array.isArray(value) && !value.length)));
     const manuel = Object.fromEntries(Object.entries({
-      emplacement: cell('emplacement'), prixPaye, dateAchat, notes: [cell('notes'), unread.length && `Contributeurs sans rôle reconnu : ${unread.join(' ; ')}`].filter(Boolean).join('\n'),
+      emplacement: cell('emplacement'), prixPaye, dateAchat, notes: [cell('notes'), unread.length && `Contributions sans rôle reconnu : ${unread.join(' ; ')}`].filter(Boolean).join('\n'),
     }).filter(([, value]) => value !== undefined && value !== ''));
     const item = {
       type: itemType,

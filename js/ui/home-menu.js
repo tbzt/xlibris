@@ -37,7 +37,7 @@ function collationNote() {
 /** Ce qui vient de paraître et attend une réponse. */
 function newsNote() {
   const count = pending(getWatch(), getItems()).length;
-  return count ? `${countOf(count, 'parution')} à voir` : 'de vos auteurs et de vos séries';
+  return count ? `${countOf(count, 'parution')} à voir` : 'de vos auteurices et de vos séries';
 }
 
 /** Ce que contient la bibliothèque affichée (S84, F13) : chaque écran sans onglet y a sa ligne. */

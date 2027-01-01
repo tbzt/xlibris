@@ -51,7 +51,7 @@ export function validateItem(raw) {
   if (typeof item.meta?.titre !== 'string' || !item.meta.titre.trim()) errors.push('titre absent');
   if (item.meta?.auteurs != null
     && !(Array.isArray(item.meta.auteurs) && item.meta.auteurs.every((a) => typeof a === 'string'))) {
-    errors.push('auteurs invalides');
+    errors.push('auteurices invalides');
   }
 
   // systeme, typeOuvrage (S34) : jeux de rôle — système de jeu, type d'ouvrage (Livre de base, Supplément…).

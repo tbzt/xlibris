@@ -25,7 +25,7 @@ export const ANOMALIES = {
 };
 const ORDER = Object.keys(ANOMALIES);
 
-const NAMES = { auteurs: 'auteur', editeur: 'éditeur', couvertureUrl: 'couverture', gamme: 'gamme' };
+const NAMES = { auteurs: 'auteurice', editeur: 'éditeur', couvertureUrl: 'couverture', gamme: 'gamme' };
 const LEFTOVER = /\s[/[]\s*$|^\[|\[(?:texte imprim[ée]|images? anim[ée]e?s?)\]|&(?:amp|quot|#\d+);/i;
 
 /** Un titre qui n'en est sans doute pas un ; phrase, ou null. */
@@ -89,7 +89,7 @@ export function diagnose(items) {
       code: codeProblem(item),
       titre: titleProblem(item),
       tome: clashes.get(item.id) ?? (item.meta.tome && !item.meta.serie?.trim() && !item.meta.gamme?.trim() && !isMusicType(item.type) ? `Tome ${item.meta.tome}, mais aucune série.` : null),
-      desaccord: disagreements(item).length ? `Sur ${disagreements(item).map(({ field }) => ({ titre: 'le titre', auteurs: 'l\'auteur', editeur: 'l\'éditeur', annee: 'l\'année', pages: 'le nombre de pages', tome: 'le tome', langue: 'la langue' }[field])).join(', ')}.` : null,
+      desaccord: disagreements(item).length ? `Sur ${disagreements(item).map(({ field }) => ({ titre: 'le titre', auteurs: 'l\'auteurice', editeur: 'l\'éditeur', annee: 'l\'année', pages: 'le nombre de pages', tome: 'le tome', langue: 'la langue' }[field])).join(', ')}.` : null,
       incomplet: incomplete(item),
     };
     for (const name of ORDER) if (problems[name] && !item.verifie?.[name]) found[name].push({ item, texte: problems[name] });

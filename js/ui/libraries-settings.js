@@ -136,7 +136,7 @@ function sharePanel(library, uid, status) {
   const count = members.length + pending.length;
   const panel = el('details', { className: 'share-panel', open: openPanels.has(library.id) },
     el('summary', {}, count ? `Partage (${countOf(members.length, 'membre', 'membres', { none: 'aucun membre' })}${pending.length ? `, ${countOf(pending.length, 'invitation')}` : ''})` : 'Partager'),
-    el('p', { className: 'note' }, 'Lecteur : consulte et note ses propres lectures. Éditeur : peut aussi ajouter, modifier et supprimer des volumes.'),
+    el('p', { className: 'note' }, 'Lecteurice : consulte et note ses propres lectures. Éditeurice : peut aussi ajouter, modifier et supprimer des volumes.'),
     members.length ? el('ul', { className: 'record-list' }, ...memberItems) : '',
     pending.length ? el('ul', { className: 'record-list' }, ...pendingItems) : '',
     form);

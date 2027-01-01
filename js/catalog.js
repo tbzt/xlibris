@@ -186,7 +186,7 @@ export function peopleLabel(item) {
   const rayon = rayonOf(item);
   if (rayon === 'musique') return 'Artiste(s)';
   if (rayon === 'films') return 'Réalisation';
-  return 'Auteur(s)';
+  return 'Auteurice(s)';
 }
 
 /** Intitulé de l'éditeur : Label (musique), Éditeur. */

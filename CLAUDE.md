@@ -24,7 +24,7 @@ Lire `BRIEF.md` avant toute session, puis la session courante dans `ROADMAP.md`.
 
 ## Conventions de code
 
-- Identifiants (variables, fonctions, fichiers) en anglais ; textes d'interface en français.
+- Identifiants (variables, fonctions, fichiers) en anglais ; textes d'interface en français. Personnes féminisées (S185) : « auteurice », « joueureuses », ou une tournure sans genre ; un rôle dit l'activité (« traduction ») ; « éditeur » (la maison) et les clés de données ne changent pas.
 - Un module = une responsabilité. Les adaptateurs de sources respectent l'interface commune décrite dans `BRIEF.md` § 4.
 - Pas d'état global implicite : l'état applicatif passe par `js/store.js`, seule porte d'entrée ; son contenu est réparti dans `js/store/` (S169), que rien d'autre n'importe.
 - **Écrire dans Firestore** : `saveItem`, `putItems`, `saveReading` mesurent ce qui change (S129) ; partir d'une fiche du magasin (`{ ...item, … }`), jamais d'une copie JSON, qui a perdu son origine. Tout changement de synchronisation passe par `tests/synchro.test.mjs`, qui rejoue deux appareils hors ligne.

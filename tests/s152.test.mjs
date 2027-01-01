@@ -27,14 +27,14 @@ const report = (meta = {}, pannes = []) => ({ pannes, groups: { bnf: [{ source: 
 
 test('Un illustrateur cité à côté des auteurs se voit ; il s\'efface si vous avez corrigé les auteurs', () => {
   const item = book({ meta: { ...book().meta, contributions: told } });
-  assert.equal(othersText(item), 'Jean Bonnefoy (traducteur) ; Ana Vell (illustrateur)'.split(' ; ').reverse().join(' ; '));
+  assert.equal(othersText(item), 'Jean Bonnefoy (traduction) ; Ana Vell (illustration)'.split(' ; ').reverse().join(' ; '));
   const corrected = { ...item, sources: [{ nom: 'manuel', date: DAY, champs: ['auteurs'] }] };
-  assert.equal(othersText(corrected), 'Jean Bonnefoy (traducteur)');
+  assert.equal(othersText(corrected), 'Jean Bonnefoy (traduction)');
 });
 
 test('Un illustrateur écrit à la main dans « Autres contributeurs » n\'est plus perdu', () => {
   const next = applyEdit(book({ sources: [{ nom: 'manuel', date: DAY, champs: ['auteurs'] }] }), { autres: 'Loïc Muzy (illustrateur)' }, DAY);
-  assert.equal(othersText(next), 'Loïc Muzy (illustrateur)');
+  assert.equal(othersText(next), 'Loïc Muzy (illustration)');
   assert.deepEqual(validateItem(next), []);
   assert.equal(othersText(applyEdit(next, { autres: '' }, DAY)), '', 'et il s\'efface');
 });

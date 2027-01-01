@@ -49,7 +49,7 @@ export function renderDenied(root) {
 
   root.replaceChildren(
     el('h1', {}, 'Demander l\'accès'),
-    el('p', { className: 'note' }, `Connecté avec ${user?.email ?? 'ce compte'}.`),
+    el('p', { className: 'note' }, `Compte utilisé : ${user?.email ?? 'ce compte'}.`),
     body, status,
     el('div', { className: 'actions' }, el('button', { type: 'button', onclick: () => signOut() }, 'Se déconnecter')));
   render();

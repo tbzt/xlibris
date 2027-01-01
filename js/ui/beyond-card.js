@@ -35,7 +35,7 @@ function workRow(work, item, added) {
     cover,
     el('div', {},
       el('span', { className: 'drift-title' }, work.titre, work.annee ? el('span', { className: 'note' }, ` · ${work.annee}`) : ''),
-      el('span', { className: 'drift-reason' }, `Du même auteur que « ${item.meta.titre} »`),
+      el('span', { className: 'drift-reason' }, `Aussi de l'auteurice de « ${item.meta.titre} »`),
       el('span', { className: 'beyond-actions' }, wish, el('a', { href: work.url, target: '_blank', rel: 'noopener' }, 'Voir sur Open Library'))));
 }
 

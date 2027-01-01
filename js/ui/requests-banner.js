@@ -58,7 +58,7 @@ export function mountRequestsBanner(root) {
   ]);
   const answered = (request) => {
     const owner = ownerOf(request.bibliotheque);
-    return row({ ...request, from: owner, nom: 'Le propriétaire' }, (nom) => (request.etat === 'prete' ? [`${nom} vous prête `, title(request), '.'] : [`${nom} ne peut pas vous prêter `, title(request), ' pour l\'instant.']), [
+    return row({ ...request, from: owner, nom: 'La personne propriétaire' }, (nom) => (request.etat === 'prete' ? [`${nom} vous prête `, title(request), '.'] : [`${nom} ne peut pas vous prêter `, title(request), ' pour l\'instant.']), [
       ['Compris', () => (request.etat === 'non' ? cancelRequest(request) : markAnswerSeen(request)), '', null, true],
     ]);
   };

@@ -35,7 +35,7 @@ const rangeText = (range) => (range.min === range.max ? money(range.min) : `${mo
  * année » (byline), puis les seuls champs remplis, avec leur intitulé (css/base.css).
  */
 const INVENTORY_COLUMNS = [
-  { label: 'Auteur(s)', byline: true, value: (item) => item.meta.auteurs?.join(', ') },
+  { label: 'Auteurice(s)', byline: true, value: (item) => item.meta.auteurs?.join(', ') },
   { label: 'Éditeur', byline: true, value: (item) => item.meta.editeur },
   { label: 'Année', byline: true, value: (item) => (item.meta.annee ? String(item.meta.annee) : '') },
   { label: 'ISBN / EAN', value: (item) => item.ids?.isbn ?? item.ids?.ean },

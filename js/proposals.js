@@ -78,7 +78,7 @@ export function localProposals(items, refusals, date) {
   const written = items.filter(({ type }) => !isMusicType(type) && rayonOf({ type }) !== 'films').map((item) => ({ item, better: writtenBetter(item, known) })).filter(({ better }) => better).map(({ item, better: { meta, champs } }) => ({
     item, cle: `${champs.includes('tome') ? 'tome' : 'ecrit'}:${item.id}:${champs.join(',')}`, champs,
     text: [champs.includes('titre') && `titre « ${meta.titre} »`, champs.includes('serie') && `série « ${meta.serie} »`, champs.includes('tome') && `tome ${meta.tome}`,
-      champs.includes('auteurs') && `${meta.auteurs.length > 1 ? 'auteurs' : 'auteur'} : ${meta.auteurs.join(', ')}`, champs.includes('editeur') && `éditeur : ${meta.editeur}`,
+      champs.includes('auteurs') && `${meta.auteurs.length > 1 ? 'auteurices' : 'auteurice'} : ${meta.auteurs.join(', ')}`, champs.includes('editeur') && `éditeur : ${meta.editeur}`,
       ...Object.entries(TIDIED).map(([field, label]) => champs.includes(field) && (meta[field] ? `${label} « ${meta[field]} »` : `sans ${label} « ${item.meta[field]} »`))].filter(Boolean).join(', '),
     apply: (current) => {
       const next = writtenBetter(current, known);

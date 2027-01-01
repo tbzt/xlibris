@@ -85,7 +85,7 @@ export function leavesOf(items) {
 export function orderText(items) {
   const all = (test) => items.every(({ type }) => test(type));
   if (all(isMusicType)) return 'par artiste';
-  if (all((type) => type === 'livre')) return 'par auteur';
+  if (all((type) => type === 'livre')) return 'par auteurice';
   if (all((type) => type === 'jdr')) return 'par gamme';
   if (all((type) => type === 'magazine')) return 'par titre, puis numéro';
   return all((type) => rayonOfType(type) === 'livres' || type === 'livrejeu') ? 'par série' : 'par titre';

@@ -12,7 +12,7 @@ import { el } from './dom.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { formatDay } from './view-helpers.js';
 
-const GROUPS = [['tome', 'La suite de vos séries'], ['livre', 'De vos auteurs'], ['poche', 'Désormais en poche']];
+const GROUPS = [['tome', 'La suite de vos séries'], ['livre', 'De vos auteurices'], ['poche', 'Désormais en poche']];
 const covers = new Map(); // ark → adresse, ou null ; pendant la visite
 
 const write = (patch) => saveWatch(getLibrary().id, patch);
@@ -64,7 +64,7 @@ function who(open) {
   };
   const list = followed().sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const part = (sorte, title) => { const some = list.filter((one) => one.sorte === sorte); return some.length ? [el('h3', {}, title), el('ul', { className: 'news-who' }, ...some.map(line))] : []; };
-  return el('details', { id: 'news-who', open }, el('summary', {}, `Qui est suivi : ${countOf(list.length, 'nom')}`), ...part('auteur', 'Auteurs'), ...part('serie', 'Séries dessinées'));
+  return el('details', { id: 'news-who', open }, el('summary', {}, `Qui est suivi : ${countOf(list.length, 'nom')}`), ...part('auteur', 'Auteurices'), ...part('serie', 'Séries dessinées'));
 }
 
 export function renderNews(root) {
@@ -79,8 +79,8 @@ export function renderNews(root) {
     const status = run.running ? `Recherche à la BnF : ${run.nom || 'début'} (${run.faits + 1} sur ${run.wanted})…`
       : run.refused ? 'La BnF demande d\'attendre : la suite à la prochaine ouverture.'
         : run.error ? `La BnF n'a pas répondu (${run.error}). La suite à la prochaine ouverture.`
-          : left ? `${countOf(left, 'nom reste', 'noms restent')} à demander ; quelques-uns le sont à chaque ouverture.` : 'Tous vos auteurs et toutes vos séries ont été demandés ce mois-ci.';
-    const none = followed().length ? 'Rien de nouveau pour l\'instant.' : `Personne à suivre encore : il faut au moins un livre, une BD ou un comics avec son auteur.`;
+          : left ? `${countOf(left, 'nom reste', 'noms restent')} à demander ; quelques-uns le sont à chaque ouverture.` : 'Vos auteurices et vos séries ont toutes été demandées ce mois-ci.';
+    const none = followed().length ? 'Rien de nouveau pour l\'instant.' : `Personne à suivre encore : il faut au moins un livre, une BD ou un comics avec son auteurice.`;
     root.replaceChildren(el('div', { className: 'range-page news-page' },
       el('h1', {}, 'Nouveautés'),
       el('p', { role: 'status', id: 'news-status' }, status),

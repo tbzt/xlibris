@@ -18,7 +18,7 @@ const MUSIC_FIELDS = ['auteurs', 'editeur', 'annee', 'couvertureUrl', 'genre', '
 const ESSENTIAL = ['auteurs', 'editeur', 'annee', 'couvertureUrl'];
 
 export const FIELD_LABELS = {
-  auteurs: 'auteur(s)', editeur: 'éditeur', annee: 'année', pages: 'pages', couvertureUrl: 'couverture',
+  auteurs: 'auteurice(s)', editeur: 'éditeur', annee: 'année', pages: 'pages', couvertureUrl: 'couverture',
   collection: 'collection de l\'éditeur', serie: 'série', gamme: 'gamme', tome: 'tome', langue: 'langue', genre: 'genre', styles: 'styles', univers: 'univers',
 };
 

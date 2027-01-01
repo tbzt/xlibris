@@ -127,7 +127,7 @@ const compareText = (a, b) => (a ? (b ? collator.compare(a, b) : -1) : (b ? 1 : 
 
 export const LIST_COLUMNS = {
   titre: { label: 'Titre', compare: (a, b) => collator.compare(fullTitle(a), fullTitle(b)) },
-  auteurs: { label: 'Auteur(s)', compare: (a, b) => compareText(a.meta.auteurs?.join(', '), b.meta.auteurs?.join(', ')) },
+  auteurs: { label: 'Auteurice(s)', compare: (a, b) => compareText(a.meta.auteurs?.join(', '), b.meta.auteurs?.join(', ')) },
   type: { label: 'Catégorie', compare: (a, b) => categoryOf(a).rank - categoryOf(b).rank },
   univers: { label: 'Univers', compare: (a, b) => compareText(a.univers?.valeur, b.univers?.valeur) },
   annee: { label: 'Année', compare: (a, b) => (a.meta.annee ?? Infinity) - (b.meta.annee ?? Infinity) },

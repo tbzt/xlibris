@@ -89,7 +89,7 @@ function scopeTag(kind) {
     ? `Fiche commune : les membres de « ${getLibrary()?.nom ?? ''} » la voient et peuvent la modifier.`
     : (getSettings().partageLectures
       ? 'À vous : vos lectures terminées sont visibles des membres (Menu → Famille) ; note et avis restent à vous.'
-      : 'À vous seul : les autres membres ne le voient pas.');
+      : 'À vous uniquement : les autres membres ne le voient pas.');
   return el('span', { className: `scope-tag ${kind}`, title: help }, kind);
 }
 
@@ -228,11 +228,15 @@ function notice(item, onBrowse) {
   const form = formOf(item); // S122 : un livre seulement ; « Roman » n'est pas dit deux fois, comme forme et comme genre
   const isForm = form && meta.genre?.trim().toLocaleLowerCase('fr') === form.label.toLocaleLowerCase('fr');
   const [workTitle, objectTitle] = noticeTitles(item); // S169 : « L'album », « Ce pressage »…
+  // Une ligne par rôle (S131) ; sur un film, « Réalisation » est déjà la ligne principale : les noms s'y joignent.
+  const main = peopleLabel(item);
+  const roles = othersOf(item).map(({ role, noms }) => [capitalize(ROLES[role].mot), noms]);
+  const alsoMain = roles.find(([label]) => label === main)?.[1] ?? [];
   const parts = {
     [workTitle]: {
       Catégorie: categoryPath(item), // S27 : rayon et catégorie (« Livres › Roman »)
-      [peopleLabel(item)]: indexed('personne', meta.auteurs, item),
-      ...Object.fromEntries(othersOf(item).map(({ role, noms }) => [capitalize(ROLES[role].mot), indexed('personne', noms, item)])), // S131
+      [main]: indexed('personne', [...(meta.auteurs ?? []), ...alsoMain], item),
+      ...Object.fromEntries(roles.filter(([label]) => label !== main).map(([label, noms]) => [label, indexed('personne', noms, item)])),
       [seriesLabel(item.type)]: names(meta.serie, byText, onBrowse),
       [tomeLabel(item.type)]: meta.tome,
       Gamme: names(meta.gamme, byText, onBrowse),
@@ -242,7 +246,7 @@ function notice(item, onBrowse) {
       Genre: !isForm && names(meta.genre, byFilter('genre'), onBrowse, meta.genre && !solidGenre(item) ? [meta.genre] : []), // S119
       Styles: names(meta.styles, byFilter('style'), onBrowse, deducedStyles(item)),
       'Système de jeu': meta.systeme, // S34
-      Joueurs: playersText(meta), // S35 : jeux
+      Joueureuses: playersText(meta), // S35 : jeux
       Durée: durationText(meta),
       Âge: ageText(meta),
       Mécanismes: meta.mecanismes?.join(', '),
@@ -297,7 +301,7 @@ function notice(item, onBrowse) {
 // Noms des champs dans la provenance ; les identifiants techniques sont réunis sous « identifiant ».
 const PROVENANCE_LABELS = {
   ...FIELD_LABELS, titre: 'titre', sousTitre: 'sous-titre', edition: 'édition', prixInitial: 'prix', systeme: 'système', typeOuvrage: 'type d\'ouvrage',
-  contributions: 'rôles', hauteur: 'hauteur', forme: 'forme', titreOriginal: 'titre original', notes: 'notes', mecanismes: 'mécanismes', univers: 'univers', joueursMin: 'joueurs', joueursMax: 'joueurs', dureeMin: 'durée', dureeMax: 'durée', ageMin: 'âge',
+  contributions: 'rôles', hauteur: 'hauteur', forme: 'forme', titreOriginal: 'titre original', notes: 'notes', mecanismes: 'mécanismes', univers: 'univers', joueursMin: 'joueureuses', joueursMax: 'joueureuses', dureeMin: 'durée', dureeMax: 'durée', ageMin: 'âge',
 };
 const fieldNames = (champs = []) => [...new Set(champs.map((field) => PROVENANCE_LABELS[field] ?? 'identifiant'))].join(', ');
 
@@ -461,7 +465,7 @@ function requestBlock(item, loan) {
   const request = getMyRequest(item.id);
   if (!requestsOpen() || (!request && !canBeAsked(item))) return null;
   const library = getLibrary();
-  const owner = memberProfile(library.id, library.proprietaire, 'Le propriétaire');
+  const owner = memberProfile(library.id, library.proprietaire, 'La personne propriétaire');
   const lent = loan ? el('p', { className: 'loan-current' }, loanText(loan)) : '';
   if (loan?.uid === getUser()?.uid && !request) return lent; // prêté sans être passé par une demande
   const block = el('div', { className: 'record-loan record-request' });
@@ -522,7 +526,7 @@ function circleToggle(item, rerender) {
     saveItem(next);
     rerender(next);
     offerUndo(horsCercle ? 'Montré à votre cercle.' : 'Retiré de votre cercle.', () => saveItem(item));
-  } }), el('label', { htmlFor: id }, 'Montré à mon cercle d\'amis'));
+  } }), el('label', { htmlFor: id }, 'Montré à mon cercle'));
 }
 
 /** Ligne de prêt : état courant et action (prêter, marquer comme rendu). */
@@ -554,7 +558,7 @@ function loanBlock(item, rerender) {
     const error = el('p', { className: 'note', role: 'status' });
     const form = el('form', { className: 'loan-form' },
       el('div', { className: 'field' }, el('label', { htmlFor: 'loan-to' }, 'Prêté à'), who, memberList,
-        members.length ? el('p', { className: 'note' }, 'Un membre de vos bibliothèques choisi dans la liste verra ce prêt dans son Colophon.') : ''),
+        members.length ? el('p', { className: 'note' }, 'Un·e membre de vos bibliothèques choisi·e dans la liste verra ce prêt dans son Colophon.') : ''),
       el('div', { className: 'field' }, el('label', { htmlFor: 'loan-since' }, 'Depuis le'), since),
       el('div', { className: 'actions' },
         el('button', { className: 'primary' }, 'Enregistrer le prêt'),
@@ -808,11 +812,11 @@ function editionsBlock(item, { onOpen, colorOf }, editable, rerender) {
   };
   const small = (label, other, onclick) => el('button', { type: 'button', className: 'link', 'aria-label': `${label} : ${nameOf(other)}`, onclick }, label);
   const situation = (other) => [POSSESSION_LABELS[other.possession], other.lecture?.statut && statusLabelsFor(other)?.[other.lecture.statut]].filter(Boolean).join(', ');
-  const why = { titre: isMusic(item) ? 'Même titre, même artiste' : 'Même titre, même auteur', original: 'Même titre original' };
+  const why = { titre: isMusic(item) ? 'Même titre, même artiste' : 'Même titre, même auteurice', original: 'Même titre original' };
   return strate('record-editions', editionsTitle(item), linked.length ? countOf(linked.length, 'autre') : 'à confirmer',
     linked.length ? el('ul', { className: 'drift-list' }, ...linked.map((other) => row(other, situation(other),
       editable && linkedByYou(other) && other.oeuvre === item.oeuvre ? small('Séparer', other, () => write(unlinkEdition(all, other), 'Éditions séparées.')) : ''))) : '',
-    maybe.length ? el('ul', { className: 'drift-list is-maybe' }, ...maybe.map(({ item: other, raison }) => row(other, `${item.type === 'jdr' && raison === 'titre' ? 'Même titre, même gamme ou auteur' : why[raison]}. Est-ce la même œuvre\u00a0?`,
+    maybe.length ? el('ul', { className: 'drift-list is-maybe' }, ...maybe.map(({ item: other, raison }) => row(other, `${item.type === 'jdr' && raison === 'titre' ? 'Même titre, même gamme ou auteurice' : why[raison]}. Est-ce la même œuvre\u00a0?`,
       small('Oui, la relier', other, () => write(linkEditions(all, item, other), 'Éditions reliées.')),
       small('Non', other, () => { leave(refusalKey(item, other), { id: item.id, texte: `autre édition : ${other.meta.titre}` }, item.meta.titre); rerender(item); })))) : '');
 }
@@ -999,7 +1003,7 @@ function giftBlock(item, rerender) {
   };
   const reservation = getReservation(item.id);
   const texts = {
-    free: [`Envie de l'offrir ? Réservez-le : les autres membres le verront, pas ${getLibrary()?.profils?.[getLibrary()?.proprietaire]?.nom || 'le propriétaire'}.`, 'Je l\'offre', reserveGift],
+    free: [`Envie de l'offrir ? Réservez-le : les autres membres le verront, pas ${getLibrary()?.profils?.[getLibrary()?.proprietaire]?.nom || 'la personne propriétaire'}.`, 'Je l\'offre', reserveGift],
     mine: [`Vous l'offrez (réservé le ${formatDay(reservation?.date)}).`, 'Annuler la réservation', cancelGift],
     taken: [`Déjà réservé par ${reservation?.nom} pour être offert.`, null, null],
   };
@@ -1316,7 +1320,7 @@ function estimationBlock(item, rerender) {
       ` (${estimation.enVente} en vente sur `,
       el('a', { href: comparable.url, target: '_blank', rel: 'noopener noreferrer' }, 'Discogs'),
       `, relevé le ${formatDay(comparable.date)}).`),
-    el('p', { className: 'note' }, 'Prix le plus bas demandé par les vendeurs, pas un prix de vente constaté.'));
+    el('p', { className: 'note' }, 'Prix le plus bas demandé à la vente, pas un prix de vente constaté.'));
     // Suivi des cotes (S19) : évolution depuis le premier relevé, historique dépliable.
     const history = item.coteHistorique ?? [];
     const trend = quoteTrend(history);
@@ -1385,7 +1389,7 @@ function manualEstimationBlock(item, rerender) {
     const kinds = [sold && `${sold} vente${sold > 1 ? 's' : ''} constatée${sold > 1 ? 's' : ''}`,
       asked && `${asked} prix demandé${asked > 1 ? 's' : ''}`].filter(Boolean).join(', ');
     summary.push(el('p', {}, el('strong', {}, `Estimation : ${range}`), ` (${kinds}).`));
-    if (!sold) summary.push(el('p', { className: 'note' }, 'Prix demandés par des vendeurs, pas des ventes constatées.'));
+    if (!sold) summary.push(el('p', { className: 'note' }, 'Prix demandés à la vente, pas des ventes constatées.'));
     summary.push(el('ul', { className: 'comparables' }, ...comparables.map((entry) => el('li', {},
       el('a', { href: entry.url, target: '_blank', rel: 'noopener noreferrer' }, entry.source ?? 'annonce'),
       ` — ${money(entry.prix, 'EUR')}${entry.vendu ? ' (vendu)' : ''}${entry.etat ? `, ${entry.etat}` : ''}, relevé le ${formatDay(entry.date)} `,

@@ -112,7 +112,7 @@ export function renderShowcase(root) {
   const library = getLibrary();
   const back = el('p', {}, el('a', { href: '#/' }, 'Retour à la collection'));
   if (library?.proprietaire !== getUser()?.uid) {
-    root.replaceChildren(el('h1', {}, 'Vitrine'), el('p', {}, `« ${library?.nom ?? ''} » appartient à quelqu'un d'autre : seul son propriétaire peut en publier la wishlist.`), back);
+    root.replaceChildren(el('h1', {}, 'Vitrine'), el('p', {}, `« ${library?.nom ?? ''} » appartient à quelqu'un d'autre : seule la personne propriétaire peut en publier la wishlist.`), back);
     return () => {};
   }
 
@@ -131,7 +131,7 @@ export function renderShowcase(root) {
     key: library.id,
     build: (signature) => buildShowcase(getItems(), { ...options, exclus: [...options.exclus], signature }, today()),
     choices: () => ({ prix: options.prix, liens: options.liens, exclus: [...options.exclus] }),
-    changed: 'Votre wishlist ou vos choix ont changé depuis : les visiteurs voient encore l\'ancienne version.',
+    changed: 'Votre wishlist ou vos choix ont changé depuis : la page publique montre encore l\'ancienne version.',
   });
 
   function refresh() {
@@ -157,7 +157,7 @@ export function renderShowcase(root) {
   root.replaceChildren(
     el('p', {}, el('a', { href: '#/' }, 'Retour à la collection')),
     el('h1', { tabIndex: -1 }, 'Vitrine de la wishlist'),
-    el('p', {}, `Une page à part, lisible sans compte par toute personne qui en a l'adresse. Elle montre une copie de la wishlist de « ${library.nom} » : couverture, titre, auteur, éditeur, année, catégorie et envie. Vos photos de couverture et le reste de votre bibliothèque n'y sont pas.`),
+    el('p', {}, `Une page à part, lisible sans compte par toute personne qui en a l'adresse. Elle montre une copie de la wishlist de « ${library.nom} » : couverture, titre, auteurice, éditeur, année, catégorie et envie. Vos photos de couverture et le reste de votre bibliothèque n'y sont pas.`),
     panel.live,
     el('div', { className: 'showcase-form' },
       el('div', { className: 'field' }, el('label', { htmlFor: title.id }, 'Titre, visible de tous'), title),
@@ -165,8 +165,8 @@ export function renderShowcase(root) {
       check('show-links', 'Montrer les liens « vu chez »', 'liens'),
       chooser),
     panel.actions,
-    el('p', { className: 'note' }, 'La vitrine ne change que lorsque vous la mettez à jour. La fermer la retire aussitôt, mais une copie qu\'un visiteur aurait enregistrée ne peut pas être reprise.'),
-    el('h2', {}, 'Ce que verra un visiteur'),
+    el('p', { className: 'note' }, 'La vitrine ne change que lorsque vous la mettez à jour. La fermer la retire aussitôt, mais une copie que quelqu\'un aurait enregistrée ne peut pas être reprise.'),
+    el('h2', {}, 'Aperçu de la page publique'),
     panel.preview);
   showList();
   refresh();

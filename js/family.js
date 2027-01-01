@@ -12,7 +12,7 @@ import { isDay } from './schema.js';
 export const OLD_LOAN_DAYS = 90;
 
 export function newReservation(uid, name, date) {
-  return { par: uid, nom: String(name ?? '').trim() || 'Un membre', date };
+  return { par: uid, nom: String(name ?? '').trim() || 'Un·e membre', date };
 }
 
 /**
@@ -37,7 +37,7 @@ export function sharedReading(uid, name, record) {
   const finished = passees.filter(({ statut, fin }) => statut === 'lu' && fin);
   if (!current.statut && !current.debut && !current.fin && !finished.length) return null;
   const lecture = { ...current, ...(finished.length ? { passees: finished } : {}) };
-  return { uid, nom: String(name ?? '').trim() || 'Un membre', item, lecture, volume: volume ?? {}, maj, ...(lecteur ? { lecteur } : {}) };
+  return { uid, nom: String(name ?? '').trim() || 'Un·e membre', item, lecture, volume: volume ?? {}, maj, ...(lecteur ? { lecteur } : {}) };
 }
 
 /**
