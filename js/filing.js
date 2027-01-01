@@ -7,6 +7,8 @@ import { personKey } from './names.js';
 import { contributionsOf } from './roles.js';
 import { normalize } from './search.js';
 import { apartFromSeries, sequels, tomeNumber } from './series.js';
+import { systemName } from './systems.js';
+import { tidied } from './tidy.js';
 import { withVolume } from './volume.js';
 
 const DRAWN = ['bd', 'manga', 'comics'];
@@ -217,16 +219,24 @@ export function cleanNotice(meta, known = NO_NAMES) {
     const names = cleanAuthors(meta.auteurs, known);
     if (names.join('|') !== meta.auteurs.join('|')) next.auteurs = names;
   }
-  return Object.keys(next).some((field) => next[field] !== meta[field]) ? next : meta;
+  if (typeof meta.systeme === 'string') next.systeme = systemName(meta.systeme);
+  for (const [field, value] of Object.entries(tidied(next))) { // S181 ; un champ vidé s'en va : absent, une autre source peut le donner
+    if (value === null) delete next[field];
+    else next[field] = value;
+  }
+  return Object.keys(meta).some((field) => next[field] !== meta[field]) ? next : meta;
 }
 
+const WRITTEN = ['titre', 'sousTitre', 'serie', 'editeur', 'auteurs', 'collection', 'gamme', 'edition', 'systeme'];
 /** Ce qui est mal écrit sur une fiche : { meta, champs } ou null. Ce que vous avez saisi reste. */
 export function writtenBetter(item, known) {
   const cleaned = cleanNotice(item.meta, known);
   if (cleaned === item.meta) return null;
   const kept = { ...cleaned };
-  for (const field of ['titre', 'serie', 'editeur', 'auteurs']) if (isManual(item, field)) { if (field in item.meta) kept[field] = item.meta[field]; }
+  for (const field of WRITTEN) if (isManual(item, field)) { if (field in item.meta) kept[field] = item.meta[field]; }
+  // Le sous-titre devenu titre ne se perd pas si le titre, lui, est de votre main.
+  if (kept.titre === item.meta.titre && cleaned.titre !== item.meta.titre && item.meta.sousTitre) kept.sousTitre = item.meta.sousTitre;
   const meta = kept.titre !== item.meta.titre ? withVolume(kept) : kept;
-  const champs = ['titre', 'serie', 'tome', 'editeur', 'auteurs'].filter((field) => meta[field] !== item.meta[field]);
+  const champs = [...WRITTEN, 'tome'].filter((field) => meta[field] !== item.meta[field]);
   return champs.length ? { meta, champs } : null;
 }

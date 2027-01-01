@@ -13,6 +13,7 @@ import { bestCover } from '../cover-url.js';
 import { philibertTopFeatures } from '../games.js';
 import { parseCode } from '../isbn.js';
 import { normalize } from '../search.js';
+import { isShelf, rangeOfPath } from '../tidy.js';
 import { candidate, fetchFrom, htmlToText, innerDiv, yearFrom } from './common.js';
 import { bedethequePageToFields } from './bedetheque.js';
 import { grogPageToFields } from './grog.js';
@@ -118,7 +119,7 @@ export function rangeAndTitle(name, crumb) {
     const range = name.slice(0, cut).trim();
     return { gamme: range, titre: range, sousTitre: name.slice(cut + 3).trim() || null };
   }
-  return { gamme: crumb?.trim() || null, titre: name, sousTitre: null };
+  return { gamme: isShelf(crumb) ? null : crumb?.trim() || null, titre: name, sousTitre: null }; // S181 : « Initiation au Jeu de Rôle » est un rayon
 }
 
 /** HTML d'une page produit → champs meta / ids, ou null sans bloc « Product ». */
@@ -132,7 +133,8 @@ export function pageToFields(html, url) {
 
   const path = crumbs(blocks);
   // Black Book : le fil d'Ariane se termine par la gamme (« … › Chroniques Oubliées › CO Contemporain 2e édition »).
-  const gamme = site.source === 'blackbook' && path.length > 2 ? path.at(-1) : null;
+  // S181 : « … › Gamme › Campagnes », la dernière rubrique n'est qu'un rayon de la boutique.
+  const { gamme = null, edition = null } = site.source === 'blackbook' && path.length > 2 ? rangeOfPath(path) : {};
   // Philibert : pas de marque, l'éditeur est la rubrique qui suit « Par éditeurs ».
   const byPublisher = path.findIndex((entry) => normalize(entry) === 'par editeurs');
   const editeur = text(product.brand) ?? text(product.manufacturer) ?? text(product.publisher)
@@ -159,6 +161,7 @@ export function pageToFields(html, url) {
       contributions: rows.illustrations ? [...creators.map((nom) => ({ nom, role: boardGame ? 'concepteur' : 'auteur' })), ...rows.illustrations.map((nom) => ({ nom, role: 'illustrateur' }))] : null,
       editeur: row('editeur') ?? editeur,
       gamme: named?.gamme ?? gamme,
+      ...(edition ? { edition } : {}),
       annee: yearFrom(property(product, 'Année de sortie') ?? row('annee de sortie') ?? row('date de sortie') ?? product.datePublished ?? product.releaseDate),
       pages: Number(product.numberOfPages) || Number(String(row('nombre de pages') ?? '').match(/\d+/)?.[0]) || null,
       // S118 : plusieurs genres → un genre et des styles ; un jeu de société garde le sien tel quel.

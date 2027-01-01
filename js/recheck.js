@@ -10,7 +10,11 @@ import { SHEET_SOURCE } from './spreadsheet.js';
 import { printed } from './media.js';
 
 const words = (text) => new Set(normalize(text ?? '').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2));
-const sharesWord = (a, b) => [...words(a)].some((word) => words(b).has(word));
+const letters = (text) => normalize(text ?? '').replace(/[^\p{L}\p{N}]+/gu, '');
+const singular = (word) => word.replace(/[sx]$/, '');
+/** S181 : un pluriel, une espace de trop ou un titre d'une lettre n'en font pas un autre ouvrage. */
+const sharesWord = (a, b) => { const theirs = new Set([...words(b)].map(singular)); return [...words(a)].some((word) => theirs.has(singular(word))); };
+const sameLetters = (ours, theirs) => ours.some((a) => letters(a) && theirs.some((b) => letters(a) === letters(b)));
 
 /** Origines qui sont de la main de l'utilisateur : ses saisies, son tableur. */
 const OWN = [MANUAL, SHEET_SOURCE];
@@ -28,7 +32,7 @@ export function compareToSources(item, groups, date, { pannes = [], reprise = fa
   const { picks } = consistentPicks(first, detectedKind(first) ?? item.type);
   const same = Object.fromEntries(Object.entries(picks).filter(([, pick]) => {
     const { titre, serie } = pick.fields.meta ?? {};
-    return !titre || sharesWord([item.meta.titre, item.meta.serie, item.meta.gamme].filter(Boolean).join(' '), [titre, serie].filter(Boolean).join(' '));
+    return !titre || sameLetters([item.meta.titre, item.meta.serie, item.meta.sousTitre], [titre, serie]) || sharesWord([item.meta.titre, item.meta.serie, item.meta.gamme].filter(Boolean).join(' '), [titre, serie].filter(Boolean).join(' '));
   }));
   if (!Object.keys(same).length) {
     const { titre } = Object.values(picks)[0].fields.meta;

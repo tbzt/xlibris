@@ -123,10 +123,17 @@ export const isEmptied = (item, field) => {
   return isManual(item, field) && (Array.isArray(value) ? !value.length : !String(value ?? '').trim());
 };
 
+/**
+ * S181 : relecture de la bibliothèque, faite à votre demande, fiche par fiche. Une valeur déduite, affichée comme telle, mais vérifiée : elle vaut pour
+ * les autres volumes de la gamme, et aucune autre déduction ne la remplace.
+ */
+export const REVIEW_SOURCE = 'relecture';
+export const isReviewed = (item, field) => (item.sources ?? []).some(({ nom, champs }) => nom === REVIEW_SOURCE && champs?.includes(field));
+
 /** Styles déduits, parmi ceux du volume. */
 export function deducedStyles(item) {
   const styles = item.meta?.styles ?? [];
-  const entry = (item.sources ?? []).find(({ deduit, champs }) => deduit && champs?.includes('styles'));
+  const entry = (item.sources ?? []).find(({ nom, deduit, champs }) => deduit && nom !== REVIEW_SOURCE && champs?.includes('styles'));
   if (!entry) return [];
   if (!entry.styles) return isManual(item, 'styles') ? [] : styles;
   const known = new Set(entry.styles.map((style) => normalize(style)));
@@ -138,7 +145,7 @@ export function solidStyles(item) {
   return (item.meta?.styles ?? []).filter((style) => !deduced.has(style));
 }
 /** Genre saisi ou donné par une source, sinon null. */
-export const solidGenre = (item) => (item.meta?.genre?.trim() && fieldState(item, 'genre') !== 'deduit' ? item.meta.genre.trim() : null);
+export const solidGenre = (item) => (item.meta?.genre?.trim() && (fieldState(item, 'genre') !== 'deduit' || isReviewed(item, 'genre')) ? item.meta.genre.trim() : null);
 
 /** Champs en désaccord, non tranchés : [{ field, values: [{ source, valeur }] }]. */
 export const disagreements = (item) => Object.keys(item.preuves ?? {}).filter((field) => COMPARED[field] && fieldState(item, field) === 'desaccord')

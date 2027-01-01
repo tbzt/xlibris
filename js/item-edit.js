@@ -3,6 +3,7 @@
 import { cloudService } from './pdf.js';
 import { parseRange, rangeText } from './games.js';
 import { COMPARED, deducedStyles, isManual } from './evidence.js';
+import { parseCode } from './isbn.js';
 import { formNamedBy } from './catalog.js';
 import { closeBorrow } from './borrow.js';
 import { cleanIssue, issueTitle, parsePeriod, periodYear } from './issues.js';
@@ -15,7 +16,8 @@ export const MANUAL_SOURCE = 'manuel';
 const TEXT_FIELDS = ['titre', 'sousTitre', 'editeur', 'collection', 'serie', 'tome', 'gamme', 'edition', 'langue', 'couvertureUrl', 'genre', 'forme', 'systeme', 'typeOuvrage', 'titreOriginal'];
 const NUMBER_FIELDS = ['annee', 'pages', 'ageMin'];
 const ID_FIELDS = ['isbn', 'ean', 'issn'];
-const cleanId = (field, text) => { const code = text.replace(/[\s-]/g, ''); return field === 'issn' ? code.toUpperCase().replace(/^(\d{4})(\d{3}[\dX])$/, '$1-$2') : code; }; // l'ISSN garde son trait d'union
+const cleanId = (field, text) => { const code = text.replace(/[\s-]/g, ''); if (field === 'isbn') return parseCode(code)?.isbn13 ?? code; // S181 : un ISBN à dix chiffres prend sa forme actuelle
+  return field === 'issn' ? code.toUpperCase().replace(/^(\d{4})(\d{3}[\dX])$/, '$1-$2') : code; }; // l'ISSN garde son trait d'union
 
 const sameValue = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const withoutEmpty = (object) => Object.fromEntries(Object.entries(object).filter(([, value]) => (

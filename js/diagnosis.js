@@ -45,6 +45,8 @@ function codeProblem({ ids }) {
   return wrong ? `${wrong} n'est pas un code valide.` : null;
 }
 
+/** S181 : la boutique Black Book vend à part le livre et son PDF ; la page du second n'a ni ISBN ni auteur. */
+const isPdfPage = ({ ids, supports }) => /\/produit\/\d+PDF\//.test(ids?.pageUrl ?? '') && !supports?.includes('pdf');
 /** Champs essentiels absents qu'aucune recherche groupée ne remplira : pas de code, ou cherchés en vain. */
 export function incomplete(item) {
   const code = [item.ids?.isbn, item.ids?.ean].find(Boolean);
@@ -53,7 +55,7 @@ export function incomplete(item) {
   if (item.trouve) return null; // S113 : une réponse attend d'être validée
   const games = rayonOf(item) === 'ludotheque' && item.type !== 'jdr'; // un jeu de société n'a pas toujours d'auteur nommé
   const missing = missingFields(item).filter((field) => NAMES[field] && !(games && field === 'auteurs'));
-  return missing.length ? `Sans ${missing.map((field) => NAMES[field]).join(', ').replace(/, ([^,]*)$/, ' ni $1')}${code ? ', cherché en vain' : ''}.` : null;
+  return missing.length ? `Sans ${missing.map((field) => NAMES[field]).join(', ').replace(/, ([^,]*)$/, ' ni $1')}${code ? ', cherché en vain' : ''}.${isPdfPage(item) ? ' Sa page est celle du PDF : celle du livre donnerait le reste.' : ''}` : null;
 }
 
 /** Volumes possédés d'une même série qui se disputent un tome sous des titres différents : Map id → phrase. */

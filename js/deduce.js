@@ -6,6 +6,8 @@ import { DEDUCED_SOURCE, MANUAL, isEmptied, solidGenre, solidStyles } from './ev
 import { cleanStyles } from './genre.js';
 import { printed } from './media.js';
 import { normalize } from './search.js';
+import { deduceSystem } from './systems.js';
+import { knownPublisher } from './tidy.js';
 
 const AUTHOR_VOLUMES = 2; // un seul autre livre ne dit pas le genre d'un auteur
 
@@ -80,6 +82,7 @@ function withDeduced(item, fields, date) {
   return { ...item, meta: { ...item.meta, ...fields }, sources: [...sources, { nom: DEDUCED_SOURCE, date, champs: [...new Set([...(entry?.champs ?? []), ...given])], deduit: true, ...(styles ? { styles } : {}) }] };
 }
 export const withDeducedGenre = (item, { genre }, date) => withDeduced(item, { genre }, date);
+export const withDeducedSystem = (item, { systeme }, date) => withDeduced(item, { systeme }, date); // S181
 export const withDeducedStyles = (item, { styles }, date) => withDeduced(item, { styles }, date);
 
 /** Volumes qui ont des styles non déduits, par catégorie et par série ou gamme (S118). */
@@ -138,6 +141,12 @@ export function inFamily(item, items, date) {
     const known = name && items.find((other) => sameKind(other, next) && key(other.meta[field]) === name)?.meta[field].trim();
     if (known && known !== next.meta[field]) next = { ...next, meta: { ...next.meta, [field]: known } };
   }
+  if (next.meta.editeur && printed(next.type)) { // S181 : l'éditeur aussi
+    const editeur = knownPublisher(next.meta.editeur, items.filter(({ type }) => printed(type)));
+    if (editeur !== next.meta.editeur) next = { ...next, meta: { ...next.meta, editeur } };
+  }
+  const system = deduceSystem(next, items); // S181
+  if (system) next = withDeducedSystem(next, system, date);
   const deduced = deduceGenre(next, items);
   if (deduced?.sure) next = withDeducedGenre(next, deduced, date);
   const styles = deduceStyles(next, items); // S118

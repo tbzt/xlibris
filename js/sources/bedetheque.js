@@ -4,6 +4,7 @@
 
 import { genreFromLabels } from '../genre.js';
 import { parseCode } from '../isbn.js';
+import { registrantPrefix } from '../publisher.js';
 import { normalize } from '../search.js';
 
 const HOST = 'https://www.bedetheque.com';
@@ -124,6 +125,7 @@ const samePublisher = (one, other) => { const [a, b] = [plain(one), plain(other)
 /**
  * L'album de la page qui est ce volume : { album, sur, proche } ou null. Même ISBN : sûr. Sinon même titre et un même auteur, ou même tome de la même
  * série chez le même auteur : une autre impression, dont on ne reprend pas l'année ; chez un autre éditeur (proche: false), ni la couverture non plus.
+ * S181 : sans éditeur sur la fiche, le préfixe de l'ISBN dit si c'est le même ; et la page d'un autre ISBN n'est pas celle de ce volume.
  */
 export function albumFor(item, albums) {
   const isbn = item.ids?.isbn;
@@ -132,10 +134,10 @@ export function albumFor(item, albums) {
   const near = albums.filter(({ meta }) => samePerson(meta.auteurs, item.meta.auteurs));
   const titled = near.filter(({ meta }) => plain(meta.titre) === plain(item.meta.titre) && (!item.meta.tome || !meta.tome || Number(meta.tome) === Number(item.meta.tome)));
   const numbered = item.meta.serie && item.meta.tome ? near.filter(({ meta }) => withoutArticle(meta.serie) === withoutArticle(item.meta.serie) && Number(meta.tome) === Number(item.meta.tome)) : [];
-  const ours = ({ meta }) => samePublisher(meta.editeur, item.meta.editeur);
+  const ours = ({ meta, ids }) => (item.meta.editeur || !isbn || !ids.isbn ? samePublisher(meta.editeur, item.meta.editeur) : registrantPrefix(ids.isbn) === registrantPrefix(isbn));
   const album = titled.find(ours) ?? titled[0] ?? (numbered.length === 1 ? numbered[0] : null);
   if (!album) return null;
   const proche = ours(album);
   const { annee, editeur, couvertureUrl, ...work } = album.meta;
-  return { album: { ...album, meta: proche ? { ...work, editeur, couvertureUrl } : work, ids: { isbn: null, pageUrl: proche ? album.ids.pageUrl : null } }, sur: false, proche };
+  return { album: { ...album, meta: proche ? { ...work, editeur, couvertureUrl } : work, ids: { isbn: null, pageUrl: proche && !(isbn && album.ids.isbn) ? album.ids.pageUrl : null } }, sur: false, proche };
 }

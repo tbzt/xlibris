@@ -3,14 +3,17 @@
 
 import { applyBulk } from './bulk.js';
 import { CATEGORY_LABELS, isMusicType, rayonOf } from './catalog.js';
-import { deduceGenre, deduceStyles, genreIndex, outdatedGenre, outdatedStyles, styleIndex, withDeducedGenre, withDeducedStyles } from './deduce.js';
+import { deduceGenre, deduceStyles, genreIndex, outdatedGenre, outdatedStyles, styleIndex, withDeducedGenre, withDeducedStyles, withDeducedSystem } from './deduce.js';
 import { genreSpellings, harmonize } from './diagnosis.js';
-import { deducedStyles, solidGenre, solidStyles } from './evidence.js';
+import { deducedStyles, isEmptied, solidGenre, solidStyles } from './evidence.js';
 import { betterType, nameBook, seriesProposals, typeText, writtenBetter } from './filing.js';
 import { spellingKey } from './genre.js';
 import { markManual } from './item-edit.js';
+import { printed } from './media.js';
 import { genreInStyles, sharpen } from './precise.js';
 import { normalize } from './search.js';
+import { deduceSystem } from './systems.js';
+import { publisherSpellings } from './tidy.js';
 import { isLeft, isRefused } from './upkeep.js';
 import { withVolume } from './volume.js';
 
@@ -33,6 +36,8 @@ function respell(item, chosen, date) {
   const sources = (item.sources ?? []).map((source) => (source.deduit && source.champs?.includes('styles') ? { ...source, styles: deduced } : source));
   return { ...item, meta, sources: markManual(sources, changed, date) };
 }
+
+const TIDIED = { sousTitre: 'sous-titre', collection: 'collection', gamme: 'gamme', edition: 'édition', systeme: 'système' }; // S181
 
 /** Ce que la bibliothèque dit d'elle-même (S54), sans interroger personne : genre des autres tomes, tome resté dans le titre. */
 export function localProposals(items, refusals, date) {
@@ -73,7 +78,8 @@ export function localProposals(items, refusals, date) {
   const written = items.filter(({ type }) => !isMusicType(type) && rayonOf({ type }) !== 'films').map((item) => ({ item, better: writtenBetter(item, known) })).filter(({ better }) => better).map(({ item, better: { meta, champs } }) => ({
     item, cle: `${champs.includes('tome') ? 'tome' : 'ecrit'}:${item.id}:${champs.join(',')}`, champs,
     text: [champs.includes('titre') && `titre « ${meta.titre} »`, champs.includes('serie') && `série « ${meta.serie} »`, champs.includes('tome') && `tome ${meta.tome}`,
-      champs.includes('auteurs') && `${meta.auteurs.length > 1 ? 'auteurs' : 'auteur'} : ${meta.auteurs.join(', ')}`, champs.includes('editeur') && `éditeur : ${meta.editeur}`].filter(Boolean).join(', '),
+      champs.includes('auteurs') && `${meta.auteurs.length > 1 ? 'auteurs' : 'auteur'} : ${meta.auteurs.join(', ')}`, champs.includes('editeur') && `éditeur : ${meta.editeur}`,
+      ...Object.entries(TIDIED).map(([field, label]) => champs.includes(field) && (meta[field] ? `${label} « ${meta[field]} »` : `sans ${label} « ${item.meta[field]} »`))].filter(Boolean).join(', '),
     apply: (current) => {
       const next = writtenBetter(current, known);
       return next ? { ...current, meta: next.meta, sources: markManual(current.sources ?? [], next.champs, date) } : current;
@@ -105,6 +111,20 @@ export function localProposals(items, refusals, date) {
       return { ...current, meta: { ...current.meta, [champ]: valeur, ...(alsoTitle ? { titre: valeur } : {}) }, sources: markManual(current.sources ?? [], alsoTitle ? [champ, 'titre'] : [champ], date) };
     },
   }));
+  // S181 : un éditeur écrit de plusieurs façons ; le système de jeu du reste de la gamme.
+  const books = items.filter(({ type }) => printed(type));
+  const houses = publisherSpellings(books);
+  const published = books.filter(({ meta }) => houses.has(meta.editeur?.trim())).map((item) => {
+    const editeur = houses.get(item.meta.editeur.trim());
+    return {
+      item, cle: `ecriture:${item.id}:editeur:${editeur}`, champs: ['editeur'], text: `éditeur « ${item.meta.editeur.trim()} », écrit « ${editeur} » ailleurs`,
+      apply: (current) => ({ ...current, meta: { ...current.meta, editeur }, sources: markManual(current.sources ?? [], ['editeur'], date) }),
+    };
+  });
+  const systems = items.filter((item) => item.type === 'jdr' && !isEmptied(item, 'systeme')).map((item) => ({ item, found: deduceSystem(item, items) })).filter(({ found }) => found).map(({ item, found }) => ({
+    item, cle: `systeme:${item.id}:${found.systeme}`, champs: ['systeme'], text: `système : ${found.systeme}, ${found.raison}`,
+    apply: (current) => withDeducedSystem(current, found, date),
+  }));
   // S173 : au bon rayon, d'après la notice ou vos volumes ; la série d'un tome qui n'en a pas, ou qui porte son propre titre.
   const placed = items.map((item) => ({ item, better: betterType(item, items) })).filter(({ better }) => better).map(({ item, better }) => ({
     item, unsure: !better.sur, cle: `accord:${item.id}:type:${better.valeur}`, champs: ['type'], text: typeText(better),
@@ -129,5 +149,5 @@ export function localProposals(items, refusals, date) {
       apply: (current) => respell(current, chosen, date),
     }];
   });
-  return [...[...written, ...volumes, ...placed, ...joined, ...uniform.filter(({ cle }) => !already.has(cle)), ...styles, ...spelled].filter(({ cle }) => !isLeft(refusals, cle)), ...genres];
+  return [...[...written, ...volumes, ...placed, ...joined, ...uniform.filter(({ cle }) => !already.has(cle)), ...styles, ...spelled, ...published, ...systems].filter(({ cle }) => !isLeft(refusals, cle)), ...genres];
 }
