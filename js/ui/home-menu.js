@@ -69,7 +69,7 @@ const SETTINGS = [
   ['apparence', 'Apparence', 'style, ambiance'],
   ['bibliotheques', 'Membres et partage', 'créer, renommer, inviter'],
   ['sauvegarde', 'Sauvegarde'],
-  ['tableur', 'Importer un tableur'],
+  ['tableur', 'Tableur', 'importer, exporter'],
   ['avance', 'Avancé', 'clés des sources, relais, outils'],
 ];
 /** S115 : une ligne par réglage, qui ouvre l'écran Réglages au bon endroit. Sans compte ouvert, seulement ce qui reste réglable. */

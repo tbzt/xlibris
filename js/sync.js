@@ -26,7 +26,7 @@ export function syncText({ error = '', pendingWrites = false, pendingCount = 0, 
     const since = sinceText(syncedAt, today);
     return since ? `Hors ligne : copie locale, ${since}.` : 'Hors ligne : copie locale.';
   }
-  if (waiting) return `Envoi de ${waiting}…`;
+  if (waiting) return pendingCount ? `Envoi de ${waiting}…` : 'Envoi des modifications…';
   if (fromCache) return 'Synchronisation…';
   return '';
 }

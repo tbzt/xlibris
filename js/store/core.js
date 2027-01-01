@@ -11,6 +11,7 @@ import { packOperations, sizeOf } from '../batches.js';
 import { sharedReadingId } from '../family.js';
 import { firebaseConfig } from '../firebase-config.js';
 import { foldedShelves } from '../folding.js';
+import { isHidden } from '../removals.js';
 import { unknownOf } from '../keep.js';
 import { canEdit } from '../libraries.js';
 import { cleanProfile } from '../profile.js';
@@ -91,6 +92,7 @@ export const state = {
   florileges: new Map(), // florilèges de ce compte (users/{uid}/florileges, S66), toutes bibliothèques
   vitrines: new Map(), // vitrines publiées par ce compte, par bibliothèque (users/{uid}/vitrines, S64)
   rafale: [], // codes scannés en rafale ou hors ligne (users/{uid}/rafale), toutes bibliothèques
+  retraits: [], // S195 : volumes supprimés ici hors ligne, en attente du réseau (js/removals.js)
   items: [], // volumes affichés : rawItems + lectures personnelles
   settings: cleanSettings(readLocalSettings()),
   pendingWrites: false,
@@ -154,12 +156,12 @@ export const getUser = () => state.user;
 export const getItems = () => state.items;
 export const getItem = (id) => state.items.find((item) => item.id === id);
 export const getSettings = () => state.settings;
-export const getSync = () => ({ pendingWrites: state.pendingWrites, pendingCount: state.pendingCount ?? 0, fromCache: state.fromCache, syncedAt: state.syncedAt, error: state.error });
+export const getSync = () => ({ pendingWrites: state.pendingWrites || state.retraits.some(({ change }) => !change), pendingCount: state.pendingCount ?? 0, fromCache: state.fromCache, syncedAt: state.syncedAt, error: state.error });
 export const getLibraries = () => state.libraries;
 export const getLibrary = () => state.libraries.find(({ id }) => id === state.libraryId) ?? null;
 export const canEditLibrary = () => canEdit(getLibrary(), state.user?.uid);
 /** Lectures personnelles de toutes les bibliothèques : [{ key, bibliotheque, item, lecture, etats, volume }]. */
-export const getReadings = () => [...state.lectures].map(([key, record]) => ({ ...record, key }));
+export const getReadings = () => [...state.lectures].filter(([, record]) => !isHidden(state.retraits, record.bibliotheque, record.item)).map(([key, record]) => ({ ...record, key }));
 export const getReceivedInvitations = () => state.invitationsRecues;
 export const getSentInvitations = () => state.invitationsEnvoyees;
 export const getReservation = (itemId) => state.reservations.get(itemId) ?? null;

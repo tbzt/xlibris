@@ -83,7 +83,7 @@ function islandPanel(view, id) {
   const head = el('h3', { className: 'isle-panel-title' }, island.nom, ' ', el('span', { className: 'isle-panel-count' }, countOf(island.cells.length, 'volume')));
   const parts = [head, kind ? el('p', { className: 'isle-panel-kind' }, kind) : ''];
   if (!island.id) {
-    parts.push(el('p', { className: 'isle-panel-more' }, el('a', { href: '#/inventaire' }, 'Compléter les genres')));
+    parts.push(el('p', { className: 'isle-panel-more' }, el('a', { href: '#/entretien' }, 'Compléter les genres')));
     return parts;
   }
   const byId = new Map(view.map.islands.map((entry) => [entry.id, entry]));
@@ -520,7 +520,7 @@ export function renderArchipelago(container, items, ctx) {
     el('div', { className: 'isle-title' },
       el('h2', {}, 'Archipel'),
       el('span', { className: 'isle-total' }, islandCount.toLocaleString('fr'), el('span', { className: 'visually-hidden' }, ` île${islandCount > 1 ? 's' : ''}`))),
-    shore ? el('p', { className: 'note' }, `${countOf(shore.cells.length, 'livre')} sans genre, sur le rivage. `, el('a', { href: '#/inventaire' }, 'Compléter les genres')) : '',
+    shore ? el('p', { className: 'note' }, `${countOf(shore.cells.length, 'livre')} sans genre, sur le rivage. `, el('a', { href: '#/entretien' }, 'Compléter les genres')) : '',
     el('div', { className: 'isle-tools' }, compass, el('span', { className: 'choices segmented isle-zooms', role: 'group', 'aria-label': 'Zoom' }, ...view.zoomButtons, whole), view.trailTools),
     tideControls(view, width < 640),
     ctx.isles.news?.text ? el('p', { className: 'note isle-news', role: 'status' }, ctx.isles.news.text) : '');

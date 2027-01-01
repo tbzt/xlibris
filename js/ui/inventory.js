@@ -65,13 +65,12 @@ function inventoryTable(items) {
     if (!byCategory.has(key)) byCategory.set(key, { caption: `${RAYON_LABELS[rayon]} › ${name}`, list: [] });
     byCategory.get(key).list.push(item);
   }
-  const none = { none: 'aucun volume' };
 
   return el('div', { className: 'inventory' },
     el('div', { className: 'print-only inventory-head' }, signature(getSignature()), el('p', {}, `${getLibrary()?.nom ?? 'Bibliothèque'} — inventaire au ${formatDay(today())}`)),
     el('div', { className: 'stats-grid' },
       figure(owned.length.toLocaleString('fr'), agree(owned.length, 'volume possédé', 'volumes possédés')),
-      figure(money(totalPaid), 'prix payés', `${countOf(paid.length, 'volume', 'volumes', none)} sur ${owned.length.toLocaleString('fr')} avec un prix saisi`),
+      figure(paid.length ? money(totalPaid) : '—', 'prix payés', paid.length ? `${countOf(paid.length, 'volume')} sur ${owned.length.toLocaleString('fr')} avec un prix saisi` : 'aucun prix saisi'), // S195 : « 0,00 € » disait un total
       figure(estimated.length ? rangeText({ min: totalMin, max: totalMax }) : '—', 'estimation indicative',
         estimated.length ? `${countOf(estimated.length, 'volume estimé', 'volumes estimés')}, d'après des annonces sourcées` : 'aucun volume estimé (il faut des annonces sourcées)')),
     ...[...byCategory.values()].map(({ caption, list }) => {

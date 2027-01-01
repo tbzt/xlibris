@@ -14,6 +14,7 @@ import { mergeUpkeep } from '../upkeep.js';
 import { readerKey } from '../readers.js';
 import { agree, countOf } from '../words.js';
 import { el } from './dom.js';
+import { fileNameOf, saveFile } from './save-file.js';
 import { formatDay } from './view-helpers.js';
 
 const LAST_KEY = 'bibliotheque.sauvegardes'; // { idBibliothèque: jour }, sur cet appareil
@@ -28,23 +29,13 @@ export function lastBackups() {
   }
 }
 
-function download(text, filename) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 /** Enregistre le fichier d'une bibliothèque ; retourne ce qu'il contient et ce qui lui manque. */
 async function exportLibrary(library, suffix = '') {
   const [items, photos] = await Promise.all([getLibraryItems(library.id), getAllPhotos(library.id)]);
   const kept = [...items, ...getUnreadable(library.id).map(({ item }) => item)]; // S193 : la sauvegarde garde aussi une fiche abîmée, telle quelle
   const personal = getPersonalData(library.id, items);
   const day = localDay();
-  const slug = library.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  download(createBackup(kept, getSettings(), photos, { id: library.id, nom: library.nom }, personal), `${slug || 'bibliotheque'}-sauvegarde-${day}${suffix}.json`);
+  saveFile(createBackup(kept, getSettings(), photos, { id: library.id, nom: library.nom }, personal), `${fileNameOf(library.nom)}-sauvegarde-${day}${suffix}.json`);
   const problems = backupProblems(kept, photos);
   if (!problems.photosAbsentes) {
     localStorage.setItem(LAST_KEY, JSON.stringify({ ...lastBackups(), [library.id]: day }));

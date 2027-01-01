@@ -9,6 +9,7 @@ import { sharedReading } from '../family.js';
 import { carryReading } from '../keep.js';
 import { overlayItems, readingRecord, readingSnapshot, splitItem } from '../libraries.js';
 import { ME, readerKey, readerOf } from '../readers.js';
+import { isHidden } from '../removals.js';
 import {
   changesBetween, headsOf, isGesture, newRevision, reconcile, sameValue, staleRevisions, valueAt, withChanges, withoutAnswered,
   withoutHollow,
@@ -110,7 +111,8 @@ function reunion(ref, data, options) {
 const overlays = new WeakMap(); // volume stocké → volume affiché (overlayItems)
 
 export function overlaid(rawItems = state.rawItems, lectures = state.lectures, libraryId = state.libraryId, reader = readerOf(state.readers, libraryId)) {
-  return overlayItems(rawItems, (item) => lectures.get(readerKey(libraryId, item.id, reader)), state.items, overlays, markOrigin);
+  const shown = state.retraits.length ? rawItems.filter(({ id }) => !isHidden(state.retraits, libraryId, id)) : rawItems; // S195
+  return overlayItems(shown, (item) => lectures.get(readerKey(libraryId, item.id, reader)), state.items, overlays, markOrigin);
 }
 
 /** Lecture personnelle à écrire, avec ce qu'une version plus récente y a mis (S77) ; null s'il n'y a rien à garder. */

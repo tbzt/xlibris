@@ -1,6 +1,7 @@
 // Scanner, un seul parcours (S188) : un code ou un titre est d'abord cherché dans la copie locale ; trouvé, rien n'est écrit. Sinon les sources
 // donnent une fiche à ajouter ; tout objet scanné reste dans la file jusqu'à son ajout (S52, queue-panel.js). En consultation : la réponse seule.
 
+import { alreadyHere } from '../already.js';
 import { issueText, issueTitle, nextIssue, parseIssue, periodText, sameIssue, titleWithTome, tomeText } from '../issues.js';
 import { knownPeriodicals, matchPeriodicals, periodicalId, resolveTitle } from '../periodicals.js';
 import { joinPress, parsePress, pressMemory, readIssue, samePressTitle, splitPress, titlesForPress } from '../press-code.js';
@@ -159,6 +160,11 @@ function resultBadge({ type, meta }) {
   const matches = sameWork(verifyGroups().flatMap(({ items }) => items), { type: resolveKind(type || 'livre').type, meta }, rayonOfType);
   const badge = workBadge(matches);
   return badge ? el('span', { className: 'work-badge' }, badge) : '';
+}
+/** S195 : ce que l'on a déjà de sa série, de sa gamme, des mêmes personnes ; null s'il n'y a rien à dire. */
+function aroundList(type, meta) {
+  const lines = alreadyHere(verifyGroups().flatMap(({ items }) => items), { type: resolveKind(type || 'livre').type, meta });
+  return lines.length ? el('ul', { className: 'verdict-around' }, ...lines.map((line) => el('li', {}, line))) : null;
 }
 const sameWorkBox = (text) => text && el('div', { className: 'same-work', role: 'status' }, el('p', {}, text));
 
@@ -461,10 +467,13 @@ export function renderScan(root) {
     answer.dataset.code = byTitle ? '' : text;
     answer.replaceChildren(box);
   }
-  /** Les notices ont donné le titre, et il n'est pas là non plus sous un autre code. */
-  function confirmAbsent() {
-    const headline = answer.querySelector('.verdict-absent > .verdict-text');
-    if (headline) headline.textContent = absentText();
+  /** Les notices ont donné le titre, et il n'est pas là non plus sous un autre code : le dire, avec ce que l'on a déjà autour (S195). */
+  function confirmAbsent(type, meta) {
+    const headline = answer.querySelector('.verdict > .verdict-text');
+    if (!headline) return;
+    if (headline.parentElement.classList.contains('verdict-absent')) headline.textContent = absentText();
+    answer.querySelector('.verdict-around')?.remove();
+    headline.after(aroundList(type, meta) ?? '');
   }
 
   /**
@@ -500,6 +509,8 @@ export function renderScan(root) {
         if (!results.some(({ status: s, value }) => s === 'fulfilled' && value.some(({ fields }) => fields.meta?.titre))) { unsure('Aucun catalogue n\'a donné le titre de ce code'); return; }
         const headline = card.querySelector('.verdict-text');
         if (headline) headline.textContent = absentText();
+        const { fields } = results.flatMap((outcome) => (outcome.status === 'fulfilled' ? outcome.value : [])).find(({ fields: found }) => found.meta?.titre);
+        headline?.after(aroundList(fields.type ?? fallback, fields.meta) ?? '');
         status.textContent = `${absentText()} — ${verdict.label}`;
       });
   }
@@ -1228,7 +1239,7 @@ export function renderScan(root) {
     });
 
     const known = sameWorkNote(typeOf(state), meta, state.code);
-    if (!known && done) confirmAbsent();
+    if (!known && done) confirmAbsent(typeOf(state), meta);
     result.replaceChildren(el('article', { className: 'proposal' },
       sameWorkBox(known) || '',
       el('div', { className: 'proposal-summary' },

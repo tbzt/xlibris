@@ -131,6 +131,7 @@ export function createDevice(server, { user, online = true } = {}) {
   function commit(operations) {
     for (const operation of operations) if (operation.kind !== 'delete') { try { written(operation.kind === 'update' ? view(operation.path) ?? {} : view(operation.path), operation); } catch (error) { if (error.code === 'invalid-argument') throw error; } }
     const promise = new Promise((resolve, reject) => device.queue.push({ operations, resolve, reject }));
+    device.queue.at(-1).done = promise;
     queueMicrotask(refresh);
     send();
     return promise;
@@ -179,6 +180,8 @@ export function createDevice(server, { user, online = true } = {}) {
         commit: async () => commit(operations),
       };
     },
+    /** Se résout quand les écritures faites jusqu'ici ont reçu leur réponse, acceptées ou non. */
+    waitForPendingWrites: async () => { await Promise.allSettled(device.queue.map(({ done }) => done)); },
     getDoc: async (ref) => snapshotOf(ref.path),
     getDocFromServer: async (ref) => { needNetwork(); return snapshotOf(ref.path); },
     getDocs: async (target) => querySnapshot(target),

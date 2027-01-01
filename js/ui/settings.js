@@ -2,6 +2,8 @@
 
 import { APP_VERSION } from '../version.js';
 import { renderLibrariesSection } from './libraries-settings.js';
+import { isCopyKept } from '../keep-copy.js';
+import { renderSheetExport } from './sheet-export.js';
 import { renderSheetImport } from './sheet-import.js';
 import { mountThemePicker } from './theme-picker.js';
 import { parseBackup } from '../backup.js';
@@ -61,9 +63,13 @@ const template = `
 
 <details class="settings-group" id="sauvegarde"><summary><h2>Sauvegarde</h2></summary>
   <div id="backup"></div>
+  <p id="copy-kept" class="note"></p>
   </details>
 
-<details class="settings-group" id="tableur"><summary><h2>Importer un tableur</h2></summary>
+<details class="settings-group" id="tableur"><summary><h2>Tableur</h2></summary>
+  <h3>Exporter</h3>
+  <div id="sheet-export"></div>
+  <h3>Importer</h3>
   <p class="note">Fichier CSV (exporté d'un tableur, de Goodreads, de Babelio…), lu sur cet appareil et jamais envoyé.
     Les volumes s'ajoutent à la bibliothèque affichée, après un aperçu.</p>
   <div id="sheet-import"></div>
@@ -203,6 +209,11 @@ export function renderSettings(root) {
     for (const button of root.querySelectorAll('#demo-load, #demo-remove')) button.disabled = true;
   }
 
+  isCopyKept().then((kept) => {
+    find('#copy-kept').textContent = kept === true ? 'Copie hors ligne de cet appareil : le navigateur s\'engage à ne pas l\'effacer pour gagner de la place.'
+      : kept === false ? 'Copie hors ligne de cet appareil : le navigateur pourrait l\'effacer s\'il manque de place. Ce qui est envoyé reste dans votre compte.' : '';
+  });
+  renderSheetExport(find('#sheet-export'), { enabled: ready });
   renderSheetImport(find('#sheet-import'), { enabled: ready && canEditLibrary() });
 
   for (const { id } of KEY_SERVICES) find(`#key-${id}`).value = getKey(id);

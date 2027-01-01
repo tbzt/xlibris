@@ -8,6 +8,8 @@ import { renderMaintenance } from './ui/upkeep.js';
 import { renderCollection } from './ui/collection.js';
 import { renderAccess } from './ui/access.js';
 import { renderDenied } from './ui/denied.js';
+import { keepCopy } from './keep-copy.js';
+import { mountRemovalsBanner } from './ui/removals-banner.js';
 import { mountRequestsBanner } from './ui/requests-banner.js';
 import { mountInvitationsBanner } from './ui/invitations-banner.js';
 import { mountUpdateNote } from './ui/update-note.js';
@@ -141,7 +143,9 @@ function dismissSplash() {
 // Une nouvelle vue n'est construite qu'au changement de compte, d'état ou de bibliothèque ;
 // les vues suivent elles-mêmes les changements d'items.
 let shown = '';
+let copyAsked = false;
 subscribe(() => {
+  if (!copyAsked && getStatus() === 'ready') { copyAsked = true; keepCopy(); } // S195
   applyTheme();
   showSync();
   const current = `${getStatus()}:${getUser()?.uid ?? ''}:${getLibrary()?.id ?? ''}`;
@@ -198,6 +202,7 @@ window.addEventListener('online', showSync);
 window.addEventListener('offline', showSync);
 mountMenuButton(document.getElementById('menu')); // S116
 mountInvitationsBanner(document.getElementById('invitations'));
+mountRemovalsBanner(document.getElementById('removals')); // S195
 mountRequestsBanner(document.getElementById('requests')); // S78
 applyTheme();
 shown = `${getStatus()}::`;

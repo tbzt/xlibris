@@ -20,6 +20,9 @@ import {
 import { rememberPeople, saveReaders } from './store/people.js';
 import { libraryRef, myProfile } from './store/profile.js';
 import { anthologyShowcaseKey, revokeShowcase } from './store/showcases.js';
+import {
+  deferRemovals, forgetRemovals, isUnderway, loadRemovals, mustWait, settleRemovals, settled,
+} from './store/removals.js';
 import { readableOf } from './store/unreadable.js';
 import {
   asReading, changeOperation, deletedHere, gestures, itemOperations, overlaid, plainItem, readingOperations, recordOperations, reunite,
@@ -44,6 +47,7 @@ import { changesBetween, sameValue, settleConflict } from './revision.js';
 import { APP_VERSION } from './version.js';
 
 export { getUnreadable } from './store/unreadable.js';
+export { getDisputedRemovals } from './store/removals.js';
 export { getExlibris, getSignature, ownsLibrary, restoreIdentity, saveExlibris, saveProfile } from './store/profile.js';
 export { getReaders, getLibraryReader, getItemsReadBy, addReader, renameReader, removeReader, setLibraryReader } from './store/people.js';
 export {
@@ -134,6 +138,7 @@ function openLibrary(libraryId, attempt = 0) {
       fromCache: snapshot.metadata.fromCache,
     });
     if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) reunite(snapshot);
+    if (!snapshot.metadata.fromCache) settleNow(); // S195
   }, (error) => {
     if (state.libraryId !== libraryId) return;
     // Refus juste après la création ou un changement de droits : nouvel essai, puis abandon.
@@ -407,6 +412,7 @@ onAuthStateChanged(auth, (user) => {
   }
   const { uid, displayName, email } = user;
   update({ status: 'loading', user: { uid, displayName, email }, ...empty });
+  loadRemovals();
   stopSync = startSync({ uid, displayName, email });
 });
 
@@ -474,13 +480,23 @@ export function saveReadings(items) {
 // Lectures effacées avec un volume, gardées pour « Annuler » : celles des autres personnes ne sont pas dans la fiche (S61).
 const removedReadings = new Map(); // idVolume → [[clé, lecture]]
 
-/** Effacements d'un volume : fiche, photo, lectures de chaque personne et leurs copies partagées. */
-function deleteOperations(id) {
-  const readers = everyReader().filter((reader) => state.lectures.has(readerKey(state.libraryId, id, reader)));
-  const keys = readers.map((reader) => readerKey(state.libraryId, id, reader));
+/** S195 : les suppressions faites hors ligne, dès que le serveur répond. */
+const settleNow = () => settleRemovals(({ bibliotheque, item }) => { if (bibliotheque === state.libraryId) forgetHere(item); });
+globalThis.addEventListener?.('online', settleNow); // Firestore ne remarque pas toujours une coupure brève
+const readersOf = (id) => everyReader().filter((reader) => state.lectures.has(readerKey(state.libraryId, id, reader)));
+/** Ce volume n'est plus sur le serveur, ou va l'être : remis, il se récrira entier. */
+function forgetHere(id) {
+  const keys = readersOf(id).map((reader) => readerKey(state.libraryId, id, reader));
   deletedHere.add(itemRef(id).path);
   for (const path of [itemRef(id).path, ...keys.map((key) => readingRef(key).path)]) for (const memory of [revisions, gestures]) memory.delete(path);
   removedReadings.set(id, keys.map((key) => [key, state.lectures.get(key)]));
+}
+
+/** Effacements d'un volume : fiche, photo, lectures de chaque personne et leurs copies partagées. */
+function deleteOperations(id) {
+  const readers = readersOf(id);
+  const keys = readers.map((reader) => readerKey(state.libraryId, id, reader));
+  forgetHere(id);
   return [
     (batch) => batch.delete(itemRef(id)),
     (batch) => batch.delete(photoRef(id)),
@@ -494,6 +510,13 @@ function deleteOperations(id) {
  * Même identifiant : prêts, réservations et liens restent valables.
  */
 export function restoreItems(items, photos = []) {
+  const kept = new Set(forgetRemovals(items.map(({ id }) => id))); // S195 : supprimés hors ligne, ils n'étaient que cachés
+  const late = items.filter(({ id }) => isUnderway(id));
+  if (late.length) settled(late.map(({ id }) => id)).then(() => restoreItems(late, late.map((item) => photos[items.indexOf(item)])));
+  const gone = items.filter((item) => !kept.has(item.id) && !late.includes(item));
+  if (gone.length) putBack(gone, gone.map((item) => photos[items.indexOf(item)]));
+}
+function putBack(items, photos) {
   putItems(items);
   const reader = readerOf(state.readers, state.libraryId);
   commitInBatches(items.flatMap(({ id }) => (removedReadings.get(id) ?? [])
@@ -505,12 +528,22 @@ export function restoreItems(items, photos = []) {
 }
 export const restoreItem = (item, photo = null) => restoreItems([item], [photo]);
 
+/** S195 : hors ligne, la suppression attend le réseau, et ne se fait que si personne n'a modifié le volume ailleurs. */
 export function deleteItem(id) {
-  track(commitInBatches(deleteOperations(id)));
+  deleteItems([id]);
 }
 
 /** Supprime plusieurs volumes (actions groupées, S28) : fiches, photos et lectures, par lots. */
-export const deleteItems = (ids) => commitInBatches(ids.flatMap(deleteOperations));
+export function deleteItems(ids) {
+  forgetRemovals(ids); // « Supprimer quand même » : la question a sa réponse
+  if (mustWait()) deferRemovals(ids.map((id) => ({ id, readers: everyReader() })));
+  else track(commitInBatches(ids.flatMap(deleteOperations)));
+}
+/** Supprimé ici, modifié ailleurs (getDisputedRemovals) : il reste, et son souvenir de départ s'efface. */
+export function keepDisputed({ item, depart }) {
+  forgetRemovals([item]);
+  if (depart) removeDepartures([depart]);
+}
 
 // --- Départs (S143) : le volume quitte la bibliothèque, son souvenir reste dans l'espace personnel ---
 
@@ -531,10 +564,11 @@ export function departItems(items, details) {
   });
   update({ departs: new Map([...state.departs, ...departures]) }); // affichage immédiat
   // Le souvenir d'abord : si l'envoi s'arrête en route, on garde les deux plutôt que rien.
-  commitInBatches([
-    ...departures.map(([id, departure]) => weighed((batch) => batch.set(departureRef(id), departure), departure)),
-    ...items.flatMap(({ id }) => deleteOperations(id)),
-  ]);
+  const memories = departures.map(([id, departure]) => weighed((batch) => batch.set(departureRef(id), departure), departure));
+  if (mustWait()) { // S195
+    commitInBatches(memories);
+    deferRemovals(items.map(({ id }, index) => ({ id, readers: everyReader(), depart: departures[index][0] })));
+  } else commitInBatches([...memories, ...items.flatMap(({ id }) => deleteOperations(id))]);
   return departures.map(([id]) => id);
 }
 
