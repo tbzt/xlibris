@@ -4,7 +4,7 @@
 import { isMagazine, issueText, periodText, titleWithTome, tomeText } from '../issues.js';
 import { arrivalText } from '../arrival.js';
 import { localDay } from '../day.js';
-import { editionLabel, endWord, factsText, seriesLabel, tomeLabel } from '../media.js';
+import { editionLabel, endWord, factsText, seriesLabel, tomeLabel, printed } from '../media.js';
 import { ageText, durationText, playersText } from '../games.js';
 import { learnRatio, trueRatio } from '../cover-ratio.js';
 import { SALLES, salleOf, viewOf } from '../style.js';
@@ -56,6 +56,8 @@ import { beyondCard } from './beyond-card.js';
 import { el, icon } from './dom.js';
 import { renderEditForm } from './record-edit.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
+import { summaryChoice } from './summary-choice.js';
+import { chooseSummary } from '../blurb.js';
 import { WISH_LABELS, siteOf, withWish } from '../wish.js';
 import { DUE_SOON_DAYS, borrow, daysBetween, dueText, extendBorrow, giveBackBorrowed, isAtHome } from '../borrow.js';
 import { alignCampaign, campaignMembers, deliveryText, isAwaited, isLate, knownCampaigns, placeOrder, receiveOrder } from '../orders.js';
@@ -1585,13 +1587,25 @@ function pagesOf(item, rerender) {
 }
 
 /** Vos notes (S116), puis le résumé d'une source (S187) : quelques lignes, la suite repliée, et d'où il vient. */
-function notesBlock(item) {
+function notesBlock(item, rerender) {
   const notes = ownNotes(item);
   const resume = resumeOf(item);
   const { source, retouched } = resumeSource(item);
+  // S190 : voir les résumés des autres sources, et choisir.
+  const choice = canEditLibrary() && printed(item.type) && item.type !== 'magazine' ? summaryChoice(item, {
+    has: Boolean(resume), textOf: longText,
+    onChoose: (found) => {
+      const next = chooseSummary(item, found, today());
+      saveItem(next);
+      rerender(next);
+      offerUndo('Résumé gardé.', () => saveItem(item));
+    },
+  }) : '';
   const parts = [
     notes && strate('record-notes', ['Notes', scopeTag('commun')], '', longText(notes, `notes-${item.id}`)),
-    resume && strate('record-notes', ['Résumé', scopeTag('commun')], source ? `d'après ${sourceLabel(source.nom)}${retouched ? ', retouché par vous' : ''}` : '', longText(resume, `resume-${item.id}`)),
+    (resume || choice) && strate('record-notes', ['Résumé', scopeTag('commun')],
+      source && resume ? ['d\'après ', source.lien ? el('a', { href: source.lien, target: '_blank', rel: 'noopener noreferrer' }, sourceLabel(source.nom)) : sourceLabel(source.nom), retouched ? ', retouché par vous' : ''] : '',
+      resume ? longText(resume, `resume-${item.id}`) : '', choice),
   ].filter(Boolean);
   return parts.length > 1 ? el('div', {}, ...parts) : parts[0] ?? '';
 }
@@ -1790,11 +1804,11 @@ export function renderRecord(root, item, options) {
   root.replaceChildren(...(staged ? [
     keyed ? options.shelf?.() ?? '' : '',
     ...top,
-    el('div', { className: 'record-side' }, el('div', { className: 'loan-paper' }, pagesOf(item, rerender), lendingNow ? loan : ''), notesBlock(item)),
+    el('div', { className: 'record-side' }, el('div', { className: 'loan-paper' }, pagesOf(item, rerender), lendingNow ? loan : ''), notesBlock(item, rerender)),
     el('div', { className: 'record-first' }, ...urgent, ...first),
     el('div', { className: 'record-verso' }, ...verso),
     el('div', { className: 'record-end' }, kept, ...end),
-  ] : [...top, ...urgent, tiesFirst ? related : '', ...first, ...early.map((name) => blocks[name]), notesBlock(item), kept, ...verso, ...end,
+  ] : [...top, ...urgent, tiesFirst ? related : '', ...first, ...early.map((name) => blocks[name]), notesBlock(item, rerender), kept, ...verso, ...end,
     phone && (statuses || edit) ? el('div', { className: 'record-bar' }, statuses, edit) : '']));
   if (options.ahead) return; // S158 : d'avance, elle n'est pas encore dans la page ; qui la pose la règle (settleRecord)
   root.hidden = false;

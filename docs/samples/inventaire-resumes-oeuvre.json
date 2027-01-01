@@ -1,0 +1,14 @@
+{
+    "summaries": [
+        {
+            "key": "frwiki",
+            "name": "Wikipedia (fr)",
+            "lang": "fr",
+            "link": "https://fr.wikipedia.org/wiki/La_Nuit_des_temps",
+            "sitelink": {
+                "title": "La Nuit des temps",
+                "lang": "fr"
+            }
+        }
+    ]
+}

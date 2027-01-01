@@ -1,0 +1,20 @@
+{
+    "batchcomplete": true,
+    "query": {
+        "normalized": [
+            {
+                "fromencoded": false,
+                "from": "La_Nuit_des_temps",
+                "to": "La Nuit des temps"
+            }
+        ],
+        "pages": [
+            {
+                "pageid": 11908,
+                "ns": 0,
+                "title": "La Nuit des temps",
+                "extract": "La Nuit des temps est un roman de science-fiction de René Barjavel. Publié en 1968 aux Presses de la Cité, il reçoit le prix des Libraires l'année suivante."
+            }
+        ]
+    }
+}

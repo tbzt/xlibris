@@ -71,6 +71,6 @@ test('une source en panne : erreur, donc à redemander ; rien trouvé partout : 
   const real = globalThis.fetch;
   t.after(() => { globalThis.fetch = real; });
   globalThis.fetch = async () => new Response('', { status: 429 });
-  await assert.rejects(findSummary(book()), /quota/);
-  await assert.rejects(findSummary(book({ ids: {} })), /quota/);
+  await assert.rejects(findSummary(book(), {}, { patience: 0 }), /quota/);
+  await assert.rejects(findSummary(book({ ids: {} }), {}, { patience: 0 }), /quota/);
 });

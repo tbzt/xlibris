@@ -151,7 +151,7 @@ export async function search(query, keys)      // → Candidate[]
 
 | Type | Sources (ordre indicatif) | Clé |
 |---|---|---|
-| Livres FR, BD FR, JdR FR | BnF (SRU, et ses couvertures), Sudoc, Open Library, Google Books, Inventaire (S51) | aucune (sauf Google Books) |
+| Livres FR, BD FR, JdR FR | BnF (SRU, et ses couvertures), Sudoc, Open Library, Google Books, Inventaire (S51) ; résumés : aussi Wikipédia, par Inventaire (S190) | aucune (sauf Google Books) |
 | CD / vinyles | Discogs (recherche par `barcode`), MusicBrainz + Cover Art Archive | jeton Discogs |
 | Films, séries (DVD, Blu-ray) | BnF (S31 : EAN en zone 073, titre avec le type de document « h ») | aucune |
 | Jeux de société | BoardGameGeek XML API2 (S32, en attente) | jeton (application enregistrée) |

@@ -1,0 +1,15 @@
+{
+    "summaries": [
+        {
+            "text": "Le récit des aventures poétiques et symboliques d'un petit garçon venu d'une autre planète, et de sa rencontre avec un aviateur échoué dans le désert du Sahara.",
+            "name": "BNF",
+            "link": "https://catalogue.bnf.fr/ark:/12148/cb41023439w",
+            "lang": "fr",
+            "key": "wdt:P268",
+            "claim": {
+                "id": "41023439w",
+                "property": "wdt:P268"
+            }
+        }
+    ]
+}

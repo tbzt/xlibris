@@ -70,6 +70,26 @@ export async function lookupByCode(code) {
   return fields ? [candidate(name, 0.5, fields)] : [];
 }
 
+const TELLERS = { OpenLibrary: 'openlibrary', BNF: 'bnf' };
+/** Réponse de /api/data/summaries → [{ texte, source } | { article, lien }] (docs/samples/inventaire-resumes*.json). */
+export const toldBy = ({ summaries = [] } = {}) => summaries.flatMap(({ text, name: teller, key, sitelink, link }) => (text ? [{ texte: text, source: TELLERS[teller] ?? name }]
+  : key === 'frwiki' && sitelink?.title && link?.startsWith('https://fr.wikipedia.org/') ? [{ article: sitelink.title, lien: link }] : []));
+/** S190 : ce qu'Inventaire sait raconter d'une édition, puis de son œuvre. Il n'a pas de texte à lui : il rend ceux d'autres bases, ou l'article. */
+export async function summariesOf({ isbn, wikidata }) {
+  let uris = wikidata ? [`wd:${wikidata}`] : [];
+  if (isbn) {
+    const params = new URLSearchParams({ uris: `isbn:${isbn}`, relatives: 'wdt:P629', attributes: 'claims', lang: 'fr' });
+    const { entities = {} } = await fetchFrom(name, `${SERVICE}/api/entities/by-uris?${params}`);
+    const editions = Object.entries(entities).filter(([, { claims }]) => claims?.['wdt:P629']);
+    const works = new Set(editions.flatMap(([, { claims }]) => claims['wdt:P629']));
+    if (works.size > 1) return []; // un recueil : aucun de ces textes ne dit le volume
+    if (editions.length) uris = [editions[0][0], ...works];
+  }
+  const answers = [];
+  for (const uri of uris) answers.push(...toldBy(await fetchFrom(name, `${SERVICE}/api/data/summaries?${new URLSearchParams({ uri, langs: 'fr' })}`)));
+  return answers;
+}
+
 /** Genres des œuvres dont ces ISBN sont des éditions (S123), un par œuvre ; une seule requête. */
 export function workGenres({ entities = {} } = {}) {
   const works = new Set(Object.values(entities).flatMap(({ claims }) => claims?.['wdt:P629'] ?? []));

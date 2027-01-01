@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.160.0';
+const VERSION = '1.161.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -182,7 +182,7 @@ const APP_FILES = [
   'js/sources/wikidatagames.js',
   'js/spine.js',
   'js/stamps.js',
-  'js/summary.js', 'js/blurb.js', 'js/sources/summaries.js',
+  'js/summary.js', 'js/blurb.js', 'js/sources/summaries.js', 'js/ui/summary-choice.js',
   'js/style.js',
   'js/cover-ratio.js',
   'js/ui/showpiece.js',

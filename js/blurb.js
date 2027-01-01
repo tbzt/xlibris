@@ -5,7 +5,7 @@ import { parseCode } from './isbn.js';
 import { printed } from './media.js';
 import { normalize } from './search.js';
 import { htmlToText } from './sources/common.js';
-import { gives, resumeOf } from './summary.js';
+import { gives, resumeOf, withResumeApart } from './summary.js';
 
 const key = (text) => normalize(text ?? '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export const sameText = (a, b) => key(a) === key(b);
@@ -39,35 +39,45 @@ const COMICS = ['bd', 'comics', 'manga'];
 const ADAPTED = /facile|abrég|adapt|texte simplifié|lectures? clé|extrait/i;
 /**
  * Résumé d'une autre édition du même livre : même titre, même tome, même sorte d'ouvrage (« Le nom de la rose » est aussi une bande dessinée) ;
- * ni version facile, ni abrégé. Un texte qui s'ouvre sur un dialogue est un extrait : pris en dernier.
+ * ni version facile, ni abrégé. Un texte qui s'ouvre sur un dialogue est un extrait : pris en dernier. all : tous, pour choisir.
  */
-export function summaryFromEditions(records, { type, meta }) {
+export function summaryFromEditions(records, { type, meta }, { all = false } = {}) {
   const sort = (kind) => (COMICS.includes(kind) ? 'bd' : kind ?? 'livre');
   const tome = (value) => String(value ?? '').trim();
   const same = records.filter((record) => record.notes && sort(record.type) === sort(type) && tome(record.meta.tome) === tome(meta.tome) && sameText(record.meta.titre, meta.titre)
     && !ADAPTED.test([record.meta.collection, record.meta.sousTitre, record.meta.edition].filter(Boolean).join(' ')) && (!record.meta.langue || record.meta.langue === (meta.langue ?? 'fr')));
   const texts = same.map(({ notes }) => notes);
   const isQuote = (text) => /^["«“\s]*[—–-]/.test(text);
-  return bestSummary([...texts.filter((text) => !isQuote(text)), ...texts.filter(isQuote)], meta);
+  const ranked = [...texts.filter((text) => !isQuote(text)), ...texts.filter(isQuote)];
+  return all ? ranked : bestSummary(ranked, meta);
 }
 
 const AGAIN_DAYS = 180;
 /** Livres, bandes dessinées et jeux de rôle sans résumé. Pas ceux dont vous avez vidé le résumé, ni ceux dont le code désigne peut-être un autre ouvrage. */
 export const lacksSummary = (item) => printed(item.type) && item.type !== 'magazine' && !resumeOf(item) && !gives(item, 'resume', true) && !(item.soupcon && !item.verifie?.autre)
   && Boolean(item.meta.titre) && Boolean(parseCode(item.ids?.isbn ?? '')?.isbn13 || item.meta.auteurs?.length);
-/** Ceux à chercher ; en vain, une fois par six mois. */
+/** Ceux à chercher ; en vain, une fois par six mois. « resumes » : la S189 notait « resume », avant Inventaire et Wikipédia ; ceux-là se redemandent. */
 export const toSummarize = (items, today) => items.filter((item) => lacksSummary(item)
-  && !(item.recherches?.resume && (Date.parse(today) - Date.parse(item.recherches.resume)) / 86400000 < AGAIN_DAYS));
+  && !(item.recherches?.resumes && (Date.parse(today) - Date.parse(item.recherches.resumes)) / 86400000 < AGAIN_DAYS));
 
 /** La fiche, avec le résumé trouvé (findSummary) et sa source, ou seulement la date de la recherche. Un résumé déjà là n'est jamais remplacé. */
 export function withSummary(item, found, date) {
-  const searched = { ...item, recherches: { ...item.recherches, resume: date } };
+  const searched = { ...item, recherches: { ...item.recherches, resumes: date } };
   if (!found || !lacksSummary(item)) return searched;
-  const { resume, source } = found;
-  const sources = item.sources ?? [];
+  return { ...searched, resume: found.resume, sources: credited(item.sources ?? [], found, date) };
+}
+
+/** lien : l'article de Wikipédia, à citer avec son texte (CC BY-SA). */
+function credited(sources, { source, lien }, date) {
+  const page = lien ? { lien } : {};
   const known = sources.some(({ nom }) => nom === source);
-  return {
-    ...searched, resume,
-    sources: known ? sources.map((entry) => (entry.nom === source ? { ...entry, champs: [...new Set([...(entry.champs ?? []), 'resume'])] } : entry)) : [...sources, { nom: source, date, champs: ['resume'] }],
-  };
+  return known ? sources.map((entry) => (entry.nom === source ? { ...entry, ...page, champs: [...new Set([...(entry.champs ?? []), 'resume'])] } : entry)) : [...sources, { nom: source, date, champs: ['resume'], ...page }];
+}
+
+/** S190 : le résumé que vous avez choisi prend la place de l'autre, et sa source aussi. Vos notes ne bougent pas. */
+export function chooseSummary(item, found, date) {
+  const apart = withResumeApart(item);
+  const others = (apart.sources ?? []).map((entry) => (entry.champs?.includes('resume') ? { ...entry, champs: entry.champs.filter((field) => field !== 'resume') } : entry))
+    .filter((entry, index) => entry.champs?.length || !apart.sources[index].champs?.length);
+  return { ...apart, resume: found.resume, sources: credited(others, found, date) };
 }
