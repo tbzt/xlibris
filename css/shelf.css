@@ -1105,18 +1105,37 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .trust-missing p { flex: 1 1 12rem; }
 
 /* Trophées (S107) : la vitrine, les médailles, la jauge vers le palier suivant ; l'annonce, à la place du bandeau « Annuler ». */
-.trophies-page { max-width: 60rem; }
+.trophies-page { max-width: 72rem; }
 .trophies-total { margin: 0 0 var(--s-4); font-variant-numeric: tabular-nums; }
 .trophy-family { margin: var(--s-5) 0 0; }
-.trophy-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: var(--s-4) var(--s-5); margin: var(--s-3) 0 0; padding: 0; list-style: none; }
-.trophy { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: var(--s-3); align-items: start; transition: opacity .35s ease, transform .35s ease; }
+.trophy-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: var(--s-5); margin: var(--s-3) 0 0; padding: 0; list-style: none; }
+.trophy.is-open { grid-column: 1 / -1; }
+.trophy-head { position: relative; display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--s-3) var(--s-4); align-items: center; max-width: 30rem; }
+.trophy { transition: opacity .35s ease, transform .35s ease; }
 .trophy h3 { margin: 0; font: var(--label); }
 .trophy p { margin: .125rem 0 0; }
 .trophy-level { font-weight: 600; }
-.medal { width: 5rem; height: 5rem; }
-.medal-ground { fill: var(--card); stroke: none; }
-.medal-ring { fill: none; stroke: var(--accent); stroke-width: 1.6; }
-.medal-motif { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.trophy-open::after { content: ""; position: absolute; inset: 0; } /* toute la médaille répond, pas seulement les mots */
+.trophy-counted { margin-top: var(--s-4); }
+.trophy :is(.trophy-groups, .trophy-faces) { margin: 0; padding: 0; list-style: none; }
+.trophy-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: var(--s-4) var(--s-5); }
+.trophy-groups p { margin: 0 0 .375rem; overflow-wrap: anywhere; }
+.trophy-faces { display: flex; flex-wrap: wrap; gap: .5rem; }
+.trophy-faces a { display: block; color: inherit; text-decoration: none; }
+.medal { display: block; width: 7.5rem; height: 7.5rem; --metal: var(--bronze); --metal-line: var(--bronze-line); }
+.medal.is-level-2 { --metal: var(--argent); --metal-line: var(--argent-line); }
+.medal.is-level-3 { --metal: var(--or); --metal-line: var(--or-line); }
+.medal-row { margin: 0 0 var(--s-4); }
+.medal-row ul { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.medal-row a { display: inline-block; }
+.medal-row .medal { width: 4rem; height: 4rem; }
+.medal-row p { margin: .5rem 0 0; }
+.note-medals { display: flex; }
+.trophy-note > .note-medals { flex: none; gap: .25rem; }
+.trophy-note .medal { width: 4rem; height: 4rem; }
+.medal-ground { fill: var(--metal); stroke: var(--metal-line); stroke-width: 2; }
+.medal-ring { fill: none; stroke: var(--metal-line); stroke-width: 1.6; }
+.medal-motif { fill: none; stroke: var(--grave); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .trophy-gauge { margin-top: var(--s-2); }
 .trophy-gauge progress { display: block; width: 100%; max-width: 12rem; height: .5rem; accent-color: var(--accent); }
 .trophy-gauge p { font-size: var(--t-s); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -1129,6 +1148,10 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 @media print { .trophy-note { display: none; } }
 @media (max-width: 40rem) { /* S140 : un message à la fois, sur une ligne ; les autres attendent que celui des trophées soit fermé */
   .trophy-note { font-size: var(--t-s); }
+  .trophy-note .medal { width: 3rem; height: 3rem; }
+  .medal-row { margin-top: var(--s-3); }
+  .medal-row ul { gap: .25rem; }
+  .medal-row .medal { width: 2.75rem; height: 2.75rem; }
   body:has(.trophy-note:not([hidden])) :is(.backup-note, .collation-note) { display: none; }
   :is(.backup-note, .collation-note) { font-size: var(--t-xs); }
 }

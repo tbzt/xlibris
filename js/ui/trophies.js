@@ -6,45 +6,70 @@
 // un toucher montre tout ; animations réduites : tout d'un coup.
 
 import { isMagazine } from '../issues.js';
-import { MOTIFS } from '../exlibris.js';
-import { FAMILIES, LEVEL_NAMES, MEDAL_MOTIFS, TROPHIES, cleanTrophies, nextStep, progress, stepText } from '../trophies.js';
+import { createColorLookup, describeItem, spineTitle } from '../spine.js';
+import { toCloth } from '../style.js';
+import { FAMILIES, LEVEL_NAMES, METALS, TROPHIES, cleanTrophies, countedBy, nextStep, progress, stepText } from '../trophies.js';
 import { getItems, getLibrary, getLibraryReader, getSeriesTotals, getTrophies, getUser, saveTrophies, subscribe } from '../store.js';
+import { volumeHref } from '../volume-link.js';
+import { countOf } from '../words.js';
+import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
 import { emptyPlace } from './empty.js';
-import { draw } from './plate.js';
+import { medal, stepSentence } from './medal.js';
 import { formatDay } from './view-helpers.js';
 
 const CEREMONY = 3600; // ms, au plus, pour toutes les médailles
 const STEP_MAX = 420;
-const RINGS = [46, 41.5, 37]; // un filet par palier
+const SHOWN = 12; // volumes ou groupes montrés d'abord
+const FACES = 4; // couvertures par groupe
 
-/** La médaille : un disque cerné d'un filet par palier, le motif gravé au centre. */
-function medal(id, niveau) {
-  const shapes = [
-    { tag: 'circle', attrs: { cx: 50, cy: 50, r: 47.5, class: 'medal-ground' } },
-    ...RINGS.slice(0, niveau).map((r) => ({ tag: 'circle', attrs: { cx: 50, cy: 50, r, class: 'medal-ring' } })),
-    { tag: 'path', attrs: { d: MOTIFS[MEDAL_MOTIFS[id]][1], class: 'medal-motif', transform: 'translate(26 26) scale(2)' } },
-  ];
-  return draw('0 0 100 100', `medal is-level-${niveau}`, shapes);
-}
-
-const ORDINAL = ['', 'premier', 'deuxième', 'troisième'];
+let open = null; // trophée déplié : gardé pendant la visite, pour le retrouver au retour d'une fiche
 
 export function renderTrophies(root) {
+  open = new URLSearchParams(location.hash.split('?')[1] ?? '').get('id') ?? open;
   let revealed = false; // cérémonie jouée (ou sautée) dans cette visite
 
   function card({ id, nom, kind }, { niveau, date }, values, kinds) {
     const step = kinds.includes(kind) ? nextStep(id, values[id] ?? 0, niveau) : null;
-    return el('li', { className: 'trophy', 'data-id': id },
-      medal(id, niveau),
+    const shown = open === id;
+    return el('li', { className: `trophy${shown ? ' is-open' : ''}`, 'data-id': id },
+      el('div', { className: 'trophy-head' }, medal(id, niveau),
       el('div', { className: 'trophy-text' },
         el('h3', {}, nom),
-        el('p', { className: 'trophy-level' }, LEVEL_NAMES[niveau]),
+        el('p', { className: 'trophy-level' }, `${METALS[niveau]}, ${LEVEL_NAMES[niveau].toLowerCase()}`),
         el('p', {}, stepText(id, niveau)),
         date ? el('p', { className: 'note' }, `Depuis le ${formatDay(date)}`) : '',
         step ? el('div', { className: 'trophy-gauge' },
           el('progress', { max: step.cible, value: step.valeur, 'aria-hidden': 'true' }),
-          el('p', {}, `${step.valeur} sur ${step.cible} pour le ${ORDINAL[step.palier]} palier`)) : ''));
+          el('p', {}, stepSentence(step))) : '',
+        el('button', { type: 'button', className: 'link trophy-open', 'aria-expanded': String(shown), 'aria-label': `${nom} : ${shown ? 'replier' : 'voir ce qui compte'}`, onclick: () => {
+          open = shown ? null : id;
+          render();
+          const card = root.querySelector(`[data-id="${id}"]`);
+          card?.querySelector('.trophy-open').focus({ preventScroll: true });
+          card?.scrollIntoView({ block: 'nearest' });
+        } }, shown ? 'Replier' : 'Voir ce qui compte'))),
+      shown ? counted(id) : '');
+  }
+
+  /** Les volumes qui font avancer ce trophée, sous leur série, leur genre ou leur auteurice quand c'est cela qui compte. */
+  function counted(id) {
+    const items = getItems();
+    const colorOf = createColorLookup(items);
+    const { groupes, volumes } = countedBy(id, items, getSeriesTotals());
+    const face = (item) => el('li', {}, el('a', { href: volumeHref(item.id), title: item.meta.titre, 'aria-label': describeItem(item) },
+      coverImage(item, { className: 'strip-cover', loading: 'lazy' }) ?? plate('strip-cover', toCloth(colorOf(item)), spineTitle(item), item.meta.tome)));
+    const group = ({ nom, items: list }) => el('li', {},
+      el('p', {}, el('strong', {}, nom), ` ${countOf(list.length, 'volume')}`),
+      el('ul', { className: 'trophy-faces' }, ...list.slice(0, FACES).map(face)));
+    const [all, draw, className] = groupes ? [groupes, group, 'trophy-groups'] : [volumes, face, 'trophy-faces'];
+    const list = el('ul', { className }, ...all.slice(0, SHOWN).map(draw));
+    const more = all.length > SHOWN ? el('button', { type: 'button', className: 'link', onclick: () => {
+      list.append(...all.slice(SHOWN).map(draw));
+      list.children[SHOWN].querySelector('a')?.focus();
+      more.remove();
+    } }, `Tout montrer (${all.length.toLocaleString('fr')})`) : '';
+    return el('div', { className: 'trophy-counted' }, all.length ? list : el('p', { className: 'note' }, 'Plus rien ne compte pour ce trophée dans la bibliothèque affichée ; il reste à vous.'), more);
   }
 
   function ceremony(saved) {
@@ -99,6 +124,7 @@ export function renderTrophies(root) {
   }
 
   render();
+  if (open && location.hash.includes('id=')) requestAnimationFrame(() => root.querySelector(`[data-id="${CSS.escape(open)}"]`)?.scrollIntoView({ block: 'center' }));
   return subscribe(() => {
     if (root.querySelector('.is-unveiling')) return; // cérémonie en cours
     render();

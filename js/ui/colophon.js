@@ -6,6 +6,7 @@ import { getItems, getLibraryReader, getReaders, subscribe } from '../store.js';
 import { isTellable } from '../threads.js';
 import { el } from './dom.js';
 import { currentStory, renderLife } from './life.js';
+import { medalRow } from './medal.js';
 import { renderStats } from './stats.js';
 
 const TABS = { recit: 'Récit', chiffres: 'Chiffres' };
@@ -29,7 +30,8 @@ export function renderColophon(root) {
   const buttons = Object.entries(TABS).map(([value, label]) => el('button', { type: 'button', 'data-tab': value, onclick: () => { chosen = value; decided = true; tab = value; show(); } }, label));
   const people = el('div', { className: 'choices segmented', role: 'group', 'aria-label': 'Récit de' });
   const panel = el('div', { className: 'colophon-panel' });
-  root.replaceChildren(el('h1', {}, 'Colophon'), el('div', { className: 'choices segmented colophon-tabs', role: 'group', 'aria-label': 'Vue' }, ...buttons), people, panel);
+  const medals = el('div', {}, medalRow()); // S197
+  root.replaceChildren(el('h1', {}, 'Colophon'), medals, el('div', { className: 'choices segmented colophon-tabs', role: 'group', 'aria-label': 'Vue' }, ...buttons), people, panel);
 
   /** Les personnes peuvent arriver du réseau après l'ouverture. */
   let shownPeople = null;
@@ -51,6 +53,7 @@ export function renderColophon(root) {
   show();
   const unsubscribe = subscribe(() => {
     showPeople();
+    if (!medals.contains(document.activeElement)) medals.replaceChildren(medalRow());
     if (decided) return;
     const next = pick();
     if (next !== tab) { tab = next; show(); }

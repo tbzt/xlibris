@@ -6,6 +6,7 @@
 // (acheté, offert, d'occasion, emprunté : même avancée). « Belle endormie » exige une vraie date d'achat : l'entrée au
 // catalogue ne suffit pas (la collection a été saisie d'un coup).
 
+import { CATEGORIES } from './catalog.js';
 import { fieldState } from './evidence.js';
 import { isOnShelf } from './finds.js';
 import { isMagazine, weighed, weightOf } from './issues.js';
@@ -54,7 +55,14 @@ function seriesRead(items, totals, { loose = false } = {}) {
     if (!loose && (album.total == null || album.depasse)) return false;
     // un tome lu peut être un doublon souhaité ou rendu : on regarde tous les volumes du numéro
     return album.slots.every(({ n }) => items.some((item) => seriesDocId(item) === id && tomesOf(item).includes(n) && isRead(item)));
-  }).length;
+  });
+}
+
+/** Lu plus d'un an après son achat daté. */
+function sleptLong(item) {
+  const bought = item.manuel?.dateAchat;
+  if (!DAY.test(bought ?? '')) return false;
+  return archived(item).some(({ statut, fin }) => statut === 'lu' && DAY.test(fin ?? '') && daysBetween(bought, fin) > SLEEP_DAYS);
 }
 
 /**
@@ -75,14 +83,53 @@ export function progress(items, totals = new Map()) {
     rencontres: set(shelf.flatMap((item) => shown(item, 'auteurs') ?? []).map(key)),
     premiersPas: set(genres(items.filter(isRead))),
     lecteur: Math.floor(items.reduce((sum, item) => sum + timesRead(item) * weightOf(item), 0)),
-    traite: seriesRead(items, totals),
-    endormie: weighed(items.filter((item) => {
-      const bought = item.manuel?.dateAchat;
-      if (!DAY.test(bought ?? '')) return false;
-      return archived(item).some(({ statut, fin }) => statut === 'lu' && DAY.test(fin ?? '') && daysBetween(bought, fin) > SLEEP_DAYS);
-    })),
+    traite: seriesRead(items, totals).length,
+    endormie: weighed(items.filter(sleptLong)),
     passeur: items.reduce((sum, item) => sum + (item.prets ?? []).filter(({ rendu }) => rendu).length, 0),
   };
+}
+
+const lastRead = (item) => archived(item).filter(({ statut }) => statut === 'lu').map(({ fin }) => fin ?? '').sort().at(-1) ?? '';
+const newest = (dateOf) => (a, b) => dateOf(b).localeCompare(dateOf(a));
+
+/** Volumes rangés sous un nom : [{ nom, items }], les plus fournis d'abord. namesOf(item) : les noms de ce volume. */
+function grouped(items, namesOf, labelOf = (name) => name) {
+  const groups = new Map();
+  for (const item of items) {
+    for (const [id, name] of new Map(namesOf(item).filter((value) => value != null).map((value) => [key(value), value]))) {
+      if (!groups.has(id)) groups.set(id, { nom: labelOf(name), items: [] });
+      groups.get(id).items.push(item);
+    }
+  }
+  return [...groups.values()].sort((a, b) => b.items.length - a.items.length || a.nom.localeCompare(b.nom, 'fr'));
+}
+
+/**
+ * Ce qui fait avancer un trophée (S197) : { groupes: [{ nom, items }] } quand il compte des séries, des genres ou des personnes,
+ * { volumes } quand il compte des livres, le plus récent d'abord. Mêmes règles que progress.
+ */
+export function countedBy(id, items, totals = new Map()) {
+  const shelf = items.filter(isOnShelf);
+  const genre = (item) => [shown(item, 'genre')];
+  const series = (ids, from) => ids.map((serie) => from.filter((item) => seriesDocId(item) === serie)).map((volumes) => ({ nom: volumes[0].meta.serie.trim(), items: volumes.sort((a, b) => (tomesOf(a)[0] ?? Infinity) - (tomesOf(b)[0] ?? Infinity)) }))
+    .sort((a, b) => b.items.length - a.items.length || a.nom.localeCompare(b.nom, 'fr'));
+  switch (id) {
+    case 'catalogue': return { volumes: shelf.sort(newest((item) => item.dates?.ajout ?? '')) };
+    case 'integrale': {
+      const ids = [...new Set(shelf.filter((item) => !isMagazine(item)).map(seriesDocId).filter(Boolean))];
+      return { groupes: series(ids.filter((serie) => seriesAlbum(shelf, serie, totals.get(serie))?.complete), shelf) };
+    }
+    case 'rayons': return { groupes: grouped(shelf, ({ type }) => [type], (type) => CATEGORIES[type]?.plural ?? type) };
+    case 'siecle': return { groupes: grouped(shelf, (item) => [decadeOf(item)], (decade) => `Années ${decade}`).sort((a, b) => b.nom.localeCompare(a.nom)) };
+    case 'explorateur': return { groupes: grouped(shelf, genre) };
+    case 'rencontres': return { groupes: grouped(shelf, (item) => shown(item, 'auteurs') ?? []) };
+    case 'premiersPas': return { groupes: grouped(items.filter(isRead), genre) };
+    case 'lecteur': return { volumes: items.filter(isRead).sort(newest(lastRead)) };
+    case 'traite': return { groupes: series(seriesRead(items, totals), items.filter(isRead)) };
+    case 'endormie': return { volumes: items.filter(sleptLong).sort(newest(lastRead)) };
+    case 'passeur': return { volumes: items.filter(({ prets }) => prets?.some(({ rendu }) => rendu)).sort(newest(({ prets }) => prets.map(({ rendu }) => rendu || '').sort().at(-1))) };
+    default: return { volumes: [] };
+  }
 }
 
 /** Ce qui ne pourra pas compter, pour fixer des seuils réalistes. */
@@ -101,7 +148,7 @@ export function gaps(items, totals = new Map()) {
     series: ids.length,
     seriesTotalDit: ids.filter((id) => knownTotal(totals.get(id))).length,
     seriesSansTrou: ids.filter((id) => { const album = seriesAlbum(shelf, id); return album.slots.length > 1 && !album.incertain && !album.manquants.length && album.slots.every(({ item }) => isOnShelf(item)); }).length,
-    seriesLuesSansTotal: seriesRead(items, totals, { loose: true }),
+    seriesLuesSansTotal: seriesRead(items, totals, { loose: true }).length,
     pretsEnCours: items.reduce((sum, item) => sum + (item.prets ?? []).filter(({ rendu }) => !rendu).length, 0),
     lus: items.filter(isRead).length,
   };
@@ -134,6 +181,8 @@ export const MEDAL_MOTIFS = {
   premiersPas: 'lanterne', lecteur: 'livre', traite: 'plume', endormie: 'lune', passeur: 'navire',
 };
 export const LEVEL_NAMES = ['', 'Premier palier', 'Deuxième palier', 'Troisième palier'];
+/** Métal de la médaille, par palier (S197). */
+export const METALS = ['', 'Bronze', 'Argent', 'Or'];
 export const FAMILIES = ['Collectionner', 'Découvrir', 'Lire', 'Partager'];
 const byId = Object.fromEntries(TROPHIES.map((trophy) => [trophy.id, trophy]));
 export const trophyOf = (id) => byId[id];
@@ -145,6 +194,14 @@ export const levelOf = (id, value) => THRESHOLDS[id].filter((step) => value >= s
 export function nextStep(id, value, niveau) {
   if (niveau >= 3) return null;
   return { cible: THRESHOLDS[id][niveau], valeur: Math.min(value, THRESHOLDS[id][niveau]), palier: niveau + 1 };
+}
+
+/** Parmi les trophées obtenus, celui dont le palier suivant est le plus proche (S197) : { id, cible, valeur, palier }, ou null. */
+export function closestStep(values, obtenus, kinds = ['collection', 'personnel']) {
+  return TROPHIES.filter(({ id, kind }) => obtenus[id] && kinds.includes(kind))
+    .map(({ id }) => ({ id, ...nextStep(id, values[id] ?? 0, obtenus[id].niveau) }))
+    .filter(({ cible, valeur }) => cible && valeur < cible)
+    .sort((a, b) => b.valeur / b.cible - a.valeur / a.cible)[0] ?? null;
 }
 
 /**

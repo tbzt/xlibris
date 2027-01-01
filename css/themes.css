@@ -11,6 +11,7 @@
   --ribbon: #B3282D;
   --splash-ink: #F4EAD0; --splash-moon: #D9A04C; /* le « ö » de l'écran d'ouverture, comme les icônes */
   --splash: #26355F; /* fond de l'écran d'ouverture (S65) et des icônes, comme background_color de manifest.webmanifest */
+  --bronze: #CF9666; --bronze-line: #7A4620; --argent: #CBD0D4; --argent-line: #626A72; --or: #E8BE4E; --or-line: #84600E; --grave: #2A1A0E; /* S197 : métal des médailles, le même dans toutes les ambiances */
   --veil: #2A1D18; /* voile derrière le menu */
   /* Dos et couvertures d'un objet attendu : papier kraft et ficelle (S57). */
   --wrap: #C9AE86;

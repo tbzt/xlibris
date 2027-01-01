@@ -14,6 +14,7 @@ import { getItems, getLibrary, getLibraryReader, getSeriesTotals, getStatus, get
 import { announceText, cleanTrophies, levelOf, newLevels, progress, withLevel } from '../trophies.js';
 import { busy, idleFor } from './calm.js';
 import { el } from './dom.js';
+import { medal } from './medal.js';
 
 const SETTLE = 1500; // ms sans changement avant de compter : la collection a fini d'arriver
 const UNDO_WINDOW = 12000; // ms : un palier tout juste gagné se retire si le geste est annulé
@@ -70,7 +71,7 @@ function check() {
     recent.set(id, { before: obtenus[id] ?? null, niveau, at: Date.now() });
     obtenus[id] = withLevel(obtenus[id], niveau, localDay());
     queue.splice(0, queue.length, ...queue.filter((entry) => entry.id !== id));
-    announce({ id, text: announceText(id, niveau), link: 'Voir' });
+    announce({ id, niveau, text: announceText(id, niveau), link: 'Voir' });
     changed = true;
   }
   if (changed) saveTrophies({ obtenus, ceremonie: saved.ceremonie });
@@ -95,15 +96,19 @@ function show({ arriving = false } = {}) {
     return;
   }
   const note = document.getElementById('trophy-note');
-  if (location.hash === '#/trophees') queue.splice(0, queue.length, ...queue.filter(({ href }) => href)); // la vitrine montre déjà les trophées
+  if (location.hash.split('?')[0] === '#/trophees') queue.splice(0, queue.length, ...queue.filter(({ href }) => href)); // la vitrine montre déjà les trophées
   if (queue[0]?.href?.split('?')[0] === location.hash.split('?')[0]) queue.shift(); // on y est
   if (!queue.length || busy() || !note.hidden || !(arriving || calm())) return;
-  const [{ text, link, href = '#/trophees' }, ...others] = queue[0].href ? queue.splice(0, 1) : queue.filter((entry) => !entry.href);
+  const [first, ...others] = queue[0].href ? queue.splice(0, 1) : queue.filter((entry) => !entry.href);
+  const { text, link, href = '#/trophees' } = first;
   if (href === '#/trophees') queue.splice(0, queue.length, ...queue.filter((entry) => entry.href));
   note.hidden = false; // avant le texte, pour qu'il soit annoncé
+  const won = [first, ...others].filter((entry) => entry.niveau); // S197 : la médaille elle-même, trois au plus
+  note.classList.toggle('has-medal', won.length > 0);
   note.replaceChildren(
+    won.length ? el('span', { className: 'note-medals', 'aria-hidden': 'true' }, ...won.slice(0, 3).map(({ id, niveau }) => medal(id, niveau))) : '',
     el('span', {}, others.length ? `${others.length + 1} nouveaux trophées.` : text),
-    el('a', { href }, others.length ? 'Les voir' : link),
+    el('a', { href: first.niveau && !others.length ? `#/trophees?id=${first.id}` : href }, others.length ? 'Les voir' : link),
     el('button', { type: 'button', className: 'link', 'aria-label': 'Fermer l\'annonce', onclick: hide }, 'Fermer'));
   navigator.vibrate?.(40);
 }
