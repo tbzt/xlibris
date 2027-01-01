@@ -2,8 +2,9 @@
 // est aussi écrit en toutes lettres là où la médaille est expliquée.
 
 import { MOTIFS } from '../exlibris.js';
-import { LEVEL_NAMES, MEDAL_MOTIFS, TROPHIES, cleanTrophies, closestStep, progress, trophyOf } from '../trophies.js';
+import { MEDAL_MOTIFS, METALS, TROPHIES, cleanTrophies, closestStep, progress, trophyOf } from '../trophies.js';
 import { getItems, getLibraryReader, getSeriesTotals, getTrophies } from '../store.js';
+import { countOf } from '../words.js';
 import { el } from './dom.js';
 import { draw } from './plate.js';
 import { kindsHere } from './trophy-watch.js';
@@ -21,13 +22,18 @@ export function medal(id, niveau) {
 export const trophyHref = (id) => `#/trophees?id=${id}`;
 export const stepSentence = ({ valeur, cible, palier }) => `${valeur.toLocaleString('fr')} sur ${cible.toLocaleString('fr')} pour le ${['', 'premier', 'deuxième', 'troisième'][palier]} palier`;
 
-/** La rangée du Colophon (S197) : ses médailles, chacune ouvre la sienne, et le palier le plus proche. '' sans trophée, ou si l'on lit les lectures d'une autre personne. */
+const FOR_METAL = ['', 'le bronze', 'l\'argent', 'l\'or'];
+
+/** Les trophées en tête du Colophon (S197, S199) : leur nombre, les médailles sur une ligne, l'or d'abord, et la jauge du palier le plus proche. '' sans trophée, ou si l'on lit les lectures d'une autre personne. */
 export function medalRow() {
   const { obtenus } = cleanTrophies(getTrophies());
-  const won = TROPHIES.filter(({ id }) => obtenus[id]);
+  const won = TROPHIES.filter(({ id }) => obtenus[id]).sort((a, b) => obtenus[b.id].niveau - obtenus[a.id].niveau);
   if (!won.length || getLibraryReader().id !== '') return '';
   const next = closestStep(progress(getItems(), getSeriesTotals()), obtenus, kindsHere());
-  return el('section', { className: 'medal-row', 'aria-label': 'Trophées' },
-    el('ul', {}, ...won.map(({ id, nom }) => el('li', {}, el('a', { href: trophyHref(id), title: nom, 'aria-label': `${nom}, ${LEVEL_NAMES[obtenus[id].niveau].toLowerCase()}` }, medal(id, obtenus[id].niveau))))),
-    next ? el('p', {}, 'Le plus proche : ', el('a', { href: trophyHref(next.id) }, trophyOf(next.id).nom), `, ${stepSentence(next)}`) : '');
+  return el('section', { className: 'medal-row', 'aria-labelledby': 'medal-row-title' },
+    el('h2', { id: 'medal-row-title' }, el('a', { href: '#/trophees' }, countOf(won.length, 'trophée'))),
+    el('ul', {}, ...won.map(({ id, nom }) => el('li', {}, el('a', { href: trophyHref(id), title: nom, 'aria-label': `${nom}, ${METALS[obtenus[id].niveau].toLowerCase()}` }, medal(id, obtenus[id].niveau))))),
+    next ? el('a', { className: 'medal-next', href: trophyHref(next.id) },
+      el('span', {}, el('strong', {}, trophyOf(next.id).nom), ` ${next.valeur.toLocaleString('fr')} sur ${next.cible.toLocaleString('fr')} pour ${FOR_METAL[next.palier]}`),
+      el('progress', { max: next.cible, value: next.valeur, 'aria-hidden': 'true' })) : '');
 }

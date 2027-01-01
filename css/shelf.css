@@ -1135,11 +1135,23 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .medal { display: block; width: 7.5rem; height: 7.5rem; --metal: var(--bronze); --metal-line: var(--bronze-line); }
 .medal.is-level-2 { --metal: var(--argent); --metal-line: var(--argent-line); }
 .medal.is-level-3 { --metal: var(--or); --metal-line: var(--or-line); }
-.medal-row { margin: 0 0 var(--s-4); }
-.medal-row ul { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
-.medal-row a { display: inline-block; }
+/* S199 : une bande à elle, et non des médailles posées sur la page ; elles tiennent sur une ligne, l'une sur l'autre s'il le faut. */
+.medal-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3) var(--s-5); align-items: center; margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4) var(--s-4); background: var(--card); }
+.medal-row h2 { grid-column: 1 / -1; margin: 0; font: 600 var(--t-l)/1.2 var(--serif); }
+.medal-row h2 a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; text-decoration: none; }
+.medal-row h2 a::after { content: ""; width: 1rem; height: 1rem; margin-left: .25rem; background: currentColor; mask: var(--i-chevron) center / contain no-repeat; transform: rotate(-90deg); }
+.medal-row ul { display: flex; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.medal-row li { flex: 0 1 4.5rem; min-width: 0; }
+.medal-row li:last-child { flex: none; }
+.medal-row li a { display: block; width: 4rem; border-radius: 50%; }
+.medal-row li a:is(:hover, :focus-visible) { position: relative; z-index: 1; }
 .medal-row .medal { width: 4rem; height: 4rem; }
-.medal-row p { margin: .5rem 0 0; }
+.medal-next { display: grid; gap: .375rem; max-width: 24rem; color: var(--ink); text-decoration: none; font-size: var(--t-s); font-variant-numeric: tabular-nums; }
+.medal-next strong { margin-right: .25rem; }
+.medal-next progress { appearance: none; display: block; width: 100%; height: .375rem; overflow: hidden; border: 0; border-radius: 1rem; background: var(--rule); }
+.medal-next progress::-webkit-progress-bar { background: var(--rule); }
+.medal-next progress::-webkit-progress-value { background: var(--accent); }
+.medal-next progress::-moz-progress-bar { background: var(--accent); }
 .note-medals { display: flex; }
 .trophy-note > .note-medals { flex: none; gap: .25rem; }
 .trophy-note .medal { width: 4rem; height: 4rem; }
@@ -1159,9 +1171,10 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 @media (max-width: 40rem) { /* S140 : un message à la fois, sur une ligne ; les autres attendent que celui des trophées soit fermé */
   .trophy-note { font-size: var(--t-s); }
   .trophy-note .medal { width: 3rem; height: 3rem; }
-  .medal-row { margin-top: var(--s-3); }
-  .medal-row ul { gap: .25rem; }
-  .medal-row .medal { width: 2.75rem; height: 2.75rem; }
+  .medal-row { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); margin: 0 calc(50% - 50vw); padding: var(--s-1) max(1rem, calc(50vw - 50%)) var(--s-3); } /* d'un bord à l'autre de l'écran */
+  .medal-row li { flex-basis: 2.875rem; }
+  .medal-row li a, .medal-row .medal { width: 2.5rem; height: 2.5rem; }
+  .medal-next { max-width: none; align-content: center; min-height: 2.75rem; }
   body:has(.trophy-note:not([hidden])) :is(.backup-note, .collation-note) { display: none; }
   :is(.backup-note, .collation-note) { font-size: var(--t-xs); }
 }
