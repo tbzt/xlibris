@@ -5,6 +5,7 @@
 // Analyse par expressions régulières (pas de DOMParser) : testable sous Node, comme les autres pages produit.
 
 import { parseCode } from '../isbn.js';
+import { ROLES, roleNamed } from '../roles.js';
 import { normalize } from '../search.js';
 import { htmlToText, innerDiv, yearFrom } from './common.js';
 
@@ -50,9 +51,15 @@ export const frontArticle = (title) => title.replace(/^(.*?)\s*\((L'|L’|La|Le|
 const withoutNickname = (name) => name.replace(/\s+['‘’][^'‘’]+['‘’](?=\s)/g, '').replace(/\s+/g, ' ').trim();
 
 // Contributeurs retenus comme auteurs. S152 : traducteurs, illustrateurs et cartographes, jusque-là laissés, vont dans les contributions ;
-// maquettistes et graphistes restent écartés.
+// S184 : couverture, graphisme et maquette aussi, et tout libellé qui dit un rôle de la liste (js/roles.js).
 const AUTHOR_ROLES = /cr[ée]ation|r[ée]daction|auteur|conception|[ée]criture|sc[ée]nario/;
-const OTHER_ROLES = [[/^traduction/, 'traducteur'], [/^illustration/, 'illustrateur'], [/^plans et cartes|^cartographie/, 'cartographe']];
+const OTHER_ROLES = [[/^traduction/, 'traducteur'], [/^illustrations? de (la )?couverture/, 'couverture'], [/^illustration/, 'illustrateur'], [/^plans et cartes|^cartographie/, 'cartographe']];
+/** Rôle d'un libellé, hors auteurs ; null s'il n'en dit aucun. */
+function otherRole(label) {
+  const named = roleNamed(label);
+  if (named && !ROLES[named].principal) return named; // avant les auteurs : « Conception graphique » n'écrit pas
+  return AUTHOR_ROLES.test(label) ? null : OTHER_ROLES.find(([words]) => words.test(label))?.[1] ?? null;
+}
 
 /**
  * Nombre de pages, seulement pour un ouvrage unique (« Livre à couverture rigide de 160 pages. ») ; un coffret
@@ -72,12 +79,13 @@ export function grogPageToFields(html, url) {
   const row = (label) => rows[label]?.map(plain).find(Boolean) ?? null;
   const code = parseCode(meta['book:isbn']?.[0] ?? row('ean/isbn') ?? '');
   const material = html.match(/<h3>Matériel<\/h3>\s*<div[^>]*>([\s\S]*?)<\/div>/)?.[1];
-  const namesIn = (role) => [...new Set(Object.entries(rows)
-    .filter(([label]) => role.test(label))
-    .flatMap(([, items]) => items.flatMap((item) => [...item.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map(([, name]) => withoutNickname(plain(name)))))
+  const namesIn = (takes, link = /<a\b[^>]*>([\s\S]*?)<\/a>/g) => [...new Set(Object.entries(rows)
+    .filter(([label]) => takes(label))
+    .flatMap(([, items]) => items.flatMap((item) => [...item.matchAll(link)].map(([, name]) => withoutNickname(plain(name)))))
     .filter(Boolean))];
-  const authors = namesIn(AUTHOR_ROLES);
-  const others = OTHER_ROLES.flatMap(([label, role]) => namesIn(label).map((nom) => ({ nom, role })));
+  const authors = namesIn((label) => AUTHOR_ROLES.test(label) && !otherRole(label));
+  // Une personne mène à sa biographie ; la ligne « Éditeur », à une maison (/editeurs/…).
+  const others = Object.keys(ROLES).flatMap((role) => namesIn((label) => otherRole(label) === role, /<a\b[^>]*\/biographies\/[^>]*>([\s\S]*?)<\/a>/g).map((nom) => ({ nom, role })));
 
   // S34 : description (bloc « Description », même forme que « Matériel » ; texte retiré des échantillons, balisage vu)
   // et matériel, gardés en note ; type d'ouvrage (Livre de base, Supplément, Scénario…), ligne régulière des fiches.

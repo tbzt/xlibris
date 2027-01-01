@@ -42,7 +42,7 @@ test('Un illustrateur écrit à la main dans « Autres contributeurs » n\'est p
 test('GRoG : traducteurs, illustrateurs et cartographes sont lus ; les auteurs ne changent pas', async () => {
   const { meta } = grogPageToFields(await text('grog-trone-de-fer.html'), 'https://www.legrog.org/x');
   const named = (role) => meta.contributions.filter((entry) => entry.role === role).map(({ nom }) => nom);
-  assert.ok(named('traducteur').includes('Sandy Julien') && named('illustrateur').includes('Michael Komarck') && named('cartographe').includes('Jared Blando'));
+  assert.ok(named('traducteur').includes('Sandy Julien') && named('illustrateur').includes('Ted Galaday') && named('couverture').includes('Michael Komarck') && named('cartographe').includes('Jared Blando'));
   assert.deepEqual(named('auteur'), meta.auteurs);
   assert.ok(!meta.auteurs.includes('Sandy Julien'));
 });

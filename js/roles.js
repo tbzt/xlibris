@@ -8,7 +8,7 @@
 import { isMusicType, rayonOfType } from './catalog.js';
 
 /** code : fonction UNIMARC ; titre : la rubrique d'une page de l'Index ; principal : compte parmi les auteurs d'un volume.
- * S183 : sans code, le rôle ne vient que de vous (« Modifier », tableur). */
+ * S183 : sans code, aucun catalogue ne le donne ; il vient de vous (« Modifier », tableur) ou d'une page du GRoG (S184). */
 export const ROLES = {
   auteur: { code: '070', mot: 'auteur', titre: 'Textes', principal: true },
   scenariste: { code: '690', mot: 'scénariste', titre: 'Scénarios', principal: true },
@@ -118,11 +118,14 @@ export const othersText = (item) => othersOf(item).flatMap(({ role, noms }) => n
 const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/œ/g, 'oe').trim();
 const roleKey = (word) => plain(word).replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/s(?= |$)/g, '');
 const ROLE_BY_WORD = new Map(Object.keys(ROLES).flatMap((role) => [role, ROLES[role].mot, ...(ALSO[role] ?? [])].map((word) => [roleKey(word), role])));
+/** Rôle que dit un mot, ou le libellé d'une page ; null hors de la liste. */
+export const roleNamed = (word) => ROLE_BY_WORD.get(roleKey(word)) ?? null;
+/** Lecture de othersText. */
 export function parseOthers(text) {
   const list = String(text ?? '').split(/[;\n]/).map(clean).filter(Boolean).map((part) => {
     const [, nom, word] = part.match(/^(.+?)\s*\(([^()]+)\)$/) ?? [];
     if (!word) throw new Error(`« ${part} » : écrivez le rôle entre parenthèses, par exemple « Jean Bonnefoy (traducteur) ».`);
-    const role = ROLE_BY_WORD.get(roleKey(word));
+    const role = roleNamed(word);
     if (!role) throw new Error(`« ${word} » (${nom}) n'est pas un rôle de la liste. Rôles reconnus : ${ROLE_WORDS.join(', ')}.`);
     return { nom, role, ...(ROLES[role].principal ? { aCote: true } : {}) };
   });
