@@ -191,9 +191,11 @@ export const weighed = (operation, data) => Object.assign(operation, { size: siz
  * Envoie les opérations par lots, dans l'ordre ; la promesse se résout quand tous les lots sont confirmés. S129 : un document effacé
  * ailleurs fait refuser tout le lot ; ses opérations sont alors reprises une par une, et la fiche modifiée ici revient entière
  * (operation.recreate) : une modification n'est jamais perdue parce que le volume a été supprimé sur un autre appareil.
+ * S187 : cette reprise ne survit pas à un redémarrage (le lot en attente est alors renvoyé par Firestore, sans ce code) : un seul volume supprimé
+ * ailleurs emportait tous les autres. Chaque fiche modifiée part donc seule ; ajouts, retraits et restaurations restent groupés.
  */
 export function commitInBatches(operations) {
-  return Promise.all(packOperations(operations).map((lot) => {
+  return Promise.all(packOperations(operations, { alone: ({ recreate }) => Boolean(recreate) }).map((lot) => {
     const batch = writeBatch(db);
     for (const operation of lot) operation(batch);
     return track(batch.commit().catch((error) => {

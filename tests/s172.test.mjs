@@ -149,7 +149,7 @@ test('Verser une ligne : l\'année seule, les auteurs séparés, la provenance d
   assert.deepEqual(splitAuthors('Colette'), ['Colette']);
   assert.deepEqual(linesOf('a\n\n  b  c \n'), ['a', 'b c']);
   assert.deepEqual(photoSources({ titre: 'Neuromancien', annee: '1998' }, { titre: 'Neuromancien', auteurs: 'Gibson', annee: '1999', editeur: '' }, DAY),
-    [{ nom: 'photo', date: DAY, champs: ['titre'] }, { nom: 'manuel', date: DAY, champs: ['annee'] }]);
+    [{ nom: 'photo', date: DAY, champs: ['titre'] }, { nom: 'manuel', date: DAY, champs: ['annee', 'auteurs'] }]); // S187 : l'auteur tapé aussi
 });
 
 test('Le lecteur : adresses épinglées, gardées hors ligne d\'une version à l\'autre', async () => {

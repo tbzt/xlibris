@@ -73,6 +73,7 @@ import { formatDay, plural } from './view-helpers.js';
 const MODE_LABELS = { ajouter: 'Ajouter', verifier: 'Vérifier' };
 const HISTORY_SIZE = 5;
 const PAGE_TARGETS = [['auteurs', 'Auteurice'], ['editeur', 'Éditeur'], ['annee', 'Année']]; // S172 : ce qu'une page lue peut donner, avec le titre
+const MANUAL_FIELDS = [...PAGE_TARGETS, ['serie', 'Série'], ['tome', 'Tome']]; // S187
 
 const loanText = (item) => {
   const loan = currentLoan(item);
@@ -125,6 +126,9 @@ function verdictForPress(press) {
   return { ...verdict, label: `${issueTitle(title.nom, lu.numero)}${lu.sur ? '' : ' (numéro d\'après le code, à vérifier sur la couverture)'}`, code };
 }
 
+/** Ni ce code, ni le même titre sous un autre. */
+const absentText = () => verdictAcross(verifyGroups(), () => []).text;
+
 /** Verdict du mode Vérifier, sur toutes les bibliothèques : possédé l'emporte sur wishlist, ici sur ailleurs. */
 function verdictFor(code) {
   const press = parsePress(code);
@@ -133,8 +137,10 @@ function verdictFor(code) {
   if (!parsed) return { kind: 'invalide', text: `Code non reconnu : ${code}`, found: [] };
   const label = parsed.kind === 'isbn' ? `ISBN ${parsed.isbn13}` : `Code ${parsed.code}`;
   const verdict = verdictAcross(verifyGroups(), (items) => findByCode(items, parsed.code));
-  return { ...verdict, label, code: parsed.code };
+  // S187 : un autre exemplaire du même titre porte un autre code ; tant que son titre n'est pas connu, on ne dit que ce que l'on sait.
+  return { ...verdict, ...(verdict.kind === 'absent' ? { text: CODE_UNKNOWN } : {}), label, code: parsed.code };
 }
+const CODE_UNKNOWN = 'Ce code n\'est pas chez vous';
 
 /** Code tel que l'attendent les sources : ISBN-13, EAN, UPC complété d'un zéro. */
 const lookupValue = (parsed) => (parsed.kind === 'isbn' ? parsed.isbn13 : (parsed.kind === 'upc' ? `0${parsed.code}` : parsed.code));
@@ -463,7 +469,9 @@ export function renderScan(root) {
   let otherEditionToken = 0;
   function checkOtherEdition(verdict, card) {
     const token = ++otherEditionToken;
-    if (verdict.kind !== 'absent' || !verdict.code || splitPress(verdict.code) || !navigator.onLine) return; // un magazine n'a pas d'autre édition
+    if (verdict.kind !== 'absent' || !verdict.code || splitPress(verdict.code)) return; // un magazine n'a pas d'autre édition
+    const unsure = (reason) => card.querySelector('.verdict-text')?.after(el('p', {}, `${reason} : vous avez peut-être ce titre dans une autre édition. Tapez son titre pour le savoir.`));
+    if (!navigator.onLine) { unsure('Hors ligne, le titre de ce code reste inconnu'); return; }
     const parsed = parseCode(verdict.code);
     const keys = currentKeys();
     const pending = el('p', { className: 'note' }, 'Recherche d\'une autre édition déjà lue ou possédée…');
@@ -484,6 +492,10 @@ export function renderScan(root) {
           navigator.vibrate?.([40, 60, 40]);
           return;
         }
+        if (!results.some(({ status: s, value }) => s === 'fulfilled' && value.some(({ fields }) => fields.meta?.titre))) { unsure('Aucun catalogue n\'a donné le titre de ce code'); return; }
+        const headline = card.querySelector('.verdict-text');
+        if (headline) headline.textContent = absentText();
+        status.textContent = `${absentText()} — ${verdict.label}`;
       });
   }
 
@@ -1250,25 +1262,26 @@ export function renderScan(root) {
   function renderManual(state, progress) {
     const title = el('input', { id: 'manual-title', required: true, autocomplete: 'off', placeholder: state.kind === 'objet' ? 'Titre, artiste ou auteurice' : 'Titre, auteurice', value: state.titre ?? '' });
     title.addEventListener('input', () => { state.titre = title.value; });
-    // S172 : ce qui a été versé depuis la photo d'une page, à corriger ici
-    const read = PAGE_TARGETS.filter(([name]) => context.saisi?.[name] !== undefined).map(([name, label]) => {
-      const input = el('input', { id: `manual-${name}`, autocomplete: 'off', value: context.saisi[name], ...(name === 'annee' ? { inputMode: 'numeric' } : {}) });
-      input.addEventListener('input', () => { context.saisi[name] = input.value; });
+    // S172 : ce qui a été versé depuis la photo d'une page, à corriger ici ; S187 : toujours là, un livre sans notice se décrit d'un coup
+    const read = MANUAL_FIELDS.map(([name, label]) => {
+      const input = el('input', { id: `manual-${name}`, autocomplete: 'off', value: context.saisi?.[name] ?? '', placeholder: 'facultatif', ...(name === 'annee' ? { inputMode: 'numeric' } : {}) });
+      input.addEventListener('input', () => { context.saisi = { ...context.saisi, [name]: input.value }; });
       return el('div', { className: 'order-field' }, el('label', { htmlFor: input.id }, label), input);
     });
     /** La fiche saisie : le titre, ce qui vient de la photo, et l'éditeur probable à défaut. */
     const written = () => {
-      const { auteurs = '', editeur = '', annee = '' } = Object.fromEntries(Object.entries(context.saisi ?? {}).map(([name, value]) => [name, value.trim()]));
+      if (!title.value.trim()) throw new Error('Indiquez au moins un titre.');
+      const { auteurs = '', editeur = '', annee = '', serie = '', tome = '' } = Object.fromEntries(Object.entries(context.saisi ?? {}).map(([name, value]) => [name, value.trim()]));
       if (annee && !/^\d{4}$/.test(annee)) throw new Error('Année illisible : quatre chiffres, par exemple 1998.');
       const guessed = publisher && !editeur;
       const { issn } = context.lu ?? {};
       return {
         meta: {
           titre: title.value.trim(), ...(auteurs ? { auteurs: splitAuthors(auteurs) } : {}), ...(annee ? { annee: Number(annee) } : {}),
-          ...(editeur || guessed ? { editeur: editeur || publisher.editeur } : {}),
+          ...(editeur || guessed ? { editeur: editeur || publisher.editeur } : {}), ...(serie ? { serie } : {}), ...(tome ? { tome } : {}),
         },
         ids: { ...(state.code ? { [state.kind === 'objet' ? 'ean' : 'isbn']: state.code } : {}), ...(issn ? { issn } : {}) },
-        sources: [...photoSources(context.lu ?? {}, { titre: title.value.trim(), auteurs, editeur, annee, ...(issn ? { issn } : {}) }, today()),
+        sources: [...photoSources(context.lu ?? {}, { titre: title.value.trim(), auteurs, editeur, annee, serie, tome, ...(issn ? { issn } : {}) }, today()),
           ...(guessed ? [{ nom: 'prefixe-isbn', date: today(), champs: ['editeur'], deduit: true }] : [])],
       };
     };
@@ -1291,18 +1304,19 @@ export function renderScan(root) {
     result.replaceChildren(el('article', { className: 'proposal' },
       context.photo && el('img', { className: 'manual-photo', src: context.photo, alt: 'Votre photo de l\'objet' }),
       el('p', {}, state.refused ? 'Notice écartée. Cherchez le titre imprimé, ou saisissez-le : le code est gardé.'
+        : state.typed ? 'Seul le titre est obligatoire. Le reste se complète quand vous voulez.'
         : state.noCode ? 'Cherchez le titre de cet objet, ou saisissez-le simplement.' : outage
         ? `Recherche impossible : aucune source n'a répondu. ${navigator.onLine ? 'Réessayez dans un instant, ou saisissez' : 'Cet appareil est hors ligne. Saisissez'} le volume simplement.`
         : `Aucune source ne connaît ${state.label}. Cherchez le titre, ou saisissez-le simplement.`),
       state.noCode || state.refused ? '' : why('Les catalogues interrogés (BnF, Sudoc, Open Library, Inventaire…) ignorent souvent les livres récents ou de petits éditeurs. Chercher par titre trouve une autre édition : on en reprend l\'œuvre (titre, auteurices, série) en gardant l\'ISBN scanné.'),
       clues,
-      manualPage,
+      state.typed ? '' : manualPage,
       publisher && el('div', {},
         el('p', { className: 'note' }, `Éditeur probable : ${publisher.editeur}. Il sera repris dans la fiche, modifiable.`),
         why(`Déduit du début de l'ISBN (${publisher.prefixe}), attribué à cet éditeur : ${plural(publisher.volumes, 'volume')} de votre collection le portent aussi.`)),
       el('div', { className: 'field' }, el('label', { htmlFor: 'manual-title' }, 'Titre'),
         el('div', { className: 'field-row' }, title, search)),
-      read.length ? el('div', { className: 'order-fields' }, ...read) : '',
+      el('div', { className: 'order-fields' }, ...read),
       context.code && !pdfContext ? el('div', { className: 'read-page' }, el('button', { type: 'button', onclick: () => readTitlePage(state, progress) }, 'Lire une page en photo'),
         el('p', { className: 'note' }, 'La page de titre donne le titre et l\'auteurice ; celle de copyright, l\'éditeur, l\'année et souvent un ISBN.')) : '',
       typeSelect(state),
@@ -1310,6 +1324,7 @@ export function renderScan(root) {
       addButtons((possession) => buildItem(written(), { type: chosenType(state), possession }), price),
       photoChoice(false),
       cardActions(state, { found: false }),
+      state.typed ? manualPage : '',
       progress));
   }
 
@@ -1601,9 +1616,12 @@ export function renderScan(root) {
         if (!context.code) keepObject({ titre: text });
         closeCard(`« ${text} » est gardé dans la file, à identifier.`);
       },
-    }, forState ? 'Garder pour plus tard' : `Garder « ${text} » pour plus tard`),
-    forState ? el('button', { type: 'button', onclick: () => renderManual({ ...forState, titre }, '') }, 'Saisir sans notice') : '') : '';
-    result.replaceChildren(keepTitle, rpgPages && !candidates.length ? rpgPages : '', el('ol', { className: 'search-results' }, ...candidates.map((candidate) => {
+    }, forState ? 'Garder pour plus tard' : `Garder « ${text} » pour plus tard`)) : '';
+    // S187 : toujours possible, même quand la liste n'est pas vide mais ne contient pas le bon livre.
+    const typeIt = !pdfContext && canEditLibrary() ? el('div', { className: 'scan-actions' }, el('button', {
+      type: 'button', onclick: () => { lookupToken += 1; renderManual(forState ? { ...forState, titre } : typedState(titre), ''); result.scrollIntoView({ block: 'start' }); },
+    }, candidates.length ? 'Ce n\'est aucun de ceux-là : le saisir' : 'Le saisir moi-même')) : '';
+    result.replaceChildren(candidates.length ? '' : typeIt, keepTitle, rpgPages && !candidates.length ? rpgPages : '', el('ol', { className: 'search-results' }, ...candidates.map((candidate) => {
       const { meta, ids } = candidate.fields;
       const choose = () => {
         if (forState?.code) {
@@ -1629,8 +1647,14 @@ export function renderScan(root) {
           el('span', { className: 'note' }, ` — ${candidate.fields.type ? `${kindLabel(candidate.fields.type)} · ` : ''}${factsOf(meta)} (${SOURCE_LABELS[candidate.source]})`),
           distinctionsOf(meta) && !isMusicType(resolveKind(candidate.fields.type).type) ? el('span', { className: 'note search-distinction' }, capitalize(distinctionsOf(meta))) : ''),
         el('button', { type: 'button', onclick: choose, 'aria-label': `Choisir ${meta.titre}${meta.annee ? `, ${meta.annee}` : ''}` }, 'Choisir'));
-    })), candidates.length ? rpgPages : '');
+    })), candidates.length ? typeIt : '', candidates.length ? rpgPages : '');
   }
+
+  /** Une fiche à saisir, sans code ni notice ; la catégorie est celle du dernier ajout (S187). */
+  const typedState = (titre) => ({
+    kind: 'objet', noCode: true, typed: true, code: null, label: 'ce titre', titre, objectType: getSettings().ajoutType ?? null,
+    sources: [], groups: {}, choice: {}, errors: {}, pending: new Set(),
+  });
 
   /**
    * Adresse d'une page produit collée : lue par le relais, puis complétée par les sources si elle porte un code.

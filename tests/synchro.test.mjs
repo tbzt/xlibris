@@ -163,6 +163,19 @@ test('Volume supprimé ailleurs, modifié ici hors ligne : il revient entier, ri
   assert.equal(home.itemOnServer('v2').manuel.notes, 'Autre', 'le refus du premier n\'emporte pas le second');
 });
 
+test('S187 : douze prêts hors ligne, un volume supprimé ailleurs, un redémarrage : les onze autres arrivent', async () => {
+  const ids = Array.from({ length: 12 }, (_, index) => `v${index + 1}`);
+  const { home, phone, desk } = await pair(ids.map((id) => volume(id)));
+  phone.cut();
+  phone.store.putItems(ids.map((id) => lend(phone.store.getItem(id), 'Julien', DAY)));
+  desk.store.deleteItem('v1');
+  await settle();
+  phone.restart();
+  await phone.reconnect();
+  await settle();
+  assert.deepEqual(ids.filter((id) => home.itemOnServer(id)?.prets?.[0]?.a === 'Julien'), ids.slice(1));
+});
+
 test('Trois appareils, gestes en série et retours dans le désordre : tout le monde finit d\'accord', async () => {
   const { home, phone, desk } = await pair([volume('v1')]);
   const tablet = await home.open('tablette');

@@ -9,6 +9,7 @@ import { holdsIssue, isMagazine } from './issues.js';
 import { tomeNumber } from './series.js';
 import { othersOf } from './roles.js';
 import { excerpt, textWith } from './texts.js';
+import { ownNotes, resumeOf } from './summary.js';
 
 /** Minuscules, sans accents, ligatures ni apostrophes (« Cœur » = « coeur », S44) : base de toute comparaison de textes. */
 export const normalize = (text) => text
@@ -39,6 +40,29 @@ function buildText(item) {
     isMagazine(item) && meta.tome, // S170 : « spirou 4000 », « casus hs »
     categoryOf(item).label, ...(supports ?? []).map((support) => SUPPORT_LABELS[support]),
   ].filter(Boolean).join(' '));
+}
+
+const PIECE = /[\p{L}\p{N}]+/gu;
+const gluedTitles = new WeakMap(); // volume → titres sans ponctuation ni espaces, avec les débuts et fins de mots
+
+/**
+ * S187 : « spiderman » pour « Spider-Man », « xmen » pour « X-Men » : le mot cherché est fait de mots entiers du titre, de la série ou de la
+ * gamme, écrits à la suite. Jamais un morceau de mot. Cherché seul, un petit mot élidé
+ * ne compte pas (« lune » n'est pas « l'une ») ; avec d'autres mots, oui (« lile au tresor »).
+ */
+function isGlued(item, word, alone) {
+  if (word.length < (alone ? 4 : 3) || !/^[\p{L}\p{N}]+$/u.test(word)) return false;
+  let titles = gluedTitles.get(item);
+  if (!titles) {
+    titles = [item.meta.titre, item.meta.serie, item.meta.gamme].filter(Boolean).map((title) => normalize(title).match(PIECE) ?? []);
+    gluedTitles.set(item, titles);
+  }
+  return titles.some((pieces) => pieces.some((first, start) => {
+    if (!word.startsWith(first) || (alone && word.length < 6 && /^[ldjmnstc]$/.test(first) && /[aeiouyh]/.test(pieces[start + 1]?.[0] ?? ''))) return false;
+    let text = first;
+    for (let next = start + 1; next < pieces.length && text.length < word.length; next += 1) text += pieces[next];
+    return text === word && text !== first;
+  }));
 }
 
 const matchers = {
@@ -115,7 +139,7 @@ export const hasNumber = (text, number) => new RegExp(`(?<!\\d)0*${number}(?!\\d
  * l'ISBN, il s'y trouvait presque toujours (« cartographe 9 » donnait toute la série). Les codes ne sont comparés
  * qu'à une suite d'au moins six chiffres.
  */
-function wordMatcher(word) {
+function wordMatcher(word, alone = true) {
   const number = word.match(SHORT_NUMBER)?.[1];
   if (number != null) {
     return (item, text) => (isMagazine(item) ? holdsIssue(item, Number(number)) : tomeNumber(item.meta.tome) === Number(number)) || hasNumber(text, Number(number));
@@ -123,7 +147,7 @@ function wordMatcher(word) {
   // S170 : un numéro de magazine à quatre chiffres ; le second d'un numéro double (« 4001-4002 ») s'y trouve aussi.
   if (/^\d{4}$/.test(word)) return (item, text) => text.includes(word) || holdsIssue(item, Number(word));
   if (CODE_PART.test(word)) return ({ ids }, text) => text.includes(word) || [ids?.isbn, ids?.ean].some((code) => code && cleanCode(code).toLowerCase().includes(word));
-  return (item, text) => text.includes(word);
+  return (item, text) => text.includes(word) || isGlued(item, word, alone);
 }
 
 /** Fautes entre deux mots (ajout, oubli, remplacement, inversion de deux lettres voisines) ; Infinity au-delà de max. */
@@ -195,15 +219,15 @@ const plainWords = (text) => normalize(String(text ?? '')).replace(/-/g, ' ');
 const hasWord = (text, word) => text.split(/[^\p{L}\p{N}]+/u).includes(word);
 
 /** Comme wordMatcher, en plus large : abréviation, pluriel, langue, année, type d'ouvrage, système de jeu. */
-function wideMatcher(word) {
-  const same = wordMatcher(word);
+function wideMatcher(word, alone = true) {
+  const same = wordMatcher(word, alone);
   if (Object.hasOwn(ALIASES, word)) return (item, text) => ALIASES[word](item) || hasWord(text, word);
   if (/^\d{4}$/.test(word)) return (item, text) => same(item, text) || String(item.meta.annee ?? '') === word;
   if (!/^\p{L}+$/u.test(word)) return same;
   const singular = word.length >= 4 && /[sx]$/.test(word) ? word.slice(0, -1) : word;
   const language = LANGUAGE_WORDS[word];
-  return ({ meta }, text) => text.includes(singular) || normalize(`${meta.typeOuvrage ?? ''} ${meta.systeme ?? ''}`).includes(singular)
-    || Boolean(language && normalize(meta.langue ?? '').startsWith(language));
+  return (item, text) => same(item, text) || text.includes(singular) || normalize(`${item.meta.typeOuvrage ?? ''} ${item.meta.systeme ?? ''}`).includes(singular)
+    || Boolean(language && normalize(item.meta.langue ?? '').startsWith(language));
 }
 
 /** Jeu jouable à ce nombre ; une borne inconnue n'exclut pas, aucune borne ne répond pas. */
@@ -228,20 +252,32 @@ const dealWords = ({ prets, commande }) => normalize([...(prets ?? []).map(({ a 
 /** S131 : traducteur, préfacier… Comme dealWords, hors de Vérifier. */
 const otherNames = (item) => (item.meta.contributions?.length ? normalize(othersOf(item).flatMap(({ noms }) => noms).join(' ')) : '');
 
-const ownWords = ({ manuel, avis, jdr, suivi }) => normalize([manuel?.notes, avis?.texte, ...(suivi?.notes ?? []).map(({ texte }) => texte), ...(jdr?.parties ?? []).flatMap(({ avec, souvenir }) => [avec, souvenir])].filter(Boolean).join(' '));
+const ownWords = (item) => normalize([ownNotes(item), item.avis?.texte, ...(item.suivi?.notes ?? []).map(({ texte }) => texte), ...(item.jdr?.parties ?? []).flatMap(({ avec, souvenir }) => [avec, souvenir])].filter(Boolean).join(' '));
+
+const resumeTexts = new WeakMap(); // volume → résumé normalisé
+function resumeText(item) {
+  if (!resumeTexts.has(item)) resumeTexts.set(item, normalize(resumeOf(item)));
+  return resumeTexts.get(item);
+}
+/** Le même test, élargi au résumé : mot entier, singulier ou pluriel. Un nombre ne s'y cherche pas. */
+function inResume(word, matches, resumes) {
+  if (!resumes || !/^\p{L}{3,}$/u.test(word)) return matches;
+  const whole = new RegExp(`(?<!\\p{L})${word.length >= 4 ? word.replace(/[sx]$/, '') : word}[sx]?(?!\\p{L})`, 'u');
+  return (item, text) => matches(item, text) || whole.test(resumeText(item));
+}
 
 /**
- * filterItems pour la Collection (S72). notes : cherche aussi dans les notes et les avis ; à part, car une note peut être la
- * longue description d'un jeu, où l'on trouve presque tout. Vérifier garde la recherche stricte : trouver trop y ferait croire
+ * filterItems pour la Collection (S72). notes : cherche aussi dans vos notes et vos avis. resumes (S187) : et dans les résumés d'éditeur, par mots
+ * entiers, car on y trouve presque tout (« train » dans « entraîner »). Vérifier garde la recherche stricte : trouver trop y ferait croire
  * qu'un volume est possédé.
  */
-export function searchItems(items, { query = '', ...filters }, { notes = false } = {}) {
+export function searchItems(items, { query = '', ...filters }, { notes = false, resumes = false } = {}) {
   const { kept, excluded } = splitExclusions(query);
   // S87 : « 4 joueurs » trouve les jeux qui s'y jouent à quatre, ou un titre qui le dit.
   const players = [];
   const words = normalize(kept).replace(/(?<![\p{L}\p{N}])(\d{1,2})\s+joueu(?:reuses?|rs?|ses?)(?![\p{L}\p{N}])/gu, (found, count) => { players.push(Number(count)); return ' '; });
-  const wanted = [...queryWords(words).map(wideMatcher), ...players.map((count) => (item, text) => playableBy(item, count) || new RegExp(`(?<!\\d)${count} joueur`).test(text))];
-  const refused = excluded.map(wideMatcher);
+  const wanted = [...queryWords(words).map((word, _, all) => inResume(word, wideMatcher(word, all.length === 1), resumes)), ...players.map((count) => (item, text) => playableBy(item, count) || new RegExp(`(?<!\\d)${count} joueur`).test(text))];
+  const refused = excluded.map((word) => wideMatcher(word));
   return filterItems(items, filters).filter((item) => {
     if (!wanted.length && !refused.length) return true;
     const text = `${searchableText(item)} ${dealWords(item)} ${otherNames(item)} ${item.meta.mecanismes?.length ? normalize(item.meta.mecanismes.join(' ')) : ''}`;
@@ -261,8 +297,8 @@ export function searchTexts(items, { query = '', ...filters }) {
   const { kept, excluded } = splitExclusions(query);
   const words = queryWords(kept);
   if (!words.some((word) => word.length >= 3 && /\p{L}/u.test(word))) return [];
-  const inFile = words.map(wideMatcher);
-  const refused = excluded.map(wideMatcher);
+  const inFile = words.map((word) => wideMatcher(word, words.length === 1));
+  const refused = excluded.map((word) => wideMatcher(word));
   return filterItems(items.filter(({ textes }) => textes), filters).flatMap((item) => {
     const text = `${searchableText(item)} ${dealWords(item)} ${otherNames(item)}`;
     const left = words.filter((word, index) => !inFile[index](item, text));
@@ -275,7 +311,7 @@ export function searchTexts(items, { query = '', ...filters }) {
 
 /** criteria : { query, type, possession, support, statut, jdr, pret ('oui' | 'non') } ; une valeur vide n'a pas d'effet. */
 export function filterItems(items, { query = '', ...filters }) {
-  const words = queryWords(query).map(wordMatcher);
+  const words = queryWords(query).map((word, _, words) => wordMatcher(word, words.length === 1));
   const active = Object.entries(filters).filter(([, value]) => value);
   return items.filter((item) => {
     if (!active.every(([name, value]) => matchers[name](item, value))) return false;

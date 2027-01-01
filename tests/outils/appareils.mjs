@@ -51,7 +51,7 @@ export async function household(items = [], { user = USER, readings = {} } = {})
       const load = (file) => import(`${new URL(`../../js/${file}`, import.meta.url).href}?appareil=${name}`);
       const store = await load('store.js');
       await until(() => store.getStatus() === 'ready' && store.getItems().length >= items.length);
-      return { store, load, cut: device.cut, reconnect: async () => { await device.reconnect(); await settle(); }, pending: device.pending };
+      return { store, load, cut: device.cut, restart: device.restart, reconnect: async () => { await device.reconnect(); await settle(); }, pending: device.pending };
     },
   };
 }

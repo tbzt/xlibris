@@ -153,5 +153,6 @@ export function photoSources(lu, saisi, date) {
   const names = Object.keys(saisi).filter((name) => saisi[name]);
   const photo = names.filter((name) => lu[name] === saisi[name]);
   const mine = names.filter((name) => lu[name] !== undefined && lu[name] !== saisi[name]); // versé, puis corrigé
+  for (const name of ['auteurs', 'editeur', 'annee', 'serie', 'tome']) if (saisi[name] && lu[name] === undefined) mine.push(name); // S187 : écrit à la main
   return [...(photo.length ? [{ nom: 'photo', date, champs: photo }] : []), ...(mine.length ? [{ nom: 'manuel', date, champs: mine }] : [])];
 }

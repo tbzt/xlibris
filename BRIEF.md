@@ -71,6 +71,7 @@ Les clés API ne sont **pas** dans Firestore (cf. CLAUDE.md).
     comparables: [{ url, prix, date, source, etat }]
   },
   manuel: { etat, prixPaye, dateAchat, photoUrl, justificatifUrl, notes },   // tous facultatifs
+  resume,                                                      // texte d'une source (S187), à part des notes
   pdf: { lien, service },
   sources: [{ nom, date, champs: [], accord: [] }], // accord (S53) : champs donnés par une autre source et confirmés par celle-ci
   preuves: { champ: [{ source, valeur }] },    // S53, facultatif : désaccords entre sources (valeur retenue d'abord), autres couvertures

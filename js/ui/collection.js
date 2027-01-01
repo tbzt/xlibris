@@ -56,6 +56,9 @@ import { renderWall } from './wall-view.js';
 import { followArchipelago, leaveArchipelago, renderArchipelago, revealOnMap } from './archipelago-view.js';
 import { showcaseLink } from './showcase.js';
 
+/** Recherche élargie à vos notes, vos avis et aux résumés (S187). */
+const wider = (on) => ({ notes: on, resumes: on });
+
 // S49 : peu de choix fixes → pastilles (boutons radio) ; choix tirés des volumes (dynamic) → liste.
 const FILTERS = [
   { name: 'rayon', label: 'Rayon', options: RAYON_LABELS, initial: '' }, // S27
@@ -1244,7 +1247,7 @@ export function renderCollection(root) {
     const asked = criteria.query.trim();
     if (asked !== notesFor) notesFor = null;
     const inNotes = Boolean(asked) && (notesFor === asked || !searchItems(all, { query: asked }).length);
-    found = searchItems(all, criteria, { notes: inNotes });
+    found = searchItems(all, criteria, wider(inNotes));
     const here = new Set(found.map(({ id }) => id));
     inTexts = asked ? searchTexts(all, { ...criteria, ...(criteria.possession === 'chez_moi' ? { possession: '' } : {}) }).filter(({ item }) => !here.has(item.id)) : [];
     if (!found.length) { // S84 (F2) : on ne garde pas une recherche qui ne trouve rien
@@ -1381,12 +1384,15 @@ export function renderCollection(root) {
   function showElsewhere(all, criteria, inNotes) {
     const asked = criteria.query.trim();
     const hidden = asked && criteria.possession === 'chez_moi'
-      ? searchItems(all, { ...criteria, possession: '' }, { notes: inNotes }).length - found.length : 0;
+      ? searchItems(all, { ...criteria, possession: '' }, wider(inNotes)).length - found.length : 0;
     // S72 : le mot est aussi dans des notes ou des avis, ou n'est que là.
-    const noted = asked && !inNotes ? searchItems(all, criteria, { notes: true }).length - found.length : 0;
-    const notes = noted ? [`${countOf(noted, 'autre volume', 'autres volumes')} dans vos notes et avis. `,
+    // S187 : vos mots et ceux d'un éditeur se comptent à part.
+    const noted = asked ? searchItems(all, criteria, { notes: true }).length - (inNotes ? searchItems(all, criteria).length : found.length) : 0;
+    const resumed = asked ? searchItems(all, criteria, wider(true)).length - (inNotes ? searchItems(all, criteria).length : found.length) - noted : 0;
+    const places = [noted && 'vos notes et avis', resumed && 'les résumés'].filter(Boolean);
+    const notes = places.length && !inNotes ? [`${countOf(noted + resumed, 'autre volume', 'autres volumes')} : le mot est dans ${places.join(' ou ')}. `,
       el('button', { type: 'button', className: 'link', onclick: () => { notesFor = asked; update(); content.focus({ preventScroll: true }); } }, 'Les montrer')]
-      : inNotes && found.length ? ['Trouvé dans vos notes et avis.'] : [];
+      : places.length && found.length ? [`Trouvé ${noted + resumed < found.length ? 'aussi ' : ''}dans ${places.join(' et ')}.`] : [];
     // S84 (F2) : un titre contient « pile » ou « cours » ; l'état du même nom reste à un geste.
     const state = asked && found.length ? stateView(asked) : null;
     const stateCount = state ? searchItems(all, state.values).length : 0;
@@ -1402,8 +1408,8 @@ export function renderCollection(root) {
       elsewhere.replaceChildren(...stateParts, ...notes);
       return;
     }
-    const wished = searchItems(all, { ...criteria, possession: 'wishlist' }, { notes: inNotes }).length;
-    const awaited = searchItems(all, { ...criteria, possession: 'attendu' }, { notes: inNotes }).length;
+    const wished = searchItems(all, { ...criteria, possession: 'wishlist' }, wider(inNotes)).length;
+    const awaited = searchItems(all, { ...criteria, possession: 'attendu' }, wider(inNotes)).length;
     const returned = hidden - wished - awaited;
     const parts = [wished && `${wished.toLocaleString('fr')} en wishlist`, awaited && countOf(awaited, 'attendu'), returned && plural(returned, 'emprunt') + (returned > 1 ? ' rendus' : ' rendu')];
     elsewhere.replaceChildren(...stateParts, `${found.length ? 'Aussi' : 'Pas chez vous'} : ${parts.filter(Boolean).join(', ')}. `,

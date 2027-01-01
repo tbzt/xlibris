@@ -73,6 +73,7 @@ import { ROLES, contributionsOf, othersOf } from '../roles.js';
 import { conflictBlock } from './conflict-block.js';
 import { textsOfRecord } from './page-texts.js';
 import { formatDay } from './view-helpers.js';
+import { ownNotes, resumeOf, resumeSource } from '../summary.js';
 
 const wideScreen = window.matchMedia('(min-width: 64rem)');
 const phoneScreen = window.matchMedia('(max-width: 40rem)');
@@ -301,7 +302,7 @@ function notice(item, onBrowse) {
 // Noms des champs dans la provenance ; les identifiants techniques sont réunis sous « identifiant ».
 const PROVENANCE_LABELS = {
   ...FIELD_LABELS, titre: 'titre', sousTitre: 'sous-titre', edition: 'édition', prixInitial: 'prix', systeme: 'système', typeOuvrage: 'type d\'ouvrage',
-  contributions: 'rôles', hauteur: 'hauteur', forme: 'forme', titreOriginal: 'titre original', notes: 'notes', mecanismes: 'mécanismes', univers: 'univers', joueursMin: 'joueureuses', joueursMax: 'joueureuses', dureeMin: 'durée', dureeMax: 'durée', ageMin: 'âge',
+  contributions: 'rôles', hauteur: 'hauteur', forme: 'forme', titreOriginal: 'titre original', notes: 'notes', resume: 'résumé', mecanismes: 'mécanismes', univers: 'univers', joueursMin: 'joueureuses', joueursMax: 'joueureuses', dureeMin: 'durée', dureeMax: 'durée', ageMin: 'âge',
 };
 const fieldNames = (champs = []) => [...new Set(champs.map((field) => PROVENANCE_LABELS[field] ?? 'identifiant'))].join(', ');
 
@@ -1583,12 +1584,16 @@ function pagesOf(item, rerender) {
   return pages.length ? el('div', { className: 'record-pages' }, ...pages) : '';
 }
 
-/** Notes (S116) : quelques lignes juste après « Mon exemplaire », la suite repliée ; l'origine si une source les a données. */
-function notesBlock({ id, manuel, sources = [] }) {
-  if (!manuel?.notes) return '';
-  const gave = (test) => sources.find(({ nom, champs }) => test(nom === 'manuel') && champs?.includes('notes'));
-  const origin = gave((own) => !own);
-  return strate('record-notes', ['Notes', scopeTag('commun')], origin ? `d'après ${sourceLabel(origin.nom)}${gave((own) => own) ? ', retouchées par vous' : ''}` : '', longText(manuel.notes, `notes-${id}`));
+/** Vos notes (S116), puis le résumé d'une source (S187) : quelques lignes, la suite repliée, et d'où il vient. */
+function notesBlock(item) {
+  const notes = ownNotes(item);
+  const resume = resumeOf(item);
+  const { source, retouched } = resumeSource(item);
+  const parts = [
+    notes && strate('record-notes', ['Notes', scopeTag('commun')], '', longText(notes, `notes-${item.id}`)),
+    resume && strate('record-notes', ['Résumé', scopeTag('commun')], source ? `d'après ${sourceLabel(source.nom)}${retouched ? ', retouché par vous' : ''}` : '', longText(resume, `resume-${item.id}`)),
+  ].filter(Boolean);
+  return parts.length > 1 ? el('div', {}, ...parts) : parts[0] ?? '';
 }
 
 /** « Traduit par Jean Bonnefoy » : un seul rôle, le plus proche du texte ; les autres sont dans la notice. */

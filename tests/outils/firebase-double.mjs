@@ -3,8 +3,8 @@
 //
 // Ce n'est pas le moteur de Google. Il suit ce que la documentation de Firestore dit du client web : écritures appliquées aussitôt en local,
 // mises en file hors ligne, envoyées dans l'ordre au retour ; un lot passe ou échoue en entier ; le dernier arrivé l'emporte, champ par champ
-// pour updateDoc et { merge }, sur tout le document pour setDoc ; arrayUnion et arrayRemove s'appliquent sur le serveur. Ni règles
-// (tests/regles.test.mjs), ni quotas, ni reprise après redémarrage : ces trois points restent à vérifier en vrai.
+// pour updateDoc et { merge }, sur tout le document pour setDoc ; arrayUnion et arrayRemove s'appliquent sur le serveur. restart() (S187) : la file
+// survit, mais plus personne n'attend la réponse de ses lots. Ni règles (tests/regles.test.mjs), ni quotas : à vérifier en vrai.
 
 const SENTINEL = Symbol('valeur calculée par le serveur');
 const isMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && !value[SENTINEL];
@@ -236,6 +236,8 @@ export function createDevice(server, { user, online = true } = {}) {
     api,
     cut() { device.online = false; refresh(); },
     async reconnect() { device.online = true; await send(); device.receive(); },
+    /** L'application redémarre : Firestore renverra ses lots, mais le code qui attendait leur réponse n'existe plus. */
+    restart() { for (const batch of device.queue) { batch.resolve = () => {}; batch.reject = () => {}; } },
     pending: () => device.queue.length,
   };
 }

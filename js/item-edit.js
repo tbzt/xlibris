@@ -10,6 +10,7 @@ import { cleanIssue, issueTitle, parsePeriod, periodYear } from './issues.js';
 import { validateItem } from './schema.js';
 import { normalize } from './search.js';
 import { ROLES, contributionsOf, othersText, parseOthers } from './roles.js';
+import { resumeOf, withResumeApart } from './summary.js';
 
 export const MANUAL_SOURCE = 'manuel';
 
@@ -39,6 +40,7 @@ function parseNumber(text) {
  * Lève une erreur lisible si le résultat n'est pas valide.
  */
 export function applyEdit(item, values, date) {
+  if ('resume' in values) item = withResumeApart(item); // S187 : le formulaire montre le résumé et les notes chacun de son côté
   const meta = { ...item.meta };
   for (const field of TEXT_FIELDS) if (field in values) meta[field] = values[field].trim();
   if ('parution' in values) { // S170 : « juin 2019 » ; elle donne l'année
@@ -97,6 +99,8 @@ export function applyEdit(item, values, date) {
       ...('fin' in values && { fin: values.fin || null }),
     },
   };
+  if ('resume' in values) next.resume = values.resume.replace(/[ \t]+/g, ' ').trim();
+  if (!next.resume) delete next.resume;
   if ('pdf' in values) {
     const lien = values.pdf.trim();
     next.pdf = withoutEmpty({ ...item.pdf, lien, service: lien ? (lien === item.pdf?.lien ? item.pdf.service : cloudService(lien)) : undefined });
@@ -143,6 +147,7 @@ export function applyEdit(item, values, date) {
   ];
   next.sources = markManual(stillDeduced(item, next.meta, changed), changed, date);
   if (formFollows) next.sources = next.sources.map((source) => (source.champs?.includes('forme') ? { ...source, champs: source.champs.filter((field) => field !== 'forme') } : source));
+  if (!sameValue(item.resume, next.resume)) next.sources = markManual(next.sources, ['resume'], date);
   // S116 : une description reprise d'une source, puis retouchée, le dit.
   if (!sameValue(item.manuel?.notes, next.manuel?.notes) && item.sources?.some(({ champs }) => champs?.includes('notes'))) next.sources = markManual(next.sources, ['notes'], date);
   // S63 : titre ou code corrigé, le soupçon « autre ouvrage » tombe et la fiche peut être comparée de nouveau.
@@ -289,8 +294,8 @@ export function withDeducedUniverse(item, valeur, { source, id }, date) {
 export const PAGE_FIELDS = {
   titre: 'Titre', sousTitre: 'Sous-titre', auteurs: 'Auteurices', autres: 'Autres contributions', gamme: 'Gamme', edition: 'Édition', editeur: 'Éditeur',
   annee: 'Année', pages: 'Pages', langue: 'Langue', isbn: 'ISBN', ean: 'EAN',
-  // S34 : ce qui sert pour un JdR — genre, système, type d'ouvrage, prix, description (gardée en note).
-  genre: 'Genre', styles: 'Styles', systeme: 'Système de jeu', typeOuvrage: 'Type d\'ouvrage', titreOriginal: 'Titre original', prixInitial: 'Prix d\'origine', notes: 'Notes',
+  // S34 : ce qui sert pour un JdR — genre, système, type d'ouvrage, prix, description (gardée en résumé).
+  genre: 'Genre', styles: 'Styles', systeme: 'Système de jeu', typeOuvrage: 'Type d\'ouvrage', titreOriginal: 'Titre original', prixInitial: 'Prix d\'origine', resume: 'Résumé',
   joueurs: 'Joueureuses', duree: 'Durée (min)', ageMin: 'Âge minimum', mecanismes: 'Mécanismes', // S35 : jeux
 };
 // Champs du formulaire qui regroupent deux champs de la fiche (provenance : les deux).
@@ -299,7 +304,7 @@ const FORM_PAIRS = { autres: ['contributions'], joueurs: ['joueursMin', 'joueurs
 /** Valeur d'un champ de page dans des champs de source ({ meta, ids, notes }) ou dans une fiche ({ meta, ids, manuel }). */
 function fieldValue(record, name) {
   if (name === 'isbn' || name === 'ean') return record.ids?.[name];
-  if (name === 'notes') return record.notes ?? record.manuel?.notes;
+  if (name === 'resume') return record.notes ?? resumeOf(record); // .notes : le nom du champ dans une source
   if (name === 'prixInitial') return record.meta?.prixInitial?.montant;
   if (name === 'autres') return othersText(record); // S152 : traducteurs, illustrateurs…
   if (name in FORM_PAIRS) return rangeText(...FORM_PAIRS[name].map((field) => record.meta?.[field]));

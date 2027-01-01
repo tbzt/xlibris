@@ -104,7 +104,7 @@ export function valueReason(item) {
   const original = item.meta.prixInitial?.montant;
   if (paid >= VALUE_PRICE) return `payé ${paid.toLocaleString('fr')} €`;
   if (original >= VALUE_PRICE) return `prix d'origine ${original.toLocaleString('fr')} €`;
-  const words = [item.meta.edition, item.meta.sousTitre, ...(item.etiquettes ?? []), item.manuel?.notes].filter(Boolean).join(' ');
+  const words = [item.meta.edition, item.meta.sousTitre, ...(item.etiquettes ?? []), item.manuel?.notes, item.resume].filter(Boolean).join(' ');
   const rare = words.match(VALUE_WORDS);
   if (rare) return `mention « ${rare[0].toLowerCase()} »`;
   if (['bd', 'comics', 'manga', 'jdr', 'jeu'].includes(item.type) && item.meta.annee && item.meta.annee < OLD_YEAR) return `paru en ${item.meta.annee}`;

@@ -84,26 +84,26 @@ test('JdR : système, genre, pages, prix et description (Philibert), type d\'ouv
   assert.match(grog.notes, /Matériel : Livre à couverture rigide de 160 pages\.$/);
 });
 
-test('Scanner : la description d\'une page devient la note de la nouvelle fiche, avec sa provenance', async () => {
+test('Scanner : la description d\'une page devient le résumé de la nouvelle fiche (S187), avec sa provenance', async () => {
   const { buildItem, mergeCandidates } = await import('../js/merge.js');
   const fields = pageToFields(html, PHILIBERT);
   const merged = mergeCandidates({ philibert: { source: 'philibert', fields } }, 'jdr', '2026-12-20');
   const item = buildItem(merged, { type: 'jdr', possession: 'possede' });
-  assert.match(item.manuel.notes, /^Les Chroniques de l’Étrange/);
-  assert.ok(item.sources[0].champs.includes('notes'));
+  assert.match(item.resume, /^Les Chroniques de l’Étrange/);
+  assert.ok(item.sources[0].champs.includes('resume'));
   assert.equal(item.meta.prixInitial.montant, 55);
 });
 
-test('Modifier : prix et note repris de la page, attribués au site', () => {
+test('Modifier : prix et résumé repris de la page, attribués au site', () => {
   const fields = pageToFields(html, PHILIBERT);
-  const form = { prixInitial: '', notes: 'Acheté à Octogônes', titre: 'x' };
+  const form = { prixInitial: '', notes: 'Acheté à Octogônes', resume: 'Autre texte', titre: 'x' };
   const { fill, differ } = pageFormPlan(fields, (name) => form[name]);
   assert.deepEqual(fill.map(([name]) => name), ['prixInitial']);
-  assert.deepEqual(differ.map(([name]) => name), ['titre', 'notes']);
-  const saved = { id: 'x', type: 'jdr', meta: { titre: 'x', prixInitial: { montant: 55, devise: 'EUR', source: 'manuel' } }, manuel: { notes: fields.notes },
-    sources: [{ nom: 'manuel', date: '2026-12-20', champs: ['prixInitial', 'notes'] }] };
+  assert.deepEqual(differ.map(([name]) => name), ['titre', 'resume']);
+  const saved = { id: 'x', type: 'jdr', meta: { titre: 'x', prixInitial: { montant: 55, devise: 'EUR', source: 'manuel' } }, resume: fields.notes,
+    sources: [{ nom: 'manuel', date: '2026-12-20', champs: ['prixInitial', 'resume'] }] };
   const next = withPageProvenance(saved, { source: 'philibert', fields }, '2026-12-20');
   assert.equal(next.meta.prixInitial.source, 'philibert');
-  assert.deepEqual(next.sources.at(-1).champs, ['prixInitial', 'notes', 'pageUrl']);
+  assert.deepEqual(next.sources.at(-1).champs, ['prixInitial', 'resume', 'pageUrl']);
   assert.equal(next.sources.some(({ nom }) => nom === 'manuel'), false);
 });

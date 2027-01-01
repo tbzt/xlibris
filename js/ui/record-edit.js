@@ -27,6 +27,7 @@ import { el } from './dom.js';
 import { departureForm } from './departure-form.js';
 import { deleteWithUndo } from './undo.js';
 import { HANDS_MAX, HAND_LINKS, HAND_NAME_MAX, withHands } from '../hands.js';
+import { ownNotes, resumeOf } from '../summary.js';
 
 let formCount = 0; // identifiants uniques si plusieurs formulaires coexistent
 
@@ -338,8 +339,7 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
       const taken = Boolean(page.photo) && photoChange === 'keep' && !manuel?.photoCouverture && (broken || !form.elements.couvertureUrl.value.trim());
       if (taken) usePhoto(page.photo);
       const takeAll = differ.length || type ? el('button', { type: 'button', onclick: () => {
-        // Notes : la description s'ajoute à la suite des notes déjà écrites, sans les remplacer.
-        for (const [name, shown, value] of differ) form.elements[name].value = name === 'notes' ? `${shown}\n\n${value}` : value;
+        for (const [name, shown, value] of differ) form.elements[name].value = value;
         if (type) {
           form.elements.type.value = resolveKind(type).type;
           form.elements.type.dispatchEvent(new Event('change'));
@@ -356,8 +356,8 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         covers.length ? el('p', { className: 'note' }, taken ? 'Sa couverture est retenue.' : 'Sa couverture est proposée plus bas : choisissez-la pour la retenir.') : null,
         differ.length || type ? el('ul', { className: 'page-differ' },
           ...(type ? [el('li', {}, `Catégorie : ${typeLabel}`)] : []),
-          ...differ.map(([name, shown, value]) => el('li', {}, name === 'notes'
-            ? `Notes : la description de la page (${value.length.toLocaleString('fr')} caractères) sera ajoutée après les vôtres`
+          ...differ.map(([name, shown, value]) => el('li', {}, name === 'resume'
+            ? `Résumé : celui de la page (${value.length.toLocaleString('fr')} caractères) remplacera celui de la fiche`
             : `${labelOf(name)} : « ${short(value)} » (fiche : « ${short(shown)} »)`))) : null,
         takeAll,
         el('p', { className: 'note' }, 'Rien n\'est enregistré avant « Enregistrer » ; la provenance garde le nom du site.'));
@@ -524,7 +524,8 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
           placeholder: 'à vendre, Noël…', hint: tagsHint,
         })),
       el('datalist', { id: `${prefix}-places` }, ...knownPlaces(getItems()).map((value) => el('option', { value }))),
-      textField(prefix, 'notes', 'Notes', manuel?.notes, { multiline: true, rows: 3 }),
+      textField(prefix, 'notes', 'Notes', ownNotes(item), { multiline: true, rows: 3 }),
+      textField(prefix, 'resume', 'Résumé', resumeOf(item), { multiline: true, rows: 3, hint: 'Le texte de l\'éditeur ou du catalogue.' }),
       handsFields(prefix, item)),
     el('div', { className: 'actions save-bar' },
       el('button', { className: 'primary' }, 'Enregistrer'),

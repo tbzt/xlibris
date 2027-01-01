@@ -123,7 +123,7 @@ export function consistentPicks(picks, type, { trusted = null } = {}) {
 
 /**
  * picks : { [source]: candidat retenu }. Chaque champ vient de la première source, dans l'ordre
- * de priorité du type, qui le fournit. Retourne { meta, ids, sources, notes } ; notes : description d'une page produit
+ * de priorité du type, qui le fournit. Retourne { meta, ids, sources, resume } ; resume : description d'une page produit
  * (S34), gardée en note de la fiche.
  */
 export function mergeCandidates(picks, type, date) {
@@ -198,23 +198,23 @@ export function mergeCandidates(picks, type, date) {
     }
   }
   const notesFrom = order.find((source) => picks[source].fields.notes);
-  if (notesFrom) given.get(notesFrom).push('notes');
+  if (notesFrom) given.get(notesFrom).push('resume');
   const sources = order
     .filter((source) => given.get(source).length)
     .map((nom) => ({ nom, date, champs: given.get(nom) }));
   // S53 : ce que les autres sources confirment ou contredisent n'est plus perdu.
   const trust = evidence(picks, { meta, sources }, date);
-  return { meta, ids, sources: trust.sources, ...(Object.keys(trust.preuves).length ? { preuves: trust.preuves } : {}), ...(notesFrom ? { notes: picks[notesFrom].fields.notes } : {}) };
+  return { meta, ids, sources: trust.sources, ...(Object.keys(trust.preuves).length ? { preuves: trust.preuves } : {}), ...(notesFrom ? { resume: picks[notesFrom].fields.notes } : {}) };
 }
 
 /** Item prêt pour store.addItem (sans id) ; lève une erreur si le modèle n'est pas respecté. */
-export function buildItem({ meta, ids, sources, notes, preuves }, { type: kind, possession }) {
+export function buildItem({ meta, ids, sources, resume, preuves }, { type: kind, possession }) {
   // S27 : « cd », « vinyle » → album avec ce support ; « film:dvd » → film en DVD ; sinon le support par défaut du rayon.
   const { type, supports } = resolveKind(kind);
   const music = isMusicType(type);
   const item = { type, possession, supports, ids, meta, sources, ...(preuves ? { preuves } : {}) };
   if (!music) item.lecture = { statut: null }; // statuts de lecture masqués pour la musique (BRIEF.md § 3)
-  if (notes) item.manuel = { notes };
+  if (resume) item.resume = resume; // S187 : plus dans vos notes
   const errors = validateItem({ ...item, id: 'nouveau' });
   if (errors.length) throw new Error(`Fiche incomplète : ${errors.join(', ')}.`);
   return item;

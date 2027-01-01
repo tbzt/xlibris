@@ -7,6 +7,7 @@
 
 import { closeBorrow } from './borrow.js';
 import { normalize } from './search.js';
+import { resumeOf } from './summary.js';
 
 const isDay = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 const isMonth = (value) => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
@@ -125,7 +126,8 @@ export function receiveWith(item, notice, today, options) {
   const metaFields = taken(item.meta, notice.meta);
   const idFields = taken(item.ids, notice.ids);
   const pick = (object, fields) => Object.fromEntries(fields.map((field) => [field, object[field]]));
-  const added = new Set([...metaFields, ...idFields]);
+  const resume = notice.resume && !resumeOf(item) ? notice.resume : null;
+  const added = new Set([...metaFields, ...idFields, ...(resume ? ['resume'] : [])]);
   const sources = (item.sources ?? []).map((entry) => (added.has('couvertureUrl') && CAMPAIGN_SOURCES.includes(entry.nom)
     ? { ...entry, champs: entry.champs.filter((field) => field !== 'couvertureUrl') } : entry));
   for (const { nom, date, champs = [], ...rest } of notice.sources ?? []) {
@@ -140,7 +142,7 @@ export function receiveWith(item, notice, today, options) {
     const { couleur, ...dos } = next.dos;
     next.dos = dos;
   }
-  if (notice.manuel?.notes && !item.manuel?.notes) next.manuel = { ...next.manuel, notes: notice.manuel.notes };
+  if (resume) next.resume = resume;
   return receiveOrder(next, today, options);
 }
 
