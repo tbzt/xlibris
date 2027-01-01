@@ -220,15 +220,15 @@ function seriesFacts(volumes, totals) {
     const total = totals.get(id);
     const album = total && seriesAlbum(members, id, total);
     if (!album?.complete || album.total < THRESHOLDS.tomes) return [];
-    const tomes = album.slots.map(({ item }) => ({ item, arrival: arrivalOf(item), since: presentSince(item) }));
+    const tomes = [...new Set(album.slots.map(({ item }) => item))].map((item) => ({ item, arrival: arrivalOf(item), since: presentSince(item) }));
     const known = tomes.filter(({ arrival }) => arrival && isFullDay(arrival.date)).sort((a, b) => a.arrival.date.localeCompare(b.arrival.date));
     const last = known.at(-1)?.arrival.date;
     if (!last || tomes.some((tome) => !known.includes(tome) && !(tome.since && tome.since <= last))) return [];
     const whole = known.length === tomes.length;
     const de = known[0].arrival.date;
     return [{
-      cle: `serie~${id}`, rang: 0, sur: 1, repere: null, date: last, genre: 'serie', salle: salleOf(album.type), volumes: album.slots.map(({ item }) => item), grand: true, moment: true,
-      titre: `${album.nom}, au complet`, note: `${capitalize(inWords(tomes.length))} tomes${whole && daysFrom(de, last) >= 60 ? `, réunis en ${spanWords(daysFrom(de, last))}` : ''}.`,
+      cle: `serie~${id}`, rang: 0, sur: 1, repere: null, date: last, genre: 'serie', salle: salleOf(album.type), volumes: tomes.map(({ item }) => item), grand: true, moment: true,
+      titre: `${album.nom}, au complet`, note: `${capitalize(inWords(album.total))} tomes${whole && daysFrom(de, last) >= 60 ? `, réunis en ${spanWords(daysFrom(de, last))}` : ''}.`,
       fil: whole && de < last ? { sorte: 'serie', de, jours: daysFrom(de, last) } : null,
     }];
   });

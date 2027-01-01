@@ -35,6 +35,7 @@ import { renderNews } from './ui/news.js';
 import { watchSearch } from './background-search.js';
 import { applyTheme } from './ui/theme-picker.js';
 import { screenHash } from './volume-link.js';
+import { el } from './ui/dom.js';
 import { forgetLayers, mayLeave, setLeaveGuard } from './ui/back-stack.js';
 
 const loading = (root) => {
@@ -96,7 +97,15 @@ function navigate({ moveFocus = true } = {}) {
   cleanup?.();
   view.dataset.screen = hash.slice(2) || 'collection'; // S68 : les styles composent chaque écran
   view.onkeydown = null; // raccourcis posés par la vue précédente
-  cleanup = route.render(view) ?? null;
+  try {
+    cleanup = route.render(view) ?? null;
+  } catch (error) { // S193 : un écran qui échoue le dit ; les autres restent ouverts
+    console.error(error);
+    cleanup = null;
+    view.replaceChildren(el('div', { className: 'range-page' }, el('h1', {}, 'Cet écran n\'a pas pu s\'afficher'),
+      el('p', {}, 'Vos fiches ne sont pas touchées, et les autres écrans restent ouverts. ', el('a', { href: '#/reglages?ouvrir=sauvegarde' }, 'Faire une sauvegarde')),
+      el('p', { className: 'note' }, `Erreur : ${error.message}`)));
+  }
   if (moveFocus) {
     view.focus({ preventScroll: true });
     window.scrollTo(0, 0);

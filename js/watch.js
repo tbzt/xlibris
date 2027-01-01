@@ -11,7 +11,7 @@ import { looseKey } from './beyond.js';
 import { personKey } from './names.js';
 import { nameKey } from './ranges.js';
 import { contributionsOf } from './roles.js';
-import { knownTotal, seriesDocId, tomeNumber } from './series.js';
+import { knownTotal, seriesDocId, tomeNumber, tomesOf } from './series.js';
 
 const DRAWN = ['bd', 'manga', 'comics'];
 export const WATCHED = ['livre', ...DRAWN];
@@ -86,7 +86,7 @@ function known(meta, type, isbn, items) {
   const serie = bare(meta.serie);
   return items.find((item) => {
     if (isbn && item.ids?.isbn === isbn) return true;
-    if (serie && n != null && bare(item.meta.serie) === serie && tomeNumber(item.meta.tome) === n && (!type || drawn(type) === drawn(item.type))) return true;
+    if (serie && n != null && bare(item.meta.serie) === serie && tomesOf(item).includes(n) && (!type || drawn(type) === drawn(item.type))) return true;
     if (title === serie) return false; // « Saga », tome 12 : le numéro seul compte
     return titlesOf(item).some((own) => own !== bare(item.meta.serie) && (own === title || (own.includes(' ') && phrase(title, own)) || (title.includes(' ') && phrase(own, title))));
   }) ?? null;
@@ -114,7 +114,7 @@ export function newWorks(records, sujet, items) {
     const n = tomeNumber(meta.tome);
     if (NOT_NEW.test(looseKey([meta.titre, meta.sousTitre, meta.tome && n == null ? `tome ${meta.tome}` : ''].join(' ')))) continue;
     const family = meta.serie ? related.filter((item) => bare(item.meta.serie) === bare(meta.serie) && (!type || drawn(type) === drawn(item.type))) : [];
-    const highest = Math.max(0, ...family.filter(({ possession }) => possession !== 'wishlist').map((item) => tomeNumber(item.meta.tome) ?? 0));
+    const highest = Math.max(0, ...family.filter(({ possession }) => possession !== 'wishlist').flatMap(tomesOf));
     if (n == null && related.some((item) => bare(item.meta.serie) === title.replace(/ witcher$/, ''))) continue; // le nom de la série seul n'annonce rien
     if (n != null && highest && n < highest) continue; // un tome d'avant votre dernier : l'écran « Séries » s'en charge
     const own = known(meta, type, ids?.isbn, related);

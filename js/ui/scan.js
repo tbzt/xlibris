@@ -7,6 +7,7 @@ import { joinPress, parsePress, pressMemory, readIssue, samePressTitle, splitPre
 import { searchPeriodicals } from '../sources/bnf.js';
 import { magazineForm } from './magazine-form.js';
 import { arrivalOf, arrivedOn, entryArrival } from '../arrival.js';
+import { asTheyCome } from '../arrivals.js';
 import { localDay } from '../day.js';
 import { friendsWith } from '../circle.js';
 import { circleNote } from './circle.js';
@@ -1079,6 +1080,7 @@ export function renderScan(root) {
         el('button', { type: 'button', className: 'link', onclick: () => { setContext(); addPress(found); } }, 'C\'est un autre numéro\u00a0: garder celui-ci dans la file')));
       return;
     }
+    lookupToken += 1; // S193 : une recherche par titre encore en route ne recouvre pas ce magazine
     const { titles, title, lu } = pressTitle(press, getItems());
     const owned = title && lu.sur && !entry && !copy ? getItems().filter((item) => sameIssue(item, { type: 'magazine', meta: { serie: title.nom, tome: String(lu.numero) } })) : [];
     if (owned.length) {
@@ -1598,45 +1600,63 @@ export function renderScan(root) {
       : sourcesForCode(books ? 'isbn' : 'ean', keys).filter(({ name }) => !['discogs', 'musicbrainz'].includes(name) || rayonOfType(category) !== 'ludotheque');
     // BnF (S31) : vidéos pour un film ou une série, textes imprimés pour un livre ou un JdR, les deux sans catégorie ; rien sinon.
     const doctypes = !category ? 'a h' : books ? 'a' : rayonOfType(category) === 'films' ? 'h' : null;
-    const outcomes = await Promise.allSettled(sources.map((source) => source.search(text, keys, { doctypes, category })));
-    if (token !== lookupToken) return;
-    const failures = outcomes.filter(({ status: s }) => s === 'rejected').map(({ reason }) => reason.message);
-    // S50 : même échelle de pertinence pour toutes les sources (js/ranking.js).
-    const candidates = rankCandidates(outcomes.flatMap((outcome) => outcome.value ?? []), text).slice(0, 20);
-    status.textContent = candidates.length
-      ? `${plural(candidates.length, 'résultat')}${failures.length ? ` (${failures.join(' ; ')})` : ''}.`
-      // S44 (C8) : une panne n'est pas une absence.
-      : outcomes.length && failures.length === outcomes.length
-        ? `Recherche impossible : aucune source n'a répondu. ${navigator.onLine ? 'Réessayez dans un instant.' : 'Cet appareil est hors ligne.'}`
-        : `Aucun résultat${failures.length ? ` (${failures.join(' ; ')})` : ''}.`;
-    // Jeux de rôle : les sources ouvertes en connaissent peu ; liens vers les pages lisibles par le relais.
-    const rpg = resolveKind(forState ? typeOf(forState) : getSettings().ajoutType).type === 'jdr' && !pdfContext;
-    const rpgPages = rpg ? el('div', { className: 'rpg-pages' },
-      el('h3', {}, candidates.length ? 'Pas dans la liste ?' : 'Jeu de rôle introuvable dans les sources ouvertes'),
-      pageField(forState, () => text)) : '';
-    // S52 : rien trouvé, rien perdu — le titre rejoint la file, à identifier plus tard.
-    const keepTitle = !candidates.length && !pdfContext && canEditLibrary() ? el('div', { className: 'scan-actions' }, el('button', {
-      type: 'button',
-      onclick: () => {
-        if (!context.code) keepObject({ titre: text });
-        closeCard(`« ${text} » est gardé dans la file, à identifier.`);
-      },
-    }, forState ? 'Garder pour plus tard' : `Garder « ${text} » pour plus tard`)) : '';
-    // S187 : toujours possible, même quand la liste n'est pas vide mais ne contient pas le bon livre.
-    const typeIt = !pdfContext && canEditLibrary() ? el('div', { className: 'scan-actions' }, el('button', {
-      type: 'button', onclick: () => { lookupToken += 1; renderManual(forState ? { ...forState, titre } : typedState(titre), ''); result.scrollIntoView({ block: 'start' }); },
-    }, candidates.length ? 'Ce n\'est aucun de ceux-là : le saisir' : 'Le saisir moi-même')) : '';
-    result.replaceChildren(candidates.length ? '' : typeIt, keepTitle, rpgPages && !candidates.length ? rpgPages : '', el('ol', { className: 'search-results' }, ...candidates.map((candidate) => {
+    const list = el('ol', { className: 'search-results' });
+    let framed = null; // ce que l'entourage de la liste supposait : des résultats, ou aucun
+    const shown = new Set(); // S193 : une ligne montrée ne bouge plus ; les suivantes s'ajoutent dessous
+    const asks = sources.map(async (source) => source.search(text, keys, { doctypes, category }));
+    return asTheyCome(asks, ({ values, failures, waiting }) => {
+      // S50 : même échelle de pertinence pour toutes les sources (js/ranking.js).
+      const fresh = rankCandidates(values.flat(), text).slice(0, 20).filter((candidate) => !shown.has(candidate));
+      for (const candidate of fresh) shown.add(candidate);
+      list.append(...fresh.map(resultLine));
+      const failed = failures.length ? ` (${failures.join(' ; ')})` : '';
+      const still = `${plural(waiting, 'source')} ${waiting > 1 ? 'n\'ont' : 'n\'a'} pas encore répondu`;
+      if (waiting) status.textContent = shown.size ? `${plural(shown.size, 'résultat')} ; ${still}.` : `Rien pour l'instant ; ${still}.`;
+      else {
+        status.textContent = shown.size ? `${plural(shown.size, 'résultat')}${failed}.`
+          // S44 (C8) : une panne n'est pas une absence.
+          : sources.length && failures.length === sources.length
+            ? `Recherche impossible : aucune source n'a répondu. ${navigator.onLine ? 'Réessayez dans un instant.' : 'Cet appareil est hors ligne.'}`
+            : `Aucun résultat${failed}.`;
+      }
+      if (framed !== shown.size > 0 || (!waiting && !shown.size)) frame(shown.size, !waiting); // sinon rien ne bouge : une adresse s'y tape peut-être
+    }, { isCurrent: () => token === lookupToken });
+
+    /** Ce qui entoure la liste : « le saisir », « garder », les pages de jeu de rôle. Posé à la première réponse, revu à la dernière. */
+    function frame(count, done) {
+      framed = count > 0;
+      // Jeux de rôle : les sources ouvertes en connaissent peu ; liens vers les pages lisibles par le relais.
+      const rpg = (count || done) && resolveKind(forState ? typeOf(forState) : getSettings().ajoutType).type === 'jdr' && !pdfContext;
+      const rpgPages = rpg ? el('div', { className: 'rpg-pages' },
+        el('h3', {}, count ? 'Pas dans la liste ?' : 'Jeu de rôle introuvable dans les sources ouvertes'),
+        pageField(forState, () => text)) : '';
+      // S52 : rien trouvé, rien perdu — le titre rejoint la file, à identifier plus tard.
+      const keepTitle = done && !count && !pdfContext && canEditLibrary() ? el('div', { className: 'scan-actions' }, el('button', {
+        type: 'button',
+        onclick: () => {
+          if (!context.code) keepObject({ titre: text });
+          closeCard(`« ${text} » est gardé dans la file, à identifier.`);
+        },
+      }, forState ? 'Garder pour plus tard' : `Garder « ${text} » pour plus tard`)) : '';
+      // S187 : toujours possible, même quand la liste n'est pas vide mais ne contient pas le bon livre.
+      const typeIt = !pdfContext && canEditLibrary() ? el('div', { className: 'scan-actions' }, el('button', {
+        type: 'button', onclick: () => { lookupToken += 1; renderManual(forState ? { ...forState, titre } : typedState(titre), ''); result.scrollIntoView({ block: 'start' }); },
+      }, count ? 'Ce n\'est aucun de ceux-là : le saisir' : 'Le saisir moi-même')) : '';
+      const focused = result.contains(document.activeElement);
+      result.replaceChildren(count ? '' : typeIt, keepTitle, rpgPages && !count ? rpgPages : '', list, count ? typeIt : '', count ? rpgPages : '');
+      if (focused) result.focus({ preventScroll: true });
+    }
+
+    function resultLine(candidate) {
       const { meta, ids } = candidate.fields;
       const choose = () => {
+        lookupToken += 1; // S193 : les réponses encore en route ne recouvrent pas ce choix
         if (forState?.code) {
-          lookupToken += 1;
           return renderProposal({ ...forState, sources: [], groups: { [candidate.source]: [asOtherEdition(candidate)] }, choice: {}, errors: {}, pending: new Set() });
         }
         const code = ids?.isbn ?? ids?.ean;
         if (code && findByCode(getItems(), code).length) return addFromCode(code);
         if (code) return lookup(code, candidate); // un objet photographié garde sa photo et sa place dans la file (context)
-        lookupToken += 1;
         // Disque, film, jeu (S31) ; un jeu de rôle reconnu par la BnF (S50) s'ajoute comme un livre.
         const object = candidate.source === 'musicbrainz' || (candidate.fields.type && !isBookKind(candidate.fields.type));
         const state = {
@@ -1652,7 +1672,7 @@ export function renderScan(root) {
           el('span', { className: 'note' }, ` — ${candidate.fields.type ? `${kindLabel(candidate.fields.type)} · ` : ''}${factsOf(meta)} (${SOURCE_LABELS[candidate.source]})`),
           distinctionsOf(meta) && !isMusicType(resolveKind(candidate.fields.type).type) ? el('span', { className: 'note search-distinction' }, capitalize(distinctionsOf(meta))) : ''),
         el('button', { type: 'button', onclick: choose, 'aria-label': `Choisir ${meta.titre}${meta.annee ? `, ${meta.annee}` : ''}` }, 'Choisir'));
-    })), candidates.length ? typeIt : '', candidates.length ? rpgPages : '');
+    }
   }
 
   /** Une fiche à saisir, sans code ni notice ; la catégorie est celle du dernier ajout (S187). */

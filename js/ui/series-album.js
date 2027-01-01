@@ -9,7 +9,7 @@
 import { friendsWith } from '../circle.js';
 import { localDay } from '../day.js';
 import { cleanIssue } from '../issues.js';
-import { albumLine, declareTotal, formatNumbers, missingTomes, publishedTome, seriesAlbum, seriesDocId, seriesList, wishlistTome } from '../series.js';
+import { albumLine, declareTotal, formatNumbers, missingTomes, publishedTome, seriesAlbum, seriesDocId, seriesList, shownSlots, wishlistTome } from '../series.js';
 import { coverRatio, createColorLookup, describeItem, spineTitle } from '../spine.js';
 import { addItems, canEditLibrary, getFriendCatalogues, getItems, getSeriesTotals, getUpkeep, saveSeriesTotal, subscribe } from '../store.js';
 import { salleOf, toCloth } from '../style.js';
@@ -62,15 +62,15 @@ function renderIndex(root) {
   if (!counts[wanted]) wanted = 'toutes';
   const colorOf = createColorLookup(items);
   const editable = canEditLibrary();
-  const place = ({ n, item }) => {
+  const place = ({ n, item, numeros }) => {
     if (!item) return el('li', { className: 'is-empty' }, String(n));
-    const face = coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), item.meta.tome || spineTitle(item));
+    const face = coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), numeros?.length > 1 ? formatNumbers(numeros) : item.meta.tome || spineTitle(item));
     face.style.setProperty('--ratio', coverRatio(item));
     return el('li', { 'data-state': item.possession }, face);
   };
   const row = ({ id, nom, type, album }) => el('li', { 'data-salle': salleOf(type), className: [album.complete && 'is-complete', album.slots.length + album.horsNumero.length > LONG && 'is-long'].filter(Boolean).join(' ') },
     el('a', { href: seriesHref(id) }, el('span', { className: 'series-name' }, nom),
-      el('ul', { className: 'series-strip', 'aria-hidden': 'true' }, ...[...album.slots, ...album.horsNumero.map((item) => ({ item }))].slice(0, STRIP).map(place))),
+      el('ul', { className: 'series-strip', 'aria-hidden': 'true' }, ...[...shownSlots(album.slots), ...album.horsNumero.map((item) => ({ item }))].slice(0, STRIP).map(place))),
     el('p', { className: 'note' }, albumLine(album)), editable && holes.has(id) ? missingActions(holes.get(id)) : '');
   root.replaceChildren(el('div', { className: 'range-page album-index-page' },
     el('h1', {}, 'Séries'),
@@ -88,6 +88,7 @@ export function renderSeriesAlbum(root) {
     return subscribe(() => renderIndex(root));
   }
   let offered = null; // numéro de la silhouette touchée
+  let arriving = null; // S193 : tome tout juste souhaité ; le clavier y va quand il paraît, un instant après
   let glued = param('colle') || null; // une fois posé, on ne le rejoue pas
 
   /** Sous une silhouette touchée : wishlist, et qui l'a dans le cercle. */
@@ -99,7 +100,7 @@ export function renderSeriesAlbum(root) {
       offered = null; // fermé avant l'ajout : le magasin redessine aussitôt
       const ids = addItems([wishlistTome(modele, n, localDay(), paru)]);
       offerUndoAdd(`${album.nom} : tome ${n} ajouté en wishlist.`, ids);
-      root.querySelector(`.album-slots > li:nth-child(${n}) a`)?.focus();
+      [arriving] = ids;
     };
     return el('div', { className: 'album-offer', id: 'album-offer' },
       paru?.couvertureUrl ? coverImage({ type: album.type, meta: paru }, { className: 'album-offer-cover', alt: '' }) : '',
@@ -112,7 +113,7 @@ export function renderSeriesAlbum(root) {
       friends.length ? '' : el('p', { className: 'note' }, 'Personne dans votre cercle ne le montre.'));
   }
 
-  function slot(album, { n, item }, colorOf) {
+  function slot(album, { n, item, numeros }, colorOf) {
     if (!item) {
       const paru = publishedTome(getSeriesTotals().get(id), n);
       return el('li', { className: 'album-slot is-empty' },
@@ -126,7 +127,7 @@ export function renderSeriesAlbum(root) {
     return el('li', { className: 'album-slot', 'data-id': item.id, 'data-state': item.possession },
       el('a', { href: volumeHref(item.id), 'aria-label': `Ouvrir la fiche : ${describeItem(item)}` }, face),
       WORDS[item.possession] ? el('span', { className: 'status-word', 'aria-hidden': 'true' }, WORDS[item.possession]) : '',
-      el('p', { className: 'album-number', 'aria-hidden': 'true' }, album.type === 'magazine' ? cleanIssue(item.meta.tome) : String(n))); // un numéro double : « 4001-4002 »
+      el('p', { className: 'album-number', 'aria-hidden': 'true' }, album.type === 'magazine' ? cleanIssue(item.meta.tome) : formatNumbers(numeros))); // un numéro double : « 4001-4002 »
   }
 
   /** « Série finie en … tomes » : dit par vous, ou par la page de la série à la Bédéthèque (S176) ; votre réponse passe avant. */
@@ -176,14 +177,17 @@ export function renderSeriesAlbum(root) {
     const known = [...album.slots.map(({ item }) => item), ...album.horsNumero].filter(Boolean);
     facts ??= factsBlock(findForItem({ type: album.type, meta: { serie: album.nom, auteurs: known[0]?.meta.auteurs } }));
     const colorOf = createColorLookup(items);
-    const slots = album.slots.map((entry) => slot(album, entry, colorOf));
-    const at = album.slots.findIndex(({ n, item }) => n === offered && !item);
+    const held = root.contains(document.activeElement) ? document.activeElement.closest('.album-slot')?.dataset.id : null; // le tome où est le clavier, gardé d'un dessin à l'autre
+    const shown = shownSlots(album.slots);
+    const slots = shown.map((entry) => slot(album, entry, colorOf));
+    const at = shown.findIndex(({ n, item }) => n === offered && !item);
     if (at >= 0) slots.splice(at + 1, 0, el('li', { className: 'album-offer-row' }, offer(album, offered)));
     root.replaceChildren(el('div', { className: 'range-page album-page' },
       el('p', { className: 'range-back' }, el('a', { href: '#/serie' }, icon('previous'), 'Toutes les séries')),
       el('section', { className: 'album-band', 'data-salle': salleOf(album.type), 'aria-labelledby': 'album-title' },
         el('h1', { id: 'album-title', tabIndex: -1 }, album.nom),
         el('p', { className: 'album-line' }, albumLine(album)),
+        album.incertain ? el('p', { className: 'note' }, 'Écrivez dans son champ « Tome » les numéros qu\'elle réunit, par exemple « 1-3 » : ce qui manque se comptera.') : '',
         facts,
         album.slots.length ? el('ol', { className: 'album-slots', 'aria-label': album.type === 'magazine' ? 'Numéros' : 'Tomes', style: `--ratio: ${shape(album)}` }, ...slots) : '',
         album.horsNumero.length ? el('div', { className: 'album-extra' },
@@ -196,6 +200,10 @@ export function renderSeriesAlbum(root) {
               el('p', { className: 'album-number' }, item.meta.tome || item.meta.titre));
           }))) : ''),
       album.slots.length && album.type !== 'magazine' ? totalPart(album) : '')); // S170 : on ne finit pas un magazine
+    const next = arriving ?? held;
+    const target = next && root.querySelector(`.album-slot[data-id="${CSS.escape(next)}"] a`);
+    target?.focus({ preventScroll: true });
+    if (target) arriving = null;
     if (glued) glue(root, glued);
     glued = null;
   }

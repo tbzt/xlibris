@@ -9,7 +9,7 @@ import { categoryOf } from './catalog.js';
 import { fieldState } from './evidence.js';
 import { normalize } from './search.js';
 import { isMagazine } from './issues.js';
-import { seriesId, tomeNumber } from './series.js';
+import { seriesId, tomeNumber, tomesOf } from './series.js';
 
 const NEIGHBOURS = 3; // dos montrés de chaque côté dans la scène
 const OLDEST_AMONG = 3; // « le plus ancien » n'a de sens qu'avec au moins trois autres années connues
@@ -67,7 +67,7 @@ function seriesJoined(item, others) {
   const key = seriesId(item);
   if (!tome || !key) return null;
   const present = new Set(others.filter((other) => seriesId(other) === key && shown(other, 'tome'))
-    .map((other) => tomeNumber(other.meta.tome)).filter(Boolean));
+    .flatMap(tomesOf));
   if (!present.has(tome - 1) || !present.has(tome + 1)) return null;
   let [first, last] = [tome, tome];
   while (present.has(first - 1)) first -= 1;

@@ -7,7 +7,7 @@ import { statusLabelsFor } from './catalog.js';
 import { holdsIssue, isMagazine, parseIssue, sameIssue } from './issues.js';
 import { verdictAcross } from './libraries.js';
 import { filterItems, hasNumber, normalize, queryWords, suggestQuery } from './search.js';
-import { seriesHoldings, tomeNumber } from './series.js';
+import { seriesHoldings, tomeNumber, tomesOf } from './series.js';
 import { workOf, workTitle } from './work.js';
 
 const TOME_WORD = /^(?:t|tome)\.?$/;
@@ -57,7 +57,7 @@ export function verdictByTitle(groups, text) {
     const candidates = issue ? all.filter((item) => !isMagazine(item)) : all;
     if (tome == null) return candidates;
     if (!words.length) return candidates.filter((item) => numberInTitle(item, tome)); // titre fait d'un seul nombre : « 300 »
-    return candidates.filter((item) => tomeNumber(item.meta.tome) === tome || numberInTitle(item, tome));
+    return candidates.filter((item) => tomesOf(item).includes(tome) || numberInTitle(item, tome));
   };
   const verdict = verdictAcross(groups, matchesOf);
   const all = groups.flatMap(({ items }) => items);

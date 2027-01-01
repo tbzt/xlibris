@@ -20,6 +20,7 @@ import {
 import { rememberPeople, saveReaders } from './store/people.js';
 import { libraryRef, myProfile } from './store/profile.js';
 import { anthologyShowcaseKey, revokeShowcase } from './store/showcases.js';
+import { readableOf } from './store/unreadable.js';
 import {
   asReading, changeOperation, deletedHere, gestures, itemOperations, overlaid, plainItem, readingOperations, recordOperations, reunite,
   revisions, unpack,
@@ -42,6 +43,7 @@ import {
 import { changesBetween, sameValue, settleConflict } from './revision.js';
 import { APP_VERSION } from './version.js';
 
+export { getUnreadable } from './store/unreadable.js';
 export { getExlibris, getSignature, ownsLibrary, restoreIdentity, saveExlibris, saveProfile } from './store/profile.js';
 export { getReaders, getLibraryReader, getItemsReadBy, addReader, renameReader, removeReader, setLibraryReader } from './store/people.js';
 export {
@@ -116,7 +118,7 @@ function openLibrary(libraryId, attempt = 0) {
     // S123 : un volume inchangé reste le même objet ; une saisie en cours dans l'Entretien n'est pas perdue quand un autre volume change.
     const touched = new Set(snapshot.docChanges().map(({ doc: document }) => document.id));
     const known = new Map(state.rawItems.map((item) => [item.id, item]));
-    const rawItems = changed ? snapshot.docs.map((document) => (!touched.has(document.id) && known.get(document.id)) || migrateItem({ ...unpack(document.ref.path, document.data()), id: document.id })) : state.rawItems;
+    const rawItems = changed ? readableOf(libraryId, snapshot.docs.map((document) => (!touched.has(document.id) && known.get(document.id)) || migrateItem({ ...unpack(document.ref.path, document.data()), id: document.id }))) : state.rawItems; // S193 : une fiche abîmée est mise de côté
     let { syncedAt } = state;
     if (!snapshot.metadata.fromCache) {
       syncedAt = now();
@@ -594,7 +596,7 @@ export async function getAllPhotos(libraryId = state.libraryId) {
 export async function getLibraryItems(libraryId) {
   if (libraryId === state.libraryId) return state.items;
   const snapshot = await getDocsFromServer(collection(db, 'libraries', libraryId, 'items'));
-  return overlaid(snapshot.docs.map((document) => migrateItem(plainItem(document))), state.lectures, libraryId);
+  return overlaid(readableOf(libraryId, snapshot.docs.map((document) => migrateItem(plainItem(document)))), state.lectures, libraryId);
 }
 
 /** Ce qui n'est pas dans les volumes d'une bibliothèque (items), pour sa sauvegarde : gammes, file, personnes et leurs lectures (S61). */
@@ -872,7 +874,7 @@ export async function getAllLibrariesItems() {
     if (cached && Date.now() - cached.date < OTHER_LIBRARIES_TTL) return { library, items: cached.items };
     try {
       const snapshot = await getDocs(collection(db, 'libraries', library.id, 'items'));
-      const items = snapshot.docs.map(plainItem);
+      const items = readableOf(library.id, snapshot.docs.map(plainItem));
       otherLibrariesCache.set(library.id, { date: Date.now(), items });
       return { library, items };
     } catch {

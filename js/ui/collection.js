@@ -14,7 +14,7 @@ import { foldAll, rayonKey, shelfKey, toggleFold } from '../folding.js';
 import { syncFolds } from './fold-view.js';
 import { categoryOf, RAYON_LABELS, knownCategories } from '../catalog.js';
 import { POSSESSION_LABELS, READING_LABELS, RPG_STATE_LABELS, SUPPORT_LABELS } from '../schema.js';
-import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownStyles, knownTags, searchExamples, searchItems, searchTexts, stateView, suggestQuery } from '../search.js';
+import { NO_GENRE, NO_PLACE, SEARCH_NAME_MAX, MAX_SAVED_SEARCHES, knownEditions, knownGenres, knownPlaces, knownPublishers, knownStyles, knownTags, searchExamples, searchItems, searchTexts, stateWithin, suggestQuery } from '../search.js';
 import { candidatesFor } from '../next-read.js';
 import { NOW_LABELS, activitiesNow, canSwap, cardsNow, drawFor, kindsFor, swapPick } from '../now.js';
 import { replace as replaceExpedition, settle as settleExpeditions } from '../expeditions.js';
@@ -26,7 +26,7 @@ import { reservedPlaces, wishlistTome } from '../series.js';
 import { sortItems } from '../order.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, salleOf, themeOf, viewOf, withView } from '../style.js';
-import { addItems, canEditLibrary, getAllLibrariesItems, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExpeditions, getIslandPlaces, saveIslandPlaces, getItems, getUpkeep, getLibraries, getLibrary, getRequests, getSeriesTotals, getSettings, getSync, saveExpeditions, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getUnreadable, getAllLibrariesItems, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExpeditions, getIslandPlaces, saveIslandPlaces, getItems, getUpkeep, getLibraries, getLibrary, getRequests, getSeriesTotals, getSettings, getSync, saveExpeditions, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
 import { mainLibraryId } from '../libraries.js';
 import { nameHref, namesMatching, rolesText } from '../names.js';
 import { volumeHref, volumeOf } from '../volume-link.js';
@@ -364,6 +364,7 @@ export function renderCollection(root) {
   const reminder = el('p', { className: 'loan-reminder', role: 'status', hidden: true });
   const backupNote = el('p', { className: 'loan-reminder backup-note', hidden: true }); // S74
   const readOnlyNote = el('p', { className: 'loan-reminder read-only-note', hidden: true }); // S84 (F10)
+  const unreadableNote = el('p', { className: 'loan-reminder unreadable-note', role: 'status', hidden: true }); // S193
   const collationNote = el('p', { className: 'loan-reminder collation-note', hidden: true }); // S140
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
   const saveForm = el('form', { id: 'save-search', className: 'save-search', hidden: true });
@@ -391,7 +392,7 @@ export function renderCollection(root) {
       onReturn: (id) => { if (!staleClick()) togglePick(id); }, // S160 : le volume part de sous le doigt ; levé pendant le trajet, le clic tombait sur sa copie en main et la reposait
     },
   });
-  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, readOnlyNote, backupNote, collationNote, reminder, nextRead, lost, elsewhere, content, textHits, record, bulk.node);
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, readOnlyNote, unreadableNote, backupNote, collationNote, reminder, nextRead, lost, elsewhere, content, textHits, record, bulk.node);
 
   /** En mode sélection, chaque dos, couverture ou titre devient une case à cocher. */
   function markPicked() {
@@ -1246,6 +1247,7 @@ export function renderCollection(root) {
     showSavedSearches(all);
     showOldLoans(all);
     showReadOnly();
+    showUnreadable();
     showBackupReminder(all, Boolean(queryInput.value.trim()) || active > 0);
     showCollation(Boolean(queryInput.value.trim()) || active > 0);
     showNextRead(all);
@@ -1400,9 +1402,9 @@ export function renderCollection(root) {
       el('button', { type: 'button', className: 'link', onclick: () => { notesFor = asked; update(); content.focus({ preventScroll: true }); } }, 'Les montrer')]
       : places.length && found.length ? [`Trouvé ${noted + resumed < found.length ? 'aussi ' : ''}dans ${places.join(' et ')}.`] : [];
     // S84 (F2) : un titre contient « pile » ou « cours » ; l'état du même nom reste à un geste.
-    const state = asked && found.length ? stateView(asked) : null;
-    const stateCount = state ? searchItems(all, state.values).length : 0;
-    const stateParts = stateCount ? [`« ${asked} » est aussi un état. `, el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...state.values, query: '' }) }, `Voir « ${state.label} » (${stateCount.toLocaleString('fr')})`), ' '] : [];
+    const state = asked && found.length ? stateWithin(asked) : null; // S193 : ou la fin d'une demande, « bd à lire »
+    const stateCount = state ? searchItems(all, { ...state.values, query: state.reste }).length : 0;
+    const stateParts = stateCount ? [state.reste ? '' : `« ${asked} » est aussi un état. `, el('button', { type: 'button', className: 'link', onclick: () => setFilters({ ...state.values, query: state.reste }) }, `Voir ${state.reste ? `« ${state.reste} » dans ` : ''}« ${state.label} » (${stateCount.toLocaleString('fr')})`), ' '] : [];
     // S131 : un nom cherché a sa page dans l'Index ; elle dit ce que cette personne a fait, pas seulement où son nom apparaît.
     const known = asked ? namesMatching(all, asked) : [];
     const nameParts = known.length ? [el('span', { className: 'search-names' }, 'Dans l\'index : ', ...known.flatMap(({ kind, nom, roles, autorite }, index) => [index ? ' · ' : '', el('a', { href: nameHref(kind, nom, autorite) }, nom), roles.length ? ` (${rolesText(roles.slice(0, 2))})` : ''])), ' '] : [];
@@ -1441,9 +1443,17 @@ export function renderCollection(root) {
       content.focus({ preventScroll: true });
     };
     // S84 (revue n° 3, F2) : « en cours », « wishlist », « prêtés » sont des états ; la vue qu'ils désignent, d'un geste.
-    const state = text ? stateView(text) : null;
-    if (state) {
-      const count = searchItems(all, state.values).length;
+    // S193 : « bd à lire » aussi, un état et des mots ; si rien n'y répond, la recherche se dit sans résultat, comme avant.
+    const state = text ? stateWithin(text) : null;
+    const count = state ? searchItems(all, { ...state.values, query: state.reste }).length : 0;
+    if (state?.reste && count) {
+      return el('div', { className: 'no-result' },
+        el('p', {}, `Aucune fiche ne contient « ${text} ».`),
+        el('div', { className: 'actions' },
+          el('button', { type: 'button', className: 'primary', onclick: () => setFilters({ ...state.values, query: state.reste }) }, `Voir « ${state.reste} » dans « ${state.label} » (${count.toLocaleString('fr')})`),
+          el('button', { type: 'button', onclick: () => { search(''); queryInput.focus(); } }, 'Effacer la recherche')));
+    }
+    if (state && !state.reste) {
       return el('div', { className: 'no-result' },
         el('p', {}, count ? `« ${text} » est un état, pas un titre.` : `Aucun volume « ${state.label} » pour l'instant.`),
         el('div', { className: 'actions' },
@@ -1607,6 +1617,28 @@ export function renderCollection(root) {
     const main = getLibraries().find(({ id }) => id === mainLibraryId(getUser()?.uid));
     readOnlyNote.replaceChildren(`« ${library.nom} » : en consultation. Vous parcourez ses rayons et pouvez demander un volume, sans rien y changer.`,
       ...(main && main.id !== library.id ? [' ', el('button', { type: 'button', className: 'link', onclick: () => selectLibrary(main.id) }, `Revenir à « ${main.nom} »`)] : []));
+  }
+
+  /** S193 : des fiches qu'aucun écran ne saurait montrer ; elles restent dans la base et dans la sauvegarde. */
+  let unreadableShown = null;
+  function showUnreadable() {
+    const aside = getUnreadable();
+    unreadableNote.hidden = !aside.length;
+    if (!aside.length || aside === unreadableShown) return;
+    unreadableShown = aside;
+    const copy = el('button', {
+      type: 'button', className: 'link',
+      onclick: async () => {
+        try {
+          await navigator.clipboard.writeText(JSON.stringify(aside.map(({ item }) => item), null, 2));
+          copy.textContent = 'Copié';
+        } catch {
+          copy.textContent = 'Copie refusée par le navigateur';
+        }
+      },
+    }, aside.length > 1 ? 'Copier leur contenu' : 'Copier son contenu');
+    const named = [...new Set(aside.map(({ raison }) => raison))].join(', ');
+    unreadableNote.replaceChildren(`${countOf(aside.length, 'fiche abîmée mise', 'fiches abîmées mises')} de côté (${named}) : rien n'en est effacé, la sauvegarde ${aside.length > 1 ? 'les' : 'la'} garde. `, copy);
   }
 
   function showBackupReminder(all, searching) {

@@ -69,7 +69,8 @@ const withPast = (lecture, passees) => (passees?.length ? { ...lecture, passees 
 
 /** Lectures passées, celle en place comprise si elle est terminée (S90 : exportée pour la fiche de dates). */
 export function archived({ lecture }) {
-  const { statut, debut = null, fin = null, passees = [] } = lecture ?? {};
+  const { statut, debut = null, fin = null } = lecture ?? {};
+  const passees = lecture?.passees ?? [];
   return FINISHED.includes(statut) ? [...passees, { statut, debut, fin }] : passees;
 }
 

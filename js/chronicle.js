@@ -5,7 +5,7 @@ import { readingsAsItems } from './libraries.js';
 import { expandReadings, isMusic, listeningDays } from './reading.js';
 import { yearPlays } from './play.js';
 import { isMagazine } from './issues.js';
-import { seriesId, tomeNumber } from './series.js';
+import { seriesId, tomesOf } from './series.js';
 import { salleOf } from './style.js';
 import { countOf } from './words.js';
 
@@ -19,12 +19,12 @@ const monthOf = (day) => Number(day.slice(5, 7));
 function seriesCaughtUp(items, year) {
   const groups = new Map();
   for (const item of items) {
-    const key = item.possession === 'possede' && !isMagazine(item) && tomeNumber(item.meta.tome) != null ? seriesId(item) : null;
+    const key = item.possession === 'possede' && !isMagazine(item) && tomesOf(item).length ? seriesId(item) : null;
     if (key) groups.set(key, [...(groups.get(key) ?? []), item]);
   }
   const months = new Map();
   for (const volumes of groups.values()) {
-    const tomes = new Set(volumes.map(({ meta }) => tomeNumber(meta.tome)));
+    const tomes = new Set(volumes.flatMap(tomesOf));
     const last = volumes.map(({ lecture }) => lecture?.fin ?? '').sort().at(-1);
     if (tomes.size < 2 || Math.max(...tomes) !== tomes.size || !inYear(last, year)) continue;
     if (!volumes.every(({ lecture }) => lecture?.statut === 'lu')) continue;

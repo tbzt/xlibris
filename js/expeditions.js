@@ -11,7 +11,7 @@ import { isOnShelf } from './finds.js';
 import { currentLoan } from './item-edit.js';
 import { timesRead } from './reading.js';
 import { isMagazine } from './issues.js';
-import { seriesAlbum, seriesDocId, tomeNumber } from './series.js';
+import { seriesAlbum, formatNumbers, seriesDocId, tomesOf } from './series.js';
 import { key, shown } from './trophies.js';
 
 export const KINDS = { genre: 'Ouvrir un genre', tome: 'Le tome qui manque', reveil: 'Réveiller un livre', serie: 'Finir une série' };
@@ -31,8 +31,8 @@ const byTitle = (a, b) => String(a.meta.titre ?? '').localeCompare(String(b.meta
 const idOf = ({ kind, cle }) => `${kind}:${cle}`;
 
 /** Tomes numérotés d'une série, sur l'étagère. */
-const shelfTomes = (items, id) => items.filter((item) => seriesDocId(item) === id && isOnShelf(item) && tomeNumber(item.meta.tome) != null)
-  .sort((a, b) => tomeNumber(a.meta.tome) - tomeNumber(b.meta.tome));
+const shelfTomes = (items, id) => items.filter((item) => seriesDocId(item) === id && isOnShelf(item) && tomesOf(item).length)
+  .sort((a, b) => tomesOf(a)[0] - tomesOf(b)[0]);
 
 /** Volumes d'un genre qu'on peut ouvrir : de lecture, sous la main, rien de commencé. */
 const openable = (items, genre) => items.filter((item) => isReading(item) && available(item) && !done(item) && item.lecture?.statut !== 'abandonne' && genreKey(item) === genre);
@@ -234,7 +234,7 @@ export function describe(expedition, items, { totals = new Map(), state = 'ouver
       if (state === 'accomplie') return { titre, phrase: `C'est fait : les ${tomes.length} tomes de ${album.nom} chez vous sont lus.`, cible: { serie: album.id }, type: album.type };
       const read = tomes.filter((item) => timesRead(item) > 0).length;
       const next = tomes.find((item) => !done(item) && !currentLoan(item)) ?? tomes.find((item) => timesRead(item) === 0);
-      return { titre, phrase: `${album.nom} : ${read} ${read > 1 ? 'tomes lus' : 'tome lu'} sur ${tomes.length} chez vous. Le suivant : tome ${tomeNumber(next.meta.tome)}.`, cible: { item: next.id }, type: next.type };
+      return { titre, phrase: `${album.nom} : ${read} ${read > 1 ? 'tomes lus' : 'tome lu'} sur ${tomes.length} chez vous. Le suivant : tome ${formatNumbers(tomesOf(next))}.`, cible: { item: next.id }, type: next.type };
     }
     default: return null;
   }

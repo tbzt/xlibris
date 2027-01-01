@@ -5,7 +5,7 @@
 
 import { isMagazine, issueText, issueTitle } from './issues.js';
 import { normalize } from './search.js';
-import { numberOf, seriesHoldings } from './series.js';
+import { seriesHoldings, seriesId, tomesOf } from './series.js';
 import { compareItems } from './spine.js';
 
 const MAX_PLACES = 12; // au-delà, les tomes manquants sont dits en toutes lettres seulement
@@ -18,12 +18,12 @@ export const sameName = (a, b) => Boolean(a?.trim()) && normalize(a ?? '').trim(
  */
 export function companions(items, item) {
   const { serie, gamme } = item.meta;
-  const inSeries = items.filter((other) => other.type === item.type && sameName(other.meta.serie, serie)).sort(compareItems);
-  const holdings = numberOf(item) == null ? null : seriesHoldings(items, [item])[0] ?? null;
+  const inSeries = items.filter((other) => seriesId(item) && seriesId(other) === seriesId(item)).sort(compareItems);
+  const holdings = !tomesOf(item).length ? null : seriesHoldings(items, [item])[0] ?? null;
   if (inSeries.length > 1 || holdings?.manquants.length) {
     const manquants = holdings?.manquants ?? [];
     const places = manquants.length <= MAX_PLACES ? manquants.map((manquant) => ({ manquant })) : [];
-    const rank = (entry) => entry.manquant ?? numberOf(entry.item) ?? Infinity; // hors-série et intégrales à la fin
+    const rank = (entry) => entry.manquant ?? tomesOf(entry.item)[0] ?? Infinity; // hors-série à la fin
     const entries = [...inSeries.map((other) => ({ item: other })), ...places].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)));
     return { kind: 'serie', nom: serie.trim(), entries, holdings };
   }

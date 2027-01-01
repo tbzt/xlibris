@@ -4,7 +4,7 @@
 import { localDay } from '../day.js';
 import { backupProblems, createBackup, lastBackupDay, parseBackup, planRestore } from '../backup.js';
 import {
-  canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getReadings, getSettings, getStatus, getExpeditions, getGuardian, getIslandPlaces, getTrophies, getUpkeep, restoreBackup, restoreIdentity,
+  canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getReadings, getSettings, getStatus, getExpeditions, getGuardian, getIslandPlaces, getTrophies, getUnreadable, getUpkeep, restoreBackup, restoreIdentity,
   saveExpeditions, getWatch, saveWatch, saveIslandPlaces, saveSettings, saveTrophies, saveGuardian, saveUpkeep,
 } from '../store.js';
 import { mergeWatch } from '../watch.js';
@@ -40,11 +40,12 @@ function download(text, filename) {
 /** Enregistre le fichier d'une bibliothèque ; retourne ce qu'il contient et ce qui lui manque. */
 async function exportLibrary(library, suffix = '') {
   const [items, photos] = await Promise.all([getLibraryItems(library.id), getAllPhotos(library.id)]);
+  const kept = [...items, ...getUnreadable(library.id).map(({ item }) => item)]; // S193 : la sauvegarde garde aussi une fiche abîmée, telle quelle
   const personal = getPersonalData(library.id, items);
   const day = localDay();
   const slug = library.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  download(createBackup(items, getSettings(), photos, { id: library.id, nom: library.nom }, personal), `${slug || 'bibliotheque'}-sauvegarde-${day}${suffix}.json`);
-  const problems = backupProblems(items, photos);
+  download(createBackup(kept, getSettings(), photos, { id: library.id, nom: library.nom }, personal), `${slug || 'bibliotheque'}-sauvegarde-${day}${suffix}.json`);
+  const problems = backupProblems(kept, photos);
   if (!problems.photosAbsentes) {
     localStorage.setItem(LAST_KEY, JSON.stringify({ ...lastBackups(), [library.id]: day }));
     saveSettings({ ...getSettings(), sauvegardes: { ...getSettings().sauvegardes, [library.id]: { faite: day } } }); // S74 : le rappel vaut pour tous les appareils

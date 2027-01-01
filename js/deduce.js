@@ -26,7 +26,8 @@ export function genreIndex(items) {
   const index = new Map();
   for (const item of items) {
     if (!solidGenre(item)) continue;
-    const { serie, gamme, auteurs = [] } = item.meta;
+    const { serie, gamme } = item.meta;
+    const auteurs = item.meta.auteurs ?? [];
     for (const entry of new Set([['serie', serie], ['gamme', gamme], ...auteurs.map((name) => ['auteur', name])]
       .filter(([, name]) => key(name)).map(([field, name]) => `${item.type}|${field}|${key(name)}`))) {
       if (!index.has(entry)) index.set(entry, []);

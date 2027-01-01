@@ -11,7 +11,7 @@ import { isOnShelf } from './finds.js';
 import { isMagazine, weighed, weightOf } from './issues.js';
 import { archived, timesRead } from './reading.js';
 import { normalize } from './search.js';
-import { knownTotal, seriesAlbum, seriesDocId, tomeNumber } from './series.js';
+import { knownTotal, seriesAlbum, seriesDocId, tomesOf } from './series.js';
 
 const SLEEP_DAYS = 365;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -50,10 +50,10 @@ function seriesRead(items, totals, { loose = false } = {}) {
   const ids = [...new Set(items.filter((item) => !isMagazine(item)).map(seriesDocId).filter(Boolean))]; // S170 : on ne finit pas un magazine
   return ids.filter((id) => {
     const album = seriesAlbum(items, id, totals.get(id));
-    if (!album || album.slots.length < 2) return false;
+    if (!album || album.incertain || album.slots.length < 2) return false;
     if (!loose && (album.total == null || album.depasse)) return false;
     // un tome lu peut être un doublon souhaité ou rendu : on regarde tous les volumes du numéro
-    return album.slots.every(({ n }) => items.some((item) => seriesDocId(item) === id && tomeNumber(item.meta.tome) === n && isRead(item)));
+    return album.slots.every(({ n }) => items.some((item) => seriesDocId(item) === id && tomesOf(item).includes(n) && isRead(item)));
   }).length;
 }
 
@@ -100,7 +100,7 @@ export function gaps(items, totals = new Map()) {
     sansAuteur: shelf.filter((item) => !isMagazine(item) && !shown(item, 'auteurs')).length,
     series: ids.length,
     seriesTotalDit: ids.filter((id) => knownTotal(totals.get(id))).length,
-    seriesSansTrou: ids.filter((id) => { const album = seriesAlbum(shelf, id); return album.slots.length > 1 && !album.manquants.length && album.slots.every(({ item }) => isOnShelf(item)); }).length,
+    seriesSansTrou: ids.filter((id) => { const album = seriesAlbum(shelf, id); return album.slots.length > 1 && !album.incertain && !album.manquants.length && album.slots.every(({ item }) => isOnShelf(item)); }).length,
     seriesLuesSansTotal: seriesRead(items, totals, { loose: true }),
     pretsEnCours: items.reduce((sum, item) => sum + (item.prets ?? []).filter(({ rendu }) => !rendu).length, 0),
     lus: items.filter(isRead).length,

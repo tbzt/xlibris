@@ -6,7 +6,7 @@ import { isManual, solidGenre } from './evidence.js';
 import { personKey } from './names.js';
 import { contributionsOf } from './roles.js';
 import { normalize } from './search.js';
-import { apartFromSeries, sequels, tomeNumber } from './series.js';
+import { apartFromSeries, sequels, tomeNumber, tomesOf, unsaid } from './series.js';
 import { systemName } from './systems.js';
 import { tidied } from './tidy.js';
 import { withVolume } from './volume.js';
@@ -78,7 +78,8 @@ export function seriesProposals(items) {
   const waiting = items.filter(({ ids, meta, sources = [], recherches, trouve }) => !meta.serie?.trim() && !meta.tome && (trouve?.champs?.tome || (ids?.isbn && !recherches?.edition && !sources.some(({ nom }) => nom === 'bnf'))));
   const gapOf = (members, item) => {
     if (waiting.some((other) => other.id !== item.id && members.some((member) => sharePerson(member, other)))) return null;
-    const numbers = new Set(members.map(({ meta }) => tomeNumber(meta.tome)).filter(Boolean));
+    if (unsaid(members).length) return null;
+    const numbers = new Set(members.flatMap(tomesOf));
     const gaps = Array.from({ length: Math.max(0, ...numbers) }, (_, index) => index + 1).filter((n) => !numbers.has(n));
     return gaps.length === 1 ? String(gaps[0]) : null;
   };

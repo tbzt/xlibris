@@ -6,7 +6,7 @@ import { SUPPORT_LABELS, categoryOf, rayonOf } from './catalog.js';
 import { dueBorrows } from './borrow.js';
 import { listenedRecently } from './reading.js';
 import { holdsIssue, isMagazine } from './issues.js';
-import { tomeNumber } from './series.js';
+import { tomesOf } from './series.js';
 import { othersOf } from './roles.js';
 import { excerpt, textWith } from './texts.js';
 import { ownNotes, resumeOf } from './summary.js';
@@ -142,7 +142,7 @@ export const hasNumber = (text, number) => new RegExp(`(?<!\\d)0*${number}(?!\\d
 function wordMatcher(word, alone = true) {
   const number = word.match(SHORT_NUMBER)?.[1];
   if (number != null) {
-    return (item, text) => (isMagazine(item) ? holdsIssue(item, Number(number)) : tomeNumber(item.meta.tome) === Number(number)) || hasNumber(text, Number(number));
+    return (item, text) => (isMagazine(item) ? holdsIssue(item, Number(number)) : tomesOf(item).includes(Number(number))) || hasNumber(text, Number(number));
   }
   // S170 : un numéro de magazine à quatre chiffres ; le second d'un numéro double (« 4001-4002 ») s'y trouve aussi.
   if (/^\d{4}$/.test(word)) return (item, text) => text.includes(word) || holdsIssue(item, Number(word));
@@ -373,20 +373,36 @@ export function savedSearches(raw) {
 /** Mots qu'on tape pour un état et non pour un titre : la vue filtrée qu'ils désignent. */
 const STATE_VIEWS = [
   { words: ['en cours', 'en lecture', 'commence', 'commences'], label: 'En cours', values: { possession: '', statut: 'en_cours' } },
-  { words: ['a lire', 'pile a lire', 'pile', 'pal', 'pas lu', 'pas lus', 'non lu', 'non lus'], label: 'Pile à lire', values: { possession: 'chez_moi', statut: 'pile' } },
-  { words: ['lu', 'lus', 'deja lu', 'deja lus', 'fini', 'finis', 'termine', 'termines'], label: 'Lus', values: { possession: '', statut: 'lu' } },
-  { words: ['abandonne', 'abandonnes'], label: 'Abandonnés', values: { possession: '', statut: 'abandonne' } },
+  { words: ['a lire', 'pile a lire', 'pile', 'pal', 'pas lu', 'pas lus', 'pas lue', 'pas lues', 'non lu', 'non lus', 'non lue', 'non lues'], label: 'Pile à lire', values: { possession: 'chez_moi', statut: 'pile' } },
+  { words: ['lu', 'lus', 'lue', 'lues', 'deja lu', 'deja lus', 'deja lue', 'deja lues', 'fini', 'finis', 'finie', 'finies', 'termine', 'termines', 'terminee', 'terminees'], label: 'Lus', values: { possession: '', statut: 'lu' } },
+  { words: ['abandonne', 'abandonnes', 'abandonnee', 'abandonnees'], label: 'Abandonnés', values: { possession: '', statut: 'abandonne' } },
   { words: ['wishlist', 'envie', 'envies', 'souhait', 'souhaits', 'liste d envies', 'a acheter'], label: 'Wishlist', values: { possession: 'wishlist' } },
   { words: ['prete', 'pretes', 'pretee', 'pretees', 'pret', 'prets', 'en pret'], label: 'Prêtés', values: { possession: '', pret: 'oui' } },
-  { words: ['attendu', 'attendus', 'commande', 'commandes', 'precommande', 'precommandes', 'en commande', 'souscription', 'souscriptions'], label: 'Attendus', values: { possession: 'attendu' } },
+  { words: ['attendu', 'attendus', 'attendue', 'attendues', 'commande', 'commandes', 'commandee', 'commandees', 'precommande', 'precommandes', 'en commande', 'souscription', 'souscriptions'], label: 'Attendus', values: { possession: 'attendu' } },
   { words: ['a rendre'], label: 'À rendre', values: { possession: '', emprunt: 'a_rendre' } },
-  { words: ['emprunte', 'empruntes', 'emprunts', 'mediatheque', 'bibliotheque municipale'], label: 'Médiathèque', values: { possession: 'emprunte' } },
+  { words: ['emprunte', 'empruntes', 'empruntee', 'empruntees', 'emprunts', 'mediatheque', 'bibliotheque municipale'], label: 'Médiathèque', values: { possession: 'emprunte' } },
 ];
 
 /** « En cours », « wishlist », « prêtés »… → { label, values } de la vue ; un autre texte → null. */
 export function stateView(query) {
   const text = normalize(String(query ?? '')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   return STATE_VIEWS.find(({ words }) => words.includes(text)) ?? null;
+}
+
+const SMALL_WORDS = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'du', 'de', 'mes', 'ma', 'mon', 'mais', 'et', 'qui', 'sont', 'en']);
+/**
+ * S193 : un état et d'autres mots, l'état au début ou à la fin : « bd à lire » → { label: 'Pile à lire', values, reste: 'bd' }. « à lire » seul → reste
+ * vide ; sans état → null.
+ */
+export function stateWithin(query) {
+  const words = String(query ?? '').trim().split(/\s+/).filter(Boolean);
+  for (let size = Math.min(4, words.length); size; size -= 1) {
+    for (const [said, others] of [[words.slice(-size), words.slice(0, -size)], [words.slice(0, size), words.slice(size)]]) {
+      const state = stateView(said.join(' '));
+      if (state) return { ...state, reste: others.every((word) => SMALL_WORDS.has(normalize(word))) ? '' : others.filter((word) => !SMALL_WORDS.has(normalize(word))).join(' ') };
+    }
+  }
+  return null;
 }
 
 /** Le plus fréquent d'une liste de valeurs (null si vide). */

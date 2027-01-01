@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.163.0';
+const VERSION = '1.164.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -97,7 +97,7 @@ const APP_FILES = [
   'js/sources/editions.js',
   'js/cover-url.js',
   'js/ui/chronicle.js',
-  'js/arrival.js', 'js/branches.js', 'js/departures.js', 'js/phrases.js', 'js/threads.js', 'js/ui/arrival-choice.js', 'js/ui/colophon.js', 'js/ui/departure-form.js', 'js/ui/life.js', 'js/ui/tree-drawing.js',
+  'js/arrival.js', 'js/arrivals.js', 'js/readable.js', 'js/branches.js', 'js/departures.js', 'js/phrases.js', 'js/threads.js', 'js/ui/arrival-choice.js', 'js/ui/colophon.js', 'js/ui/departure-form.js', 'js/ui/life.js', 'js/ui/tree-drawing.js',
   'js/ui/readers-settings.js',
   'js/batches.js',
   'js/ui/backup-panel.js',
@@ -187,7 +187,7 @@ const APP_FILES = [
   'js/cover-ratio.js',
   'js/ui/showpiece.js',
   'js/spreadsheet.js',
-  'js/store.js', 'js/store/access.js', 'js/store/circle.js', 'js/store/core.js', 'js/store/people.js', 'js/store/profile.js', 'js/store/personal.js', 'js/store/showcases.js', 'js/store/writes.js',
+  'js/store.js', 'js/store/access.js', 'js/store/circle.js', 'js/store/core.js', 'js/store/people.js', 'js/store/profile.js', 'js/store/personal.js', 'js/store/showcases.js', 'js/store/unreadable.js', 'js/store/writes.js',
   'js/sync.js',
   'js/triage.js',
   'js/verify.js',

@@ -133,7 +133,13 @@ export const describe = (error) => ERROR_MESSAGES[error.code] ?? `Erreur : ${err
 
 export function update(changes) {
   Object.assign(state, changes);
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    try {
+      listener();
+    } catch (error) { // S193 : un écran en panne n'empêche ni les autres de suivre, ni l'écriture en cours ; l'erreur reste dans la console
+      console.error(error);
+    }
+  }
 }
 
 /** Appelé à chaque changement d'état ; retourne la fonction de désabonnement. */

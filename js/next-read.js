@@ -10,7 +10,7 @@ import { activityOfType } from './catalog.js';
 import { currentLoan, seriesKey } from './item-edit.js';
 import { durationText, playersText } from './games.js';
 import { isMagazine } from './issues.js';
-import { tomeNumber } from './series.js';
+import { tomesOf } from './series.js';
 import { daysBetween, dueText, isAtHome } from './borrow.js';
 import { listenedRecently, listeningDays } from './reading.js';
 
@@ -38,16 +38,16 @@ const untouchedLoans = (items, today) => items.filter((item) => isAtHome(item) &
 export function seriesFollowUps(items) {
   const series = new Map();
   for (const item of items) {
-    const key = isReading(item) && !isMagazine(item) && tomeNumber(item.meta.tome) != null && seriesKey(item);
+    const key = isReading(item) && !isMagazine(item) && tomesOf(item).length && seriesKey(item);
     if (key) series.set(key, [...(series.get(key) ?? []), item]);
   }
   const result = [];
   for (const tomes of series.values()) {
     const read = tomes.filter(({ lecture }) => STARTED.includes(lecture?.statut));
     if (!read.length) continue;
-    const last = Math.max(...read.map(({ meta }) => tomeNumber(meta.tome)));
-    const after = tomes.filter((item) => tomeNumber(item.meta.tome) > last && available(item))
-      .sort((a, b) => tomeNumber(a.meta.tome) - tomeNumber(b.meta.tome));
+    const last = Math.max(...read.flatMap(tomesOf));
+    const after = tomes.filter((item) => tomesOf(item)[0] > last && available(item))
+      .sort((a, b) => tomesOf(a)[0] - tomesOf(b)[0]);
     const next = after.find(({ lecture }) => lecture?.statut === 'pile') ?? after.find(({ lecture }) => !lecture?.statut);
     if (!next) continue;
     const lastRead = read.map(({ lecture }) => lecture.fin ?? lecture.debut ?? '').sort().at(-1);
