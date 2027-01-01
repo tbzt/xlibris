@@ -16,7 +16,8 @@ import { readBySalle, toCloth } from '../style.js';
 import { trueRatio } from '../cover-ratio.js';
 import { coverImage, plate } from './cover.js';
 import { agree, capitalize, countOf } from '../words.js';
-import { queueCollectionSearch, queueRecordOpen } from './collection.js';
+import { queueCollectionSearch } from './collection.js';
+import { volumeHref } from '../volume-link.js';
 import { eventYears } from '../chronicle.js';
 import { chronicleHref } from './chronicle.js';
 import { cultureMap } from './culture-map.js';
@@ -66,7 +67,7 @@ const monthOf = ({ lecture }) => Number(lecture.fin.slice(5, 7)) - 1;
 function yearCase(read, byKey, items) {
   if (!read.length) return '';
   const here = new Set(items.map(({ id }) => id));
-  const ctx = { style: getSettings().style, colorOf: createColorLookup([...items, ...read]), hrefOf: ({ id }) => (here.has(id) ? '#/' : null), onPick: queueRecordOpen };
+  const ctx = { style: getSettings().style, colorOf: createColorLookup([...items, ...read]), hrefOf: ({ id }) => (here.has(id) ? volumeHref(id) : null) };
   const cells = MONTH_NAMES.map((name, month) => {
     const volumes = read.filter((reading) => monthOf(reading) === month).toReversed().map((reading) => byKey.get(reading.id) ?? reading);
     const label = capitalize(name);
@@ -86,7 +87,7 @@ function yearContents(read, here) {
   const line = ({ id, type, meta, lecture, possession }) => {
     const title = titleWithTome(meta, type);
     return el('li', {},
-      el('span', { className: 'contents-title' }, here.has(id) ? el('a', { href: '#/', onclick: () => queueRecordOpen(id) }, title) : title,
+      el('span', { className: 'contents-title' }, here.has(id) ? el('a', { href: volumeHref(id) }, title) : title,
         meta.auteurs?.length ? el('small', {}, ` ${meta.auteurs[0]}`) : '', possession === 'emprunte' ? el('small', {}, ' (médiathèque)') : ''),
       el('span', { className: 'contents-day' }, formatDay(lecture.fin)));
   };
@@ -105,8 +106,7 @@ function yearShelf(read, byKey, items) {
   return periodShelf(groups, {
     style: getSettings().style, // S68
     colorOf: createColorLookup([...items, ...read]),
-    hrefOf: ({ id }) => (here.has(id) ? '#/' : null),
-    onPick: queueRecordOpen,
+    hrefOf: ({ id }) => (here.has(id) ? volumeHref(id) : null),
   }, 'Lectures terminées, par mois');
 }
 
@@ -122,7 +122,7 @@ function yearHall({ year, lus, titresLus }, story, name, byKey, items) {
     image.style.setProperty('--ratio', trueRatio(volume));
     const label = describeItem({ ...volume, lecture: null }); // toutes sont lues
     return el('li', {},
-      here.has(volume.id) ? el('a', { href: '#/', 'aria-label': label, title: label, onclick: () => queueRecordOpen(volume.id) }, image) : el('span', { role: 'img', 'aria-label': label, title: label }, image),
+      here.has(volume.id) ? el('a', { href: volumeHref(volume.id), 'aria-label': label, title: label }, image) : el('span', { role: 'img', 'aria-label': label, title: label }, image),
       el('small', {}, mois ? MONTHS[mois - 1] : ''));
   };
   return el('div', { className: 'year-hall' },
@@ -330,7 +330,7 @@ export function renderStats(root) {
       cultureMap(map, {
         annee: { label: `Lu en ${year}`, volumes: read.map((reading) => byKey.get(reading.id) ?? reading) },
         tout: { label: 'Toute la bibliothèque', volumes: items.filter(({ possession }) => possession === 'possede') },
-      }, { hrefOf: ({ id }) => (here.has(id) ? '#/' : null), onOpen: ({ id }) => queueRecordOpen(id), onSearch: queueCollectionSearch, onMap: (nom) => queueCollectionSearch(nom, 'archipel') }),
+      }, { hrefOf: ({ id }) => (here.has(id) ? volumeHref(id) : null), onSearch: queueCollectionSearch, onMap: (nom) => queueCollectionSearch(nom, 'archipel') }),
       el('div', { className: 'stats-side' }, el('section', { 'aria-labelledby': 'stats-collection' },
         el('h2', { id: 'stats-collection' }, `Collection ${year}${libraryName}`),
         el('p', { className: 'story-more' }, collectionStory(stats)),

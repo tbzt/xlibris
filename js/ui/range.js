@@ -16,7 +16,7 @@ import { trueRatio } from '../cover-ratio.js';
 import { addItem, canEditLibrary, getItems, getRange, getSettings, saveRange, subscribe } from '../store.js';
 import { toCloth } from '../style.js';
 import { capitalize, countOf } from '../words.js';
-import { queueRecordOpen } from './collection.js';
+import { volumeHref } from '../volume-link.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
 import { emptyPlace } from './empty.js';
@@ -215,7 +215,7 @@ export function renderRange(root) {
       const face = coverImage(item, { className: 'strip-cover', loading: 'lazy' }) ?? plate('strip-cover', colorOf(item), title);
       face.style.setProperty('--ratio', coverRatio(item));
       return el('li', {}, el('a', {
-        href: '#/', 'data-possession': item.possession, 'aria-label': `Ouvrir la fiche : ${describeItem(item)}`, title: describeItem(item), onclick: () => queueRecordOpen(item.id),
+        href: volumeHref(item.id), 'data-possession': item.possession, 'aria-label': `Ouvrir la fiche : ${describeItem(item)}`, title: describeItem(item),
       }, face));
     }));
   }
@@ -320,7 +320,7 @@ export function renderRange(root) {
       const image = coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), title);
       image.style.setProperty('--ratio', trueRatio(item));
       return el('li', { 'data-state': etat },
-        el('a', { href: '#/', 'aria-label': `Ouvrir la fiche : ${describeItem(item)}`, onclick: () => queueRecordOpen(item.id) }, image),
+        el('a', { href: volumeHref(item.id), 'aria-label': `Ouvrir la fiche : ${describeItem(item)}` }, image),
         WORDS[etat] ? el('span', { className: 'status-word', 'aria-hidden': 'true' }, WORDS[etat]) : '',
         el('p', { className: 'frame-title', 'aria-hidden': 'true' }, title), kind && kind !== title ? el('small', {}, kind) : '');
     };
@@ -337,7 +337,7 @@ export function renderRange(root) {
       const sale = volume?.vus.philibert && stillListed(range, volume, 'philibert') && 'en vente chez Philibert';
       const about = [type && RANGE_TYPES[type] !== title && RANGE_TYPES[type], item ? item.meta.edition : volume.edition, item ? item.meta.editeur : volume.editeur, STATES[etat], !item && sale].filter(Boolean).join(' · ');
       return el('li', { 'data-state': etat },
-        item ? el('a', { className: 'range-title', href: '#/', onclick: () => queueRecordOpen(item.id) }, title)
+        item ? el('a', { className: 'range-title', href: volumeHref(item.id) }, title)
           : editable ? el('button', { type: 'button', className: 'range-title link', 'aria-label': `Corriger « ${title} »`, onclick: () => openForm(volume) }, title) : el('span', { className: 'range-title' }, title),
         el('span', { className: 'note' }, about));
     };

@@ -70,7 +70,7 @@ export function spine(item, ctx, { withArtist = true } = {}) {
   const width = isFace ? Math.round(height * trueRatio(item)) : thickness;
   const common = { className: loan ? 'spine spine-ghost' : isFace ? 'spine spine-face' : 'spine', 'aria-label': describeItem(item), 'data-status': item.lecture?.statut ?? '', 'data-possession': item.possession ?? '' };
   const button = el(...(ctx.hrefOf // Bilan : le dos mène à la fiche, ou à rien si le volume n'est pas dans la bibliothèque affichée
-    ? (ctx.hrefOf(item) ? ['a', { ...common, href: ctx.hrefOf(item), onclick: () => ctx.onPick(item.id) }] : ['span', { ...common, role: 'img' }])
+    ? (ctx.hrefOf(item) ? ['a', { ...common, href: ctx.hrefOf(item) }] : ['span', { ...common, role: 'img' }])
     : ['button', {
       ...common, type: 'button', 'aria-expanded': String(item.id === ctx.selectedId), 'aria-controls': 'record', 'data-id': item.id, onclick: () => ctx.onPick(item.id),
     }]),
@@ -204,7 +204,7 @@ function continuousShelf(groups, ctx, { withRayon }) {
 
 /**
  * Étagère du Bilan (S49) : des groupes dans leur ordre ([{ name, items }]), une étiquette chacun, sans repli ni séries.
- * ctx : { colorOf, hrefOf(item), onPick(id) }.
+ * ctx : { colorOf, hrefOf(item) }.
  */
 export function periodShelf(groups, ctx, label) {
   const nodes = groups.flatMap(({ name, items }) => layOut(items, ctx, {

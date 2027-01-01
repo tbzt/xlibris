@@ -34,7 +34,7 @@ import { askSeriesOf, canAskSeries } from './ask-series.js';
 import { conflictBlock } from './conflict-block.js';
 import { headNode } from './catalogue-view.js';
 import { choiceBoard } from './choice-board.js';
-import { queueRecordOpen } from './collection.js';
+import { volumeHref } from '../volume-link.js';
 import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
 import { guardianFigure } from './guardian-figure.js';
@@ -174,7 +174,7 @@ function searchSection({ onAnswers }) {
     grogMore.hidden = !old.length;
     if (grogMore.dataset.count === String(old.length)) return;
     grogMore.dataset.count = String(old.length);
-    grogList.replaceChildren(...old.map((item) => el('li', {}, el('a', { href: '#/', onclick: () => queueRecordOpen(item.id) }, titleOf(item)))));
+    grogList.replaceChildren(...old.map((item) => el('li', {}, el('a', { href: volumeHref(item.id) }, titleOf(item)))));
   }
 
   const shopLine = el('p', { role: 'status' });
@@ -382,7 +382,7 @@ function cardNode(card, act) {
   const prefix = `card${(cardCount += 1)}`;
   const title = (text) => el('div', { className: 'upkeep-head' }, el('h2', { id: 'upkeep-task', tabIndex: -1 }, text.replaceAll(/-(?=t-|il\b)/g, '-\u2060'))); // « manque-t-il » d'un seul tenant
   const later = el('button', { type: 'button', className: 'link', onclick: () => act.later(card) }, seul ? 'Revenir à la fiche' : 'Plus tard');
-  const open = el('a', { href: '#/', onclick: () => queueRecordOpen(item.id) }, 'Ouvrir la fiche');
+  const open = el('a', { href: volumeHref(item.id) }, 'Ouvrir la fiche');
 
   if (isSingleGenre(card)) { // S110 : un genre seul se tranche d'un glissement, ou par deux boutons équivalents
     const { cle, proposal } = lignes[0];
@@ -578,7 +578,7 @@ function renderSingle(root, id) {
   const find = () => getItems().find((item) => item.id === id);
   let gone = false;
   let card = null; // une fois montrée, elle ne se redessine plus d'elle-même : une saisie peut être en cours
-  const back = () => { queueRecordOpen(id); location.hash = '#/'; };
+  const back = () => { location.hash = volumeHref(id); };
   const write = (changed, upkeep, message) => {
     const memory = getUpkeep() ?? null;
     const before = changed.map((item) => getItems().find((entry) => entry.id === item.id));
@@ -778,7 +778,7 @@ export function renderMaintenance(root) {
     const key = JSON.stringify([styleNow(), pile, shownCard?.item.id, windowOf(rows, shownCard?.item.id, queueShown() + 1).map((row) => [row.item.id, row.item.dates?.maj, styleNow() === 'cabinet' ? '' : markOf(row, sourceName).marge]), rows.length, beside.length, beside.slice(0, queueShown()).map(({ item }) => [item.id, item.dates?.maj])]);
     if (queue.dataset.key !== key) {
       queue.dataset.key = key;
-      queue.replaceChildren(editable ? queueNode(rows, beside, shownCard?.item.id, (item, from = pile) => { if (from === 'chercher') { queueRecordOpen(item.id); location.hash = '#/'; } else act.show(from, item.id); }) : '');
+      queue.replaceChildren(editable ? queueNode(rows, beside, shownCard?.item.id, (item, from = pile) => { if (from === 'chercher') { location.hash = volumeHref(item.id); } else act.show(from, item.id); }) : '');
     }
     list.hidden = !rows.length;
     list.replaceChildren(el('summary', {}, `Toute la pile (${rows.length.toLocaleString('fr')})`), visit.listOpen ? listNode(pile, rows, editable && pile !== 'chercher', act) : '');

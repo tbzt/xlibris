@@ -2,6 +2,7 @@
 // avec les autres bibliothèques et tout ce qui n'a pas d'onglet. Même bouton dans l'en-tête et, sur téléphone, en tête des
 // raccourcis de la Collection ; un seul volet.
 
+import { screenHash } from '../volume-link.js';
 import { lastBackupDay } from '../backup.js';
 import { ROLE_LABELS, mainLibraryId } from '../libraries.js';
 import { namesIndex } from '../names.js';
@@ -164,7 +165,7 @@ function open() {
       if (event.target === dialog) return close(); // à côté du volet
       const link = event.target.closest('a');
       if (!link) return undefined;
-      if (link.getAttribute('href') === (location.hash || '#/')) { // déjà là : le volet se referme, rien d'autre
+      if (link.getAttribute('href') === screenHash(location.hash)) { // déjà là : le volet se referme, rien d'autre
         event.preventDefault();
         return close();
       }

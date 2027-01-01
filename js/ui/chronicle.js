@@ -13,7 +13,7 @@ import { createColorLookup, spineTitle } from '../spine.js';
 import { getDepartedReadings, getItemsReadBy, getLibraries, getLibrary, getLibraryReader, getReaders, getSignature, getReadings, subscribe } from '../store.js';
 import { toCloth } from '../style.js';
 import { capitalize, countOf, ofName } from '../words.js';
-import { queueRecordOpen } from './collection.js';
+import { volumeHref } from '../volume-link.js';
 import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
 import { signature } from './plate.js';
@@ -70,7 +70,7 @@ export function renderChronicle(root) {
     const colorOf = createColorLookup([...items, ...months.flatMap(({ finis }) => finis.map(({ volume }) => volume))]);
 
     /** Titre, en lien vers la fiche si le volume est dans la bibliothèque affichée. */
-    const titleOf = (volume, here) => (here ? el('a', { href: '#/', onclick: () => queueRecordOpen(volume.id) }, fullTitle(volume)) : fullTitle(volume));
+    const titleOf = (volume, here) => (here ? el('a', { href: volumeHref(volume.id) }, fullTitle(volume)) : fullTitle(volume));
 
     function finishedEntry({ activite, volume, ici, debut, fin, relecture, avis }) {
       const image = coverImage(volume, { loading: 'lazy', onload: ({ target }) => learnRatio(volume, target) })

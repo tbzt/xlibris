@@ -107,9 +107,9 @@ function nameField(label, find, onPick) {
  * state : { mode: 'annee' | 'tout', centre: id, chemin: [id], lien: [id, id], vers: id, enListe, sans: [types écartés], salle, grand } gardé
  * par le Colophon d'un dessin à l'autre.
  * sources : { annee: { label, volumes }, tout: { label, volumes } } ; hrefOf(volume) : adresse de sa fiche ou null ;
- * onOpen(volume), onSearch(nom), onMap(nom) : appelés avant de quitter l'écran, le dernier pour l'Archipel.
+ * onSearch(nom), onMap(nom) : appelés avant de quitter l'écran, le dernier pour l'Archipel.
  */
-export function cultureMap(state, sources, { onOpen, hrefOf, onSearch, onMap }) {
+export function cultureMap(state, sources, { hrefOf, onSearch, onMap }) {
   state.sans ??= [];
   if (!sources[state.mode].volumes.length) state.mode = 'tout';
   const volumes = () => sources[state.mode].volumes;
@@ -350,7 +350,7 @@ export function cultureMap(state, sources, { onOpen, hrefOf, onSearch, onMap }) 
     const figure = (volume) => {
       const image = coverImage(volume, { loading: 'lazy' }) ?? plate('', volume.dos?.couleur ?? 'var(--leather-4)', volume.meta.titre, volume.meta.tome);
       const inside = [el('span', { className: 'culture-cover' }, image), el('span', {}, titleOf(volume))];
-      return el('li', {}, hrefOf(volume) ? el('a', { href: hrefOf(volume), onclick: () => onOpen(volume) }, ...inside) : el('span', {}, ...inside));
+      return el('li', {}, hrefOf(volume) ? el('a', { href: hrefOf(volume) }, ...inside) : el('span', {}, ...inside));
     };
     const row = (some) => el('ul', { className: 'culture-covers' }, ...some.map(figure));
     const [first, rest] = [list.slice(0, limit), list.slice(limit)];

@@ -11,7 +11,7 @@ import {
 } from '../store.js';
 import { salleOf } from '../style.js';
 import { countOf } from '../words.js';
-import { queueRecordOpen } from './collection.js';
+import { volumeHref } from '../volume-link.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
 import { emptyPlace } from './empty.js';
@@ -145,7 +145,7 @@ export function renderAnthologies(root) {
         el('button', { type: 'button', className: 'link', 'aria-label': `Retirer : ${titleOf(item)}`, onclick: () => change((current) => removeFromAnthology(current, [item.id], now()), `${titleOf(item)} : retiré du florilège.`) }, 'Retirer'));
     };
     return el('li', {}, el('div', {}, faceOf(item, colorOf)),
-      el('div', {}, el('h3', {}, el('a', { href: '#/', onclick: () => queueRecordOpen(item.id) }, titleOf(item))),
+      el('div', {}, el('h3', {}, el('a', { href: volumeHref(item.id) }, titleOf(item))),
         item.meta.sousTitre ? el('p', {}, item.meta.sousTitre) : '', about ? el('p', { className: 'note' }, about) : '',
         mot && !editing ? el('p', { className: 'anthology-word' }, mot) : ''),
       editing ? tools() : '');
@@ -169,7 +169,7 @@ export function renderAnthologies(root) {
       root.replaceChildren(el('div', { className: 'range-page anthology-sheet', ...(shown.length ? { 'data-salle': salleOf((anthologyCover(anthology, items) ?? shown[0]).type) } : {}) }, el('header', { className: 'anthology-head' }, back,
         el('h1', { tabIndex: -1 }, anthology.titre),
         editing ? headForm(anthology) : anthology.presentation ? el('p', { className: 'anthology-intro' }, anthology.presentation) : '',
-        shown.length && !editing ? periodShelf([{ name: 'Dans l\'ordre', items: shown }], { colorOf, hrefOf: () => '#/', onPick: queueRecordOpen }, anthology.titre) : '',
+        shown.length && !editing ? periodShelf([{ name: 'Dans l\'ordre', items: shown }], { colorOf, hrefOf: ({ id }) => volumeHref(id) }, anthology.titre) : '',
         el('div', { className: 'actions' },
           el('button', { type: 'button', id: 'anthology-edit', className: editing ? 'primary' : '', onclick: () => { editing = !editing; render(); } }, editing ? 'Terminé' : 'Composer'),
           owner && shown.length ? el('button', { type: 'button', id: 'anthology-share', 'aria-expanded': String(sharing), onclick: () => { sharing = !sharing; render(); } }, getShowcase(key) ? 'Vitrine en ligne' : 'Montrer par un lien') : '',

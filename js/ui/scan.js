@@ -49,7 +49,7 @@ import { parseTitleQuery, sameWork, sameWorkText, verdictByTitle, workBadge } fr
 import {
   addItem, addItems, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getFriendCatalogues, getItems, getItem, getLibraries, getLibrary, getPeriodicals, getSettings, getSync, getUpkeep, getUser, putBurstEntry, putItems, saveItem, savePeriodical, savePhoto, saveSettings, subscribe,
 } from '../store.js';
-import { queueRecordOpen } from './collection.js';
+import { volumeHref } from '../volume-link.js';
 import { choiceBoard } from './choice-board.js';
 import { coverChoices } from './trust-view.js';
 import { mountArrivalChoice } from './arrival-choice.js';
@@ -218,7 +218,7 @@ function verdictCard({ kind, text, label, found, series = [], suggestion = null,
     shown.length ? el('ul', { className: 'verdict-found' }, ...shown.map(({ item, library }) => {
       const text = `${summaryOf(item)} — ${POSSESSION_LABELS[item.possession]}${several ? ` (« ${library.nom} »)` : ''}${loanText(item)}`;
       if (library.id !== (getLibrary()?.id ?? '')) return el('li', {}, text);
-      return el('li', {}, el('a', { href: '#/', onclick: () => queueRecordOpen(item.id) }, text));
+      return el('li', {}, el('a', { href: volumeHref(item.id) }, text));
     })) : null,
     found.length > shown.length ? el('p', { className: 'note' }, `… et ${plural(found.length - shown.length, 'autre volume')} : précisez le titre.`) : null,
     queued.length ? queuedList(queued) : null,
@@ -349,7 +349,7 @@ export function renderScan(root) {
     setContext();
   };
   /** S83 (F6) : le titre d'un volume ajouté mène à sa fiche, dans la Collection. */
-  const recordLink = (item, id = item.id) => el('a', { href: '#/', onclick: () => queueRecordOpen(id) }, summaryOf(item));
+  const recordLink = (item, id = item.id) => el('a', { href: volumeHref(id) }, summaryOf(item));
 
   /** L'écran au repos. */
   function showStart() {

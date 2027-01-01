@@ -26,10 +26,11 @@ import { reservedPlaces, wishlistTome } from '../series.js';
 import { sortItems } from '../order.js';
 import { createColorLookup } from '../spine.js';
 import { STYLE_LABELS, intoSalles, salleOf, themeOf, viewOf, withView } from '../style.js';
-import { addItems, canEditLibrary, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExpeditions, getIslandPlaces, saveIslandPlaces, getItems, getUpkeep, getLibraries, getLibrary, getRequests, getSeriesTotals, getSettings, saveExpeditions, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
+import { addItems, canEditLibrary, getAllLibrariesItems, getBorrowedFromFriends, getCircle, memberProfile, ownerOf, setRequestState, getExpeditions, getIslandPlaces, saveIslandPlaces, getItems, getUpkeep, getLibraries, getLibrary, getRequests, getSeriesTotals, getSettings, getSync, saveExpeditions, getUser, putItems, requestKey, saveSettings, selectLibrary, subscribe } from '../store.js';
 import { mainLibraryId } from '../libraries.js';
 import { nameHref, namesMatching, rolesText } from '../names.js';
-import { createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
+import { volumeHref, volumeOf } from '../volume-link.js';
+import { cameFromScreen, createLayer, dropStep, onUserBack, openLayers, pushStep, replaceStep, setLeaveGuard } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
 import { createBulkBar } from './bulk-bar.js';
 import { el, icon } from './dom.js';
@@ -218,12 +219,6 @@ function emptyCollection() {
     editable ? el('p', { className: 'note' }, 'Pour essayer sans rien saisir : ', el('a', { href: '#/reglages?ouvrir=fictif' }, 'jeu fictif'), '.') : '');
 }
 
-// Fiche demandée depuis un autre écran (S41, D21 : volume trouvé au Scanner) : ouverte au prochain affichage, une fois.
-let recordToOpen = null;
-export function queueRecordOpen(id) {
-  recordToOpen = id;
-}
-
 /**
  * S83 (revue d'expérience n° 3, F6) : volumes tout juste ajoutés par le Scanner, ouverts en sélection pour les ranger
  * d'un coup (emplacement, étiquette, statut…) par la barre des actions groupées. possession : celle de l'ajout.
@@ -248,12 +243,13 @@ let kept = null; // { library, fields, expanded, sort, scrollY }
 
 /**
  * S44 (C3) : la fiche ouverte est une étape de l'historique ; le geste Retour d'Android la ferme sans quitter l'écran.
+ * S191 : elle a aussi son adresse (js/volume-link.js) et son titre dans l'onglet.
  * S45 : par back-stack.js, comme les autres couches ; ficheCouche retient combien de couches étaient ouvertes dessous.
  */
 const recordInHistory = () => history.state?.fiche ?? null;
 function noteRecord(id) {
-  if (id && recordInHistory()) replaceStep({ ...history.state, fiche: id });
-  else if (id) pushStep({ fiche: id, ficheCouche: openLayers() });
+  if (id && recordInHistory()) replaceStep({ ...history.state, fiche: id }, volumeHref(id));
+  else if (id) pushStep({ fiche: id, ficheCouche: openLayers() }, volumeHref(id));
   else if (recordInHistory()) dropStep(history.state.ficheCouche ?? 0);
 }
 
@@ -371,6 +367,7 @@ export function renderCollection(root) {
   const collationNote = el('p', { className: 'loan-reminder collation-note', hidden: true }); // S140
   const nextRead = el('section', { id: 'next-read', className: 'next-read', hidden: true, 'aria-labelledby': 'next-read-title' });
   const saveForm = el('form', { id: 'save-search', className: 'save-search', hidden: true });
+  const lost = el('p', { className: 'search-elsewhere', role: 'status', hidden: true }); // S191 : l'adresse d'un volume introuvable
   const elsewhere = el('p', { className: 'search-elsewhere', hidden: true }); // S44 : résultats hors de « Chez moi »
   const content = el('div', { tabIndex: -1, 'data-skip-target': '' }); // cible de « Aller au contenu »
   const record = el('section', { id: 'record', className: 'record', hidden: true, 'aria-label': 'Fiche', 'aria-live': 'polite' });
@@ -394,7 +391,7 @@ export function renderCollection(root) {
       onReturn: (id) => { if (!staleClick()) togglePick(id); }, // S160 : le volume part de sous le doigt ; levé pendant le trajet, le clic tombait sur sa copie en main et la reposait
     },
   });
-  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, readOnlyNote, backupNote, collationNote, reminder, nextRead, elsewhere, content, textHits, record, bulk.node);
+  root.replaceChildren(el('h1', { className: 'visually-hidden' }, 'Collection'), searchLine, form, saveForm, readOnlyNote, backupNote, collationNote, reminder, nextRead, lost, elsewhere, content, textHits, record, bulk.node);
 
   /** En mode sélection, chaque dos, couverture ou titre devient une case à cocher. */
   function markPicked() {
@@ -681,7 +678,10 @@ export function renderCollection(root) {
     if (selectedId) markerFor(selectedId)?.setAttribute('aria-expanded', 'false');
     const item = id && getItems().find((candidate) => candidate.id === id);
     selectedId = item ? id : null;
-    if (selectedId !== before) noteRecord(selectedId);
+    if (selectedId !== before) {
+      noteRecord(selectedId);
+      document.title = `${item ? titleWithTome(item.meta, item.type) : 'Collection'} — Tlön`;
+    }
     if (!item) {
       if (before) followArchipelago(content, null);
       recordItem = null;
@@ -1143,6 +1143,12 @@ export function renderCollection(root) {
     });
   }
   const onPopState = () => {
+    const asked = recordInHistory() ? null : volumeOf(location.hash);
+    if (asked && record.dataset.mode !== 'edit') { // adresse tapée, ou lien suivi, sans quitter l'écran
+      select(null); // l'étape est neuve : rien à retirer
+      openAddress(asked);
+      return;
+    }
     const id = recordInHistory();
     if (id === selectedId) return;
     if (!id && record.dataset.mode === 'edit') {
@@ -1839,7 +1845,9 @@ export function renderCollection(root) {
     if (picking) setPicking(false, [], { focus: false });
     showDisplay(false);
     showFilters(false);
-    if (selectedId && !leaveEdit()) select(null);
+    if (!selectedId || leaveEdit()) return;
+    if (history.state?.ailleurs) replaceStep(null, '#/'); // ouverte depuis un autre écran : on reste ici, sans y revenir
+    select(null);
   };
   root.addEventListener('reselect', onReselect); // root (#view) sert à chaque écran : retiré au départ
   root.onkeydown = (event) => {
@@ -1868,6 +1876,42 @@ export function renderCollection(root) {
     saveSettings({ ...getSettings(), etageresRepliees: keys });
   }
 
+  /**
+   * S191 : ouvre le volume que dit l'adresse. Depuis un autre écran, la fiche prend l'étape où l'on arrive : Retour y ramène d'un seul geste (S131).
+   * Sinon (favori, lien reçu, adresse tapée ici), la Collection est glissée dessous : fermer la fiche y mène au lieu de quitter l'application.
+   */
+  let arriving = cameFromScreen() && !recordInHistory() && Boolean(volumeOf(location.hash));
+  let sought = null; // demandé et pas encore trouvé : les volumes arrivent encore, ou il est dans une autre bibliothèque
+  let looking = false;
+  let gone = false;
+  async function openAddress(id) {
+    sought = id;
+    if (getItems().some((item) => item.id === id)) {
+      sought = null;
+      lost.hidden = true;
+      if (arriving) replaceStep({ fiche: id, ficheCouche: 0, ailleurs: true }, volumeHref(id));
+      else replaceStep(null, '#/');
+      arriving = false;
+      select(id);
+      keepInView(id, { instant: true });
+      return;
+    }
+    if (looking || (getSync().fromCache && navigator.onLine)) return; // le serveur n'a pas tout dit : au prochain changement du magasin
+    looking = true;
+    const others = await getAllLibrariesItems();
+    looking = false;
+    if (gone || sought !== id || getItems().some((item) => item.id === id)) return;
+    const other = others.find(({ library: { id: place }, items }) => place !== getLibrary()?.id && items.some((item) => item.id === id));
+    if (other) { selectLibrary(other.library.id); return; } // l'écran se redessine ; l'adresse n'a pas changé
+    sought = null;
+    arriving = false;
+    replaceStep(null, '#/');
+    lost.textContent = others.some(({ unreadable }) => unreadable) ? 'Ce volume n\'est pas dans cette bibliothèque, et une autre n\'a pas pu être lue. Réessayez avec une connexion.'
+      : 'Ce volume n\'est dans aucune de vos bibliothèques : il a été supprimé, ou son adresse vient d\'une bibliothèque à laquelle vous n\'avez pas accès.';
+    lost.hidden = false;
+    requestAnimationFrame(() => lost.scrollIntoView({ block: 'center' })); // après le retour en haut d'app.js, ou loin dans la Collection
+  }
+
   // S44 (C4) : retour sur la Collection, telle qu'on l'avait laissée.
   const library = getLibrary()?.id ?? null;
   if (searchToRun) {
@@ -1890,26 +1934,24 @@ export function renderCollection(root) {
   const pickRequest = pickToStart;
   pickToStart = null;
   if (toPick?.length) {
-    recordToOpen = null;
     setFilters(pickRequest.possession === 'wishlist' ? { possession: 'wishlist' } : {}, { focus: false });
     setPicking(true, toPick);
     requestAnimationFrame(() => markerFor(toPick[0])?.scrollIntoView({ block: 'center' })); // après le retour en haut d'app.js
   }
-  // Fiche demandée par le Scanner, ou laissée ouverte (Retour depuis un autre écran, rechargement).
-  const wanted = toPick?.length ? null : recordToOpen ?? recordInHistory();
-  // S131 : une fiche ouverte depuis un autre écran (Index, album, Scanner…) prend l'étape où l'on arrive : Retour y ramène d'un seul geste.
-  if (recordToOpen && wanted && !recordInHistory()) replaceStep({ fiche: wanted, ficheCouche: 0 });
-  recordToOpen = null;
-  if (wanted && getItems().some((item) => item.id === wanted)) {
+  // Fiche laissée ouverte (Retour depuis un autre écran, rechargement), ou demandée par son adresse (lien d'un autre écran, favori, message).
+  const wanted = toPick?.length ? null : recordInHistory() ?? volumeOf(location.hash);
+  if (wanted && !recordInHistory()) openAddress(wanted);
+  else if (wanted && getItems().some((item) => item.id === wanted)) {
     select(wanted);
     keepInView(wanted, { instant: true });
   } else {
-    if (recordInHistory()) replaceStep(null);
+    if (recordInHistory()) replaceStep(null, '#/');
     // Après le retour en haut de page de app.js, avant l'affichage.
     if (kept?.library === library && kept.scrollY) requestAnimationFrame(() => window.scrollTo(0, kept?.scrollY ?? 0));
   }
   let requests = getRequests();
   const unsubscribe = subscribe(() => {
+    if (sought && !selectedId) openAddress(sought); // S191
     if (getUpkeep() !== upkeepShown) showCollation(narrowed); // S140 : lu après les volumes, ou changé sur un autre appareil
     let requestsChanged = false;
     if (requests !== getRequests()) { // S78 : réponse reçue, fiche ouverte
@@ -1943,6 +1985,7 @@ export function renderCollection(root) {
     }
   });
   return () => {
+    gone = true;
     passage.finish();
     dropBesides();
     kept = { library, fields: Object.fromEntries(new FormData(form)), expanded: [...expanded], sort: { ...sort }, scrollY: window.scrollY };

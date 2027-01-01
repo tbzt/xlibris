@@ -5,7 +5,7 @@
 // Tout le reste passe sans être gardé : API des sources, Firestore, connexion Google, relais de lecture.
 // La liste APP_FILES est contrôlée par tests/sw.test.mjs (tout fichier de js/, css/, icons/ doit y figurer).
 
-const VERSION = '1.161.0';
+const VERSION = '1.162.0';
 const CACHE = `bibliotheque-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 // Couvertures vues (S74), pour le mode avion. Gardées d'une version à l'autre : nom hors du préfixe effacé à la mise à jour.
@@ -191,7 +191,7 @@ const APP_FILES = [
   'js/sync.js',
   'js/triage.js',
   'js/verify.js',
-  'js/volume.js',
+  'js/volume.js', 'js/volume-link.js',
   'js/ui/back-stack.js',
   'js/ui/bulk-bar.js',
   'js/ui/calm.js',

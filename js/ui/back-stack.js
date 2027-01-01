@@ -7,6 +7,8 @@
 // Tout passe par ce module, la fiche de la Collection comprise (collection.js) : les retours qu'il provoque lui-même
 // ne sont pas pris pour un geste de l'utilisateur, et ce qui est ajouté pendant un retour attend qu'il soit fait.
 
+import { screenHash } from '../volume-link.js';
+
 const stack = []; // couches ouvertes, de la plus ancienne à la plus récente
 const listeners = new Set(); // vues qui suivent les retours de l'utilisateur (la fiche)
 let backs = 0; // étapes à retirer d'un coup (plusieurs couches fermées par un même geste)
@@ -14,6 +16,7 @@ let ownBack = false; // retour lancé par ce module, en cours
 let waiting = []; // ajouts reportés après ce retour
 let safety = 0;
 
+const here = () => screenHash(location.hash); // S191 : ouvrir ou fermer une fiche change l'adresse, pas l'écran
 const depth = () => history.state?.couche ?? 0;
 
 function flush() {
@@ -24,16 +27,16 @@ function flush() {
   for (const run of queued) run();
 }
 
-/** Ajoute une étape à l'historique (après un retour en cours, s'il y en a un). state : objet, ou fonction lue au moment de l'ajout. */
-export function pushStep(state) {
-  const run = () => history.pushState({ couche: stack.length, ...(typeof state === 'function' ? state() : state) }, '');
+/** Ajoute une étape à l'historique (après un retour en cours, s'il y en a un). state : objet, ou fonction lue au moment de l'ajout ; url : sa nouvelle adresse, sinon la même. */
+export function pushStep(state, url) {
+  const run = () => history.pushState({ couche: stack.length, ...(typeof state === 'function' ? state() : state) }, '', url);
   if (ownBack || backs) waiting.push(run);
   else run();
 }
 
 /** Remplace l'étape courante, en gardant son numéro de couche. */
-export function replaceStep(state) {
-  const run = () => history.replaceState(state && { couche: depth(), ...state }, '');
+export function replaceStep(state, url) {
+  const run = () => history.replaceState(state && { couche: depth(), ...state }, '', url);
   if (ownBack || backs) waiting.push(run);
   else run();
 }
@@ -111,7 +114,13 @@ export const mayLeave = (proceed) => !leaveGuard || leaveGuard(proceed);
 /** Nombre de couches ouvertes. */
 export const openLayers = () => stack.length;
 
-window.addEventListener('hashchange', () => { screen = location.hash; });
+/** Un autre écran a été affiché depuis l'ouverture de l'application : Retour y ramène (S191). */
+let moved = false;
+export const cameFromScreen = () => moved;
+window.addEventListener('hashchange', ({ oldURL }) => {
+  if (oldURL && screenHash(new URL(oldURL).hash) !== here()) moved = true;
+  screen = here();
+});
 
 /** Changement d'écran : les couches de la vue quittée sont oubliées (leurs étapes, vides, seront sautées). */
 export function forgetLayers() {
@@ -121,7 +130,7 @@ export function forgetLayers() {
 
 // Écran de la dernière étape vue. Chrome émet aussi popstate quand un lien change d'écran (#/ → #/bilan) : ce n'est pas
 // un Retour sur l'écran affiché, la fiche et les couches de la vue quittée n'ont pas à y répondre.
-let screen = location.hash;
+let screen = here();
 
 window.addEventListener('popstate', () => {
   if (ownBack) {
@@ -129,8 +138,8 @@ window.addEventListener('popstate', () => {
     return;
   }
   const target = depth();
-  if (location.hash !== screen) {
-    screen = location.hash;
+  if (here() !== screen) {
+    screen = here();
     forgetLayers(); // la vue quittée est remplacée (app.js)
     if (target > 0) {
       // Retour sur un écran quitté avec des couches ouvertes : leurs étapes sont sautées.

@@ -2,6 +2,7 @@
 // va. Tout toucher le traverse et l'éclipse. Jamais pendant une saisie, une recherche, le défilement, une fiche ouverte, la caméra,
 // « Annuler » ou une annonce ; jamais si les animations sont réduites, ni avant de l'avoir rencontré.
 
+import { screenHash } from '../volume-link.js';
 import { localDay } from '../day.js';
 import { isOnShelf } from '../finds.js';
 import { cleanGuardian, rooms, shownPearls, shownTraits, temperament } from '../guardian.js';
@@ -37,7 +38,7 @@ const readMemory = () => {
   try { return cleanMemory(JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}')); } catch { return cleanMemory(null); }
 };
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const onCollection = () => location.hash.split('?')[0] === '' || location.hash.split('?')[0] === '#/';
+const onCollection = () => screenHash(location.hash).split('?')[0] === '#/';
 const welcome = () => growsHere() && getSettings().gardien === 'passe' && !reduced() && Boolean(cleanGuardian(getGuardian()).rencontre);
 
 function quiet() {

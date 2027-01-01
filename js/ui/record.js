@@ -56,6 +56,7 @@ import { beyondCard } from './beyond-card.js';
 import { el, icon } from './dom.js';
 import { renderEditForm } from './record-edit.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
+import { volumeHref } from '../volume-link.js';
 import { summaryChoice } from './summary-choice.js';
 import { chooseSummary } from '../blurb.js';
 import { WISH_LABELS, siteOf, withWish } from '../wish.js';
@@ -1586,6 +1587,23 @@ function pagesOf(item, rerender) {
   return pages.length ? el('div', { className: 'record-pages' }, ...pages) : '';
 }
 
+/** S191 : l'adresse de la fiche, à garder ou à donner. Elle ne s'ouvre que pour qui a déjà accès à la bibliothèque. */
+function addressButton(item) {
+  const status = el('span', { className: 'note', role: 'status' });
+  const url = new URL(volumeHref(item.id), location.href).href;
+  return el('p', { className: 'record-address' }, el('button', {
+    type: 'button', className: 'link',
+    onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        status.textContent = ' Adresse copiée : elle s\'ouvre pour les membres de cette bibliothèque.';
+      } catch {
+        status.textContent = ` ${url}`; // copie refusée par le navigateur : à recopier
+      }
+    },
+  }, 'Copier l\'adresse de la fiche'), status);
+}
+
 /** Vos notes (S116), puis le résumé d'une source (S187) : quelques lignes, la suite repliée, et d'où il vient. */
 function notesBlock(item, rerender) {
   const notes = ownNotes(item);
@@ -1798,7 +1816,7 @@ export function renderRecord(root, item, options) {
         el('summary', {}, el('span', {}, el('span', { className: 'record-label' }, 'Notice complète'), scopeTag('commun'))), notice(item, options.onBrowse)),
       loanHistory(item) ?? '',
       circleToggle(item, rerender),
-      works.links, editable ? pageBlock(item, rerender) : '', kept ? '' : texts.add),
+      works.links, addressButton(item), editable ? pageBlock(item, rerender) : '', kept ? '' : texts.add),
   ];
   // S137 : sur grand écran, au Rayonnage et au Classique, chaque groupe a sa colonne ; ailleurs, les blocs se suivent.
   root.replaceChildren(...(staged ? [

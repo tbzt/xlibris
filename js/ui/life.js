@@ -14,7 +14,7 @@ import { SALLES } from '../style.js';
 import { buildStory, isTellable, nameOf } from '../threads.js';
 import { agree, countOf } from '../words.js';
 import { chronicleHref } from './chronicle.js';
-import { queueRecordOpen } from './collection.js';
+import { volumeHref } from '../volume-link.js';
 import { coverImage } from './cover.js';
 import { el } from './dom.js';
 import { growsHere } from './guardian-watch.js';
@@ -78,7 +78,7 @@ export function renderLife(root, { reader = ME, collection = true } = {}) {
         el('button', { type: 'submit', className: 'primary' }, 'Enregistrer'),
         el('button', { type: 'button', onclick: () => open(fact) }, 'Fermer'),
         review && fact.genre === 'lecture' && !known ? el('button', { type: 'button', className: 'link', onclick: () => { field.value = review.slice(0, PHRASE_MAX); field.focus(); } }, 'Reprendre mon avis') : '',
-        itemOf(fact) ? el('a', { href: '#/', onclick: () => queueRecordOpen(fact.item.id) }, 'Voir la fiche') : ''));
+        itemOf(fact) ? el('a', { href: volumeHref(fact.item.id) }, 'Voir la fiche') : ''));
   }
 
   function factNode(fact, { level = 'h3', small = false } = {}) {

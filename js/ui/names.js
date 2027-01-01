@@ -15,7 +15,8 @@ import { canEditLibrary, getItems, getLibrary, getUpkeep, newAnthologyId, putIte
 import { salleOf, toCloth } from '../style.js';
 import { isLeft, leaveAsIs } from '../upkeep.js';
 import { capitalize, countOf, longestWord } from '../words.js';
-import { queueCollectionSearch, queueRecordOpen } from './collection.js';
+import { queueCollectionSearch } from './collection.js';
+import { volumeHref } from '../volume-link.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
 import { factsBlock } from './facts.js';
@@ -156,7 +157,7 @@ function renderPage(root, kind, key, token) {
       return node;
     };
     const work = ({ item }) => el('li', { 'data-salle': salleOf(item.type), 'data-state': item.possession },
-      el('a', { href: '#/', 'aria-label': `Ouvrir la fiche : ${describeItem(item)}`, onclick: () => queueRecordOpen(item.id) }, face(item),
+      el('a', { href: volumeHref(item.id), 'aria-label': `Ouvrir la fiche : ${describeItem(item)}` }, face(item),
         el('span', { className: 'name-work', 'aria-hidden': 'true' }, el('strong', {}, item.meta.titre), tomeText(item.meta, item.type) ? el('span', {}, capitalize(tomeText(item.meta, item.type))) : '')),
       STATUS[item.possession] ? el('span', { className: 'status-word' }, STATUS[item.possession]) : item.lecture?.statut === 'pile' ? el('span', { className: 'status-word' }, 'À lire') : '');
     /** Les volumes d'un rôle, en frise : une travée par année d'édition, large de ses volumes. */

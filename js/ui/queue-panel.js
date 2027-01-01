@@ -24,7 +24,8 @@ import { forgetPhotos } from '../page-photos.js';
 import { isArriving } from './arrival-choice.js';
 import { el, icon } from './dom.js';
 import { disagreementText } from './trust-view.js';
-import { queueCollectionPick, queueRecordOpen } from './collection.js';
+import { queueCollectionPick } from './collection.js';
+import { volumeHref } from '../volume-link.js';
 import { offerUndo, offerUndoAdd } from './undo.js';
 import { cutShelving, shelveAdded } from './shelve-scene.js';
 import { formatDay, plural } from './view-helpers.js';
@@ -241,7 +242,7 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
     // S83 (F6) : de la file à la Collection ; plusieurs volumes s'y ouvrent sélectionnés, pour les ranger d'un coup.
     progress.replaceChildren(done, ' ', ...(told ? [told, ' '] : []), ids.length > 1
       ? el('a', { href: '#/', onclick: () => queueCollectionPick(ids, possession) }, 'Les ranger')
-      : el('a', { href: '#/', onclick: () => queueRecordOpen(ids[0]) }, 'Voir la fiche'));
+      : el('a', { href: volumeHref(ids[0]) }, 'Voir la fiche'));
   }
 
   function render() {

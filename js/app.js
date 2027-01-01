@@ -34,6 +34,7 @@ import { watchNews } from './watch-run.js';
 import { renderNews } from './ui/news.js';
 import { watchSearch } from './background-search.js';
 import { applyTheme } from './ui/theme-picker.js';
+import { screenHash } from './volume-link.js';
 import { forgetLayers, mayLeave, setLeaveGuard } from './ui/back-stack.js';
 
 const loading = (root) => {
@@ -69,7 +70,10 @@ const routes = {
 const SCAN_LAUNCHES = ['#/ajouter', '#/verifier'];
 
 /** Écran d'une adresse, sans ses paramètres ; la Collection si elle est inconnue. */
-const screenOf = (hash) => (Object.hasOwn(routes, hash.split('?')[0]) ? hash.split('?')[0] : '#/');
+const screenOf = (address) => {
+  const [path] = screenHash(address).split('?'); // « #/volume?id=… » (S191) : la Collection, une fiche ouverte
+  return Object.hasOwn(routes, path) ? path : '#/';
+};
 
 const view = document.getElementById('view');
 const syncStatus = document.getElementById('sync');
@@ -175,7 +179,12 @@ document.addEventListener('click', (event) => {
   if (target !== current && !mayLeave(() => { location.hash = target; })) event.preventDefault();
 });
 
-window.addEventListener('hashchange', () => navigate());
+// S191 : une fiche ouverte ou fermée change l'adresse, pas l'écran ; la Collection la suit elle-même (collection.js).
+window.addEventListener('hashchange', ({ oldURL, newURL }) => {
+  const [from, to] = [oldURL, newURL].map((url) => screenHash(new URL(url).hash));
+  if (from === '#/' && to === '#/') return;
+  navigate();
+});
 window.addEventListener('online', showSync);
 window.addEventListener('offline', showSync);
 mountMenuButton(document.getElementById('menu')); // S116

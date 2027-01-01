@@ -16,7 +16,7 @@ import { salleOf, toCloth } from '../style.js';
 import { isLeft, isPostponed } from '../upkeep.js';
 import { countOf } from '../words.js';
 import { explain, leave, lineButton, putOff } from './answers.js';
-import { queueRecordOpen } from './collection.js';
+import { volumeHref } from '../volume-link.js';
 import { coverImage, plate } from './cover.js';
 import { el, icon } from './dom.js';
 import { emptyPlace } from './empty.js';
@@ -124,7 +124,7 @@ export function renderSeriesAlbum(root) {
     const face = coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), spineTitle(item));
     face.style.setProperty('--ratio', coverRatio(item));
     return el('li', { className: 'album-slot', 'data-id': item.id, 'data-state': item.possession },
-      el('a', { href: '#/', 'aria-label': `Ouvrir la fiche : ${describeItem(item)}`, onclick: () => queueRecordOpen(item.id) }, face),
+      el('a', { href: volumeHref(item.id), 'aria-label': `Ouvrir la fiche : ${describeItem(item)}` }, face),
       WORDS[item.possession] ? el('span', { className: 'status-word', 'aria-hidden': 'true' }, WORDS[item.possession]) : '',
       el('p', { className: 'album-number', 'aria-hidden': 'true' }, album.type === 'magazine' ? cleanIssue(item.meta.tome) : String(n))); // un numéro double : « 4001-4002 »
   }
@@ -192,7 +192,7 @@ export function renderSeriesAlbum(root) {
             const face = coverImage(item, { loading: 'lazy' }) ?? plate('', toCloth(colorOf(item)), spineTitle(item));
             face.style.setProperty('--ratio', coverRatio(item));
             return el('li', { className: 'album-slot', 'data-state': item.possession },
-              el('a', { href: '#/', 'aria-label': `Ouvrir la fiche : ${describeItem(item)}`, onclick: () => queueRecordOpen(item.id) }, face),
+              el('a', { href: volumeHref(item.id), 'aria-label': `Ouvrir la fiche : ${describeItem(item)}` }, face),
               el('p', { className: 'album-number' }, item.meta.tome || item.meta.titre));
           }))) : ''),
       album.slots.length && album.type !== 'magazine' ? totalPart(album) : '')); // S170 : on ne finit pas un magazine
