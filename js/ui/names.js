@@ -6,11 +6,14 @@ import { localDay } from '../day.js';
 import { newAnthology } from '../anthology.js';
 import { categoryOf } from '../catalog.js';
 import { markManual } from '../item-edit.js';
-import { KINDS, alphabet, gatherNames, nameHref, namePage, rolesText } from '../names.js';
+import { KINDS, alphabet, gatherNames, nameHref, namePage, namesIndex, rolesText } from '../names.js';
+import { printed } from '../media.js';
 import { ROLES } from '../roles.js';
 import { coverRatio, createColorLookup, describeItem, spineTitle } from '../spine.js';
-import { canEditLibrary, getItems, getLibrary, newAnthologyId, putItems, saveAnthology, subscribe } from '../store.js';
+import { applyRule, closePeople, pairKey, rulesOf, withRule, withoutRule } from '../spellings.js';
+import { canEditLibrary, getItems, getLibrary, getUpkeep, newAnthologyId, putItems, saveAnthology, saveUpkeep, subscribe } from '../store.js';
 import { salleOf, toCloth } from '../style.js';
+import { isLeft, leaveAsIs } from '../upkeep.js';
 import { capitalize, countOf, longestWord } from '../words.js';
 import { queueCollectionSearch, queueRecordOpen } from './collection.js';
 import { coverImage, plate } from './cover.js';
@@ -26,6 +29,27 @@ const SHORT = 60; // au-delà, l'index s'ouvre sur les noms portés par deux vol
 const kept = { kind: 'personne', all: null, query: '' }; // gardé d'une visite à l'autre : on revient d'une page là où l'on en était
 const STATUS = { wishlist: 'Wishlist', attendu: 'Attendu', emprunte: 'Emprunté' };
 
+// ——— Le carnet d'écritures (S182) ———
+
+const ruleText = ({ de, vers, collection }) => `« ${de} » s'écrit « ${vers} »${collection ? `, collection « ${collection} »` : ''}`;
+
+/** Les noms retenus : les vôtres, puis ceux que l'application connaît ; chacun s'oublie ou s'arrête. */
+function spellingBook(open, redraw) {
+  const rules = rulesOf(getUpkeep());
+  const row = (rule) => el('li', {}, el('span', {}, ruleText(rule), !rule.active ? el('span', { className: 'note' }, ' (arrêtée)') : ''),
+    canEditLibrary() && getUpkeep() !== undefined ? el('button', { type: 'button', 'aria-label': `${!rule.active ? 'Reprendre' : rule.fournie ? 'Arrêter' : 'Oublier'} : ${ruleText(rule)}`, onclick: () => {
+      const memory = getUpkeep();
+      saveUpkeep(withoutRule(memory, rule.cle, localDay()));
+      offerUndo(`${ruleText(rule)} : ${!rule.active ? 'reprise' : rule.fournie ? 'arrêtée' : 'oubliée'}.`, () => { saveUpkeep(memory ?? {}); redraw(); });
+      redraw();
+    } }, !rule.active ? 'Reprendre' : rule.fournie ? 'Arrêter' : 'Oublier') : '');
+  const [mine, given] = [rules.filter(({ fournie }) => !fournie), rules.filter(({ fournie }) => fournie)];
+  return el('details', { className: 'spelling-book', open }, el('summary', {}, `Carnet d'écritures (${rules.filter(({ active }) => active).length.toLocaleString('fr')})`),
+    el('p', { className: 'note' }, 'Appliqué à chaque ajout, proposé dans la Collation pour les volumes déjà là. Pour y ajouter un nom, ouvrez sa page et choisissez « Écrire ce nom autrement ».'),
+    mine.length ? el('ul', {}, ...mine.map(row)) : '',
+    given.length ? el('h3', {}, 'Éditeurs déjà connus') : '', given.length ? el('ul', {}, ...given.map(row)) : '');
+}
+
 // ——— L'index ———
 
 function renderIndex(root) {
@@ -34,6 +58,7 @@ function renderIndex(root) {
   const line = el('p', { className: 'note index-line', role: 'status' });
   const letters = el('div', { className: 'index-letters', role: 'group', 'aria-label': 'Lettres' });
   const list = el('div', { className: 'index-columns' });
+  const book = el('div');
 
   function draw() {
     const items = getItems();
@@ -57,9 +82,11 @@ function renderIndex(root) {
           el('span', { className: 'index-roles' }, roles.length && !['auteur', 'artiste'].includes(roles.join()) ? `, ${rolesText(roles)}` : '')),
         el('span', { className: 'index-count' }, el('span', { className: 'visually-hidden' }, ' : '), volumes.length.toLocaleString('fr'), el('span', { className: 'visually-hidden' }, volumes.length > 1 ? ' volumes' : ' volume'))))))));
   }
+  const drawBook = () => book.replaceChildren(spellingBook(book.querySelector('details')?.open ?? false, drawBook));
+  drawBook();
   field.addEventListener('input', () => { kept.query = field.value; draw(); });
   root.replaceChildren(el('div', { className: 'range-page index-page' }, el('h1', {}, 'Index'),
-    el('div', { className: 'index-tools' }, el('label', { className: 'index-search' }, icon('search'), field), kinds), line, letters, list));
+    el('div', { className: 'index-tools' }, el('label', { className: 'index-search' }, icon('search'), field), kinds), line, letters, list, book));
   draw();
   return draw;
 }
@@ -74,6 +101,32 @@ const nearList = (title, near, limit, hrefOf) => {
     near.length > limit ? el('details', {}, el('summary', {}, countOf(near.length - limit, 'autre')), el('ul', {}, ...near.slice(limit).map(row))) : '');
 };
 const asName = ({ entry, communs, roles }) => ({ href: nameHref(entry.kind, entry.nom, entry.autorite), nom: entry.nom, detail: roles.length === 1 && roles[0] === 'auteur' ? '' : rolesText(roles), nombre: communs });
+
+/** S182 : « Écrire ce nom autrement », retenu dans le carnet. Un éditeur peut n'être que la collection d'un autre (« Folio », chez Gallimard). */
+function renameForm({ kind, key, nom, volumes }) {
+  const held = volumes.map(({ item }) => item);
+  if (!canEditLibrary() || getUpkeep() === undefined || key.includes(' ~') || !(kind === 'personne' || (kind === 'editeur' && held.some(({ type }) => printed(type))))) return '';
+  const names = alphabet(getItems(), { kind }).flatMap(({ noms }) => noms.map((entry) => entry.nom)).filter((other) => other !== nom);
+  const field = el('input', { type: 'text', id: 'name-other', maxLength: 200, required: true, autocomplete: 'off', value: nom });
+  field.setAttribute('list', 'name-known');
+  const series = kind === 'editeur' ? el('input', { type: 'checkbox', id: 'name-collection' }) : null;
+  const form = el('form', { className: 'field' }, el('label', { htmlFor: 'name-other' }, kind === 'editeur' ? 'Éditeur à écrire' : 'Nom à écrire'), field, el('datalist', { id: 'name-known' }, ...names.map((value) => el('option', { value }))),
+    series ? el('div', { className: 'field-row' }, series, el('label', { htmlFor: 'name-collection' }, `« ${nom} » est une collection de cet éditeur`)) : '',
+    el('p', { className: 'note' }, `${countOf(held.length, 'volume corrigé', 'volumes corrigés')} maintenant, et les prochains à leur ajout.`), el('button', { className: 'primary' }, 'Écrire ainsi'));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const vers = field.value.replace(/\s+/g, ' ').trim();
+    if (!vers || vers === nom) { field.focus(); return; }
+    const rule = { sorte: kind, de: nom, vers, ...(series?.checked ? { collection: nom } : {}) };
+    const memory = getUpkeep();
+    const pairs = applyRule(held, rule, localDay(), markManual);
+    putItems(pairs.map(([, after]) => after));
+    saveUpkeep(withRule(memory, rule, localDay()));
+    offerUndo(`${ruleText(rule)} : ${countOf(pairs.length, 'volume corrigé', 'volumes corrigés')}.`, () => { putItems(pairs.map(([before]) => before)); saveUpkeep(memory ?? {}); });
+    location.replace(nameHref(kind, vers));
+  });
+  return el('details', { className: 'name-rename' }, el('summary', {}, 'Écrire ce nom autrement'), form);
+}
 
 function renderPage(root, kind, key, token) {
   let only = null; // catégorie choisie sur la bande
@@ -121,9 +174,22 @@ function renderPage(root, kind, key, token) {
     };
     const gather = (twin) => {
       const pairs = gatherNames(twin, nom, localDay(), markManual);
+      const memory = getUpkeep();
+      const alone = ![twin.key, page.key].some((name) => name.includes(' ~')); // S182 : entre homonymes, le nom seul ne suffit pas à faire une règle
       putItems(pairs.map(([, after]) => after));
-      offerUndo(`« ${twin.nom} » : ${countOf(pairs.length, 'volume réuni', 'volumes réunis')} sous « ${nom} ».`, () => putItems(pairs.map(([before]) => before)));
+      if (alone && memory !== undefined) saveUpkeep(withRule(memory, { sorte: 'personne', de: twin.nom, vers: nom }, localDay()));
+      offerUndo(`« ${twin.nom} » : ${countOf(pairs.length, 'volume réuni', 'volumes réunis')} sous « ${nom} ».`, () => { putItems(pairs.map(([before]) => before)); if (alone && memory !== undefined) saveUpkeep(memory ?? {}); });
     };
+    /** S182 : deux personnes ; la question ne revient ni ici, ni dans la Collation. */
+    const part = (twin) => {
+      const memory = getUpkeep();
+      const [id, texte] = [twin.volumes[0].item.id, `« ${twin.nom} » et « ${nom} », deux personnes`];
+      saveUpkeep([pairKey(twin.nom, nom), pairKey(nom, twin.nom)].reduce((mind, cle) => leaveAsIs(mind, cle, { id, texte }, localDay()), memory));
+      offerUndo(`${texte}.`, () => { saveUpkeep(memory ?? {}); draw(); });
+      draw();
+    };
+    const near = kind !== 'personne' ? [] : closePeople(items).filter(({ de, vers }) => [de, vers].includes(nom)).map(({ de, vers }) => [...namesIndex(items).values()].find((entry) => entry.kind === kind && entry.nom === (de === nom ? vers : de)));
+    const twins = [...new Set([...jumeaux, ...near])].filter((twin) => twin && twin.key !== page.key).filter((twin) => !(isLeft(getUpkeep(), pairKey(twin.nom, nom)) && isLeft(getUpkeep(), pairKey(nom, twin.nom))));
 
     const title = el('h1', { tabIndex: -1 }, nom);
     title.style.setProperty('--long', String(longestWord(nom)));
@@ -135,8 +201,9 @@ function renderPage(root, kind, key, token) {
         button.style.setProperty('--share', String(salle.nombre));
         return button;
       })) : '',
-      jumeaux.length && canEditLibrary() ? el('div', { className: 'name-twins' }, ...jumeaux.map((twin) => el('p', {}, 'La même personne que ', el('a', { href: nameHref('personne', twin.nom, twin.autorite) }, twin.nom), `\u00a0? (${countOf(twin.volumes.length, 'volume')}) `,
-        el('button', { type: 'button', onclick: () => gather(twin) }, `Réunir sous « ${nom} »`)))) : '',
+      twins.length && canEditLibrary() ? el('div', { className: 'name-twins' }, ...twins.map((twin) => el('p', {}, 'La même personne que ', el('a', { href: nameHref('personne', twin.nom, twin.autorite) }, twin.nom), `\u00a0? (${countOf(twin.volumes.length, 'volume')}) `,
+        el('button', { type: 'button', onclick: () => gather(twin) }, `Réunir sous « ${nom} »`), ' ', getUpkeep() === undefined ? '' : el('button', { type: 'button', onclick: () => part(twin) }, 'Deux personnes')))) : '',
+      renameForm(page),
       homonymes.length ? el('div', { className: 'name-twins' }, ...homonymes.map((other) => el('p', {}, Object.keys(other.autorite).length ? 'Une autre personne porte ce nom\u00a0: ' : 'Même nom, sans que les notices disent de qui il s\'agit\u00a0: ',
         el('a', { href: nameHref('personne', other.nom, other.autorite) }, [...other.volumes].slice(0, 2).map(({ item }) => item.meta.titre).join(', ')), ` (${countOf(other.volumes.length, 'volume')})`))) : '',
       ...roles.map(({ role, volumes: list }) => ({ role, list: visible(list) })).filter(({ list }) => list.length).map(({ role, list }) => el('section', { className: 'name-role' },

@@ -47,7 +47,7 @@ import { distinctions, triage } from '../triage.js';
 import { queuedMatches } from '../burst.js';
 import { parseTitleQuery, sameWork, sameWorkText, verdictByTitle, workBadge } from '../verify.js';
 import {
-  addItem, addItems, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getFriendCatalogues, getItems, getItem, getLibraries, getLibrary, getPeriodicals, getSettings, getSync, getUser, putBurstEntry, putItems, saveItem, savePeriodical, savePhoto, saveSettings, subscribe,
+  addItem, addItems, canEditLibrary, deleteBurstEntries, getAllLibrariesItems, getBurst, getFriendCatalogues, getItems, getItem, getLibraries, getLibrary, getPeriodicals, getSettings, getSync, getUpkeep, getUser, putBurstEntry, putItems, saveItem, savePeriodical, savePhoto, saveSettings, subscribe,
 } from '../store.js';
 import { queueRecordOpen } from './collection.js';
 import { choiceBoard } from './choice-board.js';
@@ -507,7 +507,7 @@ export function renderScan(root) {
       status.textContent = `« ${getLibrary()?.nom} » est en consultation : choisissez une de vos bibliothèques en haut de l'écran pour ajouter.`;
       return;
     }
-    item = inFamily(item, getItems(), today()); // S54 : genre et nom de la série, comme ses autres tomes
+    item = inFamily(item, getItems(), today(), getUpkeep()); // S54 : genre et nom de la série, comme ses autres tomes
     if (pdfContext) item = withPdf(item, pdfOptions());
     const queuedEntry = queuedCode && queueEntry(queuedCode);
     const before = item;

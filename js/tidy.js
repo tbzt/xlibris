@@ -71,7 +71,7 @@ export function tidied(meta) {
 
 // --- Éditeurs : une seule écriture ---
 
-const houseKey = (name) => plain(name).split(' ').filter((word) => !['editions', 'edition', 'editeur', 'ed', 'les', 'le', 'la', 'l', 'du', 'comics'].includes(word)).join(' ') || plain(name);
+export const houseKey = (name) => plain(name).split(' ').filter((word) => !['editions', 'edition', 'editeur', 'ed', 'les', 'le', 'la', 'l', 'du', 'comics'].includes(word)).join(' ') || plain(name);
 const shouted = (name) => name === name.toUpperCase();
 const accents = (name) => (name.match(/[\u00C0-\u017F]/g) ?? []).length;
 const capitals = (name) => (name.match(/(?<!\p{L})\p{Lu}/gu) ?? []).length;
@@ -95,6 +95,9 @@ export function publisherSpellings(items) {
   }
   return chosen;
 }
+/** S182 : « Lune Editions » → « Lune Éditions », « Éd. du Phare » → « Éditions du Phare », « le Phare » → « Le Phare ». */
+export const neatPublisher = (name) => name.trim().replace(/\bEditions\b/g, 'Éditions').replace(/^[ÉéEe]d\.\s+(?=\S)/u, 'Éditions ').replace(/\s[ée]d\.$/u, ' Éditions')
+  .replace(/^(?:l(?:e|a|es)|[ée]ditions)(?=\s)/u, (word) => word.charAt(0).toUpperCase() + word.slice(1));
 /** L'écriture que la bibliothèque a déjà pour cet éditeur ; la sienne sinon. */
 export function knownPublisher(name, items) {
   const key = houseKey(name);

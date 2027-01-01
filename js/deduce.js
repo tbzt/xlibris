@@ -7,7 +7,7 @@ import { cleanStyles } from './genre.js';
 import { printed } from './media.js';
 import { normalize } from './search.js';
 import { deduceSystem } from './systems.js';
-import { knownPublisher } from './tidy.js';
+import { spelledLikeOthers } from './spellings.js';
 
 const AUTHOR_VOLUMES = 2; // un seul autre livre ne dit pas le genre d'un auteur
 
@@ -132,19 +132,16 @@ export function outdatedStyles(item, index) {
 
 /**
  * Nouveau volume (S54) : genre de sa série ou de sa gamme, et nom de série écrit comme dans la bibliothèque (« les aventures
- * de tintin » rejoint « Les Aventures de Tintin »).
+ * de tintin » rejoint « Les Aventures de Tintin »). upkeep : la mémoire de la Collation, qui porte le carnet d'écritures (S182).
  */
-export function inFamily(item, items, date) {
+export function inFamily(item, items, date, upkeep = null) {
   let next = item;
   for (const field of ['serie', 'gamme']) {
     const name = key(next.meta[field]);
     const known = name && items.find((other) => sameKind(other, next) && key(other.meta[field]) === name)?.meta[field].trim();
     if (known && known !== next.meta[field]) next = { ...next, meta: { ...next.meta, [field]: known } };
   }
-  if (next.meta.editeur && printed(next.type)) { // S181 : l'éditeur aussi
-    const editeur = knownPublisher(next.meta.editeur, items.filter(({ type }) => printed(type)));
-    if (editeur !== next.meta.editeur) next = { ...next, meta: { ...next.meta, editeur } };
-  }
+  next = spelledLikeOthers(next, items, upkeep); // S181 : l'éditeur aussi ; S182 : les auteurs, et le carnet d'écritures
   const system = deduceSystem(next, items); // S181
   if (system) next = withDeducedSystem(next, system, date);
   const deduced = deduceGenre(next, items);

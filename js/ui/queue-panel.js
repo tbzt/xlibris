@@ -13,7 +13,7 @@ import { isPeriodical } from '../isbn.js';
 import { findByCode } from '../search.js';
 import { currentKeys, sourcePhrase, sourcesForCode } from '../sources/index.js';
 import {
-  addItems, canEditLibrary, deleteBurstEntries, getBurst, getItems, getLibrary, getPeriodicals, getSettings, getUser, putBurstEntry,
+  addItems, canEditLibrary, deleteBurstEntries, getBurst, getItems, getLibrary, getPeriodicals, getSettings, getUpkeep, getUser, putBurstEntry,
 } from '../store.js';
 import { triage } from '../triage.js';
 import { inFamily } from '../deduce.js';
@@ -224,7 +224,7 @@ export function mountQueuePanel(root, { onOpen, openCode, ownedNote }) {
   }
 
   function addSure(entries, possession) {
-    const items = entries.map((entry) => arrivedOn(inFamily(entryToItem(settledType(entry), { bookType: getSettings().ajoutType, possession }), getItems(), today()), entryArrival(entry))); // S54
+    const items = entries.map((entry) => arrivedOn(inFamily(entryToItem(settledType(entry), { bookType: getSettings().ajoutType, possession }), getItems(), today(), getUpkeep()), entryArrival(entry))); // S54
     const ids = addItems(items);
     deleteBurstEntries(entries.map(({ code }) => code));
     for (const { code } of entries) forgetPhotos({ compte: getUser()?.uid, entree: code });

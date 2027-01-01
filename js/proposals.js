@@ -9,11 +9,11 @@ import { deducedStyles, isEmptied, solidGenre, solidStyles } from './evidence.js
 import { betterType, nameBook, seriesProposals, typeText, writtenBetter } from './filing.js';
 import { spellingKey } from './genre.js';
 import { markManual } from './item-edit.js';
-import { printed } from './media.js';
+import { personKey } from './names.js';
 import { genreInStyles, sharpen } from './precise.js';
 import { normalize } from './search.js';
+import { openPairs, pairKey, respelled, speller } from './spellings.js';
 import { deduceSystem } from './systems.js';
-import { publisherSpellings } from './tidy.js';
 import { isLeft, isRefused } from './upkeep.js';
 import { withVolume } from './volume.js';
 
@@ -111,16 +111,31 @@ export function localProposals(items, refusals, date) {
       return { ...current, meta: { ...current.meta, [champ]: valeur, ...(alsoTitle ? { titre: valeur } : {}) }, sources: markManual(current.sources ?? [], alsoTitle ? [champ, 'titre'] : [champ], date) };
     },
   }));
-  // S181 : un éditeur écrit de plusieurs façons ; le système de jeu du reste de la gamme.
-  const books = items.filter(({ type }) => printed(type));
-  const houses = publisherSpellings(books);
-  const published = books.filter(({ meta }) => houses.has(meta.editeur?.trim())).map((item) => {
-    const editeur = houses.get(item.meta.editeur.trim());
+  // S181, S182 : un nom écrit de plusieurs façons, ou que le carnet écrit autrement ; puis le système de jeu du reste de la gamme.
+  const write = speller(items, refusals);
+  const named = items.map((item) => ({ item, next: respelled(item, write) })).filter(({ next }) => next).map(({ item, next: { meta, champs } }) => {
+    const pairs = ['auteurs', 'contributions'].flatMap((field) => (!champs.includes(field) ? [] : item.meta[field].map((entry) => entry.nom ?? entry)))
+      .filter((name, index, all) => all.indexOf(name) === index && write.person(name) !== name);
+    const text = [...pairs.map((name) => `« ${name} » à écrire « ${write.person(name)} »`),
+      champs.includes('editeur') && `éditeur « ${item.meta.editeur.trim()} », à écrire « ${meta.editeur} »`, champs.includes('collection') && `collection « ${meta.collection} »`,
+      !pairs.length && (champs.includes('auteurs') || champs.includes('contributions')) && 'un nom en double'].filter(Boolean).join(' ; ');
     return {
-      item, cle: `ecriture:${item.id}:editeur:${editeur}`, champs: ['editeur'], text: `éditeur « ${item.meta.editeur.trim()} », écrit « ${editeur} » ailleurs`,
-      apply: (current) => ({ ...current, meta: { ...current.meta, editeur }, sources: markManual(current.sources ?? [], ['editeur'], date) }),
+      item, cle: `ecriture:${item.id}:noms:${pairs.map((name) => write.person(name)).join(',')}:${champs.includes('editeur') ? meta.editeur : ''}`, champs, text,
+      apply: (current) => {
+        const again = respelled(current, write);
+        return again ? { ...current, meta: again.meta, sources: markManual(current.sources ?? [], again.champs, date) } : current;
+      },
     };
   });
+  // S182 : une seule question par paire de noms, dans les deux sens ; la réponse vaut pour tous les volumes, par le carnet.
+  const people = openPairs(items, refusals).filter(({ volumes: held }) => held.length).flatMap(({ de, vers, raison, volumes: [item] }) => [[de, vers], [vers, de]].map(([from, to]) => ({
+    item, unsure: true, cle: pairKey(from, to), champs: ['auteurs', 'contributions'], regle: { sorte: 'personne', de: from, vers: to },
+    text: `« ${from} » s'écrit « ${to} » : la même personne ? (${raison})`,
+    apply: (current) => {
+      const again = respelled(current, { person: (name) => (personKey(name) === personKey(from) ? to : name), house: (name) => ({ vers: name }) });
+      return again ? { ...current, meta: again.meta, sources: markManual(current.sources ?? [], again.champs, date) } : current;
+    },
+  })));
   const systems = items.filter((item) => item.type === 'jdr' && !isEmptied(item, 'systeme')).map((item) => ({ item, found: deduceSystem(item, items) })).filter(({ found }) => found).map(({ item, found }) => ({
     item, cle: `systeme:${item.id}:${found.systeme}`, champs: ['systeme'], text: `système : ${found.systeme}, ${found.raison}`,
     apply: (current) => withDeducedSystem(current, found, date),
@@ -149,5 +164,5 @@ export function localProposals(items, refusals, date) {
       apply: (current) => respell(current, chosen, date),
     }];
   });
-  return [...[...written, ...volumes, ...placed, ...joined, ...uniform.filter(({ cle }) => !already.has(cle)), ...styles, ...spelled, ...published, ...systems].filter(({ cle }) => !isLeft(refusals, cle)), ...genres];
+  return [...[...written, ...volumes, ...placed, ...joined, ...uniform.filter(({ cle }) => !already.has(cle)), ...styles, ...spelled, ...named, ...people, ...systems].filter(({ cle }) => !isLeft(refusals, cle)), ...genres];
 }

@@ -121,6 +121,8 @@ Historique (S60) : `lecture.passees` [{ statut, debut, fin }] et `ecoute.passees
 
 Veille (S180) : `users/{uid}/settings/veille`, `{ [bibliothèque]: { suivis: { [clé]: { le, fait?, fin? } }, annonces: { [id]: { genre, sujet, titre, auteurs, …, reponse? } }, muets } }`, écrit par fusion ; dans la sauvegarde, jamais dans la vitrine ni le cercle.
 
+Carnet d'écritures (S182) : `users/{uid}/settings/entretien`, `ecritures: { [clé]: { sorte: 'personne' | 'editeur', de, vers, collection?, le } }`, clé `sorte|nom normalisé` ; `vers` vide : règle fournie par l'application, arrêtée. « Deux personnes » s'écrit dans `laisses`, sous `nom:…>…`.
+
 Provenance `relecture` (S181) : `{ nom: 'relecture', date, champs, deduit: true, styles? }`, valeurs déduites lors d'un examen de la bibliothèque demandé par l'utilisateur ; affichées « déduit », corrigeables, et admises comme preuve pour les autres volumes de la gamme (`isReviewed`, `js/evidence.js`).
 
 Commandes (S57) : `commande: { lien, campagne, montant, commandeLe, livraison (AAAA-MM), recu }` pour un volume attendu, gardée une fois arrivé (`recu`) ; les objets d'une campagne partagent son nom, son montant vaut pour l'ensemble.

@@ -33,6 +33,7 @@ const shiftDay = (day, n) => new Date(Date.parse(day) + n * 86400000).toISOStrin
 /**
  * Mémoire de l'Entretien (Firestore, sauvegarde), formes inconnues écartées :
  * { refus: { idVolume: [genre normalisé] }, laisses: { clé: { id, le, texte } }, plusTard: { clé: jour du retour } }.
+ * ecritures (S182, js/spellings.js) : { clé: { sorte: 'personne' | 'editeur', de, vers, collection?, le } }, le carnet d'écritures ; vers vide : règle fournie, arrêtée.
  * reprise (S152) : { idBibliothèque: jour où « Tout reprendre » a été lancé }. laisses, plusTard et reprise sont absents quand ils sont vides.
  */
 export function cleanUpkeep(raw) {
@@ -47,7 +48,11 @@ export function cleanUpkeep(raw) {
     .map(([key, { id, le, texte }]) => [key, { id, le, texte: texte.slice(0, 200) }]));
   const plusTard = Object.fromEntries(Object.entries(raw?.plusTard ?? {}).filter(([key, day]) => isKey(key) && DAY.test(day)).slice(0, MAX_REFUSALS));
   const reprise = Object.fromEntries(Object.entries(raw?.reprise ?? {}).filter(([key, day]) => isKey(key) && DAY.test(day)).slice(0, 50));
-  return { refus, ...(Object.keys(reprise).length ? { reprise } : {}), ...(Object.keys(laisses).length ? { laisses } : {}), ...(Object.keys(plusTard).length ? { plusTard } : {}) };
+  const isName = (text) => typeof text === 'string' && text.length <= 200;
+  const ecritures = Object.fromEntries(Object.entries(raw?.ecritures ?? {})
+    .filter(([key, rule]) => isKey(key) && ['personne', 'editeur'].includes(rule?.sorte) && isName(rule.de) && isName(rule.vers) && DAY.test(rule.le)).slice(0, MAX_REFUSALS)
+    .map(([key, { sorte, de, vers, collection, le }]) => [key, { sorte, de, vers, ...(isName(collection) && collection ? { collection } : {}), le }]));
+  return { refus, ...(Object.keys(ecritures).length ? { ecritures } : {}), ...(Object.keys(reprise).length ? { reprise } : {}), ...(Object.keys(laisses).length ? { laisses } : {}), ...(Object.keys(plusTard).length ? { plusTard } : {}) };
 }
 
 /** Le genre est-il refusé pour ce volume ? */
@@ -124,7 +129,7 @@ export function mergeUpkeep(here, other) {
   for (const [id, genres] of Object.entries(added.refus)) for (const genre of genres) merged = refuseGenre(merged, id, genre);
   const plusTard = { ...added.plusTard };
   for (const [key, day] of Object.entries(merged.plusTard ?? {})) if (day > (plusTard[key] ?? '')) plusTard[key] = day;
-  return cleanUpkeep({ ...merged, laisses: { ...added.laisses, ...merged.laisses }, plusTard });
+  return cleanUpkeep({ ...merged, laisses: { ...added.laisses, ...merged.laisses }, ecritures: { ...added.ecritures, ...merged.ecritures }, plusTard });
 }
 
 /**
@@ -133,7 +138,7 @@ export function mergeUpkeep(here, other) {
  */
 export function upkeepPatch(before, after, remove) {
   const patch = {};
-  for (const section of ['refus', 'laisses', 'plusTard', 'reprise']) {
+  for (const section of ['refus', 'laisses', 'plusTard', 'reprise', 'ecritures']) {
     const old = before?.[section] ?? {};
     const next = after?.[section] ?? {};
     for (const key of new Set([...Object.keys(old), ...Object.keys(next)])) {

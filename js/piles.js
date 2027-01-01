@@ -16,6 +16,7 @@ import { applyEdit } from './item-edit.js';
 import { applyBulk } from './bulk.js';
 import { needlessWishes } from './filing.js';
 import { localProposals } from './proposals.js';
+import { withRule } from './spellings.js';
 import { findingKey, isLeft, isPostponed, leaveAsIs, postpone, refuseGenre, refusedFor } from './upkeep.js';
 
 export const PILES = ['valider', 'chercher', 'remplir'];
@@ -180,7 +181,10 @@ export function settleCard({ item: before, lignes }, { coches, choix = {}, saisi
     }
   }
   for (const { cle, proposal } of lignes.filter(({ sorte }) => sorte === 'local')) {
-    if (coches.has(cle)) item = proposal.apply(item);
+    if (coches.has(cle)) {
+      item = proposal.apply(item);
+      if (proposal.regle) memory = withRule(memory, proposal.regle, today); // S182 : la réponse sert aussi aux autres volumes
+    }
     else if (!partiel) memory = leaveProposal(memory, proposal, today);
   }
   item = settleAll(item, choix, today);
