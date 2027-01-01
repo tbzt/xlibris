@@ -193,6 +193,38 @@ export async function editionsOf(title, author) {
   return parseResponse(await fetchFrom(name, query(cql, EDITIONS_LIMIT), { as: 'text' })).filter(({ ids }) => ids.isbn);
 }
 
+// La veille (S180, js/watch.js). Échantillons du 2026-12-31 : docs/samples/bnf-veille-auteur.xml, bnf-veille-serie.xml, bnf-veille-avant.xml.
+const NEWS_LIMIT = 100;
+const KNOWN_LIMIT = 100;
+const MAX_TITLES = 12;
+const about = ({ sorte, nom }) => `bib.${sorte === 'auteur' ? 'author' : 'title'} all ${quoted(nom)}`;
+const MANY = 3; // au-delà, un collectif où l'auteur suivi n'est qu'un nom parmi d'autres
+/**
+ * Une notice pour la veille. Les plus récentes sont provisoires : leurs auteurs y sont sans rôle (702 sans $4), ce qu'une fiche ne reprendrait pas ;
+ * ici, ils disent seulement de qui est le livre. Ni coffret, ni tirage promotionnel (moins d'un euro).
+ */
+export function newsFields(record) {
+  const fields = recordToFields(record);
+  if (!fields?.meta || /coffret/i.test(`${first(record, '010', 'b')} ${first(record, '215', 'a')} ${first(record, '205', 'a')}`) || fields.meta.prixInitial?.montant < 1) return null;
+  const { titre, sousTitre, serie } = fields.meta;
+  // « Long London », tome 2, « J'entends un nouveau monde » : le sous-titre est le titre du tome, et la réédition se reconnaît à lui.
+  const own = serie && sousTitre && sameText(titre, serie) ? { titre: sousTitre.replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()), sousTitre: null } : {};
+  const said = fields.meta.auteurs?.length ? fields.meta.auteurs : names(record, ['700', '701', '702'], [null]);
+  const auteurs = said.filter((nom, index) => said.findIndex((other) => sameText(other, nom)) === index);
+  return { ...fields, meta: { ...fields.meta, ...own, auteurs: fields.meta.auteurs?.length || auteurs.length <= MANY ? auteurs : [] } };
+}
+export function parseNews(xml) {
+  const document = new DOMParser().parseFromString(xml, 'application/xml');
+  if (document.querySelector('parsererror')) throw new Error('bnf : réponse XML illisible');
+  return [...document.getElementsByTagNameNS(MARC, 'record')].map(newsFields).filter(Boolean);
+}
+const readNews = async (cql, limit) => parseNews(await fetchFrom(name, query(`${cql} and bib.doctype any "a"`, limit), { as: 'text' }));
+/** Notices des dernières années (years) d'un auteur ou d'une série suivis ; une seule requête. */
+export const recentRecords = (sujet, years) => readNews(`${about(sujet)} and bib.publicationdate any "${years.join(' ')}"`, NEWS_LIMIT);
+/** Notices plus anciennes des mêmes titres (avant l'année before) : elles disent si la nouveauté est une réédition ; une seule requête. */
+export const olderRecords = (sujet, titles, before) => readNews(`${sujet.sorte === 'auteur' ? `${about(sujet)} and ` : ''}(${[...new Set(titles)].slice(0, MAX_TITLES).map((title) => `bib.title all ${quoted(title)}`).join(' or ')}) and bib.publicationdate < "${before}"`, KNOWN_LIMIT);
+export const WATCHED_TITLES = MAX_TITLES;
+
 const PERIODICALS_LIMIT = 30;
 /** Titres de périodiques (S170), une proposition par numérotation ; aucun numéro : la BnF ne les décrit pas. Une seule requête. */
 export async function searchPeriodicals(text) {

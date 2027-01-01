@@ -147,6 +147,24 @@ export async function findForItem(item, names = namesFor(item)) {
   return null;
 }
 
+export const endQuery = (nom) => `SELECT ?item ?rang ?match ?fin WHERE {
+  SERVICE wikibase:mwapi {
+    bd:serviceParam wikibase:endpoint "www.wikidata.org" ; wikibase:api "EntitySearch" ; mwapi:search ${quoted(nom)} ; mwapi:language "fr" ; mwapi:limit "${SEARCH_LIMIT}" .
+    ?item wikibase:apiOutputItem mwapi:item . ?rang wikibase:apiOrdinal true . ?match wikibase:apiOutput "match/@text" .
+  }
+  ?item wdt:P31/wdt:P279* wd:Q14406742 .
+  OPTIONAL { ?item wdt:P582 ?fin }
+}`;
+/** Réponse → année de fin de la seule série dessinée de ce nom ; null : en cours, inconnue, ou plusieurs homonymes. */
+export function endFromSparql(response, nom) {
+  const ids = exactItems(response, nom);
+  if (ids.length !== 1) return null;
+  const years = response.results.bindings.filter(({ item }) => idOf(item) === ids[0]).map(({ fin }) => Number(fin?.value.match(/^\d{4}/)?.[0])).filter(Boolean);
+  return years.length ? Math.max(...years) : null;
+}
+/** Année où une série dessinée a pris fin (P582, S180). Échantillon du 2026-12-31 : docs/samples/wikidata-serie-finie.json. */
+export const endYear = async (nom) => endFromSparql(await ask(endQuery(nom)), nom);
+
 /** Noms à essayer pendant la reprise (S152) : la gamme ou la série suffit, le titre d'un tome n'apprendrait rien de plus ; un livre essaie les deux. */
 export function rangeNamesFor(item) {
   const { gamme, serie } = item.meta;

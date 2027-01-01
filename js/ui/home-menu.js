@@ -8,11 +8,12 @@ import { namesIndex } from '../names.js';
 import { rangesOf } from '../ranges.js';
 import { seriesDocId } from '../series.js';
 import {
-  canEditLibrary, getAccessInbox, getAnthologies, getCircle, getItems, getLibraries, getLibrary, getProfile, getSettings, getShowcase, getStatus, getTrophies, getUpkeep, getUser, isAdmin,
+  canEditLibrary, getAccessInbox, getAnthologies, getCircle, getItems, getLibraries, getLibrary, getProfile, getSettings, getShowcase, getStatus, getTrophies, getUpkeep, getUser, getWatch, isAdmin,
   ownsLibrary, selectLibrary, signOut, subscribe,
 } from '../store.js';
 import { cleanTrophies } from '../trophies.js';
 import { pilesNow } from '../background-search.js';
+import { pending } from '../watch.js';
 import { countOf } from '../words.js';
 import { createLayer, mayLeave } from './back-stack.js';
 import { lastBackups } from './backup-panel.js';
@@ -33,6 +34,12 @@ function collationNote() {
   return ready ? `${countOf(ready, 'volume')} à valider` : 'rien à valider';
 }
 
+/** Ce qui vient de paraître et attend une réponse. */
+function newsNote() {
+  const count = pending(getWatch(), getItems()).length;
+  return count ? `${countOf(count, 'parution')} à voir` : 'de vos auteurs et de vos séries';
+}
+
 /** Ce que contient la bibliothèque affichée (S84, F13) : chaque écran sans onglet y a sa ligne. */
 export function shelves(title, { labels = false, guard = false } = {}) {
   const items = getItems();
@@ -42,6 +49,7 @@ export function shelves(title, { labels = false, guard = false } = {}) {
     ['#/index', 'Index', some([...namesIndex(items).values()].filter(({ kind }) => kind === 'personne').length, 'nom')], // S131
     ['#/gamme', 'Gammes', some(rangesOf(items).length, 'gamme')],
     ['#/serie', 'Séries', some(new Set(items.map(seriesDocId).filter(Boolean)).size, 'série')], // S106, et tomes manquants (S114)
+    canEditLibrary() && ['#/nouveautes', 'Nouveautés', newsNote()], // S180
     ['#/florileges', 'Florilèges', some(getAnthologies().length, 'florilège')],
     ['#/inventaire', 'Inventaire', owned ? `${countOf(owned, 'volume')}, valeur, impression` : 'pas encore'],
     labels && canEditLibrary() && ['#/entretien', 'Collation', collationNote()], // S140 : plus d'onglet

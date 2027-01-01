@@ -59,7 +59,7 @@ export {
 } from './store/showcases.js';
 export {
   getPhrases, savePhrase, putBurstEntry, deleteBurstEntries, saveRange, savePeriodical, getTrophies, saveTrophies, getGuardian, saveGuardian, getUpkeep, saveUpkeep, claimSearch,
-  releaseSearch, getIslandPlaces, saveIslandPlaces, getExpeditions, saveExpeditions, getSeriesTotals, saveSeriesTotal, saveSeriesPublished,
+  releaseSearch, getIslandPlaces, saveIslandPlaces, getExpeditions, saveExpeditions, getWatch, saveWatch, getSeriesTotals, saveSeriesTotal, saveSeriesPublished,
 } from './store/personal.js';
 
 const SYNCED_KEY = 'bibliotheque.synchro.'; // + id de bibliothèque : date de la copie locale (Vérifier, S20)
@@ -292,6 +292,9 @@ function startSync(user) {
   const stopPlaces = onSnapshot(doc(db, 'users', uid, 'settings', 'archipel'), (snapshot) => {
     if (snapshot.exists() || !snapshot.metadata.fromCache) update({ archipel: snapshot.data() ?? null });
   }, () => {});
+  const stopWatch = onSnapshot(doc(db, 'users', uid, 'settings', 'veille'), (snapshot) => {
+    if (snapshot.exists() || !snapshot.metadata.fromCache) update({ veille: snapshot.data() ?? null });
+  }, () => {}); // S180
   const stopExpeditions = onSnapshot(doc(db, 'users', uid, 'settings', 'expeditions'), (snapshot) => update({ expeditions: snapshot.data() ?? null }), () => {}); // S108
   const stopTrophies = onSnapshot(doc(db, 'users', uid, 'settings', 'trophees'), (snapshot) => update({ trophees: snapshot.data() ?? null }), () => {}); // S107
 
@@ -360,6 +363,7 @@ function startSync(user) {
     stopTrophies();
     stopGuardian();
     stopExpeditions();
+    stopWatch();
     stopUpkeep();
     stopPlaces();
     stopCircle();
@@ -380,7 +384,7 @@ onAuthStateChanged(auth, (user) => {
   settingsRead = false;
   const empty = {
     libraries: [], libraryId: null, rawItems: [], lectures: new Map(), readers: cleanReaders(null), items: [], invitationsRecues: [], invitationsEnvoyees: [],
-    reservations: new Map(), rafale: [], gammes: new Map(), periodiques: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), departs: new Map(), phrases: new Map(), demandes: [], demandesOuvertes: new Set(), monAcces: undefined, acces: { demandes: null, comptes: null, erreur: '' }, profil: null, gardien: undefined, trophees: undefined, expeditions: undefined, entretien: undefined, archipel: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
+    reservations: new Map(), rafale: [], gammes: new Map(), periodiques: new Map(), series: new Map(), vitrines: new Map(), florileges: new Map(), departs: new Map(), phrases: new Map(), demandes: [], demandesOuvertes: new Set(), monAcces: undefined, acces: { demandes: null, comptes: null, erreur: '' }, profil: null, gardien: undefined, trophees: undefined, expeditions: undefined, veille: undefined, entretien: undefined, archipel: undefined, liens: null, catalogues: [], mesCatalogues: null, partages: {}, cercleErreur: '',
     pendingWrites: false, error: null,
   };
   otherLibrariesCache.clear();
@@ -595,6 +599,7 @@ export function getPersonalData(libraryId = state.libraryId) {
     trophees: state.trophees ?? null, // S107
     gardien: state.gardien ?? null,
     expeditions: state.expeditions?.[libraryId] ?? null, // S108
+    veille: state.veille?.[libraryId] ?? null, // S180
     entretien: state.entretien ?? null, // S110
     archipel: state.archipel?.[libraryId] ?? null, // S111
     file: state.rafale,

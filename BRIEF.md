@@ -119,6 +119,8 @@ Carnet de parties (S73) : `jdr.parties` [{ date, role: 'mene' | 'joue', avec, so
 
 Historique (S60) : `lecture.passees` [{ statut, debut, fin }] et `ecoute.passees` [jours], personnels ; `emprunts` [{ lieu, depuis, rendu }], commun.
 
+Veille (S180) : `users/{uid}/settings/veille`, `{ [bibliothèque]: { suivis: { [clé]: { le, fait?, fin? } }, annonces: { [id]: { genre, sujet, titre, auteurs, …, reponse? } }, muets } }`, écrit par fusion ; dans la sauvegarde, jamais dans la vitrine ni le cercle.
+
 Commandes (S57) : `commande: { lien, campagne, montant, commandeLe, livraison (AAAA-MM), recu }` pour un volume attendu, gardée une fois arrivé (`recu`) ; les objets d'une campagne partagent son nom, son montant vaut pour l'ensemble.
 
 Emprunts (S29) : `emprunt: { lieu, depuis, retour, rendu }` si `possession === 'emprunte'` (lieu : « Médiathèque » par défaut ; `rendu` vide = encore chez soi) ; retiré à l'achat. `type` d'un disque : catégorie MusicBrainz (`single`, `compilation`, `bo`) déduite du groupe de parutions.

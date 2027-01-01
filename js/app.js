@@ -30,6 +30,8 @@ import { renderTrophies } from './ui/trophies.js';
 import { watchVisits } from './ui/guardian-visit.js';
 import { watchGuardian } from './ui/guardian-watch.js';
 import { watchTrophies } from './ui/trophy-watch.js';
+import { watchNews } from './watch-run.js';
+import { renderNews } from './ui/news.js';
 import { watchSearch } from './background-search.js';
 import { applyTheme } from './ui/theme-picker.js';
 import { forgetLayers, mayLeave, setLeaveGuard } from './ui/back-stack.js';
@@ -48,6 +50,7 @@ const routes = {
   '#/inventaire': { title: 'Inventaire', render: withAccount(renderInventory) },
   '#/gamme': { title: 'Gamme', render: withAccount(renderRange) }, // S55 : « #/gamme?nom=… »
   '#/serie': { title: 'Série', render: withAccount(renderSeriesAlbum) }, // S106 : l'album, « #/serie?id=… »
+  '#/nouveautes': { title: 'Nouveautés', render: withAccount(renderNews) }, // S180
   '#/index': { title: 'Index', render: withAccount(renderNames) }, // S131 : « #/index?sorte=…&nom=… »
   '#/trophees': { title: 'Trophées', render: withAccount(renderTrophies) }, // S107
   '#/florileges': { title: 'Florilèges', render: withAccount(renderAnthologies) }, // S66 : « #/florileges?id=… »
@@ -137,6 +140,7 @@ subscribe(() => {
 });
 
 watchSearch(); // S123 : ce qui manque aux fiches se cherche en fond
+watchNews(); // S180 : ce qui paraît de vos auteurs et de vos séries
 watchTrophies(); // S107 : un palier gagné s'annonce après le geste
 watchGuardian(); // un trait acquis par le gardien se note avec sa date
 watchVisits(); // il passe de temps en temps dans la Collection

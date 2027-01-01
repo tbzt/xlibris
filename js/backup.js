@@ -5,6 +5,7 @@ import { localDay } from './day.js';
 import { isAnthology } from './anthology.js';
 import { isDeparture } from './departures.js';
 import { cleanEntry } from './expeditions.js';
+import { cleanWatch } from './watch.js';
 import { isPhrase } from './phrases.js';
 import { cleanUpkeep } from './upkeep.js';
 import { cleanPlaces } from './places.js';
@@ -30,9 +31,9 @@ const isDocumentId = (id) => typeof id === 'string' && id.length > 0 && id.lengt
  * les lectures des autres dans cette bibliothèque (S61).
  * Les items portent les statuts de lecture de la personne qui exporte ; à l'import, ils deviennent ceux de qui importe.
  */
-export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, periodiques = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {}, departs = {}, phrases = {}, trophees = null, gardien = null, expeditions = null, entretien = null, archipel = null } = {}) {
+export function createBackup(items, settings, photos = {}, library = null, { gammes = {}, periodiques = {}, file = [], personnes = [], lecteur = '', autresLectures = [], florileges = {}, series = {}, departs = {}, phrases = {}, trophees = null, gardien = null, expeditions = null, veille = null, entretien = null, archipel = null } = {}) {
   return JSON.stringify(
-    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, periodiques, file, personnes, lecteur, autresLectures, florileges, series, departs, phrases, ...(trophees ? { trophees } : {}), ...(gardien ? { gardien } : {}), ...(expeditions ? { expeditions } : {}), ...(entretien ? { entretien } : {}), ...(archipel ? { archipel } : {}) },
+    { format: FORMAT, version: VERSION, date: new Date().toISOString(), ...(library ? { bibliotheque: library } : {}), settings, items, photos, gammes, periodiques, file, personnes, lecteur, autresLectures, florileges, series, departs, phrases, ...(trophees ? { trophees } : {}), ...(gardien ? { gardien } : {}), ...(expeditions ? { expeditions } : {}), ...(veille ? { veille } : {}), ...(entretien ? { entretien } : {}), ...(archipel ? { archipel } : {}) },
     null,
     2,
   );
@@ -152,6 +153,7 @@ export function parseBackup(text) {
     trophees: isObject(data.trophees) ? cleanTrophies(data.trophees) : null, // S107
     gardien: isObject(data.gardien) ? cleanGuardian(data.gardien) : null,
     expeditions: isObject(data.expeditions) ? cleanEntry(data.expeditions) : null, // S108
+    veille: isObject(data.veille) ? cleanWatch(data.veille) : null, // S180
     entretien: isObject(data.entretien) ? cleanUpkeep(data.entretien) : null, // S110
     archipel: cleanPlaces(data.archipel), // S111 : null si absent
     personnes,

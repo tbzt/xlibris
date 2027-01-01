@@ -83,6 +83,7 @@ export const state = {
   profil: null, // users/{uid}/settings/profil : nom choisi et ex-libris (S78)
   archipel: undefined, // S111 : users/{uid}/settings/archipel, { [bibliothèque]: places des îles } ; undefined tant qu'il n'est pas lu
   entretien: undefined, // S110 : users/{uid}/settings/entretien, { refus: { idVolume: [genre] } } ; undefined tant qu'il n'est pas lu
+  veille: undefined, // S180 : users/{uid}/settings/veille, { [bibliothèque]: … } (js/watch.js) ; undefined tant qu'il n'est pas lu
   expeditions: undefined, // S108 : users/{uid}/settings/expeditions, { [bibliothèque]: { liste, ecartees } } ; undefined tant qu'il n'est pas lu
   gardien: undefined, // users/{uid}/settings/gardien, js/guardian.js ; undefined tant qu'il n'est pas lu, null s'il n'existe pas
   trophees: undefined, // S107 : users/{uid}/settings/trophees, paliers obtenus ; undefined tant qu'il n'est pas lu, null s'il n'existe pas

@@ -320,9 +320,15 @@ Les titres manquants de la page de droite sont sur des lignes bougées (« Night
 - **Game On Tabletop** : la page déjà lue porte `ul.list-rewards` : nom, prix, une phrase (« A + B + C »), mois de livraison (`docs/samples/page-gameontabletop-contreparties.html`).
 - Une seule campagne relevée par site : d'autres peuvent écrire leur contenu autrement, d'où la relecture avant création. Kickstarter et Gamefound : à coller.
 
-## Veille des nouveaux tomes — ce qui a été vérifié (2026-12-31, rien de codé)
+## Veille des nouveaux tomes — ce qui a été vérifié (2026-12-31 ; S180 : BnF et Wikidata codés)
 
-- **Catalogue de la BnF (SRU)** : lisible depuis le navigateur (CORS ouvert), donne éditeur, collection, numéro, année et ISBN ; seulement pour ce qui est déjà catalogué, avec un retard non mesuré.
+- **Catalogue de la BnF (SRU)** : CORS ouvert ; éditeur, collection (225 $a), numéro (461 $v, 200 $h), année, ISBN. Notices fraîches : relevé le 31, des parutions du mois y sont (notice la plus récente du 22). Débit limité : trois requêtes à la fois donnent des refus 429 ; une à la fois, espacée.
+- **Par auteur plutôt que par série** : `bib.author all "…" and bib.publicationdate any "2025 2026"` rend aussi l'inédit sans numéro et le nouveau cycle, que la recherche par série manque. La hauteur (215 $d) sépare le poche (18 cm) du grand format (21 à 25 cm) sans connaître la collection.
+- **Notices provisoires** : celles de l'année ont leurs auteurs en 702 sans rôle ($4), donc absents des fiches ordinaires ; la veille les accepte (`newsFields`). Traducteur et auteur ne s'y distinguent pas.
+- **Wikidata (SPARQL)** : CORS ouvert. Date de fin d'une série (P582, souvent absente), identifiants Bédéthèque (P8619, 635 séries) et nooSFere (P5792, 1215). En retard sur les parutions, et homonymes nombreux : utile pour savoir qu'une série est finie, pas pour annoncer un tome.
+- **nooSFere** : `/livres/parutions.asp`, l'année entière des littératures de l'imaginaire en une page (700 Ko), par éditeur. Pas de CORS. Son robots.txt refuse les robots de Claude, pas les autres : à ne pas relire depuis une session. Parutions à venir non vues.
+- **Bédéthèque** : `/nouveautes`, calendrier par éditeur et par mois d'après un moteur de recherche ; jamais lu.
+- **Écartés** : Scifi-Universe (rien pour 2027), Inventaire.io (éditions sans date sûre), Open Library (année seule), Metron et Comic Vine (clé, éditions américaines). Google Books : non essayé, quota sans clé épuisé.
 - **« Nouveautés Éditeurs » (BnF)** : parutions déclarées par les éditeurs, recherche par collection ou série. Pas de CORS ; le flux RSS ne couvre que les annonces récentes, sans collection ni ISBN ; la recherche par simple adresse n'a pas donné de résultat exploitable aux essais du jour.
 - **Vérification application fermée** : `periodicSync`, Chrome seulement, application installée, fréquence décidée par Chrome selon l'usage. Non essayé.
 

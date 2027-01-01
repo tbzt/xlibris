@@ -82,9 +82,9 @@ export function pilesNow() {
   return memo.piles;
 }
 
-const isPaused = () => { try { return localStorage.getItem(PAUSE_KEY) === '1'; } catch { return false; } };
+export const isPaused = () => { try { return localStorage.getItem(PAUSE_KEY) === '1'; } catch { return false; } };
 /** Données mobiles ou économie de données, quand le navigateur le dit (Chrome). */
-const isMetered = () => Boolean(navigator.connection?.saveData || navigator.connection?.type === 'cellular');
+export const isMetered = () => Boolean(navigator.connection?.saveData || navigator.connection?.type === 'cellular');
 
 /** Hors Wi-Fi aussi (S153) : réglé dans la Collation, retenu sur cet appareil. */
 export const isMobileAllowed = () => { try { return localStorage.getItem(MOBILE_KEY) === '1'; } catch { return false; } };
@@ -98,9 +98,9 @@ function hold() {
   return { onglet: 'ailleurs', appareil: 'appareil' }[state.elsewhere] ?? null;
 }
 const isReady = () => getStatus() === 'ready' && canEditLibrary() && getUpkeep() !== undefined && !getSync().fromCache;
-const screenName = () => document.getElementById('view')?.dataset.screen;
+export const screenName = () => document.getElementById('view')?.dataset.screen;
 /** Réseau coupé ou page cachée : ce qui échoue à ce moment-là ne dit rien des catalogues. */
-const isCutOff = () => !navigator.onLine || document.visibilityState !== 'visible';
+export const isCutOff = () => !navigator.onLine || document.visibilityState !== 'visible';
 const mayRun = () => isReady() && [null, 'ailleurs', 'appareil'].includes(hold()) && !isCutOff() && screenName() !== 'scanner';
 
 const keyOf = (item) => `${item.id}|${codeOf(item)}`;

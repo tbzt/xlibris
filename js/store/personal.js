@@ -7,6 +7,7 @@ import { guardianPatch } from '../guardian.js';
 import { claim } from '../lease.js';
 import { ME } from '../readers.js';
 import { upkeepPatch } from '../upkeep.js';
+import { mergeWatch } from '../watch.js';
 
 // --- Phrases du Récit (S142) ---
 
@@ -153,6 +154,17 @@ export const getExpeditions = () => state.expeditions;
 export function saveExpeditions(libraryId, entry) {
   update({ expeditions: { ...state.expeditions, [libraryId]: entry } }); // affichage immédiat
   return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'expeditions'), { [libraryId]: entry }, { merge: true }));
+}
+
+// --- La veille (S180) : noms suivis, annonces et réponses ; espace personnel, déjà couvert par les règles ---
+
+/** Veille d'une bibliothèque (js/watch.js), null si rien d'enregistré, undefined tant que pas lue. */
+export const getWatch = (libraryId = state.libraryId) => (state.veille === undefined ? undefined : state.veille?.[libraryId] ?? null);
+
+/** Seul le changement part, par-dessus le document : deux appareils ne s'effacent ni une annonce ni une réponse. */
+export function saveWatch(libraryId, patch) {
+  update({ veille: mergeWatch(state.veille ?? {}, { [libraryId]: patch }) }); // affichage immédiat
+  return track(setDoc(doc(db, 'users', state.user.uid, 'settings', 'veille'), { [libraryId]: patch }, { merge: true }));
 }
 
 // --- Séries finies (S106) : le nombre de tomes, dit par l'utilisateur ; espace personnel, déjà couvert par les règles ---

@@ -1,0 +1,34 @@
+{
+ "head": {
+  "vars": [
+   "item",
+   "rang",
+   "match",
+   "fin"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "match": {
+     "type": "literal",
+     "value": "Preacher"
+    },
+    "item": {
+     "type": "uri",
+     "value": "http://www.wikidata.org/entity/Q653255"
+    },
+    "rang": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "3"
+    },
+    "fin": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+     "type": "literal",
+     "value": "2000-01-01T00:00:00Z"
+    }
+   }
+  ]
+ }
+}

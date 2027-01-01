@@ -5,8 +5,9 @@ import { localDay } from '../day.js';
 import { backupProblems, createBackup, lastBackupDay, parseBackup, planRestore } from '../backup.js';
 import {
   canEditLibrary, getAllPhotos, getItems, getLibraries, getLibrary, getLibraryItems, getPersonalData, getReadings, getSettings, getStatus, getExpeditions, getGuardian, getIslandPlaces, getTrophies, getUpkeep, restoreBackup,
-  saveExpeditions, saveIslandPlaces, saveSettings, saveTrophies, saveGuardian, saveUpkeep,
+  saveExpeditions, getWatch, saveWatch, saveIslandPlaces, saveSettings, saveTrophies, saveGuardian, saveUpkeep,
 } from '../store.js';
+import { mergeWatch } from '../watch.js';
 import { mergeGuardian } from '../guardian.js';
 import { mergeTrophies } from '../trophies.js';
 import { mergeUpkeep } from '../upkeep.js';
@@ -124,6 +125,7 @@ export function renderBackupPanel(root) {
       const [departs, phrases, periodiques] = ['departs', 'phrases', 'periodiques'].map((name) => Object.fromEntries(Object.entries(backup[name] ?? {}).filter(([id]) => mode === 'replace' || !Object.hasOwn(before[name], id)))); // S142, S143
       await restoreBackup({ departs, phrases, periodiques, florileges, series, items: backup.items, photos: backup.photos, removed: plan.retires, gammes, file, lecteur: backup.lecteur ?? undefined, personnes: backup.personnes, autresLectures: backup.autresLectures });
       if (backup.expeditions?.liste.length && (mode === 'replace' || !getExpeditions()?.[library.id]?.liste?.length)) saveExpeditions(library.id, backup.expeditions); // S108
+      if (backup.veille) saveWatch(library.id, mergeWatch(backup.veille, getWatch(library.id) ?? {})); // S180 : vos réponses d'ici passent avant
       if (backup.archipel && (mode === 'replace' || !getIslandPlaces()?.[library.id])) saveIslandPlaces(library.id, backup.archipel); // S111
       if (backup.entretien) saveUpkeep(mergeUpkeep(getUpkeep(), backup.entretien)); // S110, S113 : aucun choix ne se perd
       if (backup.trophees) saveTrophies(mergeTrophies(getTrophies(), backup.trophees)); // S107 : un palier gagné ne se perd pas
