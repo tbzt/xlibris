@@ -31,6 +31,16 @@ export function companions(items, item) {
   return inRange.length > 1 ? { kind: 'gamme', nom: gamme.trim(), entries: inRange.map((other) => ({ item: other })), holdings: null } : null;
 }
 
+const STRIP = 7; // volumes montrés sur la fiche
+
+/** S196 : une longue suite ne montre que les voisins du volume ouvert, autant avant qu'après ; près d'un bout, l'autre côté complète. */
+export function nearest(entries, id, count = STRIP) {
+  if (entries.length <= count + 1) return entries; // en cacher un seul ne gagnerait rien
+  const at = Math.max(0, entries.findIndex(({ item }) => item?.id === id));
+  const start = Math.min(Math.max(0, at - Math.floor(count / 2)), entries.length - count);
+  return entries.slice(start, start + count);
+}
+
 /** Ce qui, dans cette liste, se voit sur la fiche : elle n'est redessinée que si cela change. */
 export const companionsKey = (items, item) => JSON.stringify(companions(items, item)?.entries.map(({ item: other, manquant }) => (
   other ? [other.id, other.possession, other.meta.titre, other.meta.sousTitre, other.meta.tome, other.meta.couvertureUrl] : manquant)) ?? null);

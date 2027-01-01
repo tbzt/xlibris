@@ -754,6 +754,9 @@ export async function restoreBackup({ items, photos = {}, removed = [], photosRe
   ]);
 }
 
+/** S196 : l'appareil passe du clair au sombre ; aucun réglage ne change, les vues se remettent à l'ambiance. */
+export const refreshViews = () => update({});
+
 export function saveSettings(settings) {
   const clean = cleanSettings(settings);
   const changed = Object.keys(clean).filter((name) => !settingsRead || !sameValue(clean[name], state.settings[name])); // S129 : un autre appareil garde ce qu'il vient de régler

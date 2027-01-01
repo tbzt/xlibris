@@ -28,7 +28,7 @@
   & #view:not([data-screen="collection"]) { max-width: 72rem; margin-inline: auto; padding: 0 1.25rem 3rem; }
   & #view:not([data-screen="collection"]) > h1 { font-size: clamp(min(var(--t-2xl), 15vw), 15vw, var(--t-4xl)); text-wrap: balance; font-weight: 850; line-height: .84; letter-spacing: -.03em; word-spacing: .08em; margin: 1.75rem 0 1.5rem; }
   /* S124 : la même échelle quand le titre est dans un cadre ; un nom propre peut être long */
-  & :is(#view :is(.circle-page > h1, .friend-head h1, .bookplate-page h1), #view[data-screen="serie"] .range-page > h1) { font-size: clamp(min(var(--t-2xl), 15vw), 15vw, var(--t-4xl)); text-wrap: balance; font-weight: 850; line-height: .9; letter-spacing: -.03em; word-spacing: .08em; margin: 1.25rem 0 1.25rem; overflow-wrap: anywhere; }
+  & :is(#view :is(:is(.circle-page, .news-page) > h1, .friend-head h1, .bookplate-page h1), #view[data-screen="serie"] .range-page > h1) { font-size: clamp(min(var(--t-2xl), 15vw), 15vw, var(--t-4xl)); text-wrap: balance; font-weight: 850; line-height: .9; letter-spacing: -.03em; word-spacing: .08em; margin: 1.25rem 0 1.25rem; overflow-wrap: anywhere; }
   & #view[data-screen="collection"]:not(:has(> .search-line)) { max-width: 72rem; margin-inline: auto; padding: 0 1.25rem 3rem; } /* connexion, refus, ouverture */
   & #view[data-screen="florileges"] h1 { font-size: clamp(min(var(--t-2xl), 12vw), 12vw, var(--t-3xl)); font-weight: 850; line-height: .9; letter-spacing: -.03em; word-spacing: .08em; text-wrap: balance; overflow-wrap: anywhere; }
   & :is(.invitations, .update-note, .trophy-note) { margin-inline: 1.25rem; }

@@ -25,6 +25,7 @@ const SETTING_VALUES = {
   theme: ['velin', 'acajou', 'nuit'],
   rayonnageAmbiance: ['rayonnage', 'rayonnage-nuit'],
   cabinetAmbiance: ['cabinet', 'cabinet-clair', 'cabinet-nuit'],
+  clarte: ['choisie', 'appareil'], // S196 : l'ambiance choisie, ou celle qui suit le clair et le sombre de l'appareil
   vue: ['etagere', 'mur', 'liste', 'archipel'], // archipel : S93 ; au Cabinet depuis S137, les deux autres styles ont la leur (js/style.js)
   vueRayonnage: ['etagere', 'mur', 'liste', 'archipel'],
   vueClassique: ['catalogue', 'etagere', 'mur', 'liste', 'archipel'],

@@ -5,7 +5,9 @@ import { getPhoto } from '../store.js';
 import { longestWord } from '../words.js';
 import { el } from './dom.js';
 
-const PATIENCE = 3000; // ms : une image visible et toujours pas arrivée laisse sa place à la plaque titrée
+// ms : une image visible et toujours pas arrivée laisse sa place à la plaque titrée (S196 : 3 s avant ; en deçà, une image gardée clignoterait).
+const PATIENCE = 250;
+const RECORD_PATIENCE = 900; // couverture de la fiche : le volume pris en main se cale sur elle (take.js, leaf.js)
 
 /** Dès qu'une image devient visible : une seule fois (les images en « lazy » hors de l'écran ne sont pas en retard). */
 const onSight = new WeakMap(); // image → à faire
@@ -43,8 +45,7 @@ function withPlate(image, item, start) {
     if (node || !image.isConnected) return;
     image.loading = 'eager'; // sortie de la page, elle doit continuer d'arriver
     node = plate(image.closest('.tile') ? 'tile-plate' : image.className, item.dos?.couleur ?? 'var(--leather-4)', item.meta.titre, item.meta.tome);
-    const ratio = image.style.getPropertyValue('--ratio');
-    if (ratio) node.style.setProperty('--ratio', ratio);
+    for (const name of [...image.style].filter((property) => property.startsWith('--'))) node.style.setProperty(name, image.style.getPropertyValue(name)); // proportions, taille
     image.replaceWith(node);
     for (const old of missed) if (!old.shown()) missed.delete(old); // vues redessinées entre-temps
     missed.add(entry);
@@ -56,9 +57,13 @@ function withPlate(image, item, start) {
     node = null;
     missed.delete(entry);
   });
-  whenSeen(image, () => setTimeout(() => {
-    if (!image.complete || !image.naturalWidth) showPlate();
-  }, PATIENCE));
+  const patience = image.classList.contains('record-cover') ? RECORD_PATIENCE : PATIENCE;
+  const check = () => {
+    if (image.complete && image.naturalWidth) return;
+    if (document.documentElement.classList.contains('is-taking')) setTimeout(check, patience); // un volume est en chemin : rien ne change sous lui
+    else showPlate();
+  };
+  whenSeen(image, () => setTimeout(check, patience));
   start();
   return image;
 }

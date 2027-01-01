@@ -60,6 +60,23 @@ export const MEDIA_FIELDS = Object.keys(FIELD_MEDIA);
 /** Ce champ a-t-il un sens pour cette catégorie ? L'interface montre quand même un champ rempli. */
 export const fieldFits = (name, type) => FIELD_MEDIA[name]?.(type) ?? true;
 
+// S196 : vides, ces champs restent sous les yeux dans « Modifier » ; les autres se demandent. Un champ absent d'ici attend d'être rempli ou demandé.
+const FIRST_FIELDS = {
+  titre: () => true,
+  auteurs: () => true,
+  editeur: () => true,
+  annee: () => true,
+  serie: (type) => type !== 'jdr',
+  tome: (type) => type !== 'jdr',
+  gamme: (type) => type === 'jdr',
+  typeOuvrage: () => true,
+  joueurs: () => true,
+  duree: () => true,
+  parution: () => true,
+};
+/** Champ d'« Ouvrage » montré même vide, pour cette catégorie. */
+export const comesFirst = (name, type) => fieldFits(name, type) && Boolean(FIRST_FIELDS[name]?.(type));
+
 /** Aide du champ Styles (S118). */
 export const styleHint = (type) => `Autant que vous voulez, séparés par des virgules (${isMusic(type) ? 'Disco, Synth-pop…' : type === 'jdr' ? 'Lovecraftien, Enquête…' : 'Historique, Dystopie…'}).`;
 

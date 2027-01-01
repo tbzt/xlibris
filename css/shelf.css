@@ -557,9 +557,12 @@ a.spine { text-decoration: none; }
 .page-field > summary { padding: .5rem 0; color: var(--accent); cursor: pointer; font-size: var(--t-s); }
 /* Enregistrer toujours à portée (D17) : barre collée en bas du panneau de la fiche. */
 .edit-form .save-bar {
-  position: sticky; bottom: -1rem; z-index: 1; margin: 0 -1.5rem; padding: .75rem 1.5rem 1rem;
+  position: sticky; bottom: 0; z-index: 1; margin: 0 -1.5rem; padding: .75rem 1.5rem max(1rem, env(safe-area-inset-bottom));
   background: var(--card); border-top: 1px solid var(--rule); box-shadow: var(--float-up);
 }
+/* S196 : la marge basse du panneau soulevait la barre, et des champs passaient dessous ; elle est dans le formulaire. */
+#view #record[data-mode="edit"] { padding-bottom: 0; }
+#record .edit-form { padding-bottom: 2rem; }
 .edit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0 1rem; }
 .edit-form .field { margin: .5rem 0; }
 .edit-form input:not([type="checkbox"], [type="radio"], [type="file"]) { width: 100%; box-sizing: border-box; }
@@ -570,10 +573,12 @@ a.spine { text-decoration: none; }
 .edit-form .record p, .edit-form p { color: var(--muted); }
 .checks { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; border: 0 !important; padding: 0 !important; }
 .check { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
+:not(.checks) > .check { margin-right: 1.25rem; } /* S196 : deux cases qui se suivent ne se touchent pas */
 .check input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--accent); }
 .edit-cover { display: flex; gap: 1rem; align-items: flex-start; }
 .cover-preview { width: 72px; height: 100px; }
 .danger-zone { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+.danger-zone > button + button { margin-left: .5rem; }
 button.danger { border-color: var(--ribbon); border-width: 2px; }
 .cover-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
 .cover-choice { display: flex; flex-direction: column; align-items: center; gap: .25rem; height: auto; padding: .375rem; font-size: var(--t-xs); }
@@ -1780,7 +1785,7 @@ button.twin-isle[aria-pressed="true"] { border-color: var(--accent); box-shadow:
 .question-note { margin: .25rem 0 0; font-size: var(--t-s); color: var(--muted); }
 .question > .actions { margin: .75rem 0 0; }
 .question button.question-yes { color: var(--bg); background: var(--ink); border-color: var(--ink); }
-.edit-form > .question { position: sticky; bottom: -1rem; z-index: 1; max-width: none; margin: 0 -1.5rem; padding: .75rem 1.5rem 1rem; background: var(--card); border-bottom: 0; }
+.edit-form > .question { position: sticky; bottom: 0; z-index: 1; max-width: none; margin: 0 -1.5rem; padding: .75rem 1.5rem 1rem; background: var(--card); border-bottom: 0; }
 
 /* Un endroit vide (S160, js/ui/empty.js). Le Classique n'a que l'intitulé et « néant » ; les dessins sont dans cabinet.css et rayonnage.css. */
 .empty-place { margin: 1.5rem 0; }

@@ -27,9 +27,10 @@ function fill(root, settings) {
     const { setting, labels } = AMBIANCES[settings.style];
     list.dataset.style = settings.style;
     list.replaceChildren(...Object.entries(labels).map(([theme, label]) => el('button', {
-      type: 'button', className: 'theme-option', 'data-pick-theme': theme, onclick: () => saveSettings({ ...getSettings(), [setting]: theme }), // le store appelle applyTheme via app.js
+      type: 'button', className: 'theme-option', 'data-pick-theme': theme, onclick: () => saveSettings({ ...getSettings(), [setting]: theme, clarte: 'choisie' }), // le store appelle applyTheme via app.js
     }, label)));
   }
+  root.querySelector('#follow-device').checked = settings.clarte === 'appareil';
   for (const button of list.children) button.setAttribute('aria-pressed', String(button.dataset.pickTheme === themeOf(settings)));
 }
 
@@ -42,7 +43,10 @@ export function mountThemePicker(root) {
     el('div', { className: 'style-choices', role: 'group', 'aria-label': 'Style' }, ...Object.entries(STYLE_LABELS).map(([style, label]) => el('button', {
       type: 'button', className: 'style-option', 'data-pick-style': style, onclick: () => saveSettings({ ...getSettings(), style }),
     }, preview(), label))),
-    el('div', { id: 'ambiance-choices', className: 'choices segmented', role: 'group', 'aria-label': 'Ambiance' }));
+    el('div', { id: 'ambiance-choices', className: 'choices segmented', role: 'group', 'aria-label': 'Ambiance' }),
+    el('div', { className: 'checks' }, el('div', { className: 'check' },
+      el('input', { type: 'checkbox', id: 'follow-device', onchange: ({ target }) => saveSettings({ ...getSettings(), clarte: target.checked ? 'appareil' : 'choisie' }) }),
+      el('label', { htmlFor: 'follow-device' }, 'Suivre le clair et le sombre de l\'appareil'))));
   mounted = root;
   applyTheme();
 }

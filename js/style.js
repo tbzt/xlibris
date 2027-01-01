@@ -9,13 +9,24 @@ export const STYLE_LABELS = { classique: 'Classique', rayonnage: 'Rayonnage', ca
 
 /** Ambiances d'un style : réglage qui les retient, et leurs noms. Le premier choix est celui de départ. */
 export const AMBIANCES = {
-  classique: { setting: 'theme', labels: { velin: 'Vélin', acajou: 'Acajou', nuit: 'Nuit' } },
-  rayonnage: { setting: 'rayonnageAmbiance', labels: { rayonnage: 'Jour', 'rayonnage-nuit': 'Nuit' } },
-  cabinet: { setting: 'cabinetAmbiance', labels: { cabinet: 'Couleur', 'cabinet-clair': 'Clair', 'cabinet-nuit': 'Nuit' } },
+  classique: { setting: 'theme', labels: { velin: 'Vélin', acajou: 'Acajou', nuit: 'Nuit' }, sombres: ['nuit', 'acajou'] },
+  rayonnage: { setting: 'rayonnageAmbiance', labels: { rayonnage: 'Jour', 'rayonnage-nuit': 'Nuit' }, sombres: ['rayonnage-nuit'] },
+  cabinet: { setting: 'cabinetAmbiance', labels: { cabinet: 'Couleur', 'cabinet-clair': 'Clair', 'cabinet-nuit': 'Nuit' }, sombres: ['cabinet-nuit'] },
 };
 
-/** Valeur de data-theme pour des réglages. */
-export const themeOf = (settings) => settings[AMBIANCES[settings.style].setting];
+/** L'appareil est-il en mode sombre ? */
+export const deviceDark = () => Boolean(globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches);
+
+/**
+ * Valeur de data-theme pour des réglages. S196 : quand on suit l'appareil, l'ambiance choisie reste tant qu'elle lui convient ;
+ * sinon, celle de départ du style le jour, sa première ambiance sombre la nuit.
+ */
+export function themeOf(settings, dark = deviceDark()) {
+  const { setting, labels, sombres } = AMBIANCES[settings.style];
+  const chosen = settings[setting];
+  if (settings.clarte !== 'appareil' || sombres.includes(chosen) === dark) return chosen;
+  return dark ? sombres[0] : Object.keys(labels)[0];
+}
 
 /**
  * Chaque style retient sa vue (S137), comme son ambiance : le Rayonnage s'ouvre sur l'étagère, le Classique sur le Catalogue, qui

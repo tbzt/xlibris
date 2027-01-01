@@ -17,7 +17,7 @@ Site : https://tbzt.github.io/xlibris/ — version 1.138.0.
 - **Index** : tous les noms de la collection (personnes avec leur rôle, éditeurs, collections d'éditeur, univers), chacun avec sa page : ce qu'il a fait, volume après volume, et avec qui. Depuis la fiche, la recherche ou le menu.
 - **Plusieurs appareils** : seuls les champs changés partent ; deux appareils restés séparés ne s'effacent rien, et un même champ modifié des deux côtés se tranche sur la fiche ou à la Collation.
 - **Vues** : étagère (dos générés), mur de couvertures (séries empilées), liste triable, **archipel** (une île par genre ou par gamme, reliées par ce que les volumes partagent) ; rangement par type, genre, univers ou teinte.
-- **Styles** : Classique, Rayonnage et Cabinet, huit ambiances en tout, claires et sombres.
+- **Styles** : Classique, Rayonnage et Cabinet, huit ambiances en tout, claires et sombres ; l'ambiance peut suivre l'appareil.
 - **Redécouvrir** : « Et maintenant ? » propose des expéditions tirées de vos fiches ; Dériver passe d'un volume à un autre en disant pourquoi.
 - **Séries et gammes** : l'album d'une série montre un emplacement par tome, présent ou manquant ; les listes de gammes de jeu de rôle se comparent à votre collection.
 - **Trophées** : des paliers calculés d'après vos fiches, sans score ni date inventée.

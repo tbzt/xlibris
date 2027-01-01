@@ -2,7 +2,7 @@
 
 import { parseArrival } from '../arrival.js';
 import { localDay } from '../day.js';
-import { MEDIA_FIELDS, editionLabel, endWord, fieldFits, genreHint, hasStyles, printedPriceHint, seriesLabel, styleHint, tomeLabel } from '../media.js';
+import { MEDIA_FIELDS, comesFirst, editionLabel, endWord, fieldFits, genreHint, hasStyles, printedPriceHint, seriesLabel, styleHint, tomeLabel } from '../media.js';
 import { periodText } from '../issues.js';
 import { leatherFromCover } from '../cover-color.js';
 import { rangeText } from '../games.js';
@@ -433,12 +433,15 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   };
 
   // S87 : une saga de films ou un disque de jeu vidéo peut avoir besoin d'un champ d'un autre média.
-  let showAll = false;
+  // S196 : deux degrés. D'abord les champs vides de ce média, puis ceux des autres.
+  let asked = 0;
+  const workFields = () => [...form.querySelectorAll('.edit-ouvrage .edit-grid > .field')];
   const moreFields = el('button', { type: 'button', className: 'link more-fields', onclick: () => {
-    showAll = true;
+    const before = new Set(workFields().filter((field) => !field.hidden));
+    asked += 1;
     fitFields();
-    form.elements.titreOriginal.focus();
-  } }, 'Montrer tous les champs');
+    if (moreFields.hidden || asked === 1) workFields().find((field) => !field.hidden && !before.has(field))?.querySelector('input, textarea').focus();
+  } });
 
   const dangerZone = el('div', { className: 'danger-zone' }, deleteNote, goneButton, deleteButton);
   const form = el('form', { className: 'edit-form', 'aria-label': `Modifier ${meta.titre}` },
@@ -544,15 +547,26 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
   /** S87 : les champs et les mots du média ; un champ étranger est caché, sauf s'il est rempli ou si tout est demandé. */
   function fitFields() {
     const type = form.elements.type.value;
-    let hidden = 0;
+    const filled = ({ value, defaultValue }) => Boolean(value || defaultValue); // un champ que l'on vient de vider reste là
+    let foreign = 0;
     for (const name of MEDIA_FIELDS) {
       const control = form.elements[name];
       if (!control || (name === 'debut' && !statusLabelsFor({ type }))) continue;
-      const fits = fieldFits(name, type) || Boolean(control.value) || showAll;
+      const fits = fieldFits(name, type) || filled(control) || asked > 1;
       control.closest('.field').hidden = !fits;
-      if (!fits) hidden += 1;
+      if (!fits) foreign += 1;
     }
-    moreFields.hidden = !hidden;
+    let waiting = 0;
+    for (const field of workFields()) {
+      const control = field.querySelector('input, textarea');
+      if (!MEDIA_FIELDS.includes(control.name)) field.hidden = false; // caché au passage d'avant, rempli ou demandé depuis
+      if (field.hidden || asked || filled(control) || comesFirst(control.name, type)) continue;
+      field.hidden = true;
+      waiting += 1;
+    }
+    moreFields.textContent = waiting ? `Montrer ${countOf(waiting, 'autre champ', 'autres champs')}` : 'Montrer les champs des autres catégories';
+    if (!waiting && !asked && foreign) asked = 1;
+    moreFields.hidden = !waiting && !foreign;
     labelField('auteurs', peopleLabel({ type }));
     labelField('editeur', publisherLabel({ type }));
     labelField('edition', editionLabel(type));

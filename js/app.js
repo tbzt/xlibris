@@ -1,6 +1,6 @@
 // Démarrage et navigation par fragment d'URL (compatible GitHub Pages).
 
-import { getLibrary, getStatus, getSync, getUser, subscribe } from './store.js';
+import { getLibrary, getStatus, getSync, getUser, refreshViews, subscribe } from './store.js';
 import { syncText } from './sync.js';
 import { renderSettings } from './ui/settings.js';
 import { renderInventory } from './ui/inventory.js';
@@ -205,6 +205,7 @@ mountInvitationsBanner(document.getElementById('invitations'));
 mountRemovalsBanner(document.getElementById('removals')); // S195
 mountRequestsBanner(document.getElementById('requests')); // S78
 applyTheme();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refreshViews); // S196
 shown = `${getStatus()}::`;
 navigate({ moveFocus: false });
 

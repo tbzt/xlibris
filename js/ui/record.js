@@ -46,7 +46,7 @@ import { handsCard } from './hands-card.js';
 import { friendVolume } from '../circle.js';
 import { WORD_MAX, canBeAsked, requestText } from '../requests.js';
 import { exlibris } from './plate.js';
-import { companions, headingOf, sameName } from '../companions.js';
+import { companions, headingOf, nearest, sameName } from '../companions.js';
 import { searchItems } from '../search.js';
 import { coverRatio, describeItem, spineTitle, tileScale } from '../spine.js';
 import { choiceBoard } from './choice-board.js';
@@ -945,8 +945,17 @@ function companionsBlock(item, { colorOf, onOpen }) {
   const awaited = entries.filter(({ item: other }) => isAwaited(other ?? {})).length;
   const side = [owned && countOf(owned, isMagazine(item) ? 'numéro' : kind === 'serie' ? 'tome' : 'volume'), wished && `${wished} en wishlist`, awaited && countOf(awaited, 'attendu')].filter(Boolean).join(', ');
   const missing = holdings?.manquants ?? [];
+  const near = nearest(entries, item.id);
+  const allAt = gamme && kind === 'gamme' ? rangeHref(gamme) : kind === 'serie' && seriesDocId(item) ? seriesHref(seriesDocId(item)) : null; // là où la suite entière se voit
+  const strip = entries.length > 1 ? el('ul', { className: 'record-strip' }, ...near.map(place)) : '';
+  const allButton = near.length < entries.length && !allAt ? el('button', { type: 'button', className: 'link', onclick: () => {
+    strip.replaceChildren(...entries.map(place));
+    allButton.remove();
+    strip.querySelector('button')?.focus();
+  } }, `Montrer les ${entries.length}`) : '';
   return strate('record-companions', isMagazine(item) ? 'Les autres numéros' : `Dans la ${kind === 'serie' ? 'série' : 'gamme'}`, side,
-    entries.length > 1 ? el('ul', { className: 'record-strip' }, ...entries.map(place)) : '',
+    strip,
+    allButton,
     missing.length ? el('div', { className: 'strip-note' },
       el('p', {}, `Il vous manque ${missing.length > 1 ? 'les tomes' : 'le tome'} ${formatNumbers(missing)}.`),
       editable ? el('button', { type: 'button', className: 'link', onclick: () => wish(missing) }, missing.length > 1 ? `Ajouter les ${missing.length} en wishlist` : 'Ajouter en wishlist') : '') : '',

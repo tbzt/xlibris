@@ -11,7 +11,7 @@
 [data-style="rayonnage"] {
   & h1, & h2, & h3 { font-weight: 600; }
   & #view:not([data-screen="collection"]) > h1 { font-size: clamp(var(--t-2xl), 7vw, var(--t-3xl)); }
-  & :is(#view :is(.circle-page > h1, .friend-head h1, .bookplate-page h1), #view[data-screen="serie"] .range-page > h1) { font-size: clamp(var(--t-2xl), 7vw, var(--t-3xl)); } /* S124 */
+  & :is(#view :is(:is(.circle-page, .trophies-page, .news-page) > h1, .friend-head h1, .bookplate-page h1), #view[data-screen="serie"] .range-page > h1) { font-size: clamp(var(--t-2xl), 7vw, var(--t-3xl)); } /* S124 */
   & #view[data-screen="collection"]:not(:has(> .search-line)) { max-width: 72rem; margin-inline: auto; padding: 0 1.25rem 3rem; } /* connexion, refus, ouverture */
   & #view:is([data-screen="florileges"], [data-screen="gamme"]) h1 { font-size: clamp(var(--t-2xl), 7vw, var(--t-3xl)); }
   & .brand { font: 600 var(--t-xl)/1 var(--serif); }

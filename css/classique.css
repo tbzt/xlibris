@@ -121,6 +121,7 @@
     & .masthead .sync { color: var(--desk-soft); }
     & #view { min-height: calc(100vh - var(--head) - 2.5rem); padding: 1.5rem 3rem 4rem; background-color: var(--bg); }
     & #view:not([data-screen="collection"]) > h1 { font-size: var(--t-3xl); }
+    & #view :is(:is(.range-page, .trophies-page, .circle-page) > h1, .friend-head h1, .bookplate-page h1) { font-size: var(--t-3xl); line-height: 1.1; } /* S196 : la même échelle quand le titre est dans un cadre */
 
     /* ——— Collection : les outils restent sur la table, la page n'a que des livres ——— */
     & #view[data-screen="collection"]:has(> .search-line) { padding: 0; background: none; }
