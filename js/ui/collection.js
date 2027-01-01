@@ -737,6 +737,11 @@ export function renderCollection(root) {
   /** Volume de la même série ou gamme, touché dans la fiche (S47) : la feuille garde sa hauteur, comme d'un voisin à l'autre. */
   /** S99 : « Voir dans l'archipel » ; la fiche reste ouverte, la vue passe à l'archipel s'il le faut. */
   function showOnMap(id) {
+    if ('page' in record.dataset) { // S200 : sur téléphone, la fiche couvre la carte : elle se ferme, et la carte s'ouvre sur ce volume
+      taking.finish();
+      select(null);
+      requestAnimationFrame(() => markerFor(id)?.focus({ preventScroll: true }));
+    }
     if (viewOf(getSettings()) === 'archipel' && content.querySelector('.archipelago')) {
       revealOnMap(content, id);
       return;

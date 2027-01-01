@@ -147,7 +147,7 @@ function unfoldable(key, rest, more, less, className) {
 
 /** Texte long : son début, jusqu'à la fin d'une phrase, puis la suite à la demande, dans le même texte. */
 function longText(text, key) {
-  const [head, rest] = splitLong(text);
+  const [head, rest] = splitLong(text, phoneScreen.matches ? { max: 240, min: 90 } : {});
   if (!rest) return el('p', { className: 'long-head' }, text);
   const [tail, button] = unfoldable(key, [rest], 'Lire la suite', 'Replier', 'long-more');
   return el('div', { className: 'long-text' }, el('p', { className: 'long-head' }, head, tail), button);
@@ -830,7 +830,7 @@ function editionsBlock(item, { onOpen, colorOf }, editable, rerender) {
       small('Non', other, () => { leave(refusalKey(item, other), { id: item.id, texte: `autre édition : ${other.meta.titre}` }, item.meta.titre); rerender(item); })))) : '');
 }
 
-function readingBlock(item, rerender) {
+function readingBlock(item, rerender, { brief = false } = {}) {
   const statuses = statusChoicesFor(item); // S27 : à lire, à voir, à jouer ; rien pour la musique
   if (!statuses) return null;
   const activity = ACTIVITY_LABELS[activityOfType(item.type)];
@@ -848,12 +848,12 @@ function readingBlock(item, rerender) {
     .filter(Boolean).join(', ');
   // S56 : une lecture terminée avant d'être cataloguée n'a pas de date ; elle ne compte dans le Bilan d'aucune année.
   const done = FINISHED.includes(current);
-  const dated = !done ? '' : fin
+  const dated = !done || (fin && brief) ? '' : fin
     ? el('button', { type: 'button', className: 'link', onclick: () => save(dateReading(item, null), 'Date retirée.') }, 'Retirer la date')
     : el('button', { type: 'button', className: 'link', onclick: () => save(dateReading(item, today()), `${activity} : daté${activity === 'Visionnage' ? '' : 'e'} d'aujourd'hui.`) }, 'Dater d\'aujourd\'hui');
   // S60 : relire (revoir, rejouer) sans passer par « En cours » ; la date d'avant est gardée.
   const again = done && item.type !== 'jeu' && fin !== today()
-    ? [' · ', el('button', { type: 'button', className: 'link', onclick: () => save(repeatReading(item, today()), `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui.`) }, `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui`)] : [];
+    ? [dated ? ' · ' : '', el('button', { type: 'button', className: 'link', onclick: () => save(repeatReading(item, today()), `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui.`) }, `${AGAIN_WORDS[activityOfType(item.type)]} aujourd'hui`)] : [];
   const undated = activityOfType(item.type) === 'lecture' ? 'Sans date, hors des Chiffres d\'une année.' : 'Sans date.';
   const reader = getLibraryReader();
   const block = el('div', { className: 'record-reading' },
@@ -907,19 +907,25 @@ function driftBlock(item, { colorOf, onOpen, onMap }, told = []) {
     return el('li', {}, el('button', { type: 'button', 'aria-label': `${describeItem(other)}. ${reason}`, onclick: () => onOpen(other.id) },
       face, el('span', { 'aria-hidden': 'true' }, el('span', { className: 'drift-title' }, other.meta.titre), el('span', { className: 'drift-reason' }, reason))));
   };
-  return strate('record-drift', 'Dériver', 'parmi vos volumes',
+  // S99 (revue n° 5, P12) : de la fiche à la carte, où les mêmes voisins s'éclairent.
+  const map = onMap && ['possede', 'emprunte'].includes(item.possession) ? el('button', { type: 'button', className: 'link', onclick: () => onMap(item.id) }, 'Voir dans l\'archipel') : '';
+  const phone = phoneScreen.matches;
+  return strate('record-drift', 'Dériver', phone && map ? map : 'parmi vos volumes',
     el('ul', { className: 'drift-list' },
       ...voisins.map(({ item: other, raison }) => entry(other, raison)),
       hasard ? entry(hasard, 'Au hasard, sans autre raison') : ''),
-    // S99 (revue n° 5, P12) : de la fiche à la carte, où les mêmes voisins s'éclairent.
-    onMap && ['possede', 'emprunte'].includes(item.possession) ? el('p', { className: 'strip-note' }, el('button', { type: 'button', className: 'link', onclick: () => onMap(item.id) }, 'Voir dans l\'archipel')) : '');
+    !phone && map ? el('p', { className: 'strip-note' }, map) : '');
 }
 
-function companionsBlock(item, { colorOf, onOpen }) {
+/** shown (S200) : les volumes que le rayon, en haut de la fiche, montre déjà ; la bande ne les répète pas. */
+function companionsBlock(item, { colorOf, onOpen }, shown = new Set()) {
   const found = companions(getItems(), item);
   const gamme = item.type === 'jdr' && item.meta.gamme?.trim();
+  const phone = phoneScreen.matches;
   // S55 : l'étendue de la gamme n'est dite que d'après une liste lue ; l'écran de la gamme la montre et la cherche.
-  const rangeNote = gamme ? el('div', { className: 'strip-note' }, el('p', {}, rangeSentence(gamme)), el('a', { href: rangeHref(gamme) }, 'Voir la gamme')) : '';
+  const extent = gamme ? rangeSentence(gamme) : '';
+  const rangeNote = !gamme ? '' : phone && found ? (/^Étendue inconnue/.test(extent) ? '' : el('p', { className: 'note' }, extent))
+    : el('div', { className: 'strip-note' }, el('p', {}, extent), el('a', { href: rangeHref(gamme) }, 'Voir la gamme'));
   if (!found) return gamme ? strate('record-companions', 'Dans la gamme', '', rangeNote) : null;
   const { kind, nom, entries, holdings } = found;
   const editable = canEditLibrary();
@@ -952,19 +958,36 @@ function companionsBlock(item, { colorOf, onOpen }) {
   const missing = holdings?.manquants ?? [];
   const near = nearest(entries, item.id);
   const allAt = gamme && kind === 'gamme' ? rangeHref(gamme) : kind === 'serie' && seriesDocId(item) ? seriesHref(seriesDocId(item)) : null; // là où la suite entière se voit
-  const strip = entries.length > 1 ? el('ul', { className: 'record-strip' }, ...near.map(place)) : '';
-  const allButton = near.length < entries.length && !allAt ? el('button', { type: 'button', className: 'link', onclick: () => {
+  const told = Boolean(allAt) && near.every(({ item: other }) => !other || !['possede', 'emprunte'].includes(other.possession) || other.id === item.id || shown.has(other.id));
+  // S200 : sur téléphone, une série numérotée tient sur une ligne : ses numéros, le tome ouvert en plein, ceux qui manquent en pointillé.
+  const numbered = phone && kind === 'serie' && entries.length > 1 && entries.every(({ item: other, manquant }) => manquant || other.meta.tome);
+  const number = ({ item: other, manquant }) => {
+    const tome = manquant ?? other.meta.tome;
+    const text = isMagazine(item) ? issueText(tome) : String(tomeNumber(tome) ?? tome);
+    if (manquant) return el('li', {}, editable ? el('button', { type: 'button', className: 'is-missing', 'aria-label': `Tome ${text} manquant : ajouter en wishlist`, onclick: () => wish([manquant]) }, text)
+      : el('span', { className: 'is-missing', role: 'img', 'aria-label': `Tome ${text} manquant` }, text));
+    return el('li', {}, other.id === item.id ? el('span', { className: 'is-current', role: 'img', 'aria-label': `Ce volume : ${describeItem(other)}` }, text)
+      : el('button', { type: 'button', 'data-possession': other.possession, 'aria-label': describeItem(other), onclick: () => onOpen(other.id) }, text));
+  };
+  if (numbered) {
+    const lacks = missing.length ? `${side ? ', ' : ''}il manque ${missing.length > 3 ? `${missing.length} tomes` : `${missing.length > 1 ? 'les' : 'le'} ${formatNumbers(missing)}`}` : '';
+    return strate('record-companions', isMagazine(item) ? 'Numéros' : 'Série', allAt ? el('a', { href: allAt }, `${side}${lacks}`) : `${side}${lacks}`,
+      el('ul', { className: 'record-strip is-numbers' }, ...entries.map(number)),
+      editable && missing.length > 1 ? el('button', { type: 'button', className: 'link', onclick: () => wish(missing) }, `Ajouter les ${missing.length} manquants en wishlist`) : '');
+  }
+  const strip = entries.length > 1 && !told ? el('ul', { className: 'record-strip' }, ...near.map(place)) : '';
+  const allButton = !told && near.length < entries.length && !allAt ? el('button', { type: 'button', className: 'link', onclick: () => {
     strip.replaceChildren(...entries.map(place));
     allButton.remove();
     strip.querySelector('button')?.focus();
   } }, `Montrer les ${entries.length}`) : '';
-  return strate('record-companions', isMagazine(item) ? 'Les autres numéros' : `Dans la ${kind === 'serie' ? 'série' : 'gamme'}`, side,
+  return strate('record-companions', isMagazine(item) ? 'Les autres numéros' : `Dans la ${kind === 'serie' ? 'série' : 'gamme'}`, phone && allAt ? el('a', { href: allAt }, side || 'Voir tout') : side,
     strip,
     allButton,
     missing.length ? el('div', { className: 'strip-note' },
       el('p', {}, `Il vous manque ${missing.length > 1 ? 'les tomes' : 'le tome'} ${formatNumbers(missing)}.`),
       editable ? el('button', { type: 'button', className: 'link', onclick: () => wish(missing) }, missing.length > 1 ? `Ajouter les ${missing.length} en wishlist` : 'Ajouter en wishlist') : '') : '',
-    kind === 'serie' && seriesDocId(item) ? el('p', { className: 'strip-note' }, el('a', { href: seriesHref(seriesDocId(item)) }, isMagazine(item) ? 'Voir tous les numéros' : 'Voir l\'album')) : '', // S106
+    !phone && kind === 'serie' && seriesDocId(item) ? el('p', { className: 'strip-note' }, el('a', { href: seriesHref(seriesDocId(item)) }, isMagazine(item) ? 'Voir tous les numéros' : 'Voir l\'album')) : '', // S106
     rangeNote);
 }
 
@@ -1042,6 +1065,7 @@ function reviewBlock(item, rerender, { justFinished = false } = {}) {
     rerender(next);
   };
   const note = item.avis?.note ?? 0;
+  const brief = phoneScreen.matches; // étoiles, « Retirer » et l'avis sur une seule ligne (S200)
   const stars = el('div', { className: 'choices stars', role: 'group', 'aria-label': 'Ma note' }, // nommé aussi replié
     ...[1, 2, 3, 4, 5].map((value) => el('button', {
       type: 'button',
@@ -1050,7 +1074,7 @@ function reviewBlock(item, rerender, { justFinished = false } = {}) {
       'aria-label': `${value} étoile${value > 1 ? 's' : ''}`,
       onclick: () => { if (value !== note) save(withReview(item, { note: value })); },
     }, icon(value <= note ? 'starred' : 'star'))),
-    note ? el('button', { type: 'button', className: 'link', onclick: () => save(withReview(item, { note: null })) }, 'Retirer la note') : '');
+    note ? el('button', { type: 'button', className: 'link', 'aria-label': 'Retirer la note', onclick: () => save(withReview(item, { note: null })) }, brief ? 'Retirer' : 'Retirer la note') : '');
   const id = `review-${item.id}`;
   const text = el('textarea', { id, rows: 3, maxLength: REVIEW_MAX, value: item.avis?.texte ?? '' });
   const form = el('form', { className: 'review-form' },
@@ -1061,7 +1085,7 @@ function reviewBlock(item, rerender, { justFinished = false } = {}) {
     save(withReview(item, { texte: text.value }));
   });
   const review = el('details', { open: Boolean(item.avis?.texte) || justFinished },
-    el('summary', {}, item.avis?.texte ? 'Mon avis' : 'Écrire un avis'), form);
+    el('summary', {}, item.avis?.texte ? 'Mon avis' : brief ? 'Avis' : 'Écrire un avis'), form);
   const shown = justFinished || note || item.avis?.texte || isMusic(item) || FINISHED.includes(item.lecture?.statut);
   if (!shown) {
     return el('details', { className: 'record-review' }, el('summary', {}, 'Noter', scopeTag('personnel')), stars, review);
@@ -1595,6 +1619,31 @@ function pdfLead(item, rerender, editable) {
   return lead;
 }
 
+/**
+ * S200 : sur téléphone, ce que l'on consulte rarement tient en lignes repliées, au bas de la page : la notice, l'histoire de l'exemplaire (ex-libris,
+ * mains, dates, prêts), les sources, la valeur, ce qui complète ou partage la fiche.
+ */
+function moreBlock(item, rerender, { editable, noticeFold, trust, values, tools }) {
+  const pages = pagesOf(item, rerender);
+  const undate = item.lecture?.fin && !canTrack(item) && statusChoicesFor(item) ? el('p', {}, el('button', { type: 'button', className: 'link', onclick: () => {
+    const next = dateReading(item, null);
+    saveReading(next);
+    rerender(next);
+    offerUndo('Date retirée.', () => saveReading(item));
+  } }, 'Retirer la date de fin')) : '';
+  const past = loanHistory(item) ?? '';
+  const line = (key, title, note, ...content) => (content.some(Boolean)
+    ? folding(`${key}-${item.id}`, [el('span', {}, title), note ? el('span', { className: 'fold-summary' }, note) : ''], ...content) : '');
+  const { vignette, manuel } = item;
+  const came = manuel?.dateAchat ? `acheté le ${formatDay(manuel.dateAchat)}` : manuel?.arrivee ? `arrivé ${arrivalText(manuel.arrivee)}` : vignette ? 'ex-libris apposé' : '';
+  return el('section', { className: 'record-part record-more' },
+    noticeFold,
+    line('histoire', 'Son histoire', came, pages, undate, past),
+    trust,
+    line('valeur', 'Valeur', '', ...values),
+    line('outils', editable ? 'Compléter, partager' : 'Partager', '', ...tools));
+}
+
 /** S91 : « Ex-libris » et la fiche de dates, côte à côte sur grand écran ; rien s'il n'y a ni l'un ni l'autre. */
 function pagesOf(item, rerender) {
   const pages = [handsCard(item, rerender), stampCard(item)].filter(Boolean);
@@ -1619,7 +1668,8 @@ function addressButton(item) {
 }
 
 /** Vos notes (S116), puis le résumé d'une source (S187) : quelques lignes, la suite repliée, et d'où il vient. */
-function notesBlock(item, rerender) {
+/** apart (S200) : sur téléphone, les résumés des autres sources vont avec ce qui complète la fiche. */
+function notesBlock(item, rerender, apart = null) {
   const notes = ownNotes(item);
   const resume = resumeOf(item);
   const { source, retouched } = resumeSource(item);
@@ -1633,11 +1683,13 @@ function notesBlock(item, rerender) {
       offerUndo('Résumé gardé.', () => saveItem(item));
     },
   }) : '';
+  const away = Boolean(apart && choice);
+  if (away) apart.append(choice);
   const parts = [
     notes && strate('record-notes', ['Notes', scopeTag('commun')], '', longText(notes, `notes-${item.id}`)),
-    (resume || choice) && strate('record-notes', ['Résumé', scopeTag('commun')],
+    (resume || (choice && !away)) && strate('record-notes', ['Résumé', scopeTag('commun')],
       source && resume ? ['d\'après ', source.lien ? el('a', { href: source.lien, target: '_blank', rel: 'noopener noreferrer' }, sourceLabel(source.nom)) : sourceLabel(source.nom), retouched ? ', retouché par vous' : ''] : '',
-      resume ? longText(resume, `resume-${item.id}`) : '', choice),
+      resume ? longText(resume, `resume-${item.id}`) : '', away ? '' : choice),
   ].filter(Boolean);
   return parts.length > 1 ? el('div', {}, ...parts) : parts[0] ?? '';
 }
@@ -1648,28 +1700,12 @@ function othersLine(item, prefix = 'Traduit par ') {
   return translated ? el('span', {}, prefix, indexed('personne', translated.noms, item)) : null;
 }
 
-/**
- * S157 : un jeu de rôle se lit aussi, sans être mené ni joué. Au-dessus de « À la table », la page le dit et le propose en toutes lettres ;
- * les quatre statuts restent dans la barre du bas (buttons), que ces deux boutons pressent.
- */
-function readingLine({ lecture }, buttons) {
-  const current = lecture?.statut ?? null;
-  const press = (value, text) => el('button', { type: 'button', onclick: () => buttons.querySelector(`[data-status="${value}"]`).click() }, text);
-  return el('div', { className: 'reading-line' },
-    el('span', { className: 'record-label', 'aria-hidden': 'true' }, 'Lecture'),
-    current && el('span', { className: 'reading-now' }, STATUS_LINES[current]),
-    current ? '' : press('pile', 'Je veux le lire'),
-    current === 'lu' ? '' : press('lu', 'Je l\'ai lu'));
-}
-const STATUS_LINES = { pile: 'À lire', en_cours: 'En cours', lu: 'Lu', abandonne: 'Abandonné' };
-
-/** S140 : les boutons de statut, sortis du bloc de lecture pour la barre du bas (line : la page le redit pour un jeu de rôle) ; ceux d'un souhait restent repliés dans la page. */
-function statusesOf(reading, item, line) {
+/** S157 : au mur du Cabinet, les boutons de statut passent sous le titre ; ceux d'un souhait restent repliés dans la page. */
+function statusesOf(reading) {
   if (!reading.matches('.record-reading')) return '';
   const buttons = reading.querySelector(':scope > .choices.segmented');
   buttons.remove();
   if (!getLibraryReader().id) reading.firstChild.className = 'visually-hidden'; // il nomme encore les boutons
-  if (line && item.type === 'jdr') reading.firstChild.before(readingLine(item, buttons));
   return buttons;
 }
 
@@ -1744,13 +1780,15 @@ export function renderRecord(root, item, options) {
     stepButtons(steps),
     el('button', { type: 'button', className: 'close', 'aria-label': 'Fermer la fiche', onclick: onClose }, icon('close')));
   const room = root.dataset.salle && SALLES[root.dataset.salle];
+  const phoneShelf = phone && style === 'rayonnage' ? options.shelf?.() ?? '' : '';
+  const shown = new Set(phoneShelf ? [...phoneShelf.querySelectorAll('[data-id]')].map((node) => node.dataset.id) : []);
   const top = [
     // S40 (D15) : poignée de la feuille (téléphone) : glisser vers le bas ferme la fiche (collection.js).
     phone ? el('div', { className: 'record-top' }, el('p', { className: 'record-running', 'aria-hidden': 'true' }, running), tools)
       : el('div', { className: 'sheet-handle', 'aria-hidden': 'true' }),
     staged && style === 'classique' ? el('p', { className: 'record-running', 'aria-hidden': 'true' }, running) : '',
     onLoan && style === 'classique' ? loan : '',
-    phone && style === 'rayonnage' ? options.shelf?.() ?? '' : '',
+    phoneShelf,
     // S157 : au Cabinet, toucher le mur nu y revient
     el('div', { className: 'record-summary', onclick: hung ? ({ target }) => { if (target.matches('.record-summary, .scene, .scene ul, .scene-others')) onClose(); } : null },
       hung ? el('button', { type: 'button', className: 'record-room', title: 'Revenir au mur', 'aria-label': `${room}, revenir au mur`, onclick: onClose }, room) : '',
@@ -1761,12 +1799,12 @@ export function renderRecord(root, item, options) {
         el('p', { className: 'record-label', id: 'record-place' }, capitalize(surtitre)),
         heading,
         sousTitre && el('p', { className: 'record-subtitle' }, sousTitre),
-        ...[['who', indexed('personne', meta.auteurs, item)], ['others', othersLine(item, keyed ? '' : undefined)], ['edition', edition], ['facts', factsText(item)]].filter(([, line]) => line).map(([name, line]) => el('p', { className: `record-${name}` }, keyed ? el('span', { className: 'record-key' }, { who: peopleLabel(item).replace('(s)', ''), others: 'Traduction', edition: publisherLabel(item), facts: 'Format' }[name]) : '', line)), // S137 : la page de titre du Classique les met en scène
+        ...[['who', indexed('personne', meta.auteurs, item)], ['others', othersLine(item, keyed ? '' : undefined)], ...(phone && style !== 'classique' && edition ? [['edition', el('span', {}, edition, factsText(item) && ` · ${factsText(item)}`)]] : [['edition', edition], ['facts', factsText(item)]])].filter(([, line]) => line).map(([name, line]) => el('p', { className: `record-${name}` }, keyed ? el('span', { className: 'record-key' }, { who: peopleLabel(item).replace('(s)', ''), others: 'Traduction', edition: publisherLabel(item), facts: 'Format' }[name]) : '', line)), // S137 : la page de titre du Classique les met en scène
         pdfLead(item, rerender, editable),
         editable ? trustLink(item, home) : ''),
       others.length ? el('div', { className: 'scene-others' }, ...others) : '',
       phone ? '' : tools),
-    phone && style === 'rayonnage' ? el('div', { className: 'loan-paper' }, pagesOf(item, rerender), onLoan ? loan : '') : '',
+    phone && style === 'rayonnage' && onLoan ? el('div', { className: 'loan-paper' }, loan) : '',
   ];
   const edit = editable ? el('button', {
     type: 'button',
@@ -1776,15 +1814,20 @@ export function renderRecord(root, item, options) {
       renderEditForm(home(), item, { onDone: rerender, onDeleted: onClose });
     },
   }, 'Modifier') : '';
-  const reading = readingBlock(item, rerender) ?? '';
-  const statuses = (phone || hung) && reading ? statusesOf(reading, item, phone) : '';
-  if (hung && statuses) top.find((part) => part.className === 'record-summary').querySelector('.record-text').append(statuses); // S157 : au mur, sous le titre
+  const reading = readingBlock(item, rerender, { brief: phone }) ?? '';
+  const statuses = hung && reading ? statusesOf(reading) : '';
+  if (statuses) top.find((part) => part.className === 'record-summary').querySelector('.record-text').append(statuses); // S157 : au mur, sous le titre
   const texts = textsOfRecord(item, { editable, rerender, fold: folding }); // S172
   const kept = texts.list ? strate('record-texts', ['Textes gardés', scopeTag('commun')], '', texts.list, texts.add) : '';
   const urgent = [
     editable ? conflictBlock(item, rerender) : '',
     editable ? '' : el('p', { className: 'note' }, `En consultation (« ${getLibrary()?.nom ?? ''} ») : seuls vos statuts de lecture sont modifiables.`),
   ];
+  const collate = editable ? el('a', { className: 'button', href: `#/entretien?volume=${encodeURIComponent(item.id)}` }, 'Collationner') : '';
+  // S200 : sur téléphone, la lecture se règle dans la page ; la barre du bas porte ce que l'on fait du volume. Le formulaire de prêt s'ouvre dans la page.
+  const take = options.onTake ? el('button', { type: 'button', onclick: () => options.onTake(item.id) }, 'Prendre en main') : '';
+  const lendButton = phone && editable && !lendingNow && loan ? loan.querySelector(':scope > button') ?? '' : '';
+  const gestures = phone ? [lendButton, take, edit].filter(Boolean) : [];
   const first = [
     strate('record-own', [ownTitle(item), item.possession === 'wishlist' ? scopeTag('commun') : ''].filter(Boolean), '',
       // S83 (F4) : un prêt en cours (ou un livre qu'un ami vous prête) passe avant la lecture ; sa fin est l'action attendue.
@@ -1796,38 +1839,46 @@ export function renderRecord(root, item, options) {
       tableBlock(item, rerender) ?? '', // S169 : ce que l'on fait d'un jeu de rôle, avant de le lire
       reading,
       listenBlock(item, rerender) ?? '',
-      staged || (phone && style === 'rayonnage') ? '' : pagesOf(item, rerender), // S91 : l'ex-libris, en face de la fiche de dates (S90)
+      staged || phone ? '' : pagesOf(item, rerender), // S91 : l'ex-libris, en face de la fiche de dates (S90) ; replié sur téléphone (S200)
       reviewBlock(item, rerender, { justFinished }),
-      el('div', { className: 'record-actions' },
-        phone ? '' : edit,
-        editable ? el('a', { className: 'button', href: `#/entretien?volume=${encodeURIComponent(item.id)}` }, 'Collationner') : '', // S173
-        lendingNow ? '' : loan,
-        options.onTake ? el('button', { type: 'button', onclick: () => options.onTake(item.id) }, 'Prendre en main') : '')),
+      phone ? (lendingNow ? '' : loan) : el('div', { className: 'record-actions' }, edit, collate, lendingNow ? '' : loan, take)), // collate : S173
   ];
   const related = tiesBlock(ties.filter(({ volumes }) => !volumes.some(({ id }) => gathered.has(id))), options, { prose: phone && style === 'classique' }) ?? '';
-  // S140 : au Classique et au Cabinet, ce qui relie le volume suit la page de titre ; ce qu'on attend, emprunte ou lit en ce moment passe avant.
-  const tiesFirst = phone && style !== 'rayonnage' && item.possession === 'possede' && !canTrack(item);
   // S169 : l'ordre suit la nature du volume (js/nature.js)
   const { verso: order, avant } = orderFor(item);
   const editions = otherEditions(getItems(), item).map(({ id }) => id);
   const blocks = {
-    suite: companionsBlock(item, options) ?? '',
+    suite: companionsBlock(item, options, shown) ?? '',
     editions: editionsBlock(item, options, editable, rerender) ?? '',
-    liens: tiesFirst ? '' : related,
+    liens: related,
     derive: driftBlock(item, options, [...editions, ...ties.flatMap(({ volumes }) => volumes.map(({ id }) => id))]) ?? '',
     ailleurs: item.possession === 'possede' || item.possession === 'emprunte' ? beyondCard(item) ?? '' : '', // S95
   };
-  const early = staged ? [] : avant;
+  if (phone && blocks.derive && blocks.ailleurs) { // S200 : ce que l'on a d'à côté, puis ce que l'on n'a pas, ensemble
+    blocks.derive.append(blocks.ailleurs);
+    blocks.ailleurs = '';
+  }
+  const early = staged ? [] : phone ? ['suite', 'derive', ...avant.filter((name) => name !== 'suite' && name !== 'derive')] : avant; // S200 : Dériver ne se cherche pas
   const verso = order.filter((name) => !early.includes(name)).map((name) => blocks[name]);
-  const end = [
-    editable && estimationBlock(item, rerender) || '',
-    editable && manualEstimationBlock(item, rerender) || '',
-    trustBlock(item, rerender, editable) ?? '',
+  // Grand écran : la fiche a la place de montrer la notice d'emblée.
+  const noticeFold = el('details', { open: wideScreen.matches || noticeOpen === item.id, ontoggle: ({ target }) => { if (target.isConnected && target.classList.contains('notice-fold')) noticeOpen = target.open ? item.id : null; }, className: 'notice-fold' },
+    el('summary', {}, el('span', {}, el('span', { className: 'record-label' }, 'Notice complète'), scopeTag('commun'))), notice(item, options.onBrowse, editable ? rerender : null));
+  const values = [editable && estimationBlock(item, rerender) || '', editable && manualEstimationBlock(item, rerender) || ''];
+  const trust = trustBlock(item, rerender, editable) ?? '';
+  const summaryAway = el('div', { className: 'summary-away' });
+  const story = notesBlock(item, rerender, phone ? summaryAway : null);
+  const unsure = Boolean(disagreements(item).length || item.soupcon); // à trancher : cela ne se replie pas
+  const end = phone ? [
+    works.proposal,
+    unsure ? trust : '',
+    moreBlock(item, rerender, { editable, noticeFold, trust: unsure ? '' : trust, values, tools: [
+      collate, summaryAway.childElementCount ? summaryAway : '', editable ? pageBlock(item, rerender) : '', kept ? '' : texts.add, works.links, circleToggle(item, rerender), addressButton(item)] }),
+  ] : [
+    ...values,
+    trust,
     el('section', { className: 'record-part record-full' },
       works.proposal,
-      // Grand écran : la fiche a la place de montrer la notice d'emblée.
-      el('details', { open: wideScreen.matches || noticeOpen === item.id, ontoggle: ({ target }) => { if (target.isConnected && target.classList.contains('notice-fold')) noticeOpen = target.open ? item.id : null; }, className: 'notice-fold' },
-        el('summary', {}, el('span', {}, el('span', { className: 'record-label' }, 'Notice complète'), scopeTag('commun'))), notice(item, options.onBrowse, editable ? rerender : null)),
+      noticeFold,
       loanHistory(item) ?? '',
       circleToggle(item, rerender),
       works.links, addressButton(item), editable ? pageBlock(item, rerender) : '', kept ? '' : texts.add),
@@ -1836,12 +1887,13 @@ export function renderRecord(root, item, options) {
   root.replaceChildren(...(staged ? [
     keyed ? options.shelf?.() ?? '' : '',
     ...top,
-    el('div', { className: 'record-side' }, el('div', { className: 'loan-paper' }, pagesOf(item, rerender), lendingNow ? loan : ''), notesBlock(item, rerender)),
+    el('div', { className: 'record-side' }, el('div', { className: 'loan-paper' }, pagesOf(item, rerender), lendingNow ? loan : ''), story),
     el('div', { className: 'record-first' }, ...urgent, ...first),
     el('div', { className: 'record-verso' }, ...verso),
     el('div', { className: 'record-end' }, kept, ...end),
-  ] : [...top, ...urgent, tiesFirst ? related : '', ...first, ...early.map((name) => blocks[name]), notesBlock(item, rerender), kept, ...verso, ...end,
-    phone && (statuses || edit) ? el('div', { className: 'record-bar' }, statuses, edit) : '']));
+  ] : [...top, ...urgent, phone ? story : '', ...first, ...early.map((name) => blocks[name]), phone ? '' : story, kept, // S200 : sur téléphone, le résumé suit le titre
+    ...verso, ...end,
+    gestures.length ? el('div', { className: 'record-bar' }, ...gestures) : '']));
   if (options.ahead) return; // S158 : d'avance, elle n'est pas encore dans la page ; qui la pose la règle (settleRecord)
   root.hidden = false;
   settleRecord(root);
