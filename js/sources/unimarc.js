@@ -5,6 +5,8 @@ import { normalize } from '../search.js';
 import { volumeNumber } from '../volume.js';
 import { splitEdition } from '../words.js';
 import { roleOfCode } from '../roles.js';
+import { bestSummary } from '../blurb.js';
+import { languageFrom } from './common.js';
 
 // Rôles UNIMARC retenus comme auteurs : auteur (070), illustrateur (440), scénariste (690), rôle absent.
 // Les traducteurs (730), préfaciers, directeurs de publication (zone 702) sont écartés.
@@ -54,6 +56,9 @@ export function contributors(record, type, scheme) {
   const once = found.filter(({ nom, role }, index) => found.findIndex((other) => other.nom === nom && other.role === role) === index);
   return once.length ? once : null;
 }
+
+/** Résumé (zone 330 $a, S189), s'il y en a un de lisible ; en français de préférence. */
+export const summary = (record) => bestSummary(fieldsOf(record, '330').map((subs) => valueOf(subs, 'a')), { langue: languageFrom(first(record, '101', 'a')) });
 
 /** « [Recueil. Emysfer] », « [Recueil. Ptolus » → « Emysfer », « Ptolus » ; null pour un autre titre entre crochets. */
 export const recueilName = (title) => title?.match(/^\[Recueil\.\s*([^\]]+?)\s*\]?$/)?.[1] ?? null;

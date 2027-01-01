@@ -8,7 +8,7 @@ import { periodicalsOf, rankPeriodicals } from '../periodicals.js';
 import { nameKey } from '../ranges.js';
 import { relevance } from '../ranking.js';
 import { candidate, fetchFrom, imageAt, languageFrom, yearFrom } from './common.js';
-import { authors, categoryOfRecord, contributors, fieldsOf, first, heightCm, names, pages, price, rangeFromParent, rawCoded, recueilName, sameText, seriesOf, valueOf } from './unimarc.js';
+import { authors, categoryOfRecord, contributors, fieldsOf, first, heightCm, names, pages, price, rangeFromParent, rawCoded, recueilName, sameText, seriesOf, summary, valueOf } from './unimarc.js';
 
 export const name = 'bnf';
 export const handles = ['livre', 'bd', 'comics', 'jdr', 'film', 'serie'];
@@ -121,6 +121,7 @@ export function recordToFields(record) {
       isbn: isbn?.isbn13 ?? null,
       bnfArk: record.getAttribute('id'),
     },
+    notes: summary(record), // S189
   };
 }
 
@@ -149,7 +150,13 @@ const withCovers = (records) => Promise.all(records.map(async (fields, index) =>
   return { ...fields, meta: { ...fields.meta, couvertureUrl: await imageAt(coverUrl(fields.ids.bnfArk)) } };
 }));
 
-/** La BnF indexe l'ISBN tel qu'imprimé : un livre d'avant 2007 n'est connu que par son ISBN-10. */
+/** La BnF indexe l'ISBN tel qu'imprimé : un livre d'avant 2007 n'est connu que par son ISBN-10. Sans les couvertures. */
+export async function noticesOfIsbn(isbn) {
+  const { isbn13, isbn10 } = parseCode(isbn);
+  const forms = [isbn13, isbn10].filter(Boolean).map((form) => `bib.isbn adj "${form}"`);
+  return parseResponse(await fetchFrom(name, query(forms.join(' or '), SEARCH_LIMIT), { as: 'text' }));
+}
+
 export async function lookupByCode(code) {
   const parsed = parseCode(code);
   if (!parsed) return [];
@@ -159,9 +166,7 @@ export async function lookupByCode(code) {
     const records = parseResponse(await fetchFrom(name, query(forms.join(' or '), SEARCH_LIMIT), { as: 'text' }));
     return (await withCovers(records.filter(({ type }) => type))).map((fields) => candidate(name, 0.9, { ...fields, ids: { ...fields.ids, ean: fields.ids.ean ?? parsed.code } }));
   }
-  const forms = [parsed.isbn13, parsed.isbn10].filter(Boolean).map((form) => `bib.isbn adj "${form}"`);
-  const records = parseResponse(await fetchFrom(name, query(forms.join(' or '), SEARCH_LIMIT), { as: 'text' }));
-  return (await withCovers(records)).map((fields) => candidate(name, 0.9, { ...fields, ids: { ...fields.ids, isbn: parsed.isbn13 } }));
+  return (await withCovers(await noticesOfIsbn(parsed.isbn13))).map((fields) => candidate(name, 0.9, { ...fields, ids: { ...fields.ids, isbn: parsed.isbn13 } }));
 }
 
 /**

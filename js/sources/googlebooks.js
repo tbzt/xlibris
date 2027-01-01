@@ -3,6 +3,7 @@
 // Les vignettes s'affichent mais n'autorisent pas la lecture de leurs pixels (pas d'en-tête CORS).
 
 import { parseCode } from '../isbn.js';
+import { bestSummary } from '../blurb.js';
 import { candidate, fetchFrom, yearFrom } from './common.js';
 
 export const name = 'googlebooks';
@@ -31,6 +32,7 @@ export function volumeToFields({ id, volumeInfo: info }) {
       couvertureUrl: coverFrom(info.imageLinks),
     },
     ids: { isbn: isbn13, googleId: id },
+    notes: bestSummary([info.description], { langue: info.language }), // S189 ; parfois les dimensions du paquet, écartées
   };
 }
 

@@ -90,7 +90,8 @@ function searchSection({ onAnswers }) {
     appareil: 'La recherche avance sur un autre de vos appareils ; ses réponses arriveront ici.',
     panne: 'Les catalogues ne répondent pas ; nouvel essai dans quelques minutes.',
   };
-  const summary = ({ found, none, down, others }) => [
+  const summary = ({ found, none, down, others, resumes }) => [
+    resumes ? `${countOf(resumes, 'résumé ajouté', 'résumés ajoutés')}.` : '',
     found ? `${countOf(found, 'réponse à valider', 'réponses à valider')}.` : '',
     none ? `${countOf(none, 'volume')} sans rien de nouveau : pas ${agree(none, 'redemandé', 'redemandés')} avant six mois.` : '',
     down ? `${countOf(down, 'volume')} à redemander plus tard : une source était en panne.` : '',

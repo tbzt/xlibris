@@ -197,7 +197,9 @@ export function mergeCandidates(picks, type, date) {
       given.get(source).push(key);
     }
   }
-  const notesFrom = order.find((source) => picks[source].fields.notes);
+  // S189 : une accroche d'une ligne (BnF) cède la place à un vrai résumé (Sudoc).
+  const told = (source) => picks[source].fields.notes?.length ?? 0;
+  const notesFrom = order.find((source) => told(source) >= 120) ?? order.find(told);
   if (notesFrom) given.get(notesFrom).push('resume');
   const sources = order
     .filter((source) => given.get(source).length)

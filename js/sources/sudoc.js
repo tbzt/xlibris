@@ -6,7 +6,7 @@
 import { formFromForms, genreFromForms, stylesFromForms } from '../genre.js';
 import { parseCode } from '../isbn.js';
 import { candidate, fetchFrom, languageFrom, yearFrom } from './common.js';
-import { authors, categoryOfRecord, contributors, fieldsOf, first, heightCm, pages, price, rangeFromParent, seriesOf, valueOf } from './unimarc.js';
+import { authors, categoryOfRecord, contributors, fieldsOf, first, heightCm, pages, price, rangeFromParent, seriesOf, summary, valueOf } from './unimarc.js';
 
 export const name = 'sudoc';
 export const handles = ['livre', 'bd', 'comics', 'manga', 'jdr'];
@@ -60,6 +60,7 @@ export function recordToFields(record, isbn13) {
       prixInitial: price(valueOf(mine, 'd'), name),
     },
     ids: { isbn: isbn13 },
+    notes: summary(record), // S189
   };
 }
 

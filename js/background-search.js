@@ -15,10 +15,12 @@ import { buildPiles } from './piles.js';
 import { getRelay } from './keys.js';
 import { pagesProgress, readInto, shopPageOf, speaksOf, toReadFirst, toReadPages } from './pages.js';
 import { compareToSources, lacksRoles } from './recheck.js';
+import { currentKeys, lookupReport } from './sources/index.js';
+import { findSummary } from './sources/summaries.js';
+import { toSummarize, withSummary } from './blurb.js';
 import { repriseProgress, reviseItem, toRevise, universeAsWritten, wantsUniverse } from './reprise.js';
 import { lookupCovers } from './sources/covers.js';
 import { findGenre, findSeries } from './sources/editions.js';
-import { lookupReport } from './sources/index.js';
 import { fromUrl } from './sources/productpage.js';
 import { findForItem, rangeNamesFor } from './sources/wikidata.js';
 import { parseCode } from './isbn.js';
@@ -38,12 +40,13 @@ const SAME_SOURCE_DOWN = 5; // volumes de suite où la même source manque : on 
 const IDLE_MS = 30 * 1000; // sans geste : l'écran peut être redessiné
 const PAGE_GAP_MS = 4000; // entre deux pages d'une boutique
 const SLOW_GAP_MS = 10000; // SensCritique, Letterboxd (S176)
+const SUMMARY_GAP_MS = 3000; // entre deux résumés : la BnF refuse les rafales (S189)
 const PAGES_KEY = 'bibliotheque.relecture'; // { bibliothèque: jour } ; sur cet appareil, comme l'adresse du relais
 const MOBILE_KEY = 'bibliotheque.horsWifi'; // sur cet appareil
 const PAUSE_KEY = 'bibliotheque.rechercheEnPause'; // sur cet appareil
 
 const today = () => localDay();
-const newCount = () => ({ faits: 0, found: 0, none: 0, down: 0, others: 0, errors: [], comparees: 0, conflits: 0 });
+const newCount = () => ({ faits: 0, found: 0, none: 0, down: 0, others: 0, errors: [], resumes: 0, comparees: 0, conflits: 0 });
 const state = { running: false, elsewhere: false, comparing: false, allowMobile: false, current: new Map(), ...newCount() };
 const failed = new Set(); // aucune source n'a répondu pendant cette visite : on passe aux suivants
 const tried = new Set(); // déjà cherchés pendant cette visite, sous ce code
@@ -52,6 +55,9 @@ const revised = new Set(); // S152 : repris pendant cette visite, ou essayés sa
 const revisedInVain = new Map(); // id → sources qui manquaient
 const pagesTried = new Map(); // S153 : id → erreur, ou null ; pages lues ou essayées pendant cette visite
 let lastPage = 0;
+const summarized = new Set(); // S189 : résumés demandés pendant cette visite
+let lastSummary = 0;
+const summaryFailed = new Set();
 const refusing = new Set(); // sites qui ont refusé une page : on ne leur demande plus rien avant la prochaine ouverture (S176)
 const hostOf = (item) => new URL(shopPageOf(item)).hostname;
 const listeners = new Set();
@@ -122,6 +128,8 @@ function pagesState() {
   const ready = results.filter(({ kind }) => kind === 'page').length;
   return { depuis, total, faites: depuis ? Math.min(total, faites + ready) : 0, nouvelles: toReadFirst(getItems()).length, relais: Boolean(getRelay()), erreurs: [...pagesTried.values()].filter(Boolean) };
 }
+/** Résumés qui manquent (S189), cherchés tout seuls après le reste : une fiche à la fois. */
+const summariesLeft = () => toSummarize(getItems(), today()).filter(({ id }) => !summarized.has(id));
 /** Fiches jamais comparées aux sources ; un disque ne se compare pas. */
 const toCompare = () => getItems().filter((item) => (!item.controle || lacksRoles(item)) && codeOf(item) && !compared.has(item.id) && !isMusicType(item.type));
 
@@ -136,7 +144,7 @@ function repriseState() {
 
 /** Où en est la recherche, pour l'Entretien. */
 export const getSearch = () => ({
-  ...state, attente: hold(), reste: waiting().length + toRedo().length + pagesLeft().length + [...state.current.values()].filter(({ kind }) => kind !== 'compare').length,
+  ...state, attente: hold(), reste: new Set([...waiting(), ...toRedo(), ...pagesLeft(), ...summariesLeft()].map(({ id }) => id)).size + [...state.current.values()].filter(({ kind }) => kind !== 'compare').length,
   titre: [...state.current.values()][0]?.item.meta.titre ?? null, aComparer: toCompare().length,
   reprise: repriseState(), pages: pagesState(),
 });
@@ -174,6 +182,8 @@ function retry() {
   for (const id of revisedInVain.keys()) revised.delete(id);
   revisedInVain.clear();
   for (const [id, error] of pagesTried) if (error) pagesTried.delete(id);
+  for (const id of summaryFailed) summarized.delete(id);
+  summaryFailed.clear();
   notify();
   wake();
 }
@@ -344,6 +354,17 @@ async function readPage(item) {
   return apply;
 }
 
+/** S189 : le résumé va droit dans la fiche, sous sa source ; il ne remplace rien, et « Modifier » le corrige ou l'efface. */
+async function summarize(item) {
+  await new Promise((resolve) => { setTimeout(resolve, Math.max(0, lastSummary + SUMMARY_GAP_MS - Date.now())); });
+  if (isCutOff()) throw new Error('connexion perdue');
+  lastSummary = Date.now();
+  const found = await findSummary(item, currentKeys());
+  if (found) state.resumes += 1;
+  const date = today();
+  return (current) => withSummary(current, found, date);
+}
+
 function nextJob() {
   // Un disque à la fois : MusicBrainz et Discogs comptent les requêtes à la minute.
   const music = [...state.current.values()].some(({ item }) => isMusicType(item.type));
@@ -366,6 +387,13 @@ function nextJob() {
       return { item: kept, kind: 'page' };
     }
   }
+  if (!left.length && !redo.length && ![...state.current.values()].some(({ kind }) => kind === 'summary')) {
+    const [bare] = summariesLeft();
+    if (bare) {
+      summarized.add(bare.id);
+      return { item: bare, kind: 'summary' };
+    }
+  }
   if (left.length || redo.length || !state.comparing) return null; // il ne reste que des disques, et l'un d'eux est en cours
   const [other] = toCompare();
   if (!other) return null;
@@ -383,16 +411,17 @@ async function worker(rank) {
     notify();
     const { item } = job;
     try {
-      const apply = await { search, revise, compare, page: readPage }[job.kind](item);
+      const apply = await { search, revise, compare, page: readPage, summary: summarize }[job.kind](item);
       misses = 0;
       if (Date.now() >= restUntil) restMs = REST_MS;
       if (getLibrary()?.id === openLibrary) keep({ id: item.id, code: codeOf(item), apply, kind: job.kind });
     } catch (error) {
       if (isCutOff()) { // à reprendre tel quel au retour
-        ({ search: tried, revise: revised, compare: compared, page: pagesTried })[job.kind].delete(job.kind === 'search' ? keyOf(item) : item.id);
+        ({ search: tried, revise: revised, compare: compared, page: pagesTried, summary: summarized })[job.kind].delete(job.kind === 'search' ? keyOf(item) : item.id);
       } else {
         if (job.kind === 'search') failed.add(item.id);
         if (job.kind === 'revise') revisedInVain.set(item.id, []);
+        if (job.kind === 'summary') summaryFailed.add(item.id);
         if (job.kind === 'page') pagesTried.set(item.id, `${item.meta.titre} : ${error.message}`);
         state.errors.push(`${item.meta.titre} : ${error.message}`);
         misses += 1;
@@ -412,9 +441,9 @@ async function run() {
     if (openLibrary) state.comparing = false; // demandée pour l'autre ; à la première recherche, la demande vient d'être faite ici
     openLibrary = getLibrary()?.id;
     results = [];
-    for (const memory of [failed, tried, compared, revised, revisedInVain, pagesTried]) memory.clear();
+    for (const memory of [failed, tried, compared, revised, revisedInVain, pagesTried, summarized, summaryFailed]) memory.clear();
   }
-  if (!waiting().length && !toRedo().length && !pagesLeft().length && !state.comparing) return;
+  if (!waiting().length && !toRedo().length && !pagesLeft().length && !summariesLeft().length && !state.comparing) return;
   state.running = true;
   Object.assign(state, newCount());
   notify();

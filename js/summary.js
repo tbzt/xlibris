@@ -3,7 +3,7 @@
 // Jusqu'à la S187, le résumé lu sur une page était écrit dans manuel.notes. Il a maintenant son champ, `resume`. Les fiches d'avant ne sont pas
 // réécrites : leur texte est reconnu à sa provenance, et changé de place quand on enregistre « Modifier ».
 
-const gives = ({ sources = [] }, field, own) => sources.find(({ nom, champs }) => (nom === 'manuel') === own && champs?.includes(field));
+export const gives = ({ sources = [] }, field, own) => sources.find(({ nom, champs }) => (nom === 'manuel') === own && champs?.includes(field));
 
 /** Le texte de manuel.notes vient d'une source, et personne ne l'a retouché. Retouché, il est à vous. */
 const inNotes = (item) => Boolean(item.manuel?.notes && gives(item, 'notes', false) && !gives(item, 'notes', true));
