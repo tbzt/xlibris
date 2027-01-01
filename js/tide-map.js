@@ -2,18 +2,18 @@
 // partagent des auteurs ou des styles, et se rejoignent. Fonctions pures, sans hasard : les mêmes volumes, le même film.
 //
 // Rien n'est inventé pour le mouvement : la taille d'une île est le nombre de ses volumes découverts cette année-là ; une île
-// ne s'attache qu'à une autre, celle avec qui elle partage le plus (JOIN auteurs ou styles au moins), d'après les seuls
+// ne s'attache qu'à une autre, celle avec qui elle partage le plus, d'après les seuls
 // volumes découverts. Chaque volume garde l'île qu'il a sur la carte entière. Les places de la carte entière ne changent pas.
 
 import { CELL, COAST_PAD, bridgeNames, discCells, hullOf, islandShape, keyOf, printedStyles } from './drift.js';
-import { shownAt, tideYears } from './tide.js';
+import { shownAt, tideSteps } from './tide.js';
 
-const JOIN = { parutions: 2, arrivees: 2, lectures: 1 }; // une année de lectures est courte : un seul point commun suffit
 export const RAYS = 40; // points d'un rivage, toujours autant : une forme passe à une autre sans à-coup
 const STEPS = 70; // pas de calcul par année : assez pour s'approcher, pas pour arriver d'un bond
 const APART = 34; // mer entre deux îles qui ne sont pas attachées
 const NAME_ROOM = 24; // une île attachée par le haut ou le bas laisse la place d'un nom
-const ANCHOR = 0.012; // rappel vers la place de la carte entière
+const NARROW = 0.45; // part de la carte occupée au tout début
+const ANCHOR = 0.03; // rappel vers la place de la carte entière
 const PULL = 0.09; // vers l'île à laquelle on est attachée
 const LEAN = 0.004; // vers une île à laquelle on est seulement reliée
 
@@ -120,11 +120,11 @@ function weigh({ proofs, bridges }, shown) {
  * Attaches d'une année : chaque île tient à celle avec qui elle partage le plus ; à égalité, elle garde celle qu'elle avait
  * (held : Map île → île), sinon la plus grande. → [{ key, a, b, names }], une île attachée à l'autre comptant une fois.
  */
-function tiesOf(links, weights, counts, held, least) {
+function tiesOf(links, weights, counts, held) {
   const best = new Map();
   links.forEach(({ a, b }, index) => {
     const { weight, names } = weights[index];
-    if (weight < least) return;
+    if (!weight) return;
     for (const [one, other] of [[a, b], [b, a]]) {
       const now = best.get(one);
       const rank = [weight, held.get(one) === other ? 1 : 0, counts.get(other)];
@@ -218,11 +218,12 @@ export function wholeFrame(map) {
  * joined, left : attaches nouées et dénouées cette année-là [{ a, b, names }] ; risen : îles qui viennent d'émerger.
  */
 export function tideFilm(map, items, mode) {
-  const { years, undated } = tideYears(items, mode);
+  const { steps: years, undated } = tideSteps(items, mode);
   const whole = wholeFrame(map);
   const links = proofsOf(map);
   const spots = new Map([...whole.isles].map(([id, { x, y }]) => [id, { id, x, y, home: [x, y], form: null }]));
   const held = new Map();
+  const land = map.islands.reduce((sum, { cells }) => sum + cells.length, 0);
   const frames = [];
   for (const year of years) {
     const shown = shownAt(items, mode, year);
@@ -234,10 +235,17 @@ export function tideFilm(map, items, mode) {
       const fresh = ids.filter((id) => !old?.at.has(id));
       spots.get(island.id).form = old && !fresh.length && stay.length === old.count ? old : formOf([...stay, ...fresh]);
     }
+    // la terre qui pousse écarte les îles : serrées au début, à leur place une fois toutes là
+    const spread = NARROW + (1 - NARROW) * Math.sqrt(shown.size / land);
+    for (const [id, spot] of spots) {
+      const { x, y } = whole.isles.get(id);
+      spot.home = [map.width / 2 + (x - map.width / 2) * spread, map.height / 2 + (y - map.height / 2) * spread];
+      if (!before || (!before.isles.get(id).alpha && spot.form.count)) [spot.x, spot.y] = spot.home;
+    }
     const bodies = [...spots.values()].filter(({ form }) => form.count);
     const counts = new Map(bodies.map(({ id, form }) => [id, form.count]));
     const weights = links.map((link) => weigh(link, shown));
-    const ties = tiesOf(links, weights, counts, held, JOIN[mode]);
+    const ties = tiesOf(links, weights, counts, held);
     const leans = links.flatMap(({ a, b }, index) => (weights[index].weight ? [{ a, b, pull: LEAN * Math.min(5, weights[index].weight) }] : []));
     settle(bodies, ties, leans, map);
     const near = ties.filter(({ a, b }) => { // une attache que d'autres îles empêchent de se toucher n'est pas annoncée

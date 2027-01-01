@@ -11,7 +11,7 @@
 import { archipelago, driftFrom, isDense } from '../drift.js';
 import { stampsOf } from '../stamps.js';
 import { tideEvent } from '../tide-map.js';
-import { TIDES, tideNotes, tideSentence, tideYears, yearsOf } from '../tide.js';
+import { TIDES, stepText, stepsOf, tideNotes, tideSentence, tideSteps } from '../tide.js';
 import { describeItem } from '../spine.js';
 import { countOf } from '../words.js';
 import { newsOf, paintSea, playNews } from './coast-view.js';
@@ -335,7 +335,7 @@ function stopTide(view) {
 /** Les volumes de chaque année, en barres au-dessus du curseur : on voit où la marée monte. */
 function tideGauge(view, years, mode) {
   const counts = new Map(years.map((year) => [year, 0]));
-  for (const item of view.itemOf.values()) for (const year of yearsOf(item, mode)) counts.set(year, counts.get(year) + 1);
+  for (const item of view.itemOf.values()) for (const year of stepsOf(item, mode, years[0])) counts.set(year, counts.get(year) + 1);
   const most = Math.max(...counts.values());
   return years.map((year) => {
     const bar = el('span', { 'data-year': year });
@@ -349,7 +349,7 @@ function applyTide(view, { fresh = false } = {}) {
   const { ctx, tide } = view;
   const { mode } = ctx.isles.tide;
   const items = [...view.itemOf.values()];
-  const { years, undated } = mode ? tideYears(items, mode) : { years: [], undated: 0 };
+  const { steps: years, undated } = mode ? tideSteps(items, mode) : { steps: [], undated: 0 };
   tide.slider.hidden = !mode || !years.length;
   tide.play.hidden = !mode || years.length < 2;
   tide.year.hidden = !mode || !years.length;
@@ -377,9 +377,9 @@ function tellTide(view, items, undated) {
   const { mode, year } = ctx.isles.tide;
   const frame = film.frames[film.years.indexOf(year)];
   tide.slider.value = String(film.years.indexOf(year));
-  tide.slider.setAttribute('aria-valuetext', String(year));
-  write(tide.year, String(year));
-  for (const bar of tide.gauge.children) bar.classList.toggle('is-past', mode === 'lectures' ? Number(bar.dataset.year) === year : Number(bar.dataset.year) <= year);
+  tide.slider.setAttribute('aria-valuetext', stepText(year));
+  write(tide.year, stepText(year, true));
+  for (const bar of tide.gauge.children) bar.classList.toggle('is-past', mode === 'lectures' ? bar.dataset.year === String(year) : bar.dataset.year <= String(year));
   const islands = [...frame.isles.values()].filter(({ alpha }) => alpha).length;
   const notes = [tideSentence(mode, year, frame.shown.size, islands)];
   const event = tideEvent(frame, view.names);
@@ -405,11 +405,13 @@ function tideControls(view, narrow) {
         for (const button of mode.children) button.setAttribute('aria-pressed', String(button.dataset.tide === value));
         nameTide();
         applyTide(view);
+        // S201 : choisir une marée la fait monter aussitôt ; son dernier état ressemble à la carte entière
+        if (view.film?.frames.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) play.click();
       },
     }, label)));
-  const yearsNow = () => tideYears([...view.itemOf.values()], ctx.isles.tide.mode).years;
+  const yearsNow = () => tideSteps([...view.itemOf.values()], ctx.isles.tide.mode).steps;
   const slider = el('input', {
-    type: 'range', min: '0', max: '0', step: '1', 'aria-label': 'Année',
+    type: 'range', min: '0', max: '0', step: '1', 'aria-label': 'Date',
     oninput: ({ target }) => {
       stopTide(view);
       ctx.isles.tide.year = yearsNow()[Number(target.value)];
@@ -424,7 +426,7 @@ function tideControls(view, narrow) {
         return;
       }
       const items = [...view.itemOf.values()];
-      const { years, undated } = tideYears(items, ctx.isles.tide.mode);
+      const { steps: years, undated } = tideSteps(items, ctx.isles.tide.mode);
       play.textContent = 'Arrêter';
       play.setAttribute('aria-pressed', 'true');
       playTide(view, {

@@ -1639,7 +1639,7 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .isle-tide-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
 .isle-tide input[type="range"] { flex: 1 1 10rem; min-height: 2.75rem; accent-color: var(--accent); }
 .isle-tide input[hidden], .isle-tide output[hidden], .isle-tide button[hidden] { display: none; }
-.isle-tide-year { min-width: 3.5ch; font-weight: 600; font-variant-numeric: tabular-nums; }
+.isle-tide-year { min-width: 3.5ch; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
 .isle-tide-says { margin: 0; max-width: none; }
 .isle-tide-says:empty { display: none; }
 /* S201 : la carte glisse d'une année à l'autre (js/ui/tide-view.js) ; rien ici ne dure, l'image vient toute faite */
@@ -1657,10 +1657,11 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .isle-tide-gauge[hidden] { display: none; }
 .isle-tide-gauge span { flex: 0 1 6px; min-width: 1px; background: var(--muted); opacity: .45; }
 .isle-tide-gauge span.is-past { background: var(--accent); opacity: 1; }
+@media (max-width: 639px) { .isle-tide-row .isle-tide-scale { order: 3; flex-basis: 100%; } .isle-tide-row > button { margin-left: auto; } }
 /* L'année en grand, sur la mer */
 .isle-stage { position: absolute; top: .75rem; left: 1rem; right: 1rem; z-index: 2; display: grid; justify-items: start; gap: .25rem; pointer-events: none; color: var(--ink); }
 .isle-stage[hidden] { display: none; }
-.isle-stage-year { font-family: var(--serif, inherit); font-size: clamp(var(--t-2xl), 9vw, var(--t-4xl)); font-weight: 800; line-height: .9; letter-spacing: -.02em; font-variant-numeric: lining-nums tabular-nums; }
+.isle-stage-year { font-family: var(--serif, inherit); font-size: clamp(var(--t-xl), 7vw, var(--t-3xl)); font-weight: 800; line-height: .9; letter-spacing: -.02em; font-variant-numeric: lining-nums tabular-nums; }
 .isle-stage-event { max-width: min(26rem, 100%); padding: .25rem .625rem; font-size: var(--t-s); line-height: 1.35; background: var(--bg); border-radius: var(--r); opacity: 0; transition: opacity var(--slow); }
 .isle-stage-event.is-on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .sea [data-coast] { transition: none; } }

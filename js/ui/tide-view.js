@@ -4,13 +4,14 @@
 //
 // On ne touche qu'à ce qui change : une île qui glisse change de place, une île qui grandit redessine son rivage.
 
+import { stepText } from '../tide.js';
 import { between, coastPath, neckPath, radiusAt, tideEvent, tideFilm, wholeFrame } from '../tide-map.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const CHASE = 260; // ms : le curseur tire la carte derrière lui
 const LEAVE = 900; // ms : entrer dans une marée, en sortir
 const FILM = 45000; // ms visés pour un film entier, une année tenant entre SLOWEST et QUICKEST
-const [QUICKEST, SLOWEST] = [420, 1400];
+const [QUICKEST, SLOWEST] = [420, 2000];
 const MANY = 600; // volumes : au-delà, entrer ou sortir ne fait glisser que les îles
 const ISLET = 130; // rayon, en unités de carte : une douzaine de volumes
 const WAKE = 4; // années de sillage derrière une île
@@ -175,7 +176,7 @@ function tell(view) {
   view.told = index;
   const frame = view.film.frames[index];
   const [year, event] = view.stage.children;
-  write(year, String(frame.year));
+  write(year, stepText(frame.year));
   const text = tideEvent(frame, view.names);
   clearTimeout(view.waiting);
   if (text) {
@@ -219,7 +220,7 @@ function tick(view, now) {
     if (t >= 1) view.passage = null;
   } else if (film) {
     if (playing) {
-      view.at = Math.min(film.frames.length - 1, view.at + spent / playing.pace);
+      view.at = Math.min(film.frames.length - 1, view.at + spent / playing.paces[Math.floor(view.at)]);
       const year = Math.round(view.at);
       if (year !== view.goal) playing.onYear(film.years[year]);
       view.goal = year;
@@ -297,7 +298,11 @@ export function leaveTide(view) {
 export function playTide(view, { from, onYear, onEnd }) {
   const count = view.film.frames.length;
   const pace = Math.min(SLOWEST, Math.max(QUICKEST, FILM / count));
-  const playing = { pace, onYear, onEnd };
+  // une étape où presque rien n'arrive passe vite : le temps va aux étapes pleines
+  const news = view.film.frames.map(({ isles }, index, frames) => [...isles].reduce((sum, [id, { form }]) => sum + Math.abs(form.count - (frames[index - 1]?.isles.get(id).form.count ?? 0)), 0));
+  const usual = [...news].sort((a, b) => b - a)[Math.floor(count / 4)] || 1;
+  const paces = news.map((_, index) => pace * (0.3 + 0.7 * Math.min(1, (news[index + 1] ?? usual) / usual)));
+  const playing = { paces, onYear, onEnd };
   view.playing = playing;
   if (still()) { // une année après l'autre, sans glisser
     const step = (index) => {

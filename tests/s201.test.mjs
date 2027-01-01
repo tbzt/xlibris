@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { archipelago } from '../js/drift.js';
+import { shownAt, tideSentence, tideSteps } from '../js/tide.js';
 import { between, neckPath, radiusAt, tideEvent, tideFilm, wholeFrame } from '../js/tide-map.js';
 
 const vol = (id, genre, annee, auteurs = [], more = {}) => ({ id, type: 'livre', possession: 'possede', supports: ['papier'], sources: [], lecture: { statut: null }, meta: { titre: id, genre, auteurs, ...(annee ? { annee } : {}) }, ...more });
@@ -26,13 +27,34 @@ test('Une île ne montre que ses volumes découverts ; sans date, un volume rest
   assert.ok(found.frames.every(({ isles }) => [...isles.values()].every(({ form }) => !form.at.has('x'))));
 });
 
-test('Deux îles se rejoignent l\'année où elles partagent deux noms, pas avant ; le volume sans date n\'attache rien', () => {
+test('Deux îles se rejoignent l\'année où elles partagent un nom, pas avant ; le volume sans date n\'attache rien', () => {
   const found = film(small);
-  assert.deepEqual([...at(found, 1970).ties.keys()], []);
-  assert.deepEqual(at(found, 1980).joined.map(({ a, b, names }) => [a, b, [...names].sort()]), [['conte', 'roman', ['Alba', 'Borg']]]);
+  assert.deepEqual([...at(found, 1960).ties.keys()], []);
+  assert.deepEqual(at(found, 1970).joined.map(({ a, b, names }) => [a, b, names]), [['conte', 'roman', ['Alba']]]);
   const names = new Map(found.map.islands.map(({ id, nom }) => [id, nom]));
-  assert.match(tideEvent(at(found, 1980), names), /^Conte et Roman se rejoignent \((Alba, Borg|Borg, Alba)\)$/);
+  assert.equal(tideEvent(at(found, 1970), names), 'Conte et Roman se rejoignent (Alba)');
   assert.deepEqual([...at(found, 1990).ties.keys()], ['conte\u0000roman']); // Essai reste seule
+});
+
+test('Tout catalogué la même année : la marée va par mois, puis par jour ; assez d\'années : par année', () => {
+  const monthly = Array.from({ length: 60 }, (_, i) => vol(`m${i}`, 'Roman', null, [], { dates: { ajout: `2026-${String((i % 12) + 1).padStart(2, '0')}-11T10:00:00Z` } }));
+  const { steps } = tideSteps(monthly, 'arrivees');
+  assert.deepEqual([steps.length, steps[0], steps.at(-1)], [12, '2026-01', '2026-12']);
+  const found = film(monthly, 'arrivees');
+  assert.deepEqual(found.frames.map(({ count }) => count), Array.from({ length: 12 }, (_, i) => (i + 1) * 5));
+  assert.equal(tideSentence('arrivees', '2026-03', 15, 1), 'Mars 2026 : 15 volumes arrivés jusque-là, sur une île.');
+  const daily = monthly.map((item, i) => ({ ...item, dates: { ajout: `2026-12-${String((i % 9) + 1).padStart(2, '0')}T10:00:00Z` } }));
+  assert.equal(tideSteps(daily, 'arrivees').steps[0], '2026-12-01');
+  const yearly = monthly.map((item, i) => ({ ...item, dates: { ajout: `${2018 + (i % 8)}-05-01T10:00:00Z` } }));
+  assert.equal(tideSteps(yearly, 'arrivees').steps[0], 2018);
+});
+
+test('Une date moins précise que l\'étape : au plus tard à sa fin pour les arrivées, hors de la marée pour les lectures', () => {
+  const months = Array.from({ length: 8 }, (_, i) => vol(`a${i}`, 'Roman', null, [], { dates: { ajout: `2026-0${i + 1}-11T10:00:00Z` }, lecture: { statut: 'lu', fin: `2026-0${i + 1}-02` } }));
+  const vague = vol('flou', 'Roman', null, [], { manuel: { arrivee: '2026' }, lecture: { statut: 'lu', fin: '2026' } });
+  assert.equal(tideSteps([...months, vague], 'arrivees').steps.at(-1), '2026-12');
+  assert.equal(shownAt([...months, vague], 'arrivees', '2026-08').has('flou'), false);
+  assert.equal(tideSteps([...months, vague], 'lectures').undated, 1);
 });
 
 test('À la dernière année, le poids de chaque lien est celui de la carte entière', () => {
