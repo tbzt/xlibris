@@ -22,7 +22,7 @@ import { coversOfVolume, isDrawn } from '../sources/bedetheque-series.js';
 import { SITE_LABELS, fromClip, fromUrl as fromProductPage, isKnownPage } from '../sources/productpage.js';
 import { canReadClipboard, clipFromClipboard, isClip, parseClip } from '../pageclip.js';
 import { capitalize, countOf } from '../words.js';
-import { othersText } from '../roles.js';
+import { ROLE_WORDS, othersText } from '../roles.js';
 import { el } from './dom.js';
 import { departureForm } from './departure-form.js';
 import { deleteWithUndo } from './undo.js';
@@ -32,14 +32,14 @@ let formCount = 0; // identifiants uniques si plusieurs formulaires coexistent
 
 const today = () => localDay();
 
-function textField(prefix, name, label, value, props = {}) {
+function textField(prefix, name, label, value, props = {}, ...more) {
   const id = `${prefix}-${name}`;
   const tag = props.multiline ? 'textarea' : 'input';
   const { multiline, hint, ...rest } = props;
   return el('div', { className: 'field' },
     el('label', { htmlFor: id }, label),
     el(tag, { id, name, value: value ?? '', autocomplete: 'off', ...rest }),
-    hint && el('p', { className: 'note' }, hint));
+    hint && el('p', { className: 'note' }, hint), ...more);
 }
 
 /**
@@ -453,7 +453,8 @@ export function renderEditForm(root, item, { onDone, onDeleted }) {
         textField(prefix, 'sousTitre', 'Sous-titre', meta.sousTitre),
         textField(prefix, 'titreOriginal', 'Titre original', meta.titreOriginal, { hint: 'Pour une traduction.' }), // S50
         textField(prefix, 'auteurs', peopleLabel(item), meta.auteurs?.join(', '), { hint: 'Séparés par des virgules.' }),
-        textField(prefix, 'autres', 'Autres contributeurs', othersText(item), { hint: 'Avec leur rôle : « Jean Bonnefoy (traducteur) ; … ».' }), // S131
+        textField(prefix, 'autres', 'Autres contributeurs', othersText(item), { hint: 'Avec leur rôle : « Jean Bonnefoy (traducteur) ; … ».' }, // S131
+          el('details', { className: 'note role-list' }, el('summary', {}, 'Rôles reconnus'), el('p', {}, `${ROLE_WORDS.join(', ')}.`))), // S183
         textField(prefix, 'serie', seriesLabel(item.type), meta.serie),
         textField(prefix, 'tome', tomeLabel(item.type), meta.tome),
         textField(prefix, 'parution', 'Parution', periodText(meta.parution), { placeholder: 'juin 2019' }), // S170

@@ -7,12 +7,14 @@
 
 import { isMusicType, rayonOfType } from './catalog.js';
 
-/** code : fonction UNIMARC ; titre : la rubrique d'une page de l'Index ; principal : compte parmi les auteurs d'un volume. */
+/** code : fonction UNIMARC ; titre : la rubrique d'une page de l'Index ; principal : compte parmi les auteurs d'un volume.
+ * S183 : sans code, le rôle ne vient que de vous (« Modifier », tableur). */
 export const ROLES = {
   auteur: { code: '070', mot: 'auteur', titre: 'Textes', principal: true },
   scenariste: { code: '690', mot: 'scénariste', titre: 'Scénarios', principal: true },
   dessinateur: { code: '440', mot: 'dessinateur', titre: 'Dessins', principal: true }, // 440 dans une bande dessinée
   illustrateur: { code: '440', mot: 'illustrateur', titre: 'Illustrations', principal: true },
+  couverture: { mot: 'illustrateur de couverture', titre: 'Couvertures' }, // S183 : le GRoG la nomme à part
   realisateur: { code: '300', mot: 'réalisateur', titre: 'Films', principal: true },
   artiste: { mot: 'artiste', titre: 'Disques', principal: true },
   concepteur: { code: '245', mot: 'concepteur', titre: 'Jeux conçus', principal: true },
@@ -26,7 +28,50 @@ export const ROLES = {
   cartographe: { mot: 'cartographe', titre: 'Plans et cartes' }, // S152 : nommé par le GRoG
   photographe: { code: '600', mot: 'photographe', titre: 'Photographies' },
   compositeur: { code: '230', mot: 'compositeur', titre: 'Musique' },
+  coloriste: { mot: 'coloriste', titre: 'Couleurs' },
+  encreur: { mot: 'encreur', titre: 'Encrages' },
+  lettreur: { mot: 'lettreur', titre: 'Lettrages' },
+  developpeur: { mot: 'développeur', titre: 'Développement' },
+  responsable: { mot: 'responsable éditorial', titre: 'Suivi éditorial' }, // l'« editor » anglophone : une personne, pas la maison d'édition
+  coordinateur: { mot: 'coordinateur', titre: 'Coordination' },
+  directeurArtistique: { mot: 'directeur artistique', titre: 'Direction artistique' },
+  graphiste: { mot: 'graphiste', titre: 'Graphisme' },
+  maquettiste: { mot: 'maquettiste', titre: 'Maquettes' },
+  relecteur: { mot: 'relecteur', titre: 'Relectures' },
+  testeur: { mot: 'testeur', titre: 'Tests de jeu' },
 };
+/** S183 : autres façons d'écrire un rôle de la liste, comme les pages et les livres les impriment. Accents, casse et pluriels sont ignorés. */
+const ALSO = {
+  auteur: ['autrice', 'auteure', 'texte', 'écriture', 'rédaction', 'rédacteur', 'rédactrice'],
+  scenariste: ['scénario'],
+  dessinateur: ['dessinatrice', 'dessin'],
+  illustrateur: ['illustratrice', 'illustration', 'illustration intérieure', 'illustrateur intérieur', 'illustratrice intérieure'],
+  couverture: ['illustratrice de couverture', 'illustration de couverture', 'illustration de la couverture', 'couverture'],
+  realisateur: ['réalisatrice', 'réalisation'],
+  concepteur: ['conceptrice', 'conception', 'créateur', 'créatrice', 'création'],
+  traducteur: ['traductrice', 'traduction'],
+  adaptateur: ['adaptatrice', 'adaptation'],
+  prefacier: ['préfacière', 'préface'],
+  postfacier: ['postfacier', 'postfacière', 'postface', 'autrice de la postface'],
+  annotateur: ['éditrice scientifique', 'annotatrice'],
+  directeur: ['directrice de publication', 'direction de publication', 'directeur d\'ouvrage', 'directrice d\'ouvrage'],
+  cartographe: ['cartographie', 'carte', 'plan', 'plan et carte'],
+  photographe: ['photographie', 'photo'],
+  compositeur: ['compositrice', 'musique'],
+  coloriste: ['couleur', 'mise en couleur'],
+  encreur: ['encreuse', 'encrage'],
+  lettreur: ['lettreuse', 'lettrage'],
+  developpeur: ['développeuse', 'développement'],
+  responsable: ['éditeur', 'éditrice', 'edition', 'editor', 'direction éditoriale', 'directeur éditorial', 'directrice éditoriale', 'suivi éditorial'],
+  coordinateur: ['coordinatrice', 'coordination', 'coordonnateur', 'coordonnatrice'],
+  directeurArtistique: ['directrice artistique', 'direction artistique'],
+  graphiste: ['graphisme', 'conception graphique'],
+  maquettiste: ['maquette', 'mise en page'],
+  relecteur: ['relectrice', 'relecture', 'correcteur', 'correctrice', 'correction'],
+  testeur: ['testeuse', 'test', 'playtest', 'playtesteur', 'playtesteuse'],
+};
+/** Les mots de la liste, pour « Modifier » et ses messages. */
+export const ROLE_WORDS = Object.values(ROLES).map(({ mot }) => mot);
 const BY_CODE = Object.fromEntries(Object.entries(ROLES).filter(([role, { code }]) => code && role !== 'dessinateur').map(([role, { code }]) => [code, role]));
 const DRAWING = ['illustrateur', 'dessinateur'];
 const DRAWN = ['bd', 'manga', 'comics'];
@@ -70,12 +115,16 @@ export function othersOf(item) {
 
 /** « Jean Bonnefoy (traducteur) ; Loïc Muzy (illustrateur) » ↔ contributions, pour « Modifier ». Un rôle inconnu lève une erreur. */
 export const othersText = (item) => othersOf(item).flatMap(({ role, noms }) => noms.map((nom) => `${nom} (${ROLES[role].mot})`)).join(' ; ');
-const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/œ/g, 'oe').toLowerCase().trim();
+const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/œ/g, 'oe').trim();
+const roleKey = (word) => plain(word).replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/s(?= |$)/g, '');
+const ROLE_BY_WORD = new Map(Object.keys(ROLES).flatMap((role) => [role, ROLES[role].mot, ...(ALSO[role] ?? [])].map((word) => [roleKey(word), role])));
 export function parseOthers(text) {
-  return String(text ?? '').split(/[;\n]/).map(clean).filter(Boolean).map((part) => {
+  const list = String(text ?? '').split(/[;\n]/).map(clean).filter(Boolean).map((part) => {
     const [, nom, word] = part.match(/^(.+?)\s*\(([^()]+)\)$/) ?? [];
-    const role = word && Object.keys(ROLES).find((key) => [plain(ROLES[key].mot), key].includes(plain(word)));
-    if (!role) throw new Error(`« ${part} » : écrivez le rôle entre parenthèses, par exemple « Jean Bonnefoy (traducteur) ».`);
+    if (!word) throw new Error(`« ${part} » : écrivez le rôle entre parenthèses, par exemple « Jean Bonnefoy (traducteur) ».`);
+    const role = ROLE_BY_WORD.get(roleKey(word));
+    if (!role) throw new Error(`« ${word} » (${nom}) n'est pas un rôle de la liste. Rôles reconnus : ${ROLE_WORDS.join(', ')}.`);
     return { nom, role, ...(ROLES[role].principal ? { aCote: true } : {}) };
   });
+  return list.filter(({ nom, role }, index) => list.findIndex((other) => other.nom === nom && other.role === role) === index);
 }
