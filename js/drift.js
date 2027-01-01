@@ -21,6 +21,7 @@ export const SHORE = 'Sans genre';
 export const CELL = 52; // unités de carte : une case, couverture comprise (le zoom de la vue l'agrandit ou la réduit)
 const CELL_GAP = 6;
 const ISLAND_PADDING = 16;
+export const COAST_PAD = ISLAND_PADDING * 0.75; // des cases au rivage
 const ISLAND_HEAD = 30; // le nom de l'île, au-dessus du rivage
 const MIN_ISLAND = 140;
 const MAP_MARGIN = 48;
@@ -30,7 +31,7 @@ const BROAD = 30; // un genre, un éditeur ou une année partagés par plus de v
 
 // S158 : gardées d'un appel à l'autre ; « Dériver » les redemandait par milliers à chaque fiche (69 ms sur 90)
 const keys = new Map();
-function keyOf(text) {
+export function keyOf(text) {
   const raw = String(text ?? '');
   let key = keys.get(raw);
   if (key === undefined) {
@@ -55,7 +56,10 @@ export function islandNames(item) {
 }
 
 /** Styles d'un volume qui se lit (S118) : ils ne donnent pas d'île, seulement des liens ; [] s'ils sont déduits. */
-const printedStyles = (item) => (printed(item.type) ? solidStyles(item).map((style) => String(style).trim()).filter(Boolean) : []);
+export const printedStyles = (item) => (printed(item.type) ? solidStyles(item).map((style) => String(style).trim()).filter(Boolean) : []);
+
+/** Clés des noms qui relient un volume à d'autres îles ; un nom large (« Rock ») ne relie rien (S120). */
+export const bridgeNames = (item) => [...islandNames(item), ...printedStyles(item)].filter((name) => !(isMusicType(item.type) && isBroadMusic(name))).map(keyOf);
 
 /**
  * S100 (revue n° 5, P1) : île d'un volume sans genre ni style. Une BD, un comics, un jeu… n'ont pas de genre dans les notices
@@ -146,7 +150,7 @@ export function islandsOf(items) {
   };
   for (const item of items) {
     const own = home.get(item.id);
-    for (const other of new Set([...islandNames(item), ...printedStyles(item)].filter((name) => !(isMusicType(item.type) && isBroadMusic(name))).map(keyOf).filter((name) => name !== own))) { // les styles qui ne sont pas sa maison ; un nom large ne relie rien (S120)
+    for (const other of new Set(bridgeNames(item).filter((name) => name !== own))) { // les styles qui ne sont pas sa maison ; un nom large ne relie rien (S120)
       const bond = bondOf(home.get(item.id), other);
       if (bond) bond[isMusicType(item.type) ? 'styles' : 'volumes'] += 1;
     }
@@ -258,8 +262,8 @@ export function discCells(count) {
     .map(({ x, y }) => ({ x, y }));
 }
 
-/** Contour souple autour des cases : enveloppe convexe, élargie, aux coins arrondis (chemin SVG, repère de l'île). */
-function shoreline(cells, pad) {
+/** Enveloppe convexe des cases, élargie de pad : [[x, y]] dans l'ordre du tour (S201 : partagée avec js/tide-map.js). */
+export function hullOf(cells, pad) {
   const corners = cells.flatMap(({ x, y }) => [[x - pad, y - pad], [x + CELL + pad, y - pad], [x + CELL + pad, y + CELL + pad], [x - pad, y + CELL + pad]]);
   corners.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -272,7 +276,12 @@ function shoreline(cells, pad) {
     hull.pop();
     return hull;
   };
-  const corners2 = [...half(corners), ...half([...corners].reverse())];
+  return [...half(corners), ...half([...corners].reverse())];
+}
+
+/** Contour souple autour des cases : enveloppe convexe, élargie, aux coins arrondis (chemin SVG, repère de l'île). */
+function shoreline(cells, pad) {
+  const corners2 = hullOf(cells, pad);
   // Les longs côtés sont recoupés : l'arrondi ne mord alors que sur les angles, jamais sur une case.
   const hull = corners2.flatMap((point, index) => {
     const next = corners2[(index + 1) % corners2.length];
@@ -299,7 +308,7 @@ export function islandShape(count) {
   const shift = (width - natural) / 2;
   const cells = raw.map(({ x, y }) => ({ x: Math.round(x - left + ISLAND_PADDING + shift), y: Math.round(y - top + ISLAND_PADDING + ISLAND_HEAD) }));
   const height = Math.max(...cells.map(({ y }) => y)) + CELL + ISLAND_PADDING;
-  return { cells, width, height, contour: shoreline(cells, ISLAND_PADDING * 0.75) };
+  return { cells, width, height, contour: shoreline(cells, COAST_PAD) };
 }
 
 /** Toutes les places calculées par la force des liens : { boxes, largeur, hauteur }, sans marge. */

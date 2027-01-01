@@ -1576,7 +1576,7 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .isle.is-focus .isle-shore path { stroke: var(--ink); stroke-width: 3; }
 .isle.is-linked .isle-shore path { stroke: var(--accent); stroke-width: 3; }
 .isle-name {
-  position: absolute; top: -3px; left: 50%; transform: translateX(-50%); max-width: 100%; padding: 2px 8px; margin: 0;
+  position: absolute; top: calc(var(--rise, 0px) - 3px); left: 50%; transform: translateX(-50%); max-width: 100%; padding: 2px 8px; margin: 0;
   font: inherit; font-size: calc(13px / min(1, var(--z))); font-weight: 600; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   color: var(--ink); background: none; border: 0; border-radius: var(--r); cursor: pointer;
 }
@@ -1640,14 +1640,29 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .isle-tide input[type="range"] { flex: 1 1 10rem; min-height: 2.75rem; accent-color: var(--accent); }
 .isle-tide input[hidden], .isle-tide output[hidden], .isle-tide button[hidden] { display: none; }
 .isle-tide-year { min-width: 3.5ch; font-weight: 600; font-variant-numeric: tabular-nums; }
-.isle-tide-says { margin: 0; }
+.isle-tide-says { margin: 0; max-width: none; }
 .isle-tide-says:empty { display: none; }
-.archipelago .isle-cell, .isle, .isle-links line { transition: opacity var(--mid); }
-.archipelago .isle-cell.is-ebb { opacity: 0; visibility: hidden; transition: opacity var(--mid), visibility 0s var(--mid); }
-.isle.is-ebb { opacity: 0; visibility: hidden; transition: opacity var(--mid), visibility 0s var(--mid); }
-.isle-links line.is-ebb { opacity: 0; visibility: hidden; }
-.sea [data-coast] { transition: opacity var(--mid); }
-.sea [data-coast].is-ebb { opacity: 0; } /* S111 : la plage se retire avec l'île */
+/* S201 : la carte glisse d'une année à l'autre (js/ui/tide-view.js) ; rien ici ne dure, l'image vient toute faite */
+.archipelago .isle-cell.is-ebb, .isle.is-ebb, .isle-links line.is-ebb, .sea .is-ebb { visibility: hidden; }
+.isle-links line { transition: opacity var(--mid); }
+.isle-links line.is-ebb { opacity: 0; }
+.isle-sea.is-tidal.is-overview .isle-cell > * { display: none; } /* rien à calculer pour des couvertures qu'on ne voit pas */
+.isle-sea.is-tidal.is-overview .isle.is-islet > .isle-name { top: calc(var(--foot, 50%) + 3px / var(--z)); transform: translate(-50%, 0); } /* l'îlot qui émerge se voit */
+.isle-sea.is-moving .isle-walk { visibility: hidden; }
+.isle-sea.is-moving .sea-wave { animation-iteration-count: infinite; }
+.sea-sand .sea-neck { fill: var(--sea-sand); }
+.sea-wake { stroke: var(--sea-wave); stroke-width: calc(3px / var(--z, 1)); stroke-linecap: round; stroke-dasharray: 0 calc(9px / var(--z, 1)); }
+.isle-tide-scale { flex: 1 1 10rem; display: grid; min-width: 0; }
+.isle-tide-gauge { display: flex; align-items: flex-end; justify-content: space-between; gap: 1px; height: 2rem; padding-inline: 8px; margin-bottom: -.75rem; }
+.isle-tide-gauge[hidden] { display: none; }
+.isle-tide-gauge span { flex: 0 1 6px; min-width: 1px; background: var(--muted); opacity: .45; }
+.isle-tide-gauge span.is-past { background: var(--accent); opacity: 1; }
+/* L'année en grand, sur la mer */
+.isle-stage { position: absolute; top: .75rem; left: 1rem; right: 1rem; z-index: 2; display: grid; justify-items: start; gap: .25rem; pointer-events: none; color: var(--ink); }
+.isle-stage[hidden] { display: none; }
+.isle-stage-year { font-family: var(--serif, inherit); font-size: clamp(var(--t-2xl), 9vw, var(--t-4xl)); font-weight: 800; line-height: .9; letter-spacing: -.02em; font-variant-numeric: lining-nums tabular-nums; }
+.isle-stage-event { max-width: min(26rem, 100%); padding: .25rem .625rem; font-size: var(--t-s); line-height: 1.35; background: var(--bg); border-radius: var(--r); opacity: 0; transition: opacity var(--slow); }
+.isle-stage-event.is-on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .sea [data-coast] { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .archipelago .isle-cell, .isle, .isle-links line, .archipelago .isle-cell.is-ebb, .isle.is-ebb { transition: none; } }
 

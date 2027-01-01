@@ -10,13 +10,15 @@
 
 import { archipelago, driftFrom, isDense } from '../drift.js';
 import { stampsOf } from '../stamps.js';
-import { TIDES, shownAt, tideNotes, tideSentence, tideYears } from '../tide.js';
+import { tideEvent } from '../tide-map.js';
+import { TIDES, tideNotes, tideSentence, tideYears, yearsOf } from '../tide.js';
 import { describeItem } from '../spine.js';
 import { countOf } from '../words.js';
 import { newsOf, paintSea, playNews } from './coast-view.js';
 import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
 import { salleOf, toCloth } from '../style.js';
+import { dropTide, goTo, isPlaying, leaveTide, playTide, spotOf, startTide, stopPlaying, write } from './tide-view.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const ZOOM_MAX = 2.5;
@@ -158,9 +160,12 @@ function quietNames(view) {
   const pressed = names.filter((name) => name.getAttribute('aria-pressed') === 'true');
   const kept = [];
   const PAD = 3;
-  for (const name of [...pressed, ...names.filter((one) => !pressed.includes(one))]) { // ordre de la carte : la plus peuplée d'abord
-    name.classList.remove('is-quiet');
-    const box = name.getBoundingClientRect();
+  for (const name of names) name.classList.remove('is-quiet');
+  const seen = names.filter((name) => !name.closest('.isle').classList.contains('is-ebb')); // S201 : une île sous l'eau ne cache aucun nom
+  const boxes = new Map(seen.map((name) => [name, name.getBoundingClientRect()])); // toutes les mesures d'abord, puis les classes
+  for (const name of [...pressed, ...seen.filter((one) => !pressed.includes(one))]) { // ordre de la carte : la plus peuplée d'abord
+    const box = boxes.get(name);
+    if (!box) continue;
     const clash = kept.some((other) => box.left < other.right + PAD && other.left < box.right + PAD && box.top < other.bottom + PAD && other.top < box.bottom + PAD);
     if (clash) name.classList.add('is-quiet');
     else kept.push(box);
@@ -293,7 +298,7 @@ export function revealOnMap(container, id) {
   delete view.ctx.isles.reveal;
   if (!view.centers.has(id)) {
     if (view.ctx.isles.focus != null) focusIsland(view, null);
-    view.says.textContent = 'Hors de la carte : la recherche ou les filtres en cours l\'écartent.';
+    view.says.textContent = view.film && view.itemOf.has(id) ? 'Sous l\'eau : cette marée ne le découvre pas à l\'année choisie.' : 'Hors de la carte : la recherche ou les filtres en cours l\'écartent.';
     view.frame.scrollIntoView({ block: 'nearest' });
     return false;
   }
@@ -317,53 +322,71 @@ export function followArchipelago(container, id) {
   paintWalk(view, { glide: true });
 }
 
-// ——— Les marées (S96) ———
-
-const TIDE_STEP_MS = 900;
+// ——— Les marées (S96 ; le mouvement : js/ui/tide-view.js, S201) ———
 
 function stopTide(view) {
-  clearInterval(view.playing);
-  view.playing = null;
+  stopPlaying(view);
   if (view.tide) {
     view.tide.play.textContent = 'Faire défiler';
     view.tide.play.setAttribute('aria-pressed', 'false');
   }
 }
 
-/** Montre ce que la marée découvre à l'année choisie ; sans marée, tout. */
-function applyTide(view) {
-  const { ctx, sea, tide } = view;
+/** Les volumes de chaque année, en barres au-dessus du curseur : on voit où la marée monte. */
+function tideGauge(view, years, mode) {
+  const counts = new Map(years.map((year) => [year, 0]));
+  for (const item of view.itemOf.values()) for (const year of yearsOf(item, mode)) counts.set(year, counts.get(year) + 1);
+  const most = Math.max(...counts.values());
+  return years.map((year) => {
+    const bar = el('span', { 'data-year': year });
+    bar.style.height = `${Math.max(8, Math.round((Math.sqrt(counts.get(year)) / Math.sqrt(most)) * 100))}%`;
+    return bar;
+  });
+}
+
+/** Mène la carte à l'année choisie ; sans marée, à la carte entière. fresh : carte tout juste dessinée, sans mouvement. */
+function applyTide(view, { fresh = false } = {}) {
+  const { ctx, tide } = view;
   const { mode } = ctx.isles.tide;
   const items = [...view.itemOf.values()];
   const { years, undated } = mode ? tideYears(items, mode) : { years: [], undated: 0 };
   tide.slider.hidden = !mode || !years.length;
   tide.play.hidden = !mode || years.length < 2;
   tide.year.hidden = !mode || !years.length;
+  tide.gauge.hidden = !mode || years.length < 2;
   if (!mode || !years.length) {
-    for (const node of sea.querySelectorAll('.is-ebb')) node.classList.remove('is-ebb');
+    leaveTide(view);
     tide.says.textContent = mode ? 'Aucun volume daté pour cette marée.' : '';
     return;
   }
   if (!years.includes(ctx.isles.tide.year)) ctx.isles.tide.year = years.at(-1);
   const { year } = ctx.isles.tide;
   tide.slider.max = String(years.length - 1);
-  tide.slider.value = String(years.indexOf(year));
-  tide.slider.setAttribute('aria-valuetext', String(year));
-  tide.year.textContent = String(year);
-  const shown = shownAt(items, mode, year);
-  const awake = new Set();
-  for (const node of sea.querySelectorAll('.isle-cell')) {
-    const visible = shown.has(node.dataset.id);
-    node.classList.toggle('is-ebb', !visible);
-    if (visible) awake.add(node.closest('.isle').dataset.island);
+  if (tide.gauge.dataset.mode !== mode) {
+    tide.gauge.dataset.mode = mode;
+    tide.gauge.replaceChildren(...tideGauge(view, years, mode));
   }
-  for (const node of sea.querySelectorAll('.isle')) node.classList.toggle('is-ebb', !awake.has(node.dataset.island));
-  for (const coast of sea.querySelectorAll('[data-coast]')) coast.classList.toggle('is-ebb', !awake.has(coast.dataset.coast)); // S111
-  for (const line of sea.querySelectorAll('.isle-links line')) line.classList.toggle('is-ebb', !awake.has(line.dataset.a) || !awake.has(line.dataset.b));
-  const notes = [tideSentence(mode, year, shown.size, awake.size)];
+  startTide(view, items, mode);
+  goTo(view, years.indexOf(year), { now: fresh });
+  tellTide(view, items, undated);
+}
+
+/** Le curseur, l'année et sa phrase, d'après l'année choisie. */
+function tellTide(view, items, undated) {
+  const { ctx, tide, film } = view;
+  const { mode, year } = ctx.isles.tide;
+  const frame = film.frames[film.years.indexOf(year)];
+  tide.slider.value = String(film.years.indexOf(year));
+  tide.slider.setAttribute('aria-valuetext', String(year));
+  write(tide.year, String(year));
+  for (const bar of tide.gauge.children) bar.classList.toggle('is-past', mode === 'lectures' ? Number(bar.dataset.year) === year : Number(bar.dataset.year) <= year);
+  const islands = [...frame.isles.values()].filter(({ alpha }) => alpha).length;
+  const notes = [tideSentence(mode, year, frame.shown.size, islands)];
+  const event = tideEvent(frame, view.names);
+  if (event) notes.push(`${event}.`);
   notes.push(...tideNotes(items, mode, year)); // S99 : ce que la marée montre vraiment
   if (undated) notes.push(`${countOf(undated, 'volume')} sans date ${undated > 1 ? 'restent' : 'reste'} hors de la marée.`);
-  tide.says.textContent = notes.join(' ');
+  write(tide.says, notes.join(' '));
 }
 
 /** narrow (S127) : sur téléphone, les marées sont repliées sous un mot, qui dit celle en cours ; la carte remonte d'autant. */
@@ -396,31 +419,29 @@ function tideControls(view, narrow) {
   const play = el('button', {
     type: 'button', className: 'link', 'aria-pressed': 'false',
     onclick: () => {
-      if (view.playing) {
+      if (isPlaying(view)) {
         stopTide(view);
         return;
       }
-      const years = yearsNow();
-      if (ctx.isles.tide.year === years.at(-1)) ctx.isles.tide.year = years[0]; // au bout : on repart du début
-      applyTide(view);
+      const items = [...view.itemOf.values()];
+      const { years, undated } = tideYears(items, ctx.isles.tide.mode);
       play.textContent = 'Arrêter';
       play.setAttribute('aria-pressed', 'true');
-      view.playing = setInterval(() => {
-        const list = yearsNow();
-        const next = list[list.indexOf(ctx.isles.tide.year) + 1];
-        if (next == null || !view.frame.isConnected) { // au bout, ou la Collection a été quittée
-          stopTide(view);
-          return;
-        }
-        ctx.isles.tide.year = next;
-        applyTide(view);
-      }, TIDE_STEP_MS);
+      playTide(view, {
+        from: ctx.isles.tide.year === years.at(-1) ? 0 : years.indexOf(ctx.isles.tide.year), // au bout : on repart du début
+        onYear: (year) => {
+          ctx.isles.tide.year = year;
+          tellTide(view, items, undated);
+        },
+        onEnd: () => stopTide(view),
+      });
     },
   }, 'Faire défiler');
   const year = el('output', { className: 'isle-tide-year' });
   const says = el('p', { className: 'note isle-tide-says' });
-  view.tide = { mode, slider, play, year, says };
-  const controls = [mode, el('div', { className: 'isle-tide-row' }, year, slider, play), says];
+  const gauge = el('div', { className: 'isle-tide-gauge', 'aria-hidden': 'true' });
+  view.tide = { mode, slider, play, year, says, gauge };
+  const controls = [mode, el('div', { className: 'isle-tide-row' }, year, el('div', { className: 'isle-tide-scale' }, gauge, slider), play)]; // S201 : la phrase se lit sous la carte, qui reste près du curseur
   if (!narrow) return el('div', { className: 'isle-tide' }, ...controls);
   return el('details', { className: 'isle-tide', open: ctx.isles.tideOpen ?? Boolean(ctx.isles.tide.mode), ontoggle: ({ target }) => { ctx.isles.tideOpen = target.open; } },
     heading, el('div', { className: 'isle-tide' }, ...controls));
@@ -446,7 +467,7 @@ function listing(map, ctx) {
  */
 export function renderArchipelago(container, items, ctx) {
   views.get(container)?.watcher?.disconnect();
-  if (views.get(container)) stopTide(views.get(container));
+  if (views.get(container)) dropTide(views.get(container));
   ctx.isles.tide ??= { mode: null, year: null };
   const width = Math.max(280, Math.floor(container.clientWidth || container.parentElement?.clientWidth || 360));
   // Un filtre garde les îles à leur place ; il n'enregistre rien.
@@ -481,7 +502,7 @@ export function renderArchipelago(container, items, ctx) {
       const island = map.islands.find((entry) => entry.id === id);
       if (!island) return;
       setZoom(view, Math.min(1.2, (view.frame.clientWidth - 24) / island.width, (view.frame.clientHeight - 24) / island.height));
-      glideTo(view, island.x + island.width / 2, island.y + island.height / 2);
+      glideTo(view, ...spotOf(view, island)); // S201 : où elle est à cette marée
       focusIsland(view, id);
     },
   }, el('option', { value: '' }, width < 640 ? 'Île…' : 'Aller à une île'),
@@ -558,7 +579,13 @@ export function renderArchipelago(container, items, ctx) {
   view.sea.style.cssText = `width:${map.width}px;height:${map.height}px`;
   view.sizer = el('div', { className: 'isle-sizer' }, view.sea);
   view.frame = el('div', { className: 'isle-frame' }, view.sizer);
-  container.replaceChildren(el('div', { className: 'archipelago' }, head, el('div', { className: 'isle-window' }, view.frame, view.says), listing(map, ctx)));
+  view.stage = el('div', { className: 'isle-stage', 'aria-hidden': 'true', hidden: true }, el('span', { className: 'isle-stage-year' }), el('span', { className: 'isle-stage-event' }));
+  view.onSettled = () => { // les îles se sont posées : noms, voisins et trace les rejoignent
+    quietNames(view);
+    paintWalk(view);
+  };
+  view.onYear = () => quietNames(view);
+  container.replaceChildren(el('div', { className: 'archipelago' }, head, el('div', { className: 'isle-window' }, view.frame, view.says, view.stage), view.tide.says, listing(map, ctx)));
   views.set(container, view);
 
   walkable(view);
@@ -571,11 +598,11 @@ export function renderArchipelago(container, items, ctx) {
   if (ctx.isles.focus != null && byId.has(ctx.isles.focus)) focusIsland(view, ctx.isles.focus);
   if (ctx.selectedId && view.centers.has(ctx.selectedId) && ctx.isles.trail[ctx.isles.trail.length - 1] !== ctx.selectedId) ctx.isles.trail.push(ctx.selectedId);
   paintWalk(view);
-  applyTide(view);
+  applyTide(view, { fresh: true });
   if (ctx.isles.reveal != null) revealOnMap(container, ctx.isles.reveal); // S99 : venu de « Voir dans l'archipel »
   clearTimeout(view.quietTimer);
   quietNames(view);
-  if (ctx.isles.news && ctx.whole) playNews(view, ctx.isles.news);
+  if (ctx.isles.news && ctx.whole && !view.film) playNews(view, ctx.isles.news);
   if (keeps && map.arrangement.changed) queueMicrotask(() => ctx.onPlaces(map.arrangement.entry)); // après le dessin : enregistrer prévient les écrans
 
   if (typeof ResizeObserver === 'function') {
@@ -592,6 +619,6 @@ export function renderArchipelago(container, items, ctx) {
 /** La vue a changé : plus d'observation de largeur. */
 export function leaveArchipelago(container) {
   views.get(container)?.watcher?.disconnect();
-  if (views.get(container)) stopTide(views.get(container));
+  if (views.get(container)) dropTide(views.get(container));
   views.delete(container);
 }
