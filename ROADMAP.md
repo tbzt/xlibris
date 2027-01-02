@@ -732,6 +732,9 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Réglages → Apparence : « Suivre le clair et le sombre de l'appareil » (réglage `clarte`, décoché au départ). L'ambiance choisie reste si elle convient ; en choisir une autre décoche la case.
   - Réparations : titres à la même taille dans Index, Trophées, Nouveautés, Cercle et Étiquettes ; deux cases qui se suivent ne se touchent plus ; aucun champ ne passe sous la barre « Enregistrer ».
   - Essayé dans Chrome, trois styles, ordinateur et format téléphone, données fictives. Non vérifié : Android, Firefox.
+- [ ] **S203 — La marée continue pendant une synchronisation** (2027-01-02, 1.171.3), signalé par l'utilisateur (« ça ne démarre pas sur l'application installée »).
+  - Une synchronisation redessine la carte ; la marée s'arrêtait alors sans le dire, souvent sur ses premières étapes presque vides. Elle reprend maintenant où elle en était.
+  - Essayé dans Chrome : synchronisations pendant la marée ; ouverture de la version en ligne, avec et sans réseau, et ouverture complète avec un compte (double de Firebase). Non vérifié : l'application installée sur un vrai téléphone.
 - [ ] **S202 — La marée sans blocage, la connexion qui tient** (2027-01-02, 1.171.2), signalé par l'utilisateur (carte entière figée sur téléphone ; Google redemandé deux fois).
   - Blocage : en plan général, la carte chargeait toutes les couvertures sans en montrer aucune, et chaque image arrivée faisait recalculer la page. Elles viennent de près seulement, dans le cadre et ses abords (`dressCells`). Tant que la marée bouge, la carte est dessinée sur une image (`js/ui/tide-canvas.js`) ; les vrais boutons reviennent à l'arrêt ; toucher la carte l'arrête. La phrase s'écrit à l'arrêt.
   - Mesuré, sauvegarde réelle, format téléphone, processeur ralenti cinq fois : Années d'édition, de 9 à 56 images par seconde. Reste environ une demi-seconde de calcul au choix d'une marée.

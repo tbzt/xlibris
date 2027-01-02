@@ -35,6 +35,9 @@ export function write(node, text) {
 
 export const isPlaying = (view) => Boolean(view.playing);
 
+/** Où en est une marée qui défile, entre deux étapes ; null si elle ne défile pas. */
+export const tidePlace = (view) => (view?.playing ? view.at : null);
+
 export function stopPlaying(view) {
   if (!view.playing) return;
   view.playing = null;
@@ -324,12 +327,12 @@ export function playTide(view, { from, onYear, onEnd }) {
       if (index + 1 < count) setTimeout(() => step(index + 1), Math.max(900, pace));
       else onEnd();
     };
-    step(from);
+    step(Math.round(from));
     return;
   }
   if (Math.abs(from - view.at) > 1) view.passage = { from: view.now, start: performance.now() }; // retour au début : la mer se retire
   view.at = from;
-  view.goal = from;
-  onYear(view.film.years[from]);
+  view.goal = Math.round(from);
+  onYear(view.film.years[view.goal]);
   run(view);
 }

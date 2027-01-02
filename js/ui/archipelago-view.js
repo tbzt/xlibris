@@ -18,7 +18,7 @@ import { newsOf, paintSea, playNews } from './coast-view.js';
 import { coverImage, plate } from './cover.js';
 import { el } from './dom.js';
 import { salleOf, toCloth } from '../style.js';
-import { dropTide, goTo, isPlaying, leaveTide, playTide, spotOf, startTide, stopPlaying, write } from './tide-view.js';
+import { dropTide, goTo, isPlaying, leaveTide, playTide, spotOf, startTide, stopPlaying, tidePlace, write } from './tide-view.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const ZOOM_MAX = 2.5;
@@ -470,7 +470,7 @@ function tideControls(view, narrow) {
       play.textContent = 'Arrêter';
       play.setAttribute('aria-pressed', 'true');
       playTide(view, {
-        from: ctx.isles.tide.year === years.at(-1) ? 0 : years.indexOf(ctx.isles.tide.year), // au bout : on repart du début
+        from: view.resume ?? (ctx.isles.tide.year === years.at(-1) ? 0 : years.indexOf(ctx.isles.tide.year)), // au bout : on repart du début
         onYear: (year) => {
           ctx.isles.tide.year = year;
           tellTide(view, items, undated);
@@ -510,6 +510,7 @@ function listing(map, ctx) {
 export function renderArchipelago(container, items, ctx) {
   views.get(container)?.watcher?.disconnect();
   views.get(container)?.dresser?.disconnect();
+  const resume = tidePlace(views.get(container)); // S203 : une synchronisation redessine la carte ; la marée en cours continue
   if (views.get(container)) dropTide(views.get(container));
   ctx.isles.tide ??= { mode: null, year: null };
   const width = Math.max(280, Math.floor(container.clientWidth || container.parentElement?.clientWidth || 360));
@@ -641,6 +642,11 @@ export function renderArchipelago(container, items, ctx) {
   if (ctx.selectedId && view.centers.has(ctx.selectedId) && ctx.isles.trail[ctx.isles.trail.length - 1] !== ctx.selectedId) ctx.isles.trail.push(ctx.selectedId);
   paintWalk(view);
   applyTide(view, { fresh: true });
+  if (resume != null && ctx.isles.reveal == null && view.film && resume < view.film.frames.length - 1) {
+    view.resume = resume;
+    view.tide.play.click();
+    view.resume = null;
+  }
   if (ctx.isles.reveal != null) revealOnMap(container, ctx.isles.reveal); // S99 : venu de « Voir dans l'archipel »
   clearTimeout(view.quietTimer);
   quietNames(view);
