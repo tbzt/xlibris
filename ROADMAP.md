@@ -732,6 +732,10 @@ Analyse et décisions : `docs/proposition-famille.md`. Décisions retenues : D1 
   - Réglages → Apparence : « Suivre le clair et le sombre de l'appareil » (réglage `clarte`, décoché au départ). L'ambiance choisie reste si elle convient ; en choisir une autre décoche la case.
   - Réparations : titres à la même taille dans Index, Trophées, Nouveautés, Cercle et Étiquettes ; deux cases qui se suivent ne se touchent plus ; aucun champ ne passe sous la barre « Enregistrer ».
   - Essayé dans Chrome, trois styles, ordinateur et format téléphone, données fictives. Non vérifié : Android, Firefox.
+- [ ] **S204 — La marée part, sur une centaine d'îles** (2027-01-02, 1.171.4), signalé par l'utilisateur (capture : bouton « Arrêter », aucune année).
+  - Cause : un disque qui porte le style d'une île pas encore émergée faisait échouer le calcul avant la première image. Les essais précédents utilisaient une autre sauvegarde, sans disques à plusieurs styles ni une centaine d'îles. Un lien ne compte que si ses deux îles ont émergé.
+  - Calcul environ trois fois plus court, gardé d'une synchronisation à l'autre ; le choix se voit avant le calcul.
+  - `tests/outils/archipel-varie.mjs` : une collection de cette forme, pour les tests. Essayé dans Chrome, compte simulé, format téléphone. Non vérifié : la vraie collection de l'utilisateur, un vrai téléphone.
 - [ ] **S203 — La marée continue pendant une synchronisation** (2027-01-02, 1.171.3), signalé par l'utilisateur (« ça ne démarre pas sur l'application installée »).
   - Une synchronisation redessine la carte ; la marée s'arrêtait alors sans le dire, souvent sur ses premières étapes presque vides. Elle reprend maintenant où elle en était.
   - Essayé dans Chrome : synchronisations pendant la marée ; ouverture de la version en ligne, avec et sans réseau, et ouverture complète avec un compte (double de Firebase). Non vérifié : l'application installée sur un vrai téléphone.

@@ -429,6 +429,14 @@ function tellTide(view, items, undated) {
   write(tide.says, notes.join(' '));
 }
 
+/** S201 : choisir une marée la fait monter aussitôt ; son dernier état ressemble à la carte entière. */
+function launchTide(view) {
+  const { tide } = view.ctx.isles;
+  if (!tide.launch) return;
+  tide.launch = false;
+  if (view.film?.frames.length > 1 && !isPlaying(view) && !matchMedia('(prefers-reduced-motion: reduce)').matches) view.tide.play.click();
+}
+
 /** narrow (S127) : sur téléphone, les marées sont repliées sous un mot, qui dit celle en cours ; la carte remonte d'autant. */
 function tideControls(view, narrow) {
   const { ctx } = view;
@@ -444,9 +452,13 @@ function tideControls(view, narrow) {
         ctx.isles.tide = { mode: value || null, year: null };
         for (const button of mode.children) button.setAttribute('aria-pressed', String(button.dataset.tide === value));
         nameTide();
-        applyTide(view);
-        // S201 : choisir une marée la fait monter aussitôt ; son dernier état ressemble à la carte entière
-        if (view.film?.frames.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) play.click();
+        ctx.isles.tide.launch = Boolean(value);
+        // S204 : le choix se voit d'abord, puis la marée se calcule (jusqu'à une seconde sur un téléphone)
+        requestAnimationFrame(() => setTimeout(() => {
+          if (!view.frame.isConnected || (ctx.isles.tide.mode ?? '') !== value) return;
+          applyTide(view);
+          launchTide(view);
+        }));
       },
     }, label)));
   const yearsNow = () => tideSteps([...view.itemOf.values()], ctx.isles.tide.mode).steps;
@@ -647,6 +659,7 @@ export function renderArchipelago(container, items, ctx) {
     view.tide.play.click();
     view.resume = null;
   }
+  launchTide(view); // la carte a été redessinée entre le choix et le départ
   if (ctx.isles.reveal != null) revealOnMap(container, ctx.isles.reveal); // S99 : venu de « Voir dans l'archipel »
   clearTimeout(view.quietTimer);
   quietNames(view);

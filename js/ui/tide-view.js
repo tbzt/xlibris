@@ -262,15 +262,24 @@ function run(view) {
   view.ticking = requestAnimationFrame((time) => tick(view, time));
 }
 
+/** Le film d'une marée, gardé d'un dessin à l'autre (ctx.isles) tant que les volumes et les places sont les mêmes : une synchronisation ne le refait pas. */
+function filmOf(view, items, mode) {
+  const films = view.ctx.isles.films ??= new Map();
+  const spots = view.map.islands.map(({ id, x, y }) => `${id} ${x} ${y}`).join('|');
+  const known = films.get(mode);
+  if (known?.spots === spots && known.items.length === items.length && known.items.every((item, index) => item === items[index])) return known.film;
+  const film = { ...tideFilm(view.map, items, mode), mode };
+  films.set(mode, { spots, items, film });
+  return film;
+}
+
 /** Entre dans une marée (ou en change) ; la carte y glisse depuis ce qu'elle montre. */
 export function startTide(view, items, mode) {
   if (view.film?.mode === mode) return;
   view.whole ??= wholeFrame(view.map);
   view.now ??= view.whole;
   view.names ??= new Map(view.map.islands.map(({ id, nom }) => [id, nom]));
-  view.films ??= new Map(); // calculé une fois par marée
-  if (!view.films.has(mode)) view.films.set(mode, { ...tideFilm(view.map, items, mode), mode });
-  view.film = view.films.get(mode);
+  view.film = filmOf(view, items, mode);
   view.at = null;
   view.told = null;
   view.passage = { from: view.now, start: performance.now() };

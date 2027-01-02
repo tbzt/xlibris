@@ -10,8 +10,8 @@ import { shownAt, tideSteps } from './tide.js';
 
 export const RAYS = 40; // points d'un rivage, toujours autant : une forme passe à une autre sans à-coup
 const STEPS = 1400; // pas de calcul pour tout le film, entre FEWEST et MOST par étape : on s'approche, on n'arrive pas d'un bond
-const [FEWEST, MOST] = [16, 56];
-const PUSHES = 14; // puis les îles ne font plus que s'écarter : aucune n'en couvre une autre
+const [FEWEST, MOST] = [14, 40];
+const PUSHES = 12; // puis les îles ne font plus que s'écarter : aucune n'en couvre une autre
 const APART = 34; // mer entre deux îles qui ne sont pas attachées
 const NAME_ROOM = 24; // une île attachée par le haut ou le bas laisse la place d'un nom
 const NARROW = 0.45; // part de la carte occupée au tout début
@@ -79,9 +79,11 @@ function formOf(ids, growing = true) {
 
 /** Rayon du rivage vers un angle (radians), entre deux points mesurés. */
 export function radiusAt(radii, angle) {
-  const turn = (((angle / (2 * Math.PI)) % 1) + 1) % 1 * RAYS;
-  const low = Math.floor(turn) % RAYS;
-  return radii[low] + (radii[(low + 1) % RAYS] - radii[low]) * (turn - Math.floor(turn));
+  let turn = (angle * RAYS) / (2 * Math.PI);
+  turn -= Math.floor(turn / RAYS) * RAYS;
+  const low = Math.floor(turn);
+  const from = radii[low % RAYS];
+  return from + (radii[(low + 1) % RAYS] - from) * (turn - low);
 }
 
 /** Ce qui relie deux îles, volume par volume : pour chaque lien, { a, b, proofs: [{ nom, left: [ids], right: [ids] }], bridges: [ids] }. */
@@ -112,7 +114,8 @@ function proofsOf(map) {
 }
 
 /** Poids d'un lien et noms qui le font, d'après les volumes découverts. */
-function weigh({ proofs, bridges }, shown) {
+function weigh({ a, b, proofs, bridges }, shown, counts) {
+  if (!counts.has(a) || !counts.has(b)) return { weight: 0, names: [] }; // S204 : un disque peut porter le style d'une île encore sous l'eau
   const seen = (ids) => ids.some((id) => shown.has(id));
   const names = proofs.filter(({ left, right }) => seen(left) && seen(right)).map(({ nom }) => nom);
   return { weight: names.length + bridges.filter((id) => shown.has(id)).length, names };
@@ -146,55 +149,60 @@ function tiesOf(links, weights, counts, held) {
 
 /** Distance voulue entre deux centres, rivage contre rivage. */
 function touching(one, other, angle) {
-  const room = NAME_ROOM * Math.abs(Math.sin(angle)) ** 2;
+  const room = NAME_ROOM * Math.sin(angle) ** 2;
   return radiusAt(one.radii, angle) + radiusAt(other.radii, angle + Math.PI) + room - 3;
 }
 
-/** Une année de dérive, en place : bodies [{ id, x, y, home, form }] des îles découvertes. */
+/**
+ * Une année de dérive, en place : bodies [{ id, x, y, home, form }] des îles découvertes. S204 : l'angle entre deux îles ne se calcule
+ * que si elles sont assez proches pour se toucher ; avec cent îles, le départ attendait plusieurs secondes sur un téléphone.
+ */
 function settle(bodies, ties, leans, { width, height }, drawing) {
-  const byId = new Map(bodies.map((body) => [body.id, body]));
-  const tied = new Set(ties.map(({ key }) => key));
-  const mass = ({ form }) => form.reach ** 2;
+  const count = bodies.length;
+  const rank = new Map(bodies.map(({ id }, index) => [id, index]));
+  const tied = new Set(ties.flatMap(({ a, b }) => [rank.get(a) * count + rank.get(b), rank.get(b) * count + rank.get(a)]));
+  const bonds = ties.map(({ a, b }) => [bodies[rank.get(a)], bodies[rank.get(b)]]);
+  const slopes = leans.map(({ a, b, pull }) => [bodies[rank.get(a)], bodies[rank.get(b)], pull]);
+  const mass = bodies.map(({ form }) => form.reach ** 2);
+  const weight = new Map(bodies.map((body, index) => [body, mass[index]]));
   const shift = (one, other, amount, ux, uy) => { // amount > 0 : les rapproche ; la plus petite fait le chemin
-    const share = mass(other) / (mass(one) + mass(other));
+    const share = weight.get(other) / (weight.get(one) + weight.get(other));
     one.x += ux * amount * share;
     one.y += uy * amount * share;
     other.x -= ux * amount * (1 - share);
     other.y -= uy * amount * (1 - share);
   };
-  const between = (one, other) => {
-    const [dx, dy] = [other.x - one.x, other.y - one.y];
-    const distance = Math.hypot(dx, dy) || 1;
-    return { distance, ux: dx / distance || 1, uy: dy / distance, angle: Math.atan2(dy, dx) };
-  };
   for (let step = 0; step < drawing + PUSHES; step += 1) {
-    const pushing = step >= drawing;
-    if (!pushing) {
+    if (step < drawing) { // ensuite, les îles ne font plus que s'écarter
       for (const body of bodies) {
         body.x += (body.home[0] - body.x) * ANCHOR;
         body.y += (body.home[1] - body.y) * ANCHOR;
       }
-      for (const { a, b, pull } of leans) {
-        const [one, other] = [byId.get(a), byId.get(b)];
-        const { distance, ux, uy, angle } = between(one, other);
-        const spare = distance - touching(one.form, other.form, angle) - APART;
-        if (spare > 0) shift(one, other, spare * pull, ux, uy);
+      for (const [one, other, pull] of slopes) {
+        const [dx, dy] = [other.x - one.x, other.y - one.y];
+        const distance = Math.sqrt(dx * dx + dy * dy) || 1;
+        const spare = distance - one.form.reach - other.form.reach - APART; // un penchant : le rayon le plus large suffit
+        if (spare > 0) shift(one, other, spare * pull, dx / distance, dy / distance);
       }
     }
-    for (const { a, b } of ties) {
-      const [one, other] = [byId.get(a), byId.get(b)];
-      const { distance, ux, uy, angle } = between(one, other);
-      const spare = distance - touching(one.form, other.form, angle);
-      if (spare > 0) shift(one, other, spare * PULL, ux, uy);
+    for (const [one, other] of bonds) {
+      const [dx, dy] = [other.x - one.x, other.y - one.y];
+      const distance = Math.sqrt(dx * dx + dy * dy) || 1;
+      const spare = distance - touching(one.form, other.form, Math.atan2(dy, dx));
+      if (spare > 0) shift(one, other, spare * PULL, dx / distance, dy / distance);
     }
-    for (let i = 0; i < bodies.length; i += 1) {
-      for (let j = i + 1; j < bodies.length; j += 1) {
-        const [one, other] = [bodies[i], bodies[j]];
-        if (Math.abs(one.x - other.x) > one.form.reach + other.form.reach + APART + NAME_ROOM) continue;
-        const { distance, ux, uy, angle } = between(one, other);
-        const key = one.id < other.id ? `${one.id}\u0000${other.id}` : `${other.id}\u0000${one.id}`;
-        const room = touching(one.form, other.form, angle) + (tied.has(key) ? 0 : APART);
-        if (distance < room) shift(one, other, (distance - room) * 0.5, ux, uy);
+    for (let i = 0; i < count; i += 1) {
+      const one = bodies[i];
+      for (let j = i + 1; j < count; j += 1) {
+        const other = bodies[j];
+        const dx = other.x - one.x;
+        const dy = other.y - one.y;
+        const near = one.form.reach + other.form.reach + APART + NAME_ROOM;
+        const square = dx * dx + dy * dy;
+        if (square > near * near) continue;
+        const distance = Math.sqrt(square) || 1;
+        const room = touching(one.form, other.form, Math.atan2(dy, dx)) + (tied.has(i * count + j) ? 0 : APART);
+        if (distance < room) shift(one, other, (distance - room) * 0.5, square ? dx / distance : 1, dy / distance);
       }
     }
     for (const body of bodies) {
@@ -247,7 +255,7 @@ export function tideFilm(map, items, mode) {
     }
     const bodies = [...spots.values()].filter(({ form }) => form.count);
     const counts = new Map(bodies.map(({ id, form }) => [id, form.count]));
-    const weights = links.map((link) => weigh(link, shown));
+    const weights = links.map((link) => weigh(link, shown, counts));
     const ties = tiesOf(links, weights, counts, held);
     const leans = links.flatMap(({ a, b }, index) => (weights[index].weight ? [{ a, b, pull: LEAN * Math.min(5, weights[index].weight) }] : []));
     settle(bodies, ties, leans, map, drawing);

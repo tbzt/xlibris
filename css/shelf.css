@@ -1642,6 +1642,7 @@ button.trust-link { min-height: 1.75rem; padding: .125rem 0; font-size: var(--t-
 .isle-tide-year { min-width: 3.5ch; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
 .isle-tide-says { margin: 0; max-width: none; }
 .isle-tide-says:empty { display: none; }
+.archipelago :is(.isle-name, .isle-cell) { transition: none; } /* S204 : l'image de la marée relève leurs couleurs ; en pleine transition, elles seraient transparentes */
 /* S201 : la carte glisse d'une année à l'autre (js/ui/tide-view.js) ; rien ici ne dure, l'image vient toute faite */
 .archipelago .isle-cell.is-ebb, .isle.is-ebb, .isle-links line.is-ebb, .sea .is-ebb { visibility: hidden; }
 .isle-links line { transition: opacity var(--mid); }
